@@ -432,18 +432,20 @@ export function parseMidiFile(
   const secPerTick = tempoUsPerBeat / 1_000_000 / ticksPerBeat;
   const bpm = Math.round(60_000_000 / tempoUsPerBeat);
 
-  // Fold notes into playable accordion range (C4..C6 = 60..84) and cap to first 160 notes
+  // Fold notes into playable accordion range (C4..C6 = 60..84) for the full MIDI length
   const events: MidiNoteEvent[] = rawNotes
     .sort((a, b) => a.startTick - b.startTick)
-    .slice(0, 180)
     .map((n, idx) => {
       let m = n.midi;
       while (m < 60) m += 12;
       while (m > 84) m -= 12;
-      const bellows = Math.min(10, Math.max(2, Math.round(((m - 60) / 24) * 8) + 2));
+      const bellows = Math.min(
+        10,
+        Math.max(2, Math.round(((m - 60) / 24) * 8) + 2)
+      );
       return {
         time: n.startTick * secPerTick,
-        duration: Math.max(0.14, Math.min(2.2, (n.endTick - n.startTick) * secPerTick)),
+        duration: Math.max(0.12, (n.endTick - n.startTick) * secPerTick),
         midi: m,
         bellows: idx % 2 === 0 ? bellows : Math.max(2, bellows - 1),
       };

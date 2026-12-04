@@ -3,6 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { AccordionInstrument } from "@/components/accordion-instrument";
+import { ArchiveInteractiveCard } from "@/components/archive-card";
 import { CodeBlock } from "@/components/code-block";
 import { CascadingFoldExample } from "@/components/creative-examples";
 import { FoldDrawer } from "@/registry/fold-ui/fold-drawer/fold-drawer";
@@ -331,7 +332,7 @@ function DraggableHeroFold({
   const isClosed = !isDragging && progress >= 0.95;
 
   return (
-    <div className="flex flex-col justify-between gap-6 bg-signal p-6 text-signal-foreground sm:p-10">
+    <div className="flex flex-1 flex-col justify-between gap-6 bg-signal p-6 text-signal-foreground sm:p-10">
       {/* Top telemetry bar */}
       <div className="flex items-center justify-between border-b border-signal-foreground/25 pb-3 font-mono text-xs">
         <div className="flex items-center gap-3">
@@ -990,14 +991,51 @@ export function DemoPlayground() {
         id="main-content"
         className="mx-auto flex w-full max-w-6xl flex-1 flex-col border-x border-border/80"
       >
-        {/* HERO: Bold Display Type + Committed Color-Drenched Draggable Fold Bay */}
-        <section className="grid lg:grid-cols-[1.02fr_0.98fr]">
-          <div className="flex flex-col justify-between gap-10 border-b border-border p-6 sm:p-10 lg:border-r lg:border-b-0 lg:p-12">
+        {/* HERO: Two separate vertical origami panels unfolding top-down */}
+        <section
+          style={{ perspective: "1600px" }}
+          className="grid overflow-x-clip lg:grid-cols-[1.02fr_0.98fr]"
+        >
+          {/* Left Panel (unfolds vertically from top hinge) */}
+          <div className="hero-panel-left relative flex flex-col justify-between gap-10 border-b border-border bg-background p-6 sm:p-10 lg:border-r lg:border-b-0 lg:p-12">
+            <div
+              aria-hidden="true"
+              className="hero-fold-crease pointer-events-none absolute inset-0 z-30"
+              style={{
+                background: `linear-gradient(to bottom, rgb(${creaseColor} / 0.28) 0%, rgb(${creaseColor} / 0.08) 45%, transparent 100%)`,
+              }}
+            />
             <div className="flex flex-col gap-6">
-              <h1 className="text-[clamp(3rem,7.2vw,5.75rem)] leading-[0.92] font-bold tracking-[-0.04em] text-foreground">
-                Fold the
-                <br />
-                surface.
+              <h1
+                aria-label="Fold the surface."
+                className="text-[clamp(3rem,7.2vw,5.75rem)] leading-[0.92] font-bold tracking-[-0.04em] text-foreground"
+              >
+                {(["Fold the", "surface."] as const).map((line, lineIdx) => {
+                  const offset = lineIdx === 0 ? 0 : 8;
+                  return (
+                    <span key={line} aria-hidden="true" className="block">
+                      {Array.from(line).map((char, charIdx) =>
+                        char === " " ? (
+                          <span key={`${lineIdx}-${charIdx}`}>&nbsp;</span>
+                        ) : (
+                          <span
+                            key={`${lineIdx}-${charIdx}`}
+                            className="hero-letter-hit cursor-default"
+                          >
+                            <span
+                              className="hero-letter-unfold"
+                              style={{
+                                animationDelay: `${300 + (offset + charIdx) * 48}ms`,
+                              }}
+                            >
+                              <span className="hero-letter-glyph">{char}</span>
+                            </span>
+                          </span>
+                        )
+                      )}
+                    </span>
+                  );
+                })}
               </h1>
 
               <p className="max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -1046,11 +1084,22 @@ export function DemoPlayground() {
             </div>
           </div>
 
-          <DraggableHeroFold
-            creaseColor={creaseColor}
-            surface={surface}
-            onSelectSurface={setSurface}
-          />
+          {/* Right Panel (unfolds vertically from top hinge, staggered 160ms after left) */}
+          <div className="hero-panel-right relative flex flex-col">
+            <div
+              aria-hidden="true"
+              className="hero-fold-crease pointer-events-none absolute inset-0 z-30"
+              style={{
+                animationDelay: "240ms",
+                background: `linear-gradient(to bottom, rgb(${creaseColor} / 0.34) 0%, rgb(${creaseColor} / 0.1) 45%, transparent 100%)`,
+              }}
+            />
+            <DraggableHeroFold
+              creaseColor={creaseColor}
+              surface={surface}
+              onSelectSurface={setSurface}
+            />
+          </div>
         </section>
 
         {/* SECTION 01: FoldDrawer (unfolds as it enters the viewport) */}
@@ -1564,28 +1613,16 @@ export function DemoPlayground() {
                   </ScrollFoldFlap>
                 </ScrollFoldStack>
 
-                {/* Breakpoint-free responsive archive grid with guaranteed scroll runway */}
+                {/* Breakpoint-free responsive archive grid: each box runs its own description-matched fold on click */}
                 <div className="grid min-h-[720px] content-start border-b border-border sm:grid-cols-2 lg:grid-cols-4">
                   {visibleArchiveItems.map((item, i) => (
-                    <article
+                    <ArchiveInteractiveCard
                       key={item.id}
-                      className={cn(
-                        "flex flex-col gap-2 border-t border-border bg-card p-5",
-                        i % 2 === 1 && "sm:border-l",
-                        i % 4 !== 0 && "lg:border-l"
-                      )}
-                    >
-                      <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-                        <span>{item.category.toUpperCase()}</span>
-                        <span>{item.meta}</span>
-                      </div>
-                      <h3 className="text-base font-semibold leading-snug text-foreground">
-                        {item.title}
-                      </h3>
-                      <p className="text-sm leading-relaxed text-muted-foreground">
-                        {item.summary}
-                      </p>
-                    </article>
+                      item={item}
+                      index={i}
+                      creaseColor={creaseColor}
+                      scrollContainerRef={stackScrollRef}
+                    />
                   ))}
                 </div>
               </div>

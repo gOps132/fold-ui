@@ -227,3 +227,96 @@ body {
   border: 1.5px solid var(--foreground);
   transition: transform 140ms var(--ease-out), border-color 140ms ease;
 }
+
+/* Once-per-load Hero Vertical Origami Fold (two separate panels unfolding top-down) */
+@keyframes hero-fold-down {
+  0% {
+    transform: rotateX(-84deg);
+    opacity: 0.2;
+  }
+  100% {
+    transform: rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+@keyframes hero-fold-crease {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes hero-letter-unfold {
+  0% {
+    transform: rotateX(-92deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    transform: rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+.hero-panel-left {
+  transform-origin: top center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  animation: hero-fold-down 1050ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+.hero-panel-right {
+  transform-origin: top center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  animation: hero-fold-down 1050ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+.hero-fold-crease {
+  animation: hero-fold-crease 1050ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+/* Outer non-rotating hit box prevents flicker when hovering a letter */
+.hero-letter-hit {
+  display: inline-block;
+}
+
+.hero-letter-unfold {
+  display: inline-block;
+  transform-origin: top center;
+  animation: hero-letter-unfold 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-letter-glyph {
+  display: inline-block;
+  transform-origin: top center;
+  transform: perspective(480px) rotateX(0deg);
+  transition: transform 280ms var(--ease-out), color 180ms ease;
+  will-change: transform;
+}
+
+.hero-letter-hit:hover .hero-letter-glyph {
+  transform: perspective(480px) rotateX(-76deg);
+  color: var(--signal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-panel-left,
+  .hero-panel-right,
+  .hero-fold-crease,
+  .hero-letter-unfold {
+    animation: none;
+    transform: none;
+  }
+  .hero-fold-crease {
+    opacity: 0;
+  }
+  .hero-letter-hit:hover .hero-letter-glyph {
+    transform: none;
+  }
+}

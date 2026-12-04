@@ -289,37 +289,38 @@ export function AccordionInstrument({
     stopPlayback();
     setIsPlaying(true);
 
-    const totalMs = (song.totalDuration / speed) * 1000;
+    const totalSec = song.totalDuration / speed;
     const startTs = performance.now();
+    let cursor = 0;
 
-    const tickProgress = () => {
-      const elapsed = performance.now() - startTs;
-      const pct = Math.min(1, elapsed / Math.max(1, totalMs));
+    const tick = () => {
+      const elapsedSec = (performance.now() - startTs) / 1000;
+      const pct = Math.min(1, elapsedSec / Math.max(0.01, totalSec));
       setPlaybackPct(pct);
-      if (pct < 1) {
-        rafRef.current = requestAnimationFrame(tickProgress);
-      }
-    };
-    rafRef.current = requestAnimationFrame(tickProgress);
 
-    song.events.forEach((ev) => {
-      const delayMs = (ev.time / speed) * 1000;
-      const durSec = Math.max(0.14, ev.duration / speed);
-      const id = window.setTimeout(() => {
-        pressTrebleKey(ev.midi, durSec + 0.08, ev.bellows);
+      // Dispatch all events whose timestamp has been reached (scales to any MIDI length)
+      while (
+        cursor < song.events.length &&
+        song.events[cursor].time / speed <= elapsedSec
+      ) {
+        const ev = song.events[cursor++];
+        const durSec = Math.max(0.12, ev.duration / speed);
+        pressTrebleKey(ev.midi, durSec + 0.06, ev.bellows);
         if (ev.bass) {
           const btn = BASS_LOOKUP.get(ev.bass);
-          if (btn) pressBassButton(btn, durSec + 0.1);
+          if (btn) pressBassButton(btn, durSec + 0.08);
         }
-      }, delayMs);
-      timersRef.current.push(id);
-    });
+      }
 
-    const endId = window.setTimeout(() => {
-      stopPlayback();
-      setOpenPleats(5);
-    }, totalMs + 280);
-    timersRef.current.push(endId);
+      if (elapsedSec < totalSec + 0.28) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        stopPlayback();
+        setOpenPleats(5);
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
   };
 
   const handleMidiUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
