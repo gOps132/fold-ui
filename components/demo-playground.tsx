@@ -16,7 +16,7 @@ import { ViewportUnfold } from "@/registry/fold-ui/viewport-unfold/viewport-unfo
 
 type SurfacePreset = "chalk" | "matcha" | "carbon" | "cyanotype";
 
-const REGISTRY_BASE = "https://fold-ui.vercel.app/r";
+const REGISTRY_BASE = "https://fold-ui.cedrake.dev/r";
 const GITHUB_URL = "https://github.com/gOps132/fold-ui";
 
 const SURFACES: {

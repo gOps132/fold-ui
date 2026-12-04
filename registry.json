@@ -1,7 +1,7 @@
 {
   "$schema": "https://ui.shadcn.com/schema/registry.json",
   "name": "fold-ui",
-  "homepage": "https://fold-ui.vercel.app",
+  "homepage": "https://fold-ui.cedrake.dev",
   "items": [
     {
       "name": "fold-drawer",

@@ -29,7 +29,7 @@
     <a href="#getting-started"><strong>Install via shadcn CLI »</strong></a>
     <br />
     <br />
-    <a href="https://fold-ui.vercel.app">View Live Showcase</a>
+    <a href="https://fold-ui.cedrake.dev">View Live Showcase</a>
     &middot;
     <a href="https://github.com/gOps132/fold-ui/issues/new?labels=bug">Report Bug</a>
     &middot;
@@ -39,7 +39,7 @@
 
 <!-- HERO BANNER -->
 <p align="center">
-  <a href="https://fold-ui.vercel.app">
+  <a href="https://fold-ui.cedrake.dev">
     <img src="public/brand/banner.svg" alt="fold-ui 3D folding primitives banner" width="100%">
   </a>
 </p>
@@ -131,12 +131,12 @@ Install all three primitives at once, or pick only the ones you need:
 
 ```bash
 # Install the full fold-ui bundle (FoldDrawer, ScrollFoldStack, ViewportUnfold)
-npx shadcn@latest add https://fold-ui.vercel.app/r/fold-ui.json
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json
 
 # Or install individual primitives
-npx shadcn@latest add https://fold-ui.vercel.app/r/fold-drawer.json
-npx shadcn@latest add https://fold-ui.vercel.app/r/scroll-fold-stack.json
-npx shadcn@latest add https://fold-ui.vercel.app/r/viewport-unfold.json
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-drawer.json
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/scroll-fold-stack.json
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/viewport-unfold.json
 ```
 
 <details>
@@ -152,7 +152,7 @@ Or add `@fold-ui` to your `components.json`:
 ```json
 {
   "registries": {
-    "@fold-ui": "https://fold-ui.vercel.app/r/{name}.json"
+    "@fold-ui": "https://fold-ui.cedrake.dev/r/{name}.json"
   }
 }
 ```
@@ -306,7 +306,7 @@ The demo app doubles as a live physical folding specimen:
 - [x] Full interactive showcase with MIDI Accordion & Cascading Map
 - [ ] Submit `@fold-ui` to the official shadcn Registry Directory
 - [ ] Add `FoldCard` (book-cover / gatefold card primitive)
-- [ ] Publish live demo on Vercel with custom domain
+- [x] Publish live demo with custom domain (`fold-ui.cedrake.dev`)
 
 See the [open issues](https://github.com/gOps132/fold-ui/issues) for a full list of proposed features and known issues.
 
