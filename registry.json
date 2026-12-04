@@ -1,0 +1,63 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "fold-ui",
+  "homepage": "https://fold-ui.vercel.app",
+  "items": [
+    {
+      "name": "fold-drawer",
+      "type": "registry:ui",
+      "title": "Fold Drawer",
+      "description": "Toggleable 3D hinged drawer/accordion with smooth auto-height collapse, perspective rotateX, and dynamic crease shading.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-drawer/fold-drawer.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "scroll-fold-stack",
+      "type": "registry:ui",
+      "title": "Scroll Fold Stack",
+      "description": "Scroll-linked sequential multi-flap 3D folding stack with dynamic ResizeObserver height measurement and spacer sync.",
+      "files": [
+        {
+          "path": "registry/fold-ui/scroll-fold-stack/scroll-fold-stack.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "viewport-unfold",
+      "type": "registry:ui",
+      "title": "Viewport Unfold",
+      "description": "3D hinged panel that smoothly unfolds with crease shading as it enters the viewport.",
+      "files": [
+        {
+          "path": "registry/fold-ui/viewport-unfold/viewport-unfold.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
+      "name": "fold-ui",
+      "type": "registry:ui",
+      "title": "Fold UI (All Primitives)",
+      "description": "Installs all three 3D folding primitives: FoldDrawer, ScrollFoldStack, and ViewportUnfold.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-drawer/fold-drawer.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/scroll-fold-stack/scroll-fold-stack.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/viewport-unfold/viewport-unfold.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    }
+  ]
+}
