@@ -6,6 +6,7 @@ import { AccordionInstrument } from "@/components/accordion-instrument";
 import { ArchiveInteractiveCard } from "@/components/archive-card";
 import { CodeBlock } from "@/components/code-block";
 import { CascadingFoldExample } from "@/components/creative-examples";
+import { OrigamiReveal } from "@/components/origami-reveal";
 import { FoldDrawer } from "@/registry/fold-ui/fold-drawer/fold-drawer";
 import {
   ScrollFoldFlap,
@@ -604,6 +605,38 @@ export function AccordionBellows() {
 }`,
 };
 
+const AGENT_PROMPTS = {
+  full: `Install fold-ui in this project via the shadcn registry:
+
+npx shadcn@latest add ${REGISTRY_BASE}/fold-ui.json
+
+This adds three zero-dependency 3D folding primitives to components/ui/:
+- FoldDrawer (vertical rotateX or horizontal rotateY hinged drawers/panels)
+- ScrollFoldStack + ScrollFoldFlap (sequential scroll-linked origami headers)
+- ViewportUnfold (3D turning-page reveal on viewport entry)
+
+Integration rules:
+1. Keep the trigger and <FoldDrawer> as sibling hinged surfaces. Put borders, background, and rounded corners on flapClassName (never wrap both inside a single 2D overflow-hidden card).
+2. For sticky <ScrollFoldStack> headers, pass reserveHeight and place bottom borders on each <ScrollFoldFlap flapClassName="..."> so borders tilt with the 3D flap.
+3. Match our existing Tailwind/shadcn theme tokens (bg-card, border-border) and set creaseColor to an RGB triplet (e.g. "0 0 0") that fits our surface.`,
+  drawer: `Install FoldDrawer from the fold-ui shadcn registry:
+
+npx shadcn@latest add ${REGISTRY_BASE}/fold-drawer.json
+
+Use <FoldDrawer> for collapsible drawers, accordions, or sidebars:
+- Vertical fold (default): orientation="vertical", origin="top" | "bottom", angle={-86}
+- Horizontal fold (vertical crease): orientation="horizontal", origin="left" | "right", angle={86}
+- Apply surface styles (border, background, shadow, rounded corners) to flapClassName so the entire card surface hinges in 3D without 2D clipping.`,
+  scroll: `Install ScrollFoldStack from the fold-ui shadcn registry:
+
+npx shadcn@latest add ${REGISTRY_BASE}/scroll-fold-stack.json
+
+Build a sticky folding header with <ScrollFoldStack order="bottom-up" reserveHeight>:
+- Keep the top pinned bar as a normal child (always visible).
+- Wrap each collapsible banner or filter row in <ScrollFoldFlap scrollRange={90} flapClassName="border-b border-border bg-card">.
+- Never put border-b on the outer ScrollFoldFlap className; put it on flapClassName so the edge rotates with the 3D flap.`,
+} as const;
+
 type ArchiveCategory = "All" | "Motion" | "Layout" | "Typography" | "Surfaces";
 
 const ARCHIVE_ITEMS: {
@@ -817,6 +850,10 @@ export function DemoPlayground() {
   const [accordionTab, setAccordionTab] = React.useState<"preview" | "code">(
     "preview"
   );
+  const [agentPromptKey, setAgentPromptKey] = React.useState<
+    "full" | "drawer" | "scroll"
+  >("full");
+  const { copied: promptCopied, copy: copyAgentPrompt } = useCopyText();
 
   // FoldDrawer demo state
   const [drawerOpen, setDrawerOpen] = React.useState(true);
@@ -933,6 +970,12 @@ export function DemoPlayground() {
                   className="transition-colors hover:text-foreground"
                 >
                   Accordion
+                </a>
+                <a
+                  href="#agent-prompt"
+                  className="transition-colors hover:text-foreground"
+                >
+                  Agent Prompt
                 </a>
               </nav>
             </div>
@@ -1102,13 +1145,10 @@ export function DemoPlayground() {
           </div>
         </section>
 
-        {/* SECTION 01: FoldDrawer (unfolds as it enters the viewport) */}
-        <ViewportUnfold
+        {/* SECTION 01: FoldDrawer (horizontal left-hinged gatefold reveal) */}
+        <OrigamiReveal
           id="fold-drawer"
-          angle={42}
-          perspective={1800}
-          spanRatio={0.42}
-          creaseOpacity={0.22}
+          direction="left"
           creaseColor={creaseColor}
           className="scroll-mt-16"
           sheetClassName="bg-background"
@@ -1459,15 +1499,13 @@ export function DemoPlayground() {
             )}
           </div>
         </section>
-        </ViewportUnfold>
+        </OrigamiReveal>
 
-        {/* SECTION 02: ScrollFoldStack (unfolds as it enters the viewport) */}
-        <ViewportUnfold
+        {/* SECTION 02: ScrollFoldStack (vertical top-down broadsheet fold) */}
+        <OrigamiReveal
           id="scroll-fold-stack"
-          angle={42}
-          perspective={1800}
-          spanRatio={0.42}
-          creaseOpacity={0.22}
+          direction="top"
+          angle={-68}
           creaseColor={creaseColor}
           className="scroll-mt-16"
           sheetClassName="bg-background"
@@ -1634,15 +1672,12 @@ export function DemoPlayground() {
             />
           )}
         </section>
-        </ViewportUnfold>
+        </OrigamiReveal>
 
-        {/* SECTION 03: ViewportUnfold (unfolds as it enters the viewport) */}
-        <ViewportUnfold
+        {/* SECTION 03: ViewportUnfold (horizontal right-hinged gatefold reveal) */}
+        <OrigamiReveal
           id="viewport-unfold"
-          angle={42}
-          perspective={1800}
-          spanRatio={0.42}
-          creaseOpacity={0.22}
+          direction="right"
           creaseColor={creaseColor}
           className="scroll-mt-16"
           sheetClassName="bg-background"
@@ -1773,15 +1808,13 @@ export function DemoPlayground() {
             </div>
           </div>
         </section>
-        </ViewportUnfold>
+        </OrigamiReveal>
 
-        {/* SECTION 04: Cascading Pocket Map (unfolds as it enters the viewport) */}
-        <ViewportUnfold
+        {/* SECTION 04: Cascading Pocket Map (bottom-up vertical origami fold) */}
+        <OrigamiReveal
           id="creative-examples"
-          angle={42}
-          perspective={1800}
-          spanRatio={0.42}
-          creaseOpacity={0.22}
+          direction="bottom"
+          angle={64}
           creaseColor={creaseColor}
           className="scroll-mt-16"
           sheetClassName="bg-background"
@@ -1827,15 +1860,13 @@ export function DemoPlayground() {
             )}
           </div>
         </section>
-        </ViewportUnfold>
+        </OrigamiReveal>
 
-        {/* SECTION 05: Full-Width Playable MIDI Accordion Instrument (unfolds as it enters the viewport) */}
-        <ViewportUnfold
+        {/* SECTION 05: Playable MIDI Accordion (horizontal bellows-axis fold) */}
+        <OrigamiReveal
           id="accordion-instrument"
-          angle={38}
-          perspective={1800}
-          spanRatio={0.38}
-          creaseOpacity={0.22}
+          direction="left"
+          angle={-54}
           creaseColor={creaseColor}
           className="scroll-mt-16"
           sheetClassName="bg-background"
@@ -1879,7 +1910,87 @@ export function DemoPlayground() {
             />
           )}
         </section>
-        </ViewportUnfold>
+        </OrigamiReveal>
+
+        {/* SECTION 06: Copy-Paste Prompt for AI Coding Agents */}
+        <OrigamiReveal
+          id="agent-prompt"
+          direction="right"
+          angle={54}
+          creaseColor={creaseColor}
+          className="scroll-mt-16"
+          sheetClassName="bg-background"
+        >
+          <section className="grid border-t border-border lg:grid-cols-[310px_minmax(0,1fr)]">
+            <div className="flex flex-col justify-between gap-8 border-b border-border p-6 sm:p-8 lg:border-r lg:border-b-0">
+              <div className="flex flex-col gap-3">
+                <span className="font-mono text-xs text-signal">
+                  AI AGENT READY
+                </span>
+                <h2 className="text-3xl font-bold tracking-tight text-foreground">
+                  Prompt your agent
+                </h2>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Copy a ready-to-paste prompt for Claude Code, Cursor, Codex,
+                  or Antigravity. Includes the shadcn registry install command
+                  and exact 3D hinge layout rules.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3">
+                <ClipPathTabs
+                  ariaLabel="Agent prompt preset"
+                  value={agentPromptKey}
+                  onChange={setAgentPromptKey}
+                  options={[
+                    { id: "full", label: "Full" },
+                    { id: "drawer", label: "Drawer" },
+                    { id: "scroll", label: "Scroll" },
+                  ]}
+                  className="w-full"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => copyAgentPrompt(AGENT_PROMPTS[agentPromptKey])}
+                  className="pressable flex w-full items-center justify-between rounded-[var(--radius)] border border-foreground bg-primary px-4 py-2.5 font-mono text-xs uppercase tracking-wider text-primary-foreground"
+                >
+                  <span>
+                    {promptCopied ? "Prompt copied" : "Copy agent prompt"}
+                  </span>
+                  <span>{promptCopied ? "✓" : "COPY"}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="min-w-0 p-6 sm:p-10">
+              <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-card">
+                <div className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-2.5 font-mono text-xs">
+                  <span className="text-muted-foreground">
+                    PROMPT ·{" "}
+                    {agentPromptKey === "full"
+                      ? "FULL REGISTRY SETUP"
+                      : agentPromptKey === "drawer"
+                        ? "FOLDDRAWER"
+                        : "SCROLLFOLDSTACK"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyAgentPrompt(AGENT_PROMPTS[agentPromptKey])
+                    }
+                    className="uppercase tracking-wider text-muted-foreground transition-colors hover:text-signal"
+                  >
+                    {promptCopied ? "Copied ✓" : "Copy"}
+                  </button>
+                </div>
+                <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap p-5 font-mono text-xs leading-6 text-foreground">
+                  {AGENT_PROMPTS[agentPromptKey]}
+                </pre>
+              </div>
+            </div>
+          </section>
+        </OrigamiReveal>
       </main>
 
       {/* GRAND FINALE: Committed Color-Drenched Window-Scroll ViewportUnfold Footer */}
