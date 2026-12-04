@@ -2,11 +2,9 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { AccordionInstrument } from "@/components/accordion-instrument";
 import { CodeBlock } from "@/components/code-block";
-import {
-  AccordionInstrumentExample,
-  CascadingFoldExample,
-} from "@/components/creative-examples";
+import { CascadingFoldExample } from "@/components/creative-examples";
 import { FoldDrawer } from "@/registry/fold-ui/fold-drawer/fold-drawer";
 import {
   ScrollFoldFlap,
@@ -93,20 +91,15 @@ function HingeChevron({
   );
 }
 
-function ArrowNE({ className }: { className?: string }) {
+function GitHubMark({ className }: { className?: string }) {
   return (
     <svg
-      viewBox="0 0 14 14"
-      fill="none"
+      viewBox="0 0 24 24"
+      fill="currentColor"
       aria-hidden="true"
-      className={cn("size-3", className)}
+      className={cn("size-4", className)}
     >
-      <path
-        d="M3.5 10.5L10.5 3.5M10.5 3.5H5M10.5 3.5V9"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="square"
-      />
+      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
     </svg>
   );
 }
@@ -585,24 +578,24 @@ export function CascadingMap() {
   accordionInstrument: `import { useState } from "react"
 import { FoldDrawer } from "@/components/ui/fold-drawer"
 
-export function FoldBellows() {
-  const [openPleats, setOpenPleats] = useState(3)
+export function AccordionBellows() {
+  const [openPleats, setOpenPleats] = useState(6)
 
   return (
-    <div className="flex flex-col">
-      {/* Treble keys set openPleats (1..5) and trigger Web Audio reeds */}
-      {Array.from({ length: 5 }).map((_, i) => (
+    <div className="inline-flex h-[480px] items-stretch">
+      {/* Left 24-button Stradella bass + 10 horizontal FoldDrawer pleats + right 25-key keyboard */}
+      {Array.from({ length: 10 }).map((_, i) => (
         <FoldDrawer
           key={i}
+          orientation="horizontal"
+          origin="left"
           open={i < openPleats}
-          angle={-87}
-          duration={240 + i * 25}
-          perspective={900}
-          creaseOpacity={0.38}
+          angle={87}
+          duration={210 + i * 16}
+          perspective={1000}
+          creaseOpacity={0.44}
         >
-          <div className="h-9 border-x border-b bg-card px-4 text-xs">
-            Pleat 0{i + 1}
-          </div>
+          <div className="h-full w-8 border-y border-r bg-card" />
         </FoldDrawer>
       ))}
     </div>
@@ -831,12 +824,12 @@ export function DemoPlayground() {
         {/* Pinned top rail */}
         <header className="border-b border-border bg-background/95 backdrop-blur-md">
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 border-x border-border/80 px-5 sm:px-8">
-            <div className="flex items-center gap-6">
+            <div className="flex min-w-0 items-center gap-6">
               <a
                 href="#"
-                className="inline-flex items-center gap-2.5 text-foreground"
+                className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-foreground"
               >
-                <FoldMark className="text-signal" />
+                <FoldMark className="shrink-0 text-signal" />
                 <span className="text-base font-bold tracking-tight">
                   fold-ui
                 </span>
@@ -844,7 +837,7 @@ export function DemoPlayground() {
 
               <nav
                 aria-label="Components"
-                className="hidden items-center gap-5 font-mono text-xs text-muted-foreground md:flex"
+                className="hidden items-center gap-5 whitespace-nowrap font-mono text-xs text-muted-foreground md:flex"
               >
                 <a
                   href="#fold-drawer"
@@ -868,47 +861,26 @@ export function DemoPlayground() {
                   href="#creative-examples"
                   className="transition-colors hover:text-foreground"
                 >
-                  Examples
+                  Cascade
                 </a>
                 <a
-                  href={GITHUB_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
+                  href="#accordion-instrument"
+                  className="transition-colors hover:text-foreground"
                 >
-                  GitHub
-                  <ArrowNE />
+                  Accordion
                 </a>
               </nav>
             </div>
 
-            {/* Clip-path seamless 4-world surface switcher */}
-            <ClipPathTabs
-              ariaLabel="Material surface"
-              value={surface}
-              onChange={setSurface}
-              options={SURFACES.map((s) => ({ id: s.id, label: s.label }))}
-              className="hidden sm:inline-grid"
-            />
-
-            {/* Compact mobile surface selector */}
-            <div className="flex items-center gap-2 font-mono text-xs sm:hidden">
-              {SURFACES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setSurface(s.id)}
-                  className={cn(
-                    "border-b py-0.5",
-                    surface === s.id
-                      ? "border-signal text-foreground"
-                      : "border-transparent text-muted-foreground"
-                  )}
-                >
-                  {s.label.slice(0, 3)}
-                </button>
-              ))}
-            </div>
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="pressable inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <GitHubMark />
+              <span>GitHub</span>
+            </a>
           </div>
         </header>
 
@@ -1665,90 +1637,94 @@ export function DemoPlayground() {
           </div>
         </section>
 
-        {/* SECTION 04: Creative Studies — Cascading Fold & Playable Accordion Instrument */}
+        {/* SECTION 04: Cascading Pocket Map (chained FoldDrawer study) */}
         <section
           id="creative-examples"
-          className="flex flex-col border-t border-border scroll-mt-16"
+          className="grid border-t border-border scroll-mt-16 lg:grid-cols-[310px_minmax(0,1fr)]"
         >
-          <div className="flex flex-col gap-2 border-b border-border p-6 sm:p-10">
-            <span className="font-mono text-xs text-signal">
-              CREATIVE COMPOSITIONS
-            </span>
-            <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              Built by chaining FoldDrawer.
-            </h2>
-            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Two expressive studies showing how a single 3D hinge primitive
-              scales into a staggered pocket map and a playable musical
-              accordion with breathing bellows.
-            </p>
-          </div>
-
-          <div className="grid lg:grid-cols-2">
-            {/* Study A: 4-Panel Cascading Fold */}
-            <div className="flex min-w-0 flex-col gap-5 border-b border-border p-6 sm:p-8 lg:border-r lg:border-b-0">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-xl font-bold tracking-tight text-foreground">
-                    Cascading Pocket Map
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    Staggered top-down unfold, reverse bottom-up collapse.
-                  </p>
-                </div>
-                <ClipPathTabs
-                  ariaLabel="Cascading fold view"
-                  value={cascadeTab}
-                  onChange={setCascadeTab}
-                  options={[
-                    { id: "preview", label: "Preview" },
-                    { id: "code", label: "Code" },
-                  ]}
-                />
-              </div>
-
-              {cascadeTab === "preview" ? (
-                <CascadingFoldExample creaseColor={creaseColor} />
-              ) : (
-                <CodeBlock
-                  code={CODE_SNIPPETS.cascadingFold}
-                  filename="cascading-map.tsx"
-                />
-              )}
+          <div className="flex flex-col justify-between gap-8 border-b border-border p-6 sm:p-8 lg:border-r lg:border-b-0">
+            <div className="flex flex-col gap-3">
+              <span className="font-mono text-xs text-signal">
+                COMPOSITION 01
+              </span>
+              <h2 className="text-3xl font-bold tracking-tight text-foreground">
+                Cascading Pocket Map
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Four chained FoldDrawer panels that ripple open top-down and
+                collapse in reverse bottom-up order, with adjustable stagger
+                timing and a live cross-section schematic.
+              </p>
             </div>
 
-            {/* Study B: Playable Accordion Instrument */}
-            <div className="flex min-w-0 flex-col gap-5 p-6 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-xl font-bold tracking-tight text-foreground">
-                    Accordion Instrument
-                  </h3>
-                  <p className="text-xs text-muted-foreground">
-                    Play keys or press Play valse to pump 5 FoldDrawer bellows.
-                  </p>
-                </div>
-                <ClipPathTabs
-                  ariaLabel="Accordion instrument view"
-                  value={accordionTab}
-                  onChange={setAccordionTab}
-                  options={[
-                    { id: "preview", label: "Preview" },
-                    { id: "code", label: "Code" },
-                  ]}
-                />
-              </div>
-
-              {accordionTab === "preview" ? (
-                <AccordionInstrumentExample creaseColor={creaseColor} />
-              ) : (
-                <CodeBlock
-                  code={CODE_SNIPPETS.accordionInstrument}
-                  filename="fold-bellows.tsx"
-                />
-              )}
+            <div className="flex flex-col gap-4">
+              <ClipPathTabs
+                ariaLabel="Cascading fold view"
+                value={cascadeTab}
+                onChange={setCascadeTab}
+                options={[
+                  { id: "preview", label: "Preview" },
+                  { id: "code", label: "Code" },
+                ]}
+                className="w-full"
+              />
             </div>
           </div>
+
+          <div className="min-w-0 p-6 sm:p-10">
+            {cascadeTab === "preview" ? (
+              <CascadingFoldExample creaseColor={creaseColor} />
+            ) : (
+              <CodeBlock
+                code={CODE_SNIPPETS.cascadingFold}
+                filename="cascading-map.tsx"
+              />
+            )}
+          </div>
+        </section>
+
+        {/* SECTION 05: Full-Width Playable MIDI Accordion Instrument */}
+        <section
+          id="accordion-instrument"
+          className="flex flex-col gap-6 border-t border-border p-6 scroll-mt-16 sm:p-10"
+        >
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+            <div className="flex max-w-2xl flex-col gap-2">
+              <span className="font-mono text-xs text-signal">
+                COMPOSITION 02 · FULL INSTRUMENT
+              </span>
+              <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+                Playable MIDI Accordion
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
+                A 25-key chromatic treble keyboard and 24-button Stradella bass
+                matrix connected by 10 horizontal FoldDrawer bellows. Pick a
+                song, drop in any Standard MIDI (.mid) file, or plug in a USB
+                MIDI keyboard.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <ClipPathTabs
+                ariaLabel="Accordion instrument view"
+                value={accordionTab}
+                onChange={setAccordionTab}
+                options={[
+                  { id: "preview", label: "Instrument" },
+                  { id: "code", label: "Code" },
+                ]}
+              />
+            </div>
+          </div>
+
+          {accordionTab === "preview" ? (
+            <AccordionInstrument creaseColor={creaseColor} />
+          ) : (
+            <CodeBlock
+              code={CODE_SNIPPETS.accordionInstrument}
+              filename="accordion-bellows.tsx"
+            />
+          )}
         </section>
       </main>
 
@@ -1806,10 +1782,10 @@ export function DemoPlayground() {
                 href={GITHUB_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1 underline-offset-4 hover:underline"
+                className="inline-flex items-center gap-1.5 underline-offset-4 hover:underline"
               >
-                GitHub
-                <ArrowNE />
+                <GitHubMark className="size-3.5" />
+                <span>GitHub</span>
               </a>
             </div>
           </div>

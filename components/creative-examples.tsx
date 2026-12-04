@@ -300,14 +300,21 @@ const VALSE_MELODY = [
   { idx: 0, ms: 520 }, // C4
 ];
 
-const PLEAT_COUNT = 5;
+const PLEAT_COUNT = 6;
+
+const BASS_BUTTONS = [
+  { label: "C", freq: 130.81 },
+  { label: "G", freq: 196.0 },
+  { label: "F", freq: 174.61 },
+  { label: "Am", freq: 220.0 },
+] as const;
 
 export function AccordionInstrumentExample({
   creaseColor,
 }: {
   creaseColor: string;
 }) {
-  const [openPleats, setOpenPleats] = React.useState<number>(3);
+  const [openPleats, setOpenPleats] = React.useState<number>(4);
   const [activeNote, setActiveNote] = React.useState<string | null>(null);
   const [muted, setMuted] = React.useState(false);
   const [isPlayingSong, setIsPlayingSong] = React.useState(false);
@@ -384,7 +391,7 @@ export function AccordionInstrumentExample({
   const triggerNote = React.useCallback(
     (item: AccordionNote, durationSec = 0.42) => {
       setActiveNote(item.note);
-      setOpenPleats(item.pleatsOpen);
+      setOpenPleats(Math.min(PLEAT_COUNT, item.pleatsOpen + 1));
       playReedTone(item.freq, durationSec);
       const id = window.setTimeout(() => {
         setActiveNote((curr) => (curr === item.note ? null : curr));
@@ -394,11 +401,23 @@ export function AccordionInstrumentExample({
     [playReedTone]
   );
 
+  const triggerBass = (label: string, freq: number) => {
+    clearSong();
+    setActiveNote(label);
+    setOpenPleats((prev) => (prev >= PLEAT_COUNT ? 2 : PLEAT_COUNT));
+    playReedTone(freq, 0.55);
+    playReedTone(freq * 1.5, 0.55); // Fifth harmony
+    const id = window.setTimeout(() => {
+      setActiveNote((curr) => (curr === label ? null : curr));
+    }, 420);
+    songTimersRef.current.push(id);
+  };
+
   const playValse = () => {
     if (isPlayingSong) {
       clearSong();
       setActiveNote(null);
-      setOpenPleats(2);
+      setOpenPleats(3);
       return;
     }
     clearSong();
@@ -417,7 +436,7 @@ export function AccordionInstrumentExample({
     const endId = window.setTimeout(() => {
       setIsPlayingSong(false);
       setActiveNote(null);
-      setOpenPleats(2);
+      setOpenPleats(3);
     }, cursor + 220);
     songTimersRef.current.push(endId);
   };
@@ -433,10 +452,10 @@ export function AccordionInstrumentExample({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 pb-3 font-mono text-xs">
         <div className="flex items-center gap-3">
           <span className="text-foreground">
-            {activeNote ? `NOTE ${activeNote}` : "READY"}
+            {activeNote ? `PLAYING ${activeNote}` : "READY"}
           </span>
           <span className="text-muted-foreground tabular-nums">
-            BELLOWS {openPleats}/{PLEAT_COUNT} PLEATS
+            {openPleats}/{PLEAT_COUNT} PLEATS
           </span>
         </div>
 
@@ -472,96 +491,119 @@ export function AccordionInstrumentExample({
         </div>
       </div>
 
-      {/* Physical Accordion Body */}
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
-        {/* Top Treble Housing with 8 playable keys */}
-        <div className="relative z-20 rounded-t-[var(--radius)] border border-border bg-card p-4">
-          <div className="mb-3 flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-            <span>TREBLE REED BANK</span>
-            <span className="text-signal">FOLD-UI ACCORDION</span>
+      {/* Physical Horizontal Accordion: Bass Left | Vertical Bellows Center | Vertical Keys Right */}
+      <div className="flex flex-1 items-center justify-center overflow-x-auto py-2">
+        <div className="inline-flex h-[320px] items-stretch">
+          {/* Left Bass Housing */}
+          <div className="relative z-20 flex w-20 shrink-0 flex-col justify-between rounded-l-[var(--radius)] border border-border bg-card p-3">
+            <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              BASS
+            </span>
+
+            <div className="grid grid-cols-1 gap-2">
+              {BASS_BUTTONS.map((bass) => {
+                const pressed = activeNote === bass.label;
+                return (
+                  <button
+                    key={bass.label}
+                    type="button"
+                    onPointerDown={() => triggerBass(bass.label, bass.freq)}
+                    aria-label={`Play ${bass.label} bass chord`}
+                    className={cn(
+                      "pressable flex h-9 w-full items-center justify-center rounded-[var(--radius)] border font-mono text-xs font-medium",
+                      pressed
+                        ? "border-signal bg-signal text-signal-foreground"
+                        : "border-border bg-background text-foreground hover:border-foreground"
+                    )}
+                  >
+                    {bass.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between font-mono text-[9px] text-muted-foreground">
+              <span>AIR</span>
+              <span className="text-signal tabular-nums">
+                {Math.round((openPleats / PLEAT_COUNT) * 100)}%
+              </span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-8 gap-1">
-            {ACCORDION_NOTES.map((item) => {
-              const pressed = activeNote === item.note;
+          {/* Center Vertical-Crease Bellows (6 horizontal FoldDrawers) */}
+          <div className="flex items-stretch py-2">
+            {Array.from({ length: PLEAT_COUNT }).map((_, i) => {
+              const pleatOpen = i < openPleats;
+              const isEven = i % 2 === 0;
               return (
-                <button
-                  key={item.note}
-                  type="button"
-                  onPointerDown={() => {
-                    clearSong();
-                    triggerNote(item);
-                  }}
-                  aria-label={`Play ${item.note}`}
-                  className={cn(
-                    "pressable flex h-16 flex-col items-center justify-between rounded-[calc(var(--radius)/2)] border py-2 font-mono text-[10px]",
-                    pressed
-                      ? "border-signal bg-signal text-signal-foreground"
-                      : "border-border bg-background text-foreground hover:border-foreground"
-                  )}
-                >
-                  <span className="opacity-65">{item.keyHint}</span>
-                  <span className="font-semibold">{item.note}</span>
-                </button>
+                <div key={i} className="flex h-full items-stretch">
+                  {/* Vertical structural rib edge */}
+                  <div className="w-1.5 shrink-0 border-y border-r border-border bg-muted" />
+                  <FoldDrawer
+                    orientation="horizontal"
+                    origin="left"
+                    open={pleatOpen}
+                    angle={87}
+                    duration={220 + i * 24}
+                    perspective={900}
+                    creaseOpacity={0.42}
+                    creaseColor={creaseColor}
+                    className="h-full"
+                    flapClassName={cn(
+                      "h-full overflow-hidden border-y border-r border-border",
+                      isEven ? "bg-card" : "bg-muted/85"
+                    )}
+                  >
+                    <div className="flex h-full w-7 flex-col items-center justify-between py-3 font-mono text-[9px] text-muted-foreground">
+                      <span>0{i + 1}</span>
+                      <span className="w-px flex-1 my-2 bg-border" />
+                      <span>{pleatOpen ? "0°" : "87°"}</span>
+                    </div>
+                  </FoldDrawer>
+                </div>
               );
             })}
           </div>
-        </div>
 
-        {/* The 5-Pleat Bellows: built directly from 5 stacked FoldDrawer components */}
-        <div className="flex flex-col px-3">
-          {Array.from({ length: PLEAT_COUNT }).map((_, i) => {
-            const pleatOpen = i < openPleats;
-            const isEven = i % 2 === 0;
-            return (
-              <div key={i} className="flex flex-col">
-                {/* Structural pleat rib (always visible edge) */}
-                <div className="h-1.5 w-full border-x border-b border-border bg-muted" />
-                <FoldDrawer
-                  open={pleatOpen}
-                  angle={-87}
-                  duration={240 + i * 25}
-                  perspective={900}
-                  creaseOpacity={0.38}
-                  creaseColor={creaseColor}
-                  flapClassName={cn(
-                    "overflow-hidden border-x border-b border-border",
-                    isEven ? "bg-card" : "bg-muted/80"
-                  )}
-                >
-                  <div className="flex h-9 items-center justify-between px-4 font-mono text-[10px] text-muted-foreground">
-                    <span>PLEAT 0{i + 1}</span>
-                    <span className="h-px flex-1 mx-3 bg-border" />
-                    <span className="tabular-nums">
-                      {pleatOpen ? "0°" : "-87°"}
-                    </span>
-                  </div>
-                </FoldDrawer>
-              </div>
-            );
-          })}
-        </div>
+          {/* Right Vertical Treble Keyboard */}
+          <div className="relative z-20 flex w-28 shrink-0 flex-col justify-between rounded-r-[var(--radius)] border border-border bg-card p-2.5">
+            <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] text-muted-foreground">
+              <span>TREBLE</span>
+              <span className="text-signal">C4–C5</span>
+            </div>
 
-        {/* Bottom Bass Housing */}
-        <div className="relative z-10 flex items-center justify-between rounded-b-[var(--radius)] border border-border bg-card px-4 py-3 font-mono text-[11px] text-muted-foreground">
-          <span>BASS RESONATOR</span>
-          <div className="flex items-center gap-1.5">
-            {Array.from({ length: PLEAT_COUNT }).map((_, i) => (
-              <span
-                key={i}
-                className={cn(
-                  "h-2 w-2 border border-border transition-colors",
-                  i < openPleats ? "bg-signal border-signal" : "bg-muted"
-                )}
-              />
-            ))}
+            <div className="flex flex-1 flex-col gap-1">
+              {ACCORDION_NOTES.map((item) => {
+                const pressed = activeNote === item.note;
+                return (
+                  <button
+                    key={item.note}
+                    type="button"
+                    onPointerDown={() => {
+                      clearSong();
+                      triggerNote(item);
+                    }}
+                    aria-label={`Play ${item.note}`}
+                    className={cn(
+                      "pressable flex flex-1 items-center justify-between rounded-[calc(var(--radius)/2)] border px-2.5 font-mono text-[10px]",
+                      pressed
+                        ? "border-signal bg-signal text-signal-foreground"
+                        : "border-border bg-background text-foreground hover:border-foreground"
+                    )}
+                  >
+                    <span className="font-semibold">{item.note}</span>
+                    <span className="opacity-55">{item.keyHint}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
 
       <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-        <span>CLICK KEYS OR PLAY VALSE · WEB AUDIO SYNTH</span>
-        <span>5× FOLDDRAWER BELLOWS</span>
+        <span>PLAY BASS + TREBLE KEYS OR VALSE</span>
+        <span>6× HORIZONTAL FOLDDRAWER</span>
       </div>
     </div>
   );
