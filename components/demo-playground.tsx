@@ -1037,10 +1037,10 @@ export function DemoPlayground() {
         {/* HERO: Two separate vertical origami panels unfolding top-down */}
         <section
           style={{ perspective: "1600px" }}
-          className="grid overflow-x-clip lg:grid-cols-[1.02fr_0.98fr]"
+          className="grid overflow-x-clip max-sm:grid-cols-[minmax(0,1fr)] lg:grid-cols-[1.02fr_0.98fr]"
         >
           {/* Left Panel (unfolds vertically from top hinge) */}
-          <div className="hero-panel-left relative flex flex-col justify-between gap-10 border-b border-border bg-background p-6 sm:p-10 lg:border-r lg:border-b-0 lg:p-12">
+          <div className="hero-panel-left relative flex flex-col justify-between gap-7 border-b border-border bg-background p-6 sm:gap-10 sm:p-10 lg:border-r lg:border-b-0 lg:p-12">
             <div
               aria-hidden="true"
               className="hero-fold-crease pointer-events-none absolute inset-0 z-30"
@@ -1048,10 +1048,10 @@ export function DemoPlayground() {
                 background: `linear-gradient(to bottom, rgb(${creaseColor} / 0.28) 0%, rgb(${creaseColor} / 0.08) 45%, transparent 100%)`,
               }}
             />
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-4 sm:gap-6">
               <h1
                 aria-label="Fold the surface."
-                className="text-[clamp(3rem,7.2vw,5.75rem)] leading-[0.92] font-bold tracking-[-0.04em] text-foreground"
+                className="text-[clamp(3rem,calc(25vw-0.75rem),5.75rem)] leading-[0.92] font-bold tracking-[-0.04em] text-foreground sm:text-[clamp(5.75rem,11vw,6.75rem)]"
               >
                 {(["Fold the", "surface."] as const).map((line, lineIdx) => {
                   const offset = lineIdx === 0 ? 0 : 8;
