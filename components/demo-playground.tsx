@@ -1984,7 +1984,7 @@ export function DemoPlayground() {
                     {promptCopied ? "Copied ✓" : "Copy"}
                   </button>
                 </div>
-                <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap p-5 font-mono text-xs leading-6 text-foreground">
+                <pre className="h-[340px] w-full overflow-auto whitespace-pre-wrap p-5 font-mono text-xs leading-6 text-foreground">
                   {AGENT_PROMPTS[agentPromptKey]}
                 </pre>
               </div>
