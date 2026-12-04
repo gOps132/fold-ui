@@ -3,6 +3,10 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { CodeBlock } from "@/components/code-block";
+import {
+  AccordionInstrumentExample,
+  CascadingFoldExample,
+} from "@/components/creative-examples";
 import { FoldDrawer } from "@/registry/fold-ui/fold-drawer/fold-drawer";
 import {
   ScrollFoldFlap,
@@ -553,6 +557,57 @@ export function TurningSheet() {
     </ViewportUnfold>
   )
 }`,
+  cascadingFold: `import { useState } from "react"
+import { FoldDrawer } from "@/components/ui/fold-drawer"
+
+export function CascadingMap() {
+  const [panels, setPanels] = useState([true, true, true, true])
+
+  const cascade = (open: boolean) => {
+    const order = open ? [0, 1, 2, 3] : [3, 2, 1, 0]
+    order.forEach((idx, step) => {
+      setTimeout(() => {
+        setPanels((prev) => prev.map((v, i) => (i === idx ? open : v)))
+      }, step * 115)
+    })
+  }
+
+  return (
+    <div className="flex flex-col">
+      {panels.map((open, i) => (
+        <FoldDrawer key={i} open={open} angle={-86} duration={320}>
+          <div className="border-x border-b bg-card p-4">Panel {i + 1}</div>
+        </FoldDrawer>
+      ))}
+    </div>
+  )
+}`,
+  accordionInstrument: `import { useState } from "react"
+import { FoldDrawer } from "@/components/ui/fold-drawer"
+
+export function FoldBellows() {
+  const [openPleats, setOpenPleats] = useState(3)
+
+  return (
+    <div className="flex flex-col">
+      {/* Treble keys set openPleats (1..5) and trigger Web Audio reeds */}
+      {Array.from({ length: 5 }).map((_, i) => (
+        <FoldDrawer
+          key={i}
+          open={i < openPleats}
+          angle={-87}
+          duration={240 + i * 25}
+          perspective={900}
+          creaseOpacity={0.38}
+        >
+          <div className="h-9 border-x border-b bg-card px-4 text-xs">
+            Pleat 0{i + 1}
+          </div>
+        </FoldDrawer>
+      ))}
+    </div>
+  )
+}`,
 };
 
 type ArchiveCategory = "All" | "Motion" | "Layout" | "Typography" | "Surfaces";
@@ -698,6 +753,12 @@ export function DemoPlayground() {
   const [viewportTab, setViewportTab] = React.useState<"preview" | "code">(
     "preview"
   );
+  const [cascadeTab, setCascadeTab] = React.useState<"preview" | "code">(
+    "preview"
+  );
+  const [accordionTab, setAccordionTab] = React.useState<"preview" | "code">(
+    "preview"
+  );
 
   // FoldDrawer demo state
   const [drawerOpen, setDrawerOpen] = React.useState(true);
@@ -802,6 +863,12 @@ export function DemoPlayground() {
                   className="transition-colors hover:text-foreground"
                 >
                   ViewportUnfold
+                </a>
+                <a
+                  href="#creative-examples"
+                  className="transition-colors hover:text-foreground"
+                >
+                  Examples
                 </a>
                 <a
                   href={GITHUB_URL}
@@ -1594,6 +1661,92 @@ export function DemoPlayground() {
                 label="add viewport-unfold.json"
                 className="w-full"
               />
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 04: Creative Studies — Cascading Fold & Playable Accordion Instrument */}
+        <section
+          id="creative-examples"
+          className="flex flex-col border-t border-border scroll-mt-16"
+        >
+          <div className="flex flex-col gap-2 border-b border-border p-6 sm:p-10">
+            <span className="font-mono text-xs text-signal">
+              CREATIVE COMPOSITIONS
+            </span>
+            <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+              Built by chaining FoldDrawer.
+            </h2>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Two expressive studies showing how a single 3D hinge primitive
+              scales into a staggered pocket map and a playable musical
+              accordion with breathing bellows.
+            </p>
+          </div>
+
+          <div className="grid lg:grid-cols-2">
+            {/* Study A: 4-Panel Cascading Fold */}
+            <div className="flex min-w-0 flex-col gap-5 border-b border-border p-6 sm:p-8 lg:border-r lg:border-b-0">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-xl font-bold tracking-tight text-foreground">
+                    Cascading Pocket Map
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Staggered top-down unfold, reverse bottom-up collapse.
+                  </p>
+                </div>
+                <ClipPathTabs
+                  ariaLabel="Cascading fold view"
+                  value={cascadeTab}
+                  onChange={setCascadeTab}
+                  options={[
+                    { id: "preview", label: "Preview" },
+                    { id: "code", label: "Code" },
+                  ]}
+                />
+              </div>
+
+              {cascadeTab === "preview" ? (
+                <CascadingFoldExample creaseColor={creaseColor} />
+              ) : (
+                <CodeBlock
+                  code={CODE_SNIPPETS.cascadingFold}
+                  filename="cascading-map.tsx"
+                />
+              )}
+            </div>
+
+            {/* Study B: Playable Accordion Instrument */}
+            <div className="flex min-w-0 flex-col gap-5 p-6 sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-xl font-bold tracking-tight text-foreground">
+                    Accordion Instrument
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Play keys or press Play valse to pump 5 FoldDrawer bellows.
+                  </p>
+                </div>
+                <ClipPathTabs
+                  ariaLabel="Accordion instrument view"
+                  value={accordionTab}
+                  onChange={setAccordionTab}
+                  options={[
+                    { id: "preview", label: "Preview" },
+                    { id: "code", label: "Code" },
+                  ]}
+                />
+              </div>
+
+              {accordionTab === "preview" ? (
+                <AccordionInstrumentExample creaseColor={creaseColor} />
+              ) : (
+                <CodeBlock
+                  code={CODE_SNIPPETS.accordionInstrument}
+                  filename="fold-bellows.tsx"
+                />
+              )}
             </div>
           </div>
         </section>
