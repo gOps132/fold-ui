@@ -676,6 +676,70 @@ const ARCHIVE_ITEMS: {
     summary:
       "All scroll-linked hinges throttle to animation frames for sustained 60fps scrubbing.",
   },
+  {
+    id: "09",
+    title: "Horizontal RotateY Bellows",
+    category: "Motion",
+    meta: "grid-cols 0fr",
+    summary:
+      "Vertical crease folding unlocks sidebars, gatefold cards, and breathing accordion pleats.",
+  },
+  {
+    id: "10",
+    title: "Boundary-Damped Gestures",
+    category: "Motion",
+    meta: "Pointer capture",
+    summary:
+      "Dragging past 0° or 88° applies soft resistance instead of hitting a rigid stop.",
+  },
+  {
+    id: "11",
+    title: "Clip-Path Tab Sweeps",
+    category: "Layout",
+    meta: "inset() layer",
+    summary:
+      "Duplicated inverted tab layers clip seamlessly across labels without awkward crossfades.",
+  },
+  {
+    id: "12",
+    title: "Overflow-X Clipping",
+    category: "Layout",
+    meta: "Sticky-safe",
+    summary:
+      "Clips forward +Z 3D projection edges horizontally without breaking position: sticky.",
+  },
+  {
+    id: "13",
+    title: "Tabular Telemetry Numerals",
+    category: "Typography",
+    meta: "tabular-nums",
+    summary:
+      "Live fold angles and air-pressure readouts stay locked in place while scrubbing.",
+  },
+  {
+    id: "14",
+    title: "Optical Scale Contrast",
+    category: "Typography",
+    meta: "clamp() fluid",
+    summary:
+      "Oversized display headlines contrast sharply against compact monospace drafting specs.",
+  },
+  {
+    id: "15",
+    title: "Cyanotype Zero-Radius Grid",
+    category: "Surfaces",
+    meta: "0px architectural",
+    summary:
+      "Prussian blueprint surfaces pair razor-sharp corners with chalk-white hairline rules.",
+  },
+  {
+    id: "16",
+    title: "Matcha Grain & Pine Ink",
+    category: "Surfaces",
+    meta: "SVG feTurbulence",
+    summary:
+      "Subtle fractal noise texture gives pale celadon stationery tactile depth under crease light.",
+  },
 ];
 
 const PASS_SESSIONS = [
@@ -989,11 +1053,18 @@ export function DemoPlayground() {
           />
         </section>
 
-        {/* SECTION 01: FoldDrawer (Left spec gutter + right Exhibition Pass stage) */}
-        <section
+        {/* SECTION 01: FoldDrawer (unfolds as it enters the viewport) */}
+        <ViewportUnfold
           id="fold-drawer"
-          className="grid border-t border-border scroll-mt-16 lg:grid-cols-[310px_minmax(0,1fr)]"
+          angle={42}
+          perspective={1800}
+          spanRatio={0.42}
+          creaseOpacity={0.22}
+          creaseColor={creaseColor}
+          className="scroll-mt-16"
+          sheetClassName="bg-background"
         >
+          <section className="grid border-t border-border lg:grid-cols-[310px_minmax(0,1fr)]">
           <div className="flex flex-col justify-between gap-8 border-b border-border p-6 sm:p-8 lg:border-r lg:border-b-0">
             <div className="flex flex-col gap-3">
               <span className="font-mono text-xs text-signal">01 / 03</span>
@@ -1339,12 +1410,20 @@ export function DemoPlayground() {
             )}
           </div>
         </section>
+        </ViewportUnfold>
 
-        {/* SECTION 02: ScrollFoldStack (Full-bleed wide composition for dramatic rhythm change) */}
-        <section
+        {/* SECTION 02: ScrollFoldStack (unfolds as it enters the viewport) */}
+        <ViewportUnfold
           id="scroll-fold-stack"
-          className="flex flex-col gap-6 border-t border-border p-6 scroll-mt-16 sm:p-10"
+          angle={42}
+          perspective={1800}
+          spanRatio={0.42}
+          creaseOpacity={0.22}
+          creaseColor={creaseColor}
+          className="scroll-mt-16"
+          sheetClassName="bg-background"
         >
+          <section className="flex flex-col gap-6 border-t border-border p-6 sm:p-10">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div className="flex max-w-xl flex-col gap-2">
               <span className="font-mono text-xs text-signal">02 / 03</span>
@@ -1421,7 +1500,7 @@ export function DemoPlayground() {
 
                   {/* Flap 1: Interactive category filter bar */}
                   <ScrollFoldFlap
-                    scrollRange={90}
+                    scrollRange={80}
                     flapClassName="border-b border-border bg-card"
                   >
                     <div className="flex flex-wrap items-center gap-5 px-5 py-2.5 font-mono text-xs">
@@ -1455,9 +1534,22 @@ export function DemoPlayground() {
                     </div>
                   </ScrollFoldFlap>
 
-                  {/* Flap 2: Collection overview */}
+                  {/* Flap 2: Metadata & fold-order telemetry strip */}
                   <ScrollFoldFlap
-                    scrollRange={90}
+                    scrollRange={80}
+                    flapClassName="border-b border-border bg-muted/60"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2 font-mono text-[11px] text-muted-foreground">
+                      <span>3 SEQUENTIAL FLAPS · 240PX TOTAL RANGE</span>
+                      <span>
+                        ORDER: {stackOrder.toUpperCase()} · RESERVE HEIGHT ON
+                      </span>
+                    </div>
+                  </ScrollFoldFlap>
+
+                  {/* Flap 3: Collection overview */}
+                  <ScrollFoldFlap
+                    scrollRange={80}
                     flapClassName="border-b border-border bg-card"
                   >
                     <div className="flex flex-col gap-1 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -1472,8 +1564,8 @@ export function DemoPlayground() {
                   </ScrollFoldFlap>
                 </ScrollFoldStack>
 
-                {/* Breakpoint-free responsive archive grid */}
-                <div className="grid border-b border-border sm:grid-cols-2 lg:grid-cols-4">
+                {/* Breakpoint-free responsive archive grid with guaranteed scroll runway */}
+                <div className="grid min-h-[720px] content-start border-b border-border sm:grid-cols-2 lg:grid-cols-4">
                   {visibleArchiveItems.map((item, i) => (
                     <article
                       key={item.id}
@@ -1505,12 +1597,20 @@ export function DemoPlayground() {
             />
           )}
         </section>
+        </ViewportUnfold>
 
-        {/* SECTION 03: ViewportUnfold (Reversed asymmetric split: stage left, spec right) */}
-        <section
+        {/* SECTION 03: ViewportUnfold (unfolds as it enters the viewport) */}
+        <ViewportUnfold
           id="viewport-unfold"
-          className="grid border-t border-border scroll-mt-16 lg:grid-cols-[minmax(0,1fr)_310px]"
+          angle={42}
+          perspective={1800}
+          spanRatio={0.42}
+          creaseOpacity={0.22}
+          creaseColor={creaseColor}
+          className="scroll-mt-16"
+          sheetClassName="bg-background"
         >
+          <section className="grid border-t border-border lg:grid-cols-[minmax(0,1fr)_310px]">
           <div className="order-2 min-w-0 p-6 sm:p-10 lg:order-1">
             {viewportTab === "preview" ? (
               <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-muted/25">
@@ -1636,12 +1736,20 @@ export function DemoPlayground() {
             </div>
           </div>
         </section>
+        </ViewportUnfold>
 
-        {/* SECTION 04: Cascading Pocket Map (chained FoldDrawer study) */}
-        <section
+        {/* SECTION 04: Cascading Pocket Map (unfolds as it enters the viewport) */}
+        <ViewportUnfold
           id="creative-examples"
-          className="grid border-t border-border scroll-mt-16 lg:grid-cols-[310px_minmax(0,1fr)]"
+          angle={42}
+          perspective={1800}
+          spanRatio={0.42}
+          creaseOpacity={0.22}
+          creaseColor={creaseColor}
+          className="scroll-mt-16"
+          sheetClassName="bg-background"
         >
+          <section className="grid border-t border-border lg:grid-cols-[310px_minmax(0,1fr)]">
           <div className="flex flex-col justify-between gap-8 border-b border-border p-6 sm:p-8 lg:border-r lg:border-b-0">
             <div className="flex flex-col gap-3">
               <span className="font-mono text-xs text-signal">
@@ -1682,12 +1790,20 @@ export function DemoPlayground() {
             )}
           </div>
         </section>
+        </ViewportUnfold>
 
-        {/* SECTION 05: Full-Width Playable MIDI Accordion Instrument */}
-        <section
+        {/* SECTION 05: Full-Width Playable MIDI Accordion Instrument (unfolds as it enters the viewport) */}
+        <ViewportUnfold
           id="accordion-instrument"
-          className="flex flex-col gap-6 border-t border-border p-6 scroll-mt-16 sm:p-10"
+          angle={38}
+          perspective={1800}
+          spanRatio={0.38}
+          creaseOpacity={0.22}
+          creaseColor={creaseColor}
+          className="scroll-mt-16"
+          sheetClassName="bg-background"
         >
+          <section className="flex flex-col gap-6 border-t border-border p-6 sm:p-10">
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div className="flex max-w-2xl flex-col gap-2">
               <span className="font-mono text-xs text-signal">
@@ -1726,6 +1842,7 @@ export function DemoPlayground() {
             />
           )}
         </section>
+        </ViewportUnfold>
       </main>
 
       {/* GRAND FINALE: Committed Color-Drenched Window-Scroll ViewportUnfold Footer */}
