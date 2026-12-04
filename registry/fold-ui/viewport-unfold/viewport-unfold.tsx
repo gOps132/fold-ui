@@ -151,7 +151,7 @@ export const ViewportUnfold = React.forwardRef<
     <div
       ref={setRefs}
       data-slot="viewport-unfold"
-      className={cn("relative w-full", className)}
+      className={cn("relative w-full overflow-x-clip", className)}
       style={{
         perspective: `${perspective}px`,
         ...style,

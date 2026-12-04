@@ -96,36 +96,44 @@ export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
         {...props}
       >
         <div
-          data-slot="fold-drawer-flap"
           className={cn(
-            "relative min-h-0 min-w-0 w-full [backface-visibility:hidden] [transform-style:preserve-3d] will-change-transform motion-reduce:!transform-none",
-            flapClassName
+            "min-h-0 min-w-0 w-full",
+            origin === "bottom" && "flex flex-col justify-end"
           )}
-          style={{
-            transformOrigin: origin === "top" ? "top center" : "bottom center",
-            transform: isOpen ? "rotateX(0deg)" : `rotateX(${angle}deg)`,
-            transition: `transform ${duration}ms ${easing}`,
-          }}
+          style={{ perspective: `${perspective}px` }}
         >
           <div
-            data-slot="fold-drawer-content"
-            className={cn("relative min-w-0", contentClassName)}
+            data-slot="fold-drawer-flap"
+            className={cn(
+              "relative min-w-0 w-full [backface-visibility:hidden] [transform-style:preserve-3d] will-change-transform motion-reduce:!transform-none",
+              flapClassName
+            )}
+            style={{
+              transformOrigin: origin === "top" ? "top center" : "bottom center",
+              transform: isOpen ? "rotateX(0deg)" : `rotateX(${angle}deg)`,
+              transition: `transform ${duration}ms ${easing}`,
+            }}
           >
-            {children}
-          </div>
-
-          {creaseOpacity > 0 && (
             <div
-              aria-hidden="true"
-              data-slot="fold-drawer-crease"
-              className="pointer-events-none absolute inset-0 z-10 motion-reduce:hidden"
-              style={{
-                background: `linear-gradient(${gradientDir}, rgb(${creaseColor} / ${creaseOpacity}) 0%, rgb(${creaseColor} / ${(creaseOpacity * 0.3).toFixed(3)}) 55%, transparent 100%)`,
-                opacity: isOpen ? 0 : 1,
-                transition: `opacity ${duration}ms ${easing}`,
-              }}
-            />
-          )}
+              data-slot="fold-drawer-content"
+              className={cn("relative min-w-0", contentClassName)}
+            >
+              {children}
+            </div>
+
+            {creaseOpacity > 0 && (
+              <div
+                aria-hidden="true"
+                data-slot="fold-drawer-crease"
+                className="pointer-events-none absolute inset-0 z-10 motion-reduce:hidden"
+                style={{
+                  background: `linear-gradient(${gradientDir}, rgb(${creaseColor} / ${creaseOpacity}) 0%, rgb(${creaseColor} / ${(creaseOpacity * 0.3).toFixed(3)}) 55%, transparent 100%)`,
+                  opacity: isOpen ? 0 : 1,
+                  transition: `opacity ${duration}ms ${easing}`,
+                }}
+              />
+            )}
+          </div>
         </div>
       </div>
     );

@@ -1,21 +1,23 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Azeret_Mono, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const bricolage = Bricolage_Grotesque({
+  variable: "--font-bricolage",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const azeretMono = Azeret_Mono({
+  variable: "--font-azeret-mono",
   subsets: ["latin"],
+  weight: ["400", "500"],
 });
 
 export const metadata: Metadata = {
-  title: "fold-ui — 3D Hinged Folding Primitives for shadcn/ui",
+  title: "fold-ui: Physical 3D Folding Primitives for shadcn/ui",
   description:
-    "Surface-agnostic 3D folding React components (FoldDrawer, ScrollFoldStack, ViewportUnfold) distributed via a shadcn registry.",
+    "Surface-agnostic 3D hinged React primitives (FoldDrawer, ScrollFoldStack, ViewportUnfold) distributed via a shadcn registry.",
 };
 
 export default function RootLayout({
@@ -26,8 +28,8 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-surface="default"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      data-surface="chalk"
+      className={`${bricolage.variable} ${azeretMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

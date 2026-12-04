@@ -1,52 +1,116 @@
 @import "tailwindcss";
 
 :root,
-[data-surface="default"] {
-  --background: oklch(0.99 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --muted: oklch(0.96 0 0);
-  --muted-foreground: oklch(0.48 0 0);
-  --border: oklch(0.9 0 0);
-  --accent: oklch(0.95 0 0);
-  --accent-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.2 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+[data-surface="chalk"] {
+  --background: oklch(0.975 0.004 252);
+  --foreground: oklch(0.16 0.015 262);
+  --card: oklch(0.992 0.002 252);
+  --card-foreground: oklch(0.16 0.015 262);
+  --muted: oklch(0.938 0.008 252);
+  --muted-foreground: oklch(0.45 0.016 260);
+  --border: oklch(0.86 0.01 255);
+  --accent: oklch(0.92 0.012 255);
+  --accent-foreground: oklch(0.15 0.016 262);
+  --primary: oklch(0.18 0.018 262);
+  --primary-foreground: oklch(0.985 0.003 252);
+  /* Committed International Klein Cobalt */
+  --signal: oklch(0.43 0.22 264);
+  --signal-foreground: oklch(0.985 0.004 252);
+  --crease-rgb: 14 20 58;
+  --radius: 6px;
+  --stage-pattern: linear-gradient(
+      to right,
+      color-mix(in oklch, var(--foreground) 6%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklch, var(--foreground) 6%, transparent) 1px,
+      transparent 1px
+    );
+  --stage-size: 24px 24px;
+  --paper-grain: none;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+[data-surface="matcha"] {
+  --background: oklch(0.945 0.018 135);
+  --foreground: oklch(0.18 0.028 155);
+  --card: oklch(0.972 0.013 134);
+  --card-foreground: oklch(0.18 0.028 155);
+  --muted: oklch(0.898 0.024 136);
+  --muted-foreground: oklch(0.42 0.032 150);
+  --border: oklch(0.805 0.028 138);
+  --accent: oklch(0.875 0.028 136);
+  --accent-foreground: oklch(0.16 0.028 155);
+  --primary: oklch(0.2 0.032 155);
+  --primary-foreground: oklch(0.96 0.014 135);
+  --signal: oklch(0.42 0.13 154);
+  --signal-foreground: oklch(0.97 0.012 135);
+  --crease-rgb: 20 42 28;
+  --radius: 3px;
+  --stage-pattern: radial-gradient(
+    color-mix(in oklch, var(--foreground) 14%, transparent) 1px,
+    transparent 1px
+  );
+  --stage-size: 18px 18px;
+  --paper-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+}
+
+[data-surface="carbon"] {
+  --background: oklch(0.14 0.006 250);
+  --foreground: oklch(0.945 0.005 110);
+  --card: oklch(0.178 0.007 250);
+  --card-foreground: oklch(0.945 0.005 110);
+  --muted: oklch(0.215 0.008 250);
+  --muted-foreground: oklch(0.66 0.008 250);
+  --border: oklch(0.285 0.01 250);
+  --accent: oklch(0.24 0.01 250);
+  --accent-foreground: oklch(0.96 0.004 110);
+  --primary: oklch(0.945 0.005 110);
+  --primary-foreground: oklch(0.14 0.006 250);
+  --signal: oklch(0.86 0.19 124);
+  --signal-foreground: oklch(0.15 0.015 124);
   --crease-rgb: 0 0 0;
+  --radius: 4px;
+  --stage-pattern: radial-gradient(
+    color-mix(in oklch, var(--foreground) 12%, transparent) 1px,
+    transparent 1px
+  );
+  --stage-size: 18px 18px;
   --paper-grain: none;
 }
 
-[data-surface="dark"] {
-  --background: oklch(0.13 0.005 260);
-  --foreground: oklch(0.95 0 0);
-  --card: oklch(0.18 0.006 260);
-  --card-foreground: oklch(0.95 0 0);
-  --muted: oklch(0.22 0.006 260);
-  --muted-foreground: oklch(0.68 0 0);
-  --border: oklch(0.28 0.008 260);
-  --accent: oklch(0.24 0.008 260);
-  --accent-foreground: oklch(0.96 0 0);
-  --primary: oklch(0.95 0 0);
-  --primary-foreground: oklch(0.14 0 0);
-  --crease-rgb: 0 0 0;
+[data-surface="cyanotype"] {
+  --background: oklch(0.24 0.072 252);
+  --foreground: oklch(0.96 0.01 235);
+  --card: oklch(0.285 0.076 252);
+  --card-foreground: oklch(0.96 0.01 235);
+  --muted: oklch(0.21 0.065 252);
+  --muted-foreground: oklch(0.78 0.04 240);
+  --border: oklch(0.46 0.072 248);
+  --accent: oklch(0.335 0.08 252);
+  --accent-foreground: oklch(0.98 0.006 235);
+  --primary: oklch(0.96 0.01 235);
+  --primary-foreground: oklch(0.22 0.068 252);
+  --signal: oklch(0.85 0.11 204);
+  --signal-foreground: oklch(0.2 0.06 252);
+  --crease-rgb: 6 16 36;
+  --radius: 0px;
+  --stage-pattern: linear-gradient(
+      to right,
+      color-mix(in oklch, var(--foreground) 11%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklch, var(--foreground) 11%, transparent) 1px,
+      transparent 1px
+    );
+  --stage-size: 24px 24px;
   --paper-grain: none;
-}
-
-[data-surface="paper"] {
-  --background: oklch(0.955 0.016 84);
-  --foreground: oklch(0.22 0.02 58);
-  --card: oklch(0.928 0.022 83);
-  --card-foreground: oklch(0.22 0.02 58);
-  --muted: oklch(0.895 0.022 82);
-  --muted-foreground: oklch(0.45 0.024 62);
-  --border: oklch(0.82 0.024 78);
-  --accent: oklch(0.88 0.028 80);
-  --accent-foreground: oklch(0.2 0.02 55);
-  --primary: oklch(0.25 0.025 56);
-  --primary-foreground: oklch(0.96 0.014 85);
-  --crease-rgb: 54 38 22;
-  --paper-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
 }
 
 @theme inline {
@@ -61,8 +125,21 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-signal: var(--signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --font-sans: var(--font-bricolage);
+  --font-mono: var(--font-azeret-mono);
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {
@@ -70,5 +147,83 @@ body {
   background-image: var(--paper-grain);
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
-  transition: background-color 200ms ease, color 200ms ease;
+  overflow-x: clip;
+  transition: background-color 220ms var(--ease-out),
+    color 220ms var(--ease-out);
+}
+
+.bg-specimen-stage {
+  background-image: var(--stage-pattern);
+  background-size: var(--stage-size);
+}
+
+/* Emil Kowalski tactile button press: responsive 0.97 scale */
+.pressable {
+  transition: transform 160ms var(--ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.pressable:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressable:active {
+    transform: none;
+  }
+}
+
+/* Touch-safe hover lift */
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift {
+    transition: transform 180ms var(--ease-out), border-color 180ms ease;
+  }
+  .hover-lift:hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* Machined drafting slider */
+.fold-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 2px;
+  background: var(--border);
+  outline: none;
+  cursor: pointer;
+}
+
+.fold-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--card);
+  border: 1.5px solid var(--foreground);
+  transition: transform 140ms var(--ease-out), border-color 140ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fold-slider::-webkit-slider-thumb:hover {
+    transform: scaleY(1.14);
+    border-color: var(--signal);
+  }
+}
+
+.fold-slider:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+
+.fold-slider::-moz-range-thumb {
+  width: 12px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--card);
+  border: 1.5px solid var(--foreground);
+  transition: transform 140ms var(--ease-out), border-color 140ms ease;
 }
