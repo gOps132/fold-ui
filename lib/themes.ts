@@ -1,8 +1,10 @@
 /**
- * Site themes. Each theme is one combination from Sanzo Wada's
- * "A Dictionary of Color Combinations", Vol. 1, with the book's values
- * (lib/wada/combinations.json). A theme names which book colour plays
- * each role; every other token is mixed from those colours.
+ * Site themes. The whole site shows one combination from Sanzo Wada's
+ * "A Dictionary of Color Combinations", Vol. 1, at a time, with the
+ * book's values (lib/wada/combinations.json). Wada pairs two or three
+ * colours, so a theme has two or three blocks. They sit on one paper
+ * ground, Ivory Buff, which never changes: the ground is what holds the
+ * site together, the combination is what the switch changes.
  *
  * Text must pass WCAG AA on every ground it sits on. When a book colour
  * fails as text, the theme keeps it for surfaces and derives a text
@@ -16,28 +18,28 @@ export type Theme = {
   id: Combination;
   /** Short name for the switch. */
   name: string;
-  /** Book colour names for each role. A face or back may also be "ink", the theme's text colour. */
-  paper: string;
-  ink: string;
+  /** Book colour names, the leading block first. Two or three, as in the book. */
+  blocks: [string, string] | [string, string, string];
+  /** The colour links and focus rings use. */
   accent: string;
-  secondary: string;
+  /** Origami paper: the two faces of the sheet. */
   face: string;
   back: string;
 };
 
+/** Curated so that every combination works across the whole page. The first is the default. */
 export const THEMES: Theme[] = [
-  { id: "104", name: "Carmine", paper: "Sulpher Yellow", ink: "Carmine Red", accent: "Carmine Red", secondary: "Carmine Red", face: "ink", back: "Carmine Red" },
-  { id: "52", name: "Sumi", paper: "Sulpher Yellow", ink: "Black", accent: "Black", secondary: "Black", face: "Black", back: "Sulpher Yellow" },
-  { id: "221", name: "Slate", paper: "Neutral Gray", ink: "Black", accent: "Carmine Red", secondary: "Black", face: "Black", back: "Carmine Red" },
-  { id: "228", name: "Lemon", paper: "Pale Lemon Yellow", ink: "Neutral Gray", accent: "Carmine Red", secondary: "Neutral Gray", face: "Neutral Gray", back: "Carmine Red" },
-  { id: "190", name: "Buff", paper: "Ivory Buff", ink: "Black", accent: "English Red", secondary: "English Red", face: "Black", back: "English Red" },
+  { id: "221", name: "Carmine and black", blocks: ["Black", "Carmine Red", "Neutral Gray"], accent: "Carmine Red", face: "Black", back: "Carmine Red" },
+  { id: "117", name: "Carmine", blocks: ["Carmine", "Black"], accent: "Carmine", face: "Black", back: "Carmine" },
+  { id: "177", name: "Burnt lake", blocks: ["Pale Burnt Lake", "Buffy Citrine", "Grayish Lavender - A"], accent: "Pale Burnt Lake", face: "Pale Burnt Lake", back: "Buffy Citrine" },
+  { id: "219", name: "Dusky green", blocks: ["Dusky Green", "Jasper Red", "Chromium Green"], accent: "Dusky Green", face: "Dusky Green", back: "Jasper Red" },
+  { id: "212", name: "Pompeian", blocks: ["Pompeian Red", "Orange Citrine", "Salvia Blue"], accent: "Pompeian Red", face: "Pompeian Red", back: "Orange Citrine" },
 ];
 
-/** The mixed default: the page in one combination, some sections in others. */
-export const MIXED = { page: "52", sections: { hero: "104", origami: "221", svg: "228", start: "190" } } as const;
-
-export const THEME_IDS = ["mixed", ...THEMES.map((theme) => theme.id)] as const;
+export const DEFAULT_THEME = THEMES[0].id;
+export const THEME_IDS = THEMES.map((theme) => theme.id);
 export const STORAGE_KEY = "fold-ui:theme";
+export const GROUND = wada.ground;
 
 export function bookColours(id: Combination) {
   return wada.combinations[id];
@@ -146,13 +148,14 @@ const contrastAll = (colour: string, grounds: string[]) => Math.min(...grounds.m
 
 export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
   const colour = (name: string) => book(theme.id, name);
-  const base = colour(theme.paper);
-  const [, , hue] = oklch(base);
+  const ground = GROUND.hex;
+  const [gl, gc, hue] = oklch(ground);
   const white = hex([0.99, 0.004, hue]);
 
-  const stage = base;
-  const paper = mix(base, white, 0.42);
-  const sheet = mix(base, white, 0.16);
+  // One ground, two lighter cuts of the same paper for code and demos.
+  const paper = ground;
+  const stage = mix(ground, white, 0.6);
+  const sheet = mix(ground, white, 0.3);
   const grounds = [paper, sheet, stage];
 
   const report: Report = [];
@@ -165,22 +168,35 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
     return derived;
   };
 
-  const inkBook = colour(theme.ink);
-  const accentBook = colour(theme.accent);
-  const ink = check("--ink", inkBook, BODY, inkBook, grounds, DERIVED_INK);
-  const ink2Mix = mix(ink, stage, 0.72);
+  const fills = theme.blocks.map(colour);
+  // Ink is the combination's own black when it has one, otherwise sumi mixed from the ground's hue.
+  const darkest = [...fills].sort((a, b) => luminance(a) - luminance(b))[0];
+  const sumi = hex([0.24, Math.min(gc, 0.03), hue]);
+  const inkSource = contrastAll(darkest, grounds) >= DERIVED_INK ? darkest : sumi;
+  const ink = check("--ink", inkSource, BODY, inkSource, grounds, DERIVED_INK);
+  const ink2Mix = mix(ink, paper, 0.72);
   const ink2 = check("--ink-2", ink2Mix, TEXT, ink2Mix);
+  const accentBook = colour(theme.accent);
   const accent = check("--accent", accentBook, TEXT, accentBook);
   const accentInk = contrast(sheet, accent) >= TEXT ? sheet : ink;
   check("--accent-ink", accentInk, TEXT, accentInk, [accent]);
   const codeMix = mix(accent, ink, 0.55);
   const codeString = check("--code-string", codeMix, TEXT, codeMix);
-  const secondary = colour(theme.secondary);
-  // A crease is the paper's own shadow: the stage colour, darker.
-  const [sl, sc, sh] = oklch(stage);
-  const rule = hex([sl * 0.8, sc, sh]);
-  const strongMix = mix(secondary, ink, 0.5);
+  // A crease is the paper's own shadow: the ground, darker.
+  const rule = hex([gl * 0.8, gc, hue]);
+  const strongMix = mix(fills[0], ink, 0.5);
   const ruleStrong = check("--rule-strong", strongMix, UI, strongMix);
+
+  // Each block carries text in the ground colour, as on the book's cover, when it can;
+  // otherwise in ink, otherwise in a lighter cut of the ground.
+  const blocks: Tokens = {};
+  [0, 1, 2].forEach((i) => {
+    const fill = fills[i] ?? stage;
+    const on = [paper, sheet, ink].find((c) => contrast(c, fill) >= TEXT) ?? derive(paper, [fill], TEXT);
+    check(`--on-block-${i + 1}`, on, TEXT, on, [fill]);
+    blocks[`--block-${i + 1}`] = fill;
+    blocks[`--on-block-${i + 1}`] = on;
+  });
 
   const crease = rgb(ink).map((c) => Math.round(c * 255)).join(" ");
 
@@ -197,8 +213,9 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
       "--accent": accent,
       "--accent-ink": accentInk,
       "--code-string": codeString,
-      "--fold-face": theme.face === "ink" ? ink : colour(theme.face),
-      "--fold-back": theme.back === "ink" ? ink : colour(theme.back),
+      ...blocks,
+      "--fold-face": colour(theme.face),
+      "--fold-back": colour(theme.back),
       "--fold-crease": crease,
       "--fibre": `rgb(${crease} / 0.07)`,
     },
@@ -207,42 +224,31 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
 
 /* ---------- CSS ---------- */
 
-const block = (selector: string, values: Tokens) =>
+const rule = (selector: string, values: Tokens) =>
   `${selector} {\n${Object.entries(values).map(([k, v]) => `  ${k}: ${v};`).join("\n")}\n}\n`;
 
 /** The whole of app/theme.css. */
 export function themeCss() {
-  const sections: string[] = Object.values(MIXED.sections);
-  const inMixed = (id: string) => (sections.includes(id) ? `,\n:root[data-theme="mixed"] [data-wada="${id}"]` : "");
   const list = THEMES.map(
-    (t) => ` *   No. ${t.id.padEnd(4)} ${t.name.padEnd(8)} ${bookColours(t.id).map((c) => `${c.name} ${c.hex}`).join(", ")}`,
+    (t) => ` *   No. ${t.id.padEnd(4)} ${t.name.padEnd(18)} ${bookColours(t.id).map((c) => `${c.name} ${c.hex}`).join(", ")}`,
   ).join("\n");
 
   let css = `/*
  * Generated by scripts/themes.mjs from lib/themes.ts. Do not edit by hand:
  * change lib/themes.ts and run \`pnpm themes\`.
  *
- * Every colour on the site. Each theme is one combination from Sanzo Wada,
- * "A Dictionary of Color Combinations", Vol. 1. Book values come from
- * lib/wada/combinations.json (MIT, Matt DesLauriers).
+ * Every colour on the site. The ground is ${GROUND.name} ${GROUND.hex} in every theme;
+ * each theme is one combination from Sanzo Wada, "A Dictionary of Color
+ * Combinations", Vol. 1. Book values come from lib/wada/combinations.json
+ * (MIT, Matt DesLauriers).
 ${list}
  *
- * <html data-theme="mixed"> keeps each section's own combination
- * (data-wada on the section). Any other value paints the whole page in one.
+ * <html data-theme="ID"> picks the combination for the whole page.
  */
 
 `;
-  const page = THEMES.find((t) => t.id === MIXED.page)!;
-  css += block(`:root,\n:root[data-theme="mixed"],\n:root[data-theme="${page.id}"]${inMixed(page.id)}`, tokens(page).tokens);
-  for (const theme of THEMES) {
-    if (theme.id === page.id) continue;
-    css += "\n" + block(`:root[data-theme="${theme.id}"]${inMixed(theme.id)}`, tokens(theme).tokens);
-  }
-  css += `
-:root[data-theme="mixed"] [data-wada] {
-  background-color: var(--paper);
-  color: var(--ink);
-}
-`;
+  const [first, ...rest] = THEMES;
+  css += rule(`:root,\n:root[data-theme="${first.id}"]`, tokens(first).tokens);
+  for (const theme of rest) css += "\n" + rule(`:root[data-theme="${theme.id}"]`, tokens(theme).tokens);
   return css;
 }

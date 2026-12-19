@@ -2,16 +2,27 @@
   "source": "https://github.com/mattdesl/dictionary-of-colour-combinations (colors.json)",
   "license": "MIT, Copyright (c) 2020 Matt DesLauriers",
   "book": "Sanzo Wada, A Dictionary of Color Combinations, Vol. 1 (Seigensha, 2010)",
+  "ground": {
+    "name": "Ivory Buff",
+    "hex": "#ebd3a2",
+    "cmyk": [
+      8,
+      15,
+      40,
+      0
+    ],
+    "note": "The paper every combination is shown on. A book colour, used alone."
+  },
   "combinations": {
-    "52": [
+    "117": [
       {
-        "name": "Sulpher Yellow",
-        "hex": "#f5ecc2",
+        "name": "Carmine",
+        "hex": "#cc1236",
         "cmyk": [
-          4,
-          4,
-          28,
-          0
+          0,
+          100,
+          75,
+          16
         ]
       },
       {
@@ -25,57 +36,99 @@
         ]
       }
     ],
-    "104": [
+    "177": [
       {
-        "name": "Carmine Red",
-        "hex": "#a62c37",
+        "name": "Pale Burnt Lake",
+        "hex": "#802626",
         "cmyk": [
           25,
-          95,
+          90,
           80,
-          16
+          40
         ]
       },
       {
-        "name": "Sulpher Yellow",
-        "hex": "#f5ecc2",
+        "name": "Buffy Citrine",
+        "hex": "#96874d",
         "cmyk": [
-          4,
-          4,
+          42,
+          40,
+          82,
+          8
+        ]
+      },
+      {
+        "name": "Grayish Lavender - A",
+        "hex": "#b5b1d8",
+        "cmyk": [
           28,
+          28,
+          0,
           0
         ]
       }
     ],
-    "190": [
+    "212": [
       {
-        "name": "Ivory Buff",
-        "hex": "#ebd3a2",
+        "name": "Pompeian Red",
+        "hex": "#ab2439",
         "cmyk": [
-          8,
-          15,
-          40,
-          0
+          18,
+          97,
+          74,
+          19
         ]
       },
       {
-        "name": "English Red",
-        "hex": "#d96629",
+        "name": "Orange Citrine",
+        "hex": "#986f2d",
         "cmyk": [
-          13,
-          73,
+          28,
+          48,
+          92,
+          24
+        ]
+      },
+      {
+        "name": "Salvia Blue",
+        "hex": "#97acc8",
+        "cmyk": [
+          41,
+          25,
+          10,
+          0
+        ]
+      }
+    ],
+    "219": [
+      {
+        "name": "Jasper Red",
+        "hex": "#eb5324",
+        "cmyk": [
+          2,
+          83,
           100,
           0
         ]
       },
       {
-        "name": "Black",
-        "hex": "#111314",
+        "name": "Chromium Green",
+        "hex": "#719470",
         "cmyk": [
-          20,
-          10,
-          15,
-          100
+          50,
+          16,
+          58,
+          20
+        ]
+      },
+      {
+        "name": "Dusky Green",
+        "hex": "#004f46",
+        "cmyk": [
+          100,
+          30,
+          64,
+          50
         ]
       }
     ],
@@ -108,38 +161,6 @@
           10,
           15,
           100
-        ]
-      }
-    ],
-    "228": [
-      {
-        "name": "Carmine Red",
-        "hex": "#a62c37",
-        "cmyk": [
-          25,
-          95,
-          80,
-          16
-        ]
-      },
-      {
-        "name": "Pale Lemon Yellow",
-        "hex": "#ffefae",
-        "cmyk": [
-          0,
-          4,
-          38,
-          0
-        ]
-      },
-      {
-        "name": "Neutral Gray",
-        "hex": "#b6bfc1",
-        "cmyk": [
-          29,
-          18,
-          20,
-          0
         ]
       }
     ]

@@ -1,33 +1,31 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { THEMES, MIXED, contrast, themeCss, tokens, bookColours } from "../lib/themes.ts";
+import { GROUND, THEMES, contrast, themeCss, tokens, bookColours } from "../lib/themes.ts";
 
 const source = JSON.parse(readFileSync(new URL("../lib/wada/combinations.json", import.meta.url)));
 
-test("every theme is one book combination, by name", () => {
+test("every theme is one whole book combination of two or three colours", () => {
   for (const theme of THEMES) {
     const names = bookColours(theme.id).map((c) => c.name);
-    assert.ok(names.length >= 2 && names.length <= 4, theme.id);
-    for (const role of ["paper", "ink", "accent", "secondary", "face", "back"]) {
-      if ((role === "face" || role === "back") && theme[role] === "ink") continue;
-      assert.ok(names.includes(theme[role]), `${theme.id} ${role} ${theme[role]}`);
-    }
+    assert.ok(names.length >= 2 && names.length <= 3, theme.id);
+    assert.deepEqual([...theme.blocks].sort(), [...names].sort(), `${theme.id} blocks`);
+    for (const role of ["accent", "face", "back"]) assert.ok(names.includes(theme[role]), `${theme.id} ${role}`);
   }
 });
 
-test("the faces and the stage are exact book colours", () => {
+test("the ground, the blocks and the faces are exact book colours", () => {
   for (const theme of THEMES) {
     const hex = (name) => source.combinations[theme.id].find((c) => c.name === name).hex;
     const { tokens: t } = tokens(theme);
-    assert.equal(t["--stage"], hex(theme.paper));
-    for (const side of ["face", "back"]) {
-      assert.equal(t[`--fold-${side}`], theme[side] === "ink" ? t["--ink"] : hex(theme[side]));
-    }
+    assert.equal(t["--paper"], GROUND.hex);
+    theme.blocks.forEach((name, i) => assert.equal(t[`--block-${i + 1}`], hex(name)));
+    assert.equal(t["--fold-face"], hex(theme.face));
+    assert.equal(t["--fold-back"], hex(theme.back));
   }
 });
 
-test("every text token passes WCAG AA on every ground", () => {
+test("every text token passes WCAG AA on every ground it sits on", () => {
   for (const theme of THEMES) {
     const { tokens: t } = tokens(theme);
     for (const ground of [t["--paper"], t["--sheet"], t["--stage"]]) {
@@ -38,12 +36,17 @@ test("every text token passes WCAG AA on every ground", () => {
       assert.ok(contrast(t["--rule-strong"], ground) >= 3, `${theme.id} rule-strong`);
     }
     assert.ok(contrast(t["--accent-ink"], t["--accent"]) >= 4.5, `${theme.id} accent-ink`);
+    for (const i of [1, 2, 3]) {
+      assert.ok(contrast(t[`--on-block-${i}`], t[`--block-${i}`]) >= 4.5, `${theme.id} on-block-${i}`);
+    }
   }
 });
 
-test("mixed sections use shipped themes", () => {
-  const ids = THEMES.map((t) => t.id);
-  for (const id of [MIXED.page, ...Object.values(MIXED.sections)]) assert.ok(ids.includes(id), id);
+test("the leading block carries text in the ground colour, as on the cover", () => {
+  for (const theme of THEMES) {
+    const { tokens: t } = tokens(theme);
+    assert.ok([t["--paper"], t["--sheet"]].includes(t["--on-block-1"]), `${theme.id} ${t["--on-block-1"]}`);
+  }
 });
 
 test("app/theme.css matches the generator", () => {

@@ -35,7 +35,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="mixed"
+      data-theme="221"
       suppressHydrationWarning
       className={`${bricolage.variable} ${azeretMono.variable} antialiased`}
     >

@@ -61,7 +61,7 @@ export function Header() {
         scrolled ? "border-rule" : "border-transparent",
       )}
     >
-      <div className="wrap flex flex-wrap items-center gap-x-8 sm:flex-nowrap">
+      <div className="wrap flex flex-wrap items-center gap-x-4 sm:flex-nowrap sm:gap-x-8">
         <a href="#top" className="target -ml-1 flex min-h-12 items-center gap-2 px-1 font-semibold tracking-[-0.02em]">
           <Mark />
           fold-ui
@@ -84,13 +84,13 @@ export function Header() {
             ))}
           </ul>
         </nav>
-        <ThemeSwitch className="ml-auto" />
+        <ThemeSwitch className="ml-auto min-w-0 flex-1 justify-end sm:flex-none" />
         <a
           href="https://github.com/gOps132/fold-ui"
           className="target flex min-h-12 items-center gap-2 t-small text-ink-2 hover:text-ink"
         >
           <GitHubMark />
-          GitHub
+          <span className="max-sm:sr-only">GitHub</span>
         </a>
       </div>
     </header>

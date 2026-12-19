@@ -12,7 +12,7 @@ export default function HomePage() {
         Skip to content
       </a>
       <Header />
-      <main id="main">
+      <main id="main" className="wrap frame">
         <Hero />
         <Components />
         <OrigamiText />

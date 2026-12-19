@@ -1,12 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { MIXED, STORAGE_KEY, THEMES, bookColours } from "@/lib/themes";
-
-const IDS = new Set(["mixed", ...THEMES.map((t) => t.id)]);
+import { DEFAULT_THEME, STORAGE_KEY, THEMES, THEME_IDS, bookColours } from "@/lib/themes";
 
 /** Runs before first paint so a saved theme never flashes the default. */
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});if(t&&${JSON.stringify([...IDS])}.indexOf(t)>-1)document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
+export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});if(t&&${JSON.stringify(THEME_IDS)}.indexOf(t)>-1)document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
 /** An inline script React does not warn about: it only runs from the server HTML. */
 export function ThemeScript() {
@@ -25,12 +23,14 @@ function subscribe(change: () => void) {
   return () => observer.disconnect();
 }
 
-const read = () => document.documentElement.getAttribute("data-theme") ?? "mixed";
+type Id = (typeof THEMES)[number]["id"];
 
-/** Picks the Wada combination for the whole page, or keeps each section's own. */
+const read = () => (document.documentElement.getAttribute("data-theme") ?? DEFAULT_THEME) as Id;
+
+/** Picks the Wada combination the whole page is printed in. */
 export function ThemeSwitch({ className }: { className?: string }) {
-  const theme = React.useSyncExternalStore(subscribe, read, () => "mixed");
-  const swatch = bookColours((theme === "mixed" ? MIXED.page : theme) as (typeof THEMES)[number]["id"]);
+  const theme = React.useSyncExternalStore(subscribe, read, () => DEFAULT_THEME);
+  const swatch = bookColours(THEME_IDS.includes(theme) ? theme : DEFAULT_THEME);
 
   const choose = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const next = event.target.value;
@@ -53,9 +53,8 @@ export function ThemeSwitch({ className }: { className?: string }) {
       <select
         value={theme}
         onChange={choose}
-        className="target min-h-9 cursor-pointer appearance-none border-0 bg-transparent py-1 pr-1 text-ink-2 hover:text-ink"
+        className="target min-h-9 min-w-0 max-w-full cursor-pointer appearance-none truncate border-0 bg-transparent py-1 pr-1 text-ink-2 hover:text-ink"
       >
-        <option value="mixed">Wada mix</option>
         {THEMES.map((t) => (
           <option key={t.id} value={t.id}>
             No. {t.id} {t.name}
@@ -63,5 +62,20 @@ export function ThemeSwitch({ className }: { className?: string }) {
         ))}
       </select>
     </label>
+  );
+}
+
+/** The combination the page is printed in, named the way the book names it. */
+export function Combination({ className }: { className?: string }) {
+  const theme = React.useSyncExternalStore(subscribe, read, () => DEFAULT_THEME);
+  const id = THEME_IDS.includes(theme) ? theme : DEFAULT_THEME;
+  return (
+    <div className={`flex flex-col justify-between gap-6 ${className ?? ""}`}>
+      <p className="t-small">Printed in</p>
+      <div>
+        <p className="t-name">Wada No. {id}</p>
+        <p className="t-small mt-1">{bookColours(id).map((c) => c.name).join(", ")}</p>
+      </div>
+    </div>
   );
 }

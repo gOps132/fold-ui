@@ -21,14 +21,16 @@
   /* Washi fibre: static noise, darkened by the theme's ink through multiply. */
   --washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .22' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .35 0 0 0 -1.1 .62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.3'/%3E%3C/svg%3E");
   --corner: 0.875rem;
+  /* The ground showing between blocks: one width everywhere. */
+  --seam: 6px;
+  --pad: clamp(1.25rem, 3vw, 2.5rem);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --gutter: clamp(1.25rem, 4vw, 3rem);
 }
 
 @media (prefers-contrast: more) {
-  :root,
-  [data-wada] {
+  :root {
     --lift: 0 0 0 1px var(--rule-strong);
     --ink-2: var(--ink);
     --rule: var(--rule-strong);
@@ -160,15 +162,54 @@ p {
   }
 }
 
-/* A theme change eases the ground and ink rather than cutting. */
+/* A theme change eases the colours rather than cutting. */
 html,
-[data-wada] {
+.leaf {
   transition: background-color 240ms ease, color 240ms ease;
 }
 
-/* A section in its own combination lays its own sheet of washi. */
-:root[data-theme="mixed"] [data-wada] {
+@layer components {
+/*
+ * The sheet. As on the cover of Wada's dictionary, the page is one frame
+ * partitioned into flat blocks of different sizes, with thin even gutters
+ * of the ground between them. Blocks are cut square and never float.
+ */
+.frame {
+  display: grid;
+  gap: var(--seam);
+}
+
+.leaf {
+  min-width: 0;
+  background-color: var(--sheet);
   background-image: var(--washi);
+  color: var(--ink);
+  padding: var(--pad);
+}
+
+/* In a colour block every text role takes the block's own text colour. */
+.leaf-1 {
+  --on: var(--on-block-1);
+  background-color: var(--block-1);
+}
+
+.leaf-2 {
+  --on: var(--on-block-2);
+  background-color: var(--block-2);
+}
+
+.leaf-3 {
+  --on: var(--on-block-3);
+  background-color: var(--block-3);
+}
+
+:is(.leaf-1, .leaf-2, .leaf-3) {
+  --ink: var(--on);
+  --ink-2: var(--on);
+  --accent: var(--on);
+  --rule: color-mix(in srgb, var(--on) 40%, transparent);
+  color: var(--on);
+}
 }
 
 /*

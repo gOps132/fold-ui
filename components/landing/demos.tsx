@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 function Stage({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("grid place-items-center border border-rule bg-stage px-4 py-10 sm:px-10 sm:py-14", className)}>
+    <div className={cn("grid place-items-center py-6 sm:py-10", className)}>
       {children}
     </div>
   );
