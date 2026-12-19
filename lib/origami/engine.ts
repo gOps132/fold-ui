@@ -15,6 +15,9 @@
  *   velocity handoff and momentum projection on release.
  * - `engine.bind(element, { span })`: wires pointer events to grab/drag/release
  *   with pointer capture; drag right to open. Returns an unbind function.
+ * - `start`, `envelope`, `panelOrder`, `panelStagger`: what progress 0 looks
+ *   like, how far panels may stray from the final shape, and the order they
+ *   open in (see layout.ts).
  * - `engine.onFrame(values, progress, fade?)`: `progress` may leave [0, 1]
  *   while rubber-banding or bouncing; `values` never do. Under reduced motion
  *   animations become a short cross-fade, reported as `fade`.
@@ -56,6 +59,19 @@ const params = {
     enum: ["left-to-right", "center-out", "random-seeded", "custom"],
     description: "Glyph order",
   },
+  start: {
+    type: "string",
+    enum: ["strip", "blob", "pile", "fan", "pinwheel"],
+    description:
+      "Shape at progress 0: flat strip, gathered blob, stacked pile, fan or pinwheel",
+  },
+  envelope: num(0, 40, "Margin around the final shape that panels stay inside (% em)"),
+  panelOrder: {
+    type: "string",
+    enum: ["along-strip", "left-to-right", "center-out", "random-seeded"],
+    description: "Order panels of one glyph open in",
+  },
+  panelStagger: num(0, 0.9, "Share of a glyph's unfold spent staggering its panels"),
   custom: {
     type: "array",
     items: { type: "integer", minimum: 0 },
@@ -146,6 +162,10 @@ const plain: Scene = {
   response: 0.7,
   stagger: 0.24,
   order: "left-to-right",
+  start: "strip",
+  envelope: 10,
+  panelOrder: "along-strip",
+  panelStagger: 0.5,
   custom: [],
 };
 const crisp: Scene = {
@@ -323,13 +343,17 @@ export class OrigamiEngine {
       (() =>
         !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   }
-  /** Accepts scenes saved before the spring keys existed. */
+  /** Accepts scenes saved before the spring and start keys existed. */
   static fromJSON(input: unknown, options?: EngineOptions) {
     const scene =
       input && typeof input === "object" && !Array.isArray(input)
         ? {
             damping: plain.damping,
             response: plain.response,
+            start: plain.start,
+            envelope: plain.envelope,
+            panelOrder: plain.panelOrder,
+            panelStagger: plain.panelStagger,
             ...(input as object),
           }
         : input;

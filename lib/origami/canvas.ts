@@ -100,7 +100,7 @@ function folded(char: string, s: Scene): Glyph {
     ctx.restore();
   }
   return {
-    width: (t) => advance(l, t),
+    width: (t) => advance(l, t, s),
     top: Math.min(0, ...ys),
     bottom: Math.max(EM, ...ys),
     draw(ctx, t) {

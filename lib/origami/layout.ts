@@ -1,4 +1,13 @@
 import type { Scene } from "./engine";
+import {
+  arrange,
+  cellWidth,
+  envelopeOf,
+  frame,
+  type Arrangement,
+  type Box,
+  type Seed,
+} from "./arrange.ts";
 import { flat, hinge, map, type Point, type Pose } from "./geometry.ts";
 import { analyze } from "./skeleton.ts";
 import { CAP, UNIT, stripFromRoute, type Strip, type StripGlyph } from "./strip.ts";
@@ -180,20 +189,22 @@ export function plan(glyph: StripGlyph): Layout {
   };
 }
 
-// Share of the trip to the baseline still ahead: 1 at progress 0, easing
-// out to 0 at 1 with no jump at either end.
-const away = (t: number) => {
-  const f = Math.min(1, Math.max(0, t));
-  return 1 - f * f * (3 - 2 * f);
-};
-
-/** The glyph's advance at progress `t`, between laid out and folded. */
-export const advance = (l: Layout, t: number) =>
-  l.glyph.width + (l.open - l.glyph.width) * away(t);
-
-/** Every panel at progress `t`, with the placement to draw it under. */
-export function pieces(l: Layout, t: number, scene: Scene) {
-  const k = away(t);
+// Panels of a glyph with the start the flat strips give them, in draw order.
+function seeds(l: Layout): Seed[] {
+  const order = l.glyph.strips
+    .map((strip, i) => ({ i, x: l.placements[i].shift[0] }))
+    .sort((a, b) => a.x - b.x);
+  const along = new Map<number, number>();
+  let count = 0;
+  for (const { i } of order) {
+    const n = l.glyph.strips[i].panels.length,
+      root = l.placements[i].root;
+    // The chain lists the root, then the panels before it, then those after.
+    const ids = [root, ...Array.from({ length: root }, (_, k) => root - 1 - k)];
+    for (let k = root + 1; k < n; k++) ids.push(k);
+    ids.forEach((panel, k) => along.set(i * 1e4 + k, count + panel));
+    count += n;
+  }
   return l.glyph.strips.flatMap((strip, i) => {
     const {
       root,
@@ -201,19 +212,50 @@ export function pieces(l: Layout, t: number, scene: Scene) {
       turn,
       shift: [sx, sy],
     } = l.placements[i];
-    const c = Math.cos(turn * k),
-      s = Math.sin(turn * k);
-    const matrix: Matrix = [
-      c,
-      s,
-      -s,
-      c,
-      px - c * px + s * py + sx * k,
-      py - s * px - c * py + sy * k,
-    ];
-    return chain(strip, root, t, scene).map((piece) => ({ ...piece, matrix }));
+    return chain(strip, root, 0, OPEN).map(({ poly, pose, odd }, k) => {
+      const c = center(poly);
+      const [x, y] = turned(project(pose, c), [px, py], turn);
+      return {
+        poly,
+        odd,
+        along: along.get(i * 1e4 + k)!,
+        strip: {
+          center: [x + sx, y + sy] as Point,
+          turn,
+          scale: 1,
+          rot: [pose[0], pose[1], pose[2]] as Seed["strip"]["rot"],
+        },
+      };
+    });
   });
 }
+
+const arranged = new WeakMap<Layout, Map<string, Arrangement>>();
+type Shape = Pick<Scene, "start" | "panelOrder" | "seed">;
+const STRIP_SHAPE: Shape = { start: "strip", panelOrder: "along-strip", seed: 0 };
+/** How a glyph's panels start, in what order they open and where they may go. */
+export function arrangement(l: Layout, shape: Shape = STRIP_SHAPE) {
+  let byShape = arranged.get(l);
+  if (!byShape) arranged.set(l, (byShape = new Map()));
+  const key = `${shape.start}|${shape.panelOrder}|${shape.seed}`;
+  let a = byShape.get(key);
+  if (!a) byShape.set(key, (a = arrange(seeds(l), l.glyph.width, shape)));
+  return a;
+}
+
+/** The box panels of this glyph stay inside at every progress. */
+export const envelope = (l: Layout, scene: Scene): Box =>
+  envelopeOf(arrangement(l, scene), scene);
+
+/** The glyph's advance at progress `t`, between laid out and folded. */
+export const advance = (l: Layout, t: number, scene?: Scene) =>
+  scene
+    ? cellWidth(arrangement(l, scene), l.glyph.width, t, scene)
+    : l.glyph.width + (l.open - l.glyph.width) * (1 - Math.min(1, Math.max(0, t)));
+
+/** Every panel at progress `t`, with the placement to draw it under. */
+export const pieces = (l: Layout, t: number, scene: Scene) =>
+  frame(arrangement(l, scene), t, scene);
 
 /** Apply a placement matrix to a point. */
 export const place = ([a, b, c, d, e, f]: Matrix, [x, y]: Point): Point => [
