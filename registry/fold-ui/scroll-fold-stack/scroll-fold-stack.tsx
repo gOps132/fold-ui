@@ -108,7 +108,7 @@ export const ScrollFoldStack = React.forwardRef<
     const scrollY = container ? container.scrollTop : window.scrollY || 0;
 
     if (reserveHeight && innerRef.current && scrollY < 4) {
-      const h = Math.ceil(innerRef.current.getBoundingClientRect().height);
+      const h = Math.ceil(innerRef.current.offsetHeight);
       if (h > 0) {
         setSpacerHeight((prev) => (prev === h ? prev : h));
       }
@@ -189,7 +189,7 @@ export const ScrollFoldStack = React.forwardRef<
       const container = scrollContainerRef?.current ?? null;
       const scrollY = container ? container.scrollTop : window.scrollY || 0;
       if (scrollY < 4 && innerRef.current) {
-        const h = Math.ceil(innerRef.current.getBoundingClientRect().height);
+        const h = Math.ceil(innerRef.current.offsetHeight);
         if (h > 0) {
           setSpacerHeight((prev) => (prev === h ? prev : h));
         }

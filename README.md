@@ -290,7 +290,7 @@ The demo app doubles as a live physical folding specimen:
 - **Draggable 3D Hero Sheet:** Grab and drag upward (or flick) with pointer capture, boundary damping, and a live side-elevation hinge schematic across 4 material worlds (**Chalk**, **Matcha**, **Carbon**, **Cyanotype**).
 - **Spatial Print Biennale Pass (`FoldDrawer`):** Nested barcode drawer + collapsible live Physics Lab (`Angle`, `Duration`, `Depth`, `Crease`, `Top / Bottom` hinge).
 - **Cascading Pocket Map:** 4 chained `FoldDrawer` panels with configurable stagger timing (`70ms` / `115ms` / `180ms`).
-- **Playable MIDI Accordion Instrument:** 25-key chromatic keyboard (`C4`–`C6`), 24-button Stradella bass matrix, and **10 horizontal `FoldDrawer` bellows pleats** with Web Audio reed synthesis, 5 built-in songs (including *Vivaldi: Concerto for 4 Violins RV 580* transposed to Am, *Korobeiniki*, *Tarantella Napoletana*, *Bella Ciao*, and *Valse de Montmartre*), `.mid` file upload parser, and Web MIDI hardware input.
+- **Fold Synth:** 24 square pads (`C4`–`B5`, six columns by four rows, the same pitch at every width) that fold when played. A polyphonic Web Audio synth reuses the accordion voice recipes (Musette, Clarinet, Master), plays the 5 built-in songs with their accompaniment, and loads local Standard MIDI (`.mid` / `.midi`) files with tempo changes and velocities. Files never leave the device.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -303,7 +303,7 @@ The demo app doubles as a live physical folding specimen:
 - [x] `ScrollFoldStack` & `ScrollFoldFlap` with `ResizeObserver` and zero-jitter `reserveHeight`
 - [x] `ViewportUnfold` for window and nested scroll containers
 - [x] Static shadcn registry build pipeline (`public/r/*.json`)
-- [x] Full interactive showcase with MIDI Accordion & Cascading Map
+- [x] Full interactive showcase with Fold Synth & Cascading Map
 - [ ] Submit `@fold-ui` to the official shadcn Registry Directory
 - [ ] Add `FoldCard` (book-cover / gatefold card primitive)
 - [x] Publish live demo with custom domain (`fold-ui.cedrake.dev`)
