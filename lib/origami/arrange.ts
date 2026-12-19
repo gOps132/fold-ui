@@ -189,7 +189,7 @@ const outline = (p: { poly: Point[]; center: Point }, s: Start) => {
 
 /** Plan every panel of one glyph. `width` is the glyph's final advance. */
 export function arrange(seeds: Seed[], width: number, c: Config): Arrangement {
-  const base = seeds.map((seed, i) => ({
+  const base = seeds.map((seed) => ({
     ...seed,
     center: centroid(seed.poly),
     solid: solid(seed.poly),

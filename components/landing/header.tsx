@@ -69,8 +69,14 @@ export function Header() {
           </ul>
         </nav>
         <a
-          href="https://github.com/gOps132/fold-ui"
+          href="/playground"
           className="target ml-auto flex min-h-12 items-center t-small text-ink-2 hover:text-ink"
+        >
+          Playground
+        </a>
+        <a
+          href="https://github.com/gOps132/fold-ui"
+          className="target flex min-h-12 items-center t-small text-ink-2 hover:text-ink"
         >
           GitHub
         </a>
