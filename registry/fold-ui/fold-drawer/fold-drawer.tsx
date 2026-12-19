@@ -2,60 +2,89 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import {
+  FADE_MS,
+  angleForLength,
+  createSpring,
+  paper,
+  prefersReducedMotion,
+  settle,
+  shade,
+  type SpringConfig,
+  type SpringValue,
+} from "@/registry/fold-ui/lib/fold-ui/paper";
 
 export interface FoldDrawerProps extends React.HTMLAttributes<HTMLDivElement> {
-  /** Controlled open state. Omit to manage state via `defaultOpen`. */
+  /** Controlled open state. */
   open?: boolean;
-  /** Initial open state when uncontrolled. */
+  /** Open state on first render when `open` is not passed. */
   defaultOpen?: boolean;
-  /** Called when open state changes. */
+  /** Called when the panel comes to rest fully open (true) or shut (false). */
   onOpenChange?: (open: boolean) => void;
   /**
-   * Axis along which the drawer collapses.
-   * - `vertical` (default): collapses height (`grid-template-rows`) with `rotateX`.
-   * - `horizontal`: collapses width (`grid-template-columns`) with `rotateY` (vertical crease).
+   * - `vertical` (default): the panel hangs from a horizontal crease.
+   * - `horizontal`: the panel swings from a vertical crease.
    */
   orientation?: "vertical" | "horizontal";
-  /** Fold angle in degrees when closed. Negative folds inward away from viewer. */
+  /**
+   * Largest angle the panel may turn, in degrees. The angle is solved each
+   * frame so the panel's projected size equals the space it occupies; below
+   * 90 the rest is clipped. Sign is ignored: the panel turns away from you.
+   */
   angle?: number;
-  /** CSS perspective depth in pixels. */
+  /** Perspective distance in pixels. Smaller is more dramatic. */
   perspective?: number;
-  /** Transition duration in milliseconds. */
+  /** Spring for opening and closing. Retargets mid-flight from live velocity. */
+  spring?: Partial<SpringConfig>;
+  /** @deprecated Springs have no duration; sets `spring.response` in ms. */
   duration?: number;
-  /** Hinge edge from which the panel folds. Defaults to `"top"` (vertical) or `"left"` (horizontal). */
+  /** Crease edge. Defaults to `"top"` (vertical) or `"left"` (horizontal). */
   origin?: "top" | "bottom" | "left" | "right";
-  /** Peak opacity (0-1) of the crease shadow when folded. */
+  /** Darkness (0-1) of the panel when it is turned edge-on. */
   creaseOpacity?: number;
-  /** CSS color for the crease shadow gradient. Defaults to `rgb(0 0 0)`. */
+  /** "r g b" triplet for the shading. Defaults to `--fold-crease`. */
   creaseColor?: string;
-  /** Class applied to the inner hinged flap surface. */
+  /** Class applied to the hinged panel. */
   flapClassName?: string;
-  /** Class applied to the content wrapper inside the flap. */
+  /** Class applied to the content wrapper inside the panel. */
   contentClassName?: string;
   children?: React.ReactNode;
 }
 
-const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
-const EASE_DRAWER = "cubic-bezier(0.32, 0.72, 0, 1)";
+const ROTATE = {
+  top: (a: number) => `rotateX(${-a}deg)`,
+  bottom: (a: number) => `rotateX(${a}deg)`,
+  left: (a: number) => `rotateY(${a}deg)`,
+  right: (a: number) => `rotateY(${-a}deg)`,
+};
+const HINGE = {
+  top: "50% 0%",
+  bottom: "50% 100%",
+  left: "0% 50%",
+  right: "100% 50%",
+};
+const AWAY = { top: "to bottom", bottom: "to top", left: "to right", right: "to left" };
 
 /**
- * Toggleable 3D hinged drawer/accordion.
- * Uses CSS `grid-template-rows` (vertical) or `grid-template-columns` (horizontal)
- * for auto-size collapse paired with a 3D `rotateX`/`rotateY` hinge and dynamic crease shading.
+ * A panel that folds shut along one crease. Its box shrinks by exactly what
+ * the fold hides, so content below moves with the paper edge: no gap, no
+ * overlap. Opening and closing run on a spring and can be reversed at any
+ * moment; under reduced motion the panel cross-fades instead.
  */
 export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
   function FoldDrawer(
     {
-      open: controlledOpen,
+      open,
       defaultOpen = false,
       onOpenChange,
       orientation = "vertical",
-      angle,
-      perspective = 1200,
-      duration = 340,
+      angle = 90,
+      perspective = 900,
+      spring,
+      duration,
       origin,
-      creaseOpacity = 0.28,
-      creaseColor = "0 0 0",
+      creaseOpacity = 0.42,
+      creaseColor = paper.crease,
       className,
       flapClassName,
       contentClassName,
@@ -63,126 +92,132 @@ export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
       children,
       ...props
     },
-    ref
+    ref,
   ) {
-    const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
-    const isControlled = controlledOpen !== undefined;
-    const isOpen = isControlled ? controlledOpen : uncontrolledOpen;
+    const isOpen = open ?? defaultOpen;
+    const horizontal = orientation === "horizontal";
+    const edge = origin ?? (horizontal ? "left" : "top");
+    const limit = Math.min(90, Math.abs(angle));
+
+    const root = React.useRef<HTMLDivElement | null>(null);
+    const flap = React.useRef<HTMLDivElement>(null);
+    const body = React.useRef<HTMLDivElement>(null);
+    const crease = React.useRef<HTMLDivElement>(null);
+    const size = React.useRef(0);
+    const motion = React.useRef<SpringValue | null>(null);
+    // Server and first paint use the initial state; the spring owns it after.
+    const [initial] = React.useState(isOpen);
+    const rest = React.useRef(onOpenChange);
+    rest.current = onOpenChange;
+
+    const setRef = React.useCallback(
+      (node: HTMLDivElement | null) => {
+        root.current = node;
+        if (typeof ref === "function") ref(node);
+        else if (ref) ref.current = node;
+      },
+      [ref],
+    );
+
+    const draw = React.useCallback(
+      (p: number) => {
+        const box = root.current;
+        if (!box || !flap.current) return;
+        const full = size.current;
+        const reduced = prefersReducedMotion();
+        const shown = Math.max(0, Math.min(1, p)) * full;
+        const a = reduced ? 0 : Math.min(limit, angleForLength(full, shown, perspective));
+        const open = p >= 1 - 1e-4;
+        box.style[horizontal ? "width" : "height"] = open ? "" : `${reduced ? (p > 0 ? full : 0) : shown}px`;
+        box.style.visibility = p <= 1e-4 ? "hidden" : "";
+        flap.current.style.transform = a ? ROTATE[edge](a) : "";
+        if (crease.current) crease.current.style.opacity = String(shade(a));
+        if (body.current) body.current.style.opacity = reduced ? String(p) : "";
+        if (p === 0 || p === 1) rest.current?.(p === 1);
+      },
+      [edge, horizontal, limit, perspective],
+    );
+
+    React.useLayoutEffect(() => {
+      const content = body.current;
+      if (!content) return;
+      const measure = () => {
+        size.current = horizontal ? content.offsetWidth : content.offsetHeight;
+        draw(motion.current?.get() ?? (isOpen ? 1 : 0));
+      };
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(content);
+      return () => observer.disconnect();
+      // isOpen only seeds the first measure; later changes go through the spring.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [draw, horizontal]);
 
     React.useEffect(() => {
-      if (!isControlled) {
-        onOpenChange?.(uncontrolledOpen);
-      }
-    }, [isControlled, onOpenChange, uncontrolledOpen]);
+      const value = (motion.current ??= createSpring(isOpen ? 1 : 0, draw));
+      const config = {
+        ...settle,
+        ...(duration ? { response: duration / 1000 } : {}),
+        ...spring,
+      };
+      if (prefersReducedMotion()) {
+        // A short cross-fade in place of the fold.
+        value.to(isOpen ? 1 : 0, { damping: 1, response: FADE_MS / 1000 });
+      } else value.to(isOpen ? 1 : 0, config);
+    }, [isOpen, draw, duration, spring]);
 
-    const isHorizontal = orientation === "horizontal";
-    const resolvedOrigin = origin ?? (isHorizontal ? "left" : "top");
-    const resolvedAngle = angle ?? (isHorizontal ? 86 : -86);
-    const easing = isOpen ? EASE_OUT : EASE_DRAWER;
-
-    const gradientDir = isHorizontal
-      ? resolvedOrigin === "right"
-        ? "to left"
-        : "to right"
-      : resolvedOrigin === "bottom"
-        ? "to top"
-        : "to bottom";
-
-    const transformOrigin = isHorizontal
-      ? resolvedOrigin === "right"
-        ? "right center"
-        : "left center"
-      : resolvedOrigin === "bottom"
-        ? "bottom center"
-        : "top center";
-
-    const transformValue = isHorizontal
-      ? isOpen
-        ? "rotateY(0deg)"
-        : `rotateY(${resolvedAngle}deg)`
-      : isOpen
-        ? "rotateX(0deg)"
-        : `rotateX(${resolvedAngle}deg)`;
+    React.useEffect(() => () => motion.current?.stop(), []);
 
     return (
       <div
-        ref={ref}
+        ref={setRef}
         data-slot="fold-drawer"
         data-orientation={orientation}
         data-state={isOpen ? "open" : "closed"}
         aria-hidden={!isOpen}
-        className={cn(
-          "grid overflow-hidden",
-          isHorizontal ? "grid-rows-[minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)]",
-          isOpen ? "pointer-events-auto" : "pointer-events-none",
-          className
-        )}
+        inert={!isOpen}
+        className={cn("relative overflow-hidden", className)}
         style={{
-          ...(isHorizontal
-            ? {
-                gridTemplateColumns: isOpen ? "1fr" : "0fr",
-                transitionProperty: "grid-template-columns, visibility",
-              }
-            : {
-                gridTemplateRows: isOpen ? "1fr" : "0fr",
-                transitionProperty: "grid-template-rows, visibility",
-              }),
-          visibility: isOpen ? "visible" : "hidden",
-          transitionDuration: `${duration}ms, 0ms`,
-          transitionTimingFunction: `${easing}, linear`,
-          transitionDelay: isOpen ? "0ms, 0ms" : `0ms, ${duration}ms`,
+          perspective: `${perspective}px`,
+          perspectiveOrigin: HINGE[edge],
+          ...(initial ? {} : { [horizontal ? "width" : "height"]: 0, visibility: "hidden" }),
           ...style,
         }}
         {...props}
       >
         <div
+          ref={flap}
+          data-slot="fold-drawer-flap"
           className={cn(
-            "min-h-0 min-w-0",
-            isHorizontal ? "h-full" : "w-full",
-            !isHorizontal && resolvedOrigin === "bottom" && "flex flex-col justify-end",
-            isHorizontal && resolvedOrigin === "right" && "flex justify-end"
+            "relative will-change-transform [backface-visibility:hidden]",
+            horizontal ? "h-full w-max" : "w-full",
+            edge === "bottom" && "absolute inset-x-0 bottom-0",
+            edge === "right" && "absolute inset-y-0 right-0",
+            flapClassName,
           )}
-          style={{ perspective: `${perspective}px` }}
+          style={{ transformOrigin: HINGE[edge] }}
         >
           <div
-            data-slot="fold-drawer-flap"
-            className={cn(
-              "relative [backface-visibility:hidden] [transform-style:preserve-3d] will-change-transform motion-reduce:!transform-none",
-              isHorizontal ? "h-full" : "min-w-0 w-full",
-              flapClassName
-            )}
-            style={{
-              transformOrigin,
-              transform: transformValue,
-              transition: `transform ${duration}ms ${easing}`,
-            }}
+            ref={body}
+            data-slot="fold-drawer-content"
+            className={cn("relative", horizontal ? "h-full w-max" : "min-w-0", contentClassName)}
           >
-            <div
-              data-slot="fold-drawer-content"
-              className={cn(
-                "relative",
-                isHorizontal ? "h-full" : "min-w-0",
-                contentClassName
-              )}
-            >
-              {children}
-            </div>
-
-            {creaseOpacity > 0 && (
-              <div
-                aria-hidden="true"
-                data-slot="fold-drawer-crease"
-                className="pointer-events-none absolute inset-0 z-10 motion-reduce:hidden"
-                style={{
-                  background: `linear-gradient(${gradientDir}, rgb(${creaseColor} / ${creaseOpacity}) 0%, rgb(${creaseColor} / ${(creaseOpacity * 0.3).toFixed(3)}) 55%, transparent 100%)`,
-                  opacity: isOpen ? 0 : 1,
-                  transition: `opacity ${duration}ms ${easing}`,
-                }}
-              />
-            )}
+            {children}
           </div>
+          {creaseOpacity > 0 && (
+            <div
+              ref={crease}
+              aria-hidden="true"
+              data-slot="fold-drawer-crease"
+              className="pointer-events-none absolute inset-0 z-10"
+              style={{
+                opacity: initial ? 0 : 1,
+                background: `linear-gradient(${AWAY[edge]}, rgb(${creaseColor} / ${creaseOpacity}), rgb(${creaseColor} / ${(creaseOpacity * 0.7).toFixed(3)}))`,
+              }}
+            />
+          )}
         </div>
       </div>
     );
-  }
+  },
 );

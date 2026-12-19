@@ -19,6 +19,14 @@
  *   while rubber-banding or bouncing; `values` never do. Under reduced motion
  *   animations become a short cross-fade, reported as `fade`.
  */
+import {
+  FADE_MS,
+  project,
+  rubberband,
+  stepSpring,
+  unband,
+} from "../paper";
+
 const num = (minimum: number, maximum: number, description: string) =>
   ({ type: "number", minimum, maximum, description }) as const;
 const color = (description: string) =>
@@ -235,56 +243,9 @@ export type EngineOptions = {
   reducedMotion?: () => boolean;
 };
 
-/**
- * Advance a damped spring by `dt` seconds with the closed-form solution, so
- * the result depends only on the inputs, not on the frame rate.
- */
-export function stepSpring(
-  x: number,
-  v: number,
-  target: number,
-  { damping, response }: { damping: number; response: number },
-  dt: number,
-): [number, number] {
-  const w = (2 * Math.PI) / response,
-    z = Math.min(1, damping),
-    x0 = x - target;
-  const decay = Math.exp(-z * w * dt);
-  if (z >= 1) {
-    const b = v + w * x0;
-    return [target + decay * (x0 + b * dt), decay * (v - w * b * dt)];
-  }
-  const wd = w * Math.sqrt(1 - z * z),
-    b = (v + z * w * x0) / wd;
-  const c = Math.cos(wd * dt),
-    s = Math.sin(wd * dt);
-  return [
-    target + decay * (x0 * c + b * s),
-    decay * ((b * wd - z * w * x0) * c - (x0 * wd + z * w * b) * s),
-  ];
-}
-
-const BAND = 0.55;
-/** Resistance past 0 and 1: follows less the further it goes. */
-export function rubberband(t: number) {
-  if (t >= 0 && t <= 1) return t;
-  const d = t < 0 ? -t : t - 1,
-    r = (d * BAND) / (1 + BAND * d);
-  return t < 0 ? -r : 1 + r;
-}
-// Inverse of rubberband, so a grab past an edge continues without a jump.
-const unband = (p: number) => {
-  if (p >= 0 && p <= 1) return p;
-  const r = Math.min(p < 0 ? -p : p - 1, 0.99),
-    d = r / (BAND * (1 - r));
-  return p < 0 ? -d : 1 + d;
-};
-/** Where a release at `velocity` would coast to (Apple's projection). */
-export const project = (velocity: number, rate = 0.998) =>
-  ((velocity / 1000) * rate) / (1 - rate);
+export { stepSpring, rubberband, project };
 
 const FLICK = 0.8;
-const FADE_MS = 180;
 const frameClock = (): Clock | undefined =>
   typeof requestAnimationFrame === "function"
     ? {

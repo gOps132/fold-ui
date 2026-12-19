@@ -1,0 +1,45 @@
+/*
+ * Every colour on the site, in one file. To change the palette, change
+ * this file only.
+ *
+ * Source: Sanzo Wada, "A Dictionary of Color Combinations", Vol. 1.
+ *   No. 52   Sulpher Yellow + Black
+ *   No. 104  Carmine Red + Sulpher Yellow
+ *   No. 221  Carmine Red + Neutral Gray + Black
+ * The four book colours are the --wada-* values. Everything else is mixed
+ * from them, toward the paper ground or toward the ink.
+ */
+:root {
+  --wada-sulpher-yellow: #f5ecc2;
+  --wada-carmine-red: #a62c37;
+  --wada-black: #111314;
+  --wada-neutral-gray: #b6bfc1;
+
+  /* Kami: the page is a pale sheet of the yellow, the demos sit on its full tone. */
+  --paper: color-mix(in oklch, var(--wada-sulpher-yellow) 34%, oklch(0.99 0.004 95));
+  --sheet: color-mix(in oklch, var(--wada-sulpher-yellow) 14%, oklch(0.995 0.003 95));
+  --stage: color-mix(in oklch, var(--wada-sulpher-yellow) 62%, oklch(0.97 0.006 95));
+  --ink: var(--wada-black);
+  --ink-2: color-mix(in oklch, var(--wada-black) 70%, var(--wada-sulpher-yellow));
+  --rule: color-mix(in oklch, var(--wada-neutral-gray) 55%, var(--wada-sulpher-yellow));
+  --rule-strong: color-mix(in oklch, var(--wada-neutral-gray) 70%, var(--wada-black));
+  --accent: var(--wada-carmine-red);
+  --accent-ink: var(--sheet);
+  --code-string: color-mix(in oklch, var(--wada-carmine-red) 55%, var(--wada-black));
+
+  /* Two-sided paper for every fold, and the crease shadow ("r g b"). */
+  --fold-face: #111314;
+  --fold-back: #a62c37;
+  --fold-crease: 17 19 20;
+  --crease-rgb: var(--fold-crease);
+  --fibre: oklch(0.45 0.03 80 / 0.07);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --ink-2: color-mix(in oklch, var(--wada-black) 88%, var(--wada-sulpher-yellow));
+    --rule: color-mix(in oklch, var(--wada-neutral-gray) 30%, var(--wada-black));
+    --rule-strong: var(--wada-black);
+    --stage: color-mix(in oklch, var(--wada-sulpher-yellow) 30%, oklch(0.99 0.004 95));
+  }
+}

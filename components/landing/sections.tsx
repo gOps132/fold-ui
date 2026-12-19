@@ -219,7 +219,7 @@ export function Synth() {
         </p>
       </SectionHead>
       <div className="mt-12 lg:mt-16">
-        <FoldSynth creaseColor="32 25 20" />
+        <FoldSynth creaseColor="var(--fold-crease)" />
       </div>
     </section>
   );

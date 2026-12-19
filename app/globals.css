@@ -1,21 +1,8 @@
 @import "tailwindcss";
 
-/*
- * One warm paper ground, warm ink, one vermilion accent.
- * The accent marks actions and the back face of the origami paper. Nothing else.
- */
-:root {
-  --paper: oklch(0.972 0.009 80);
-  --sheet: oklch(0.992 0.005 80);
-  --stage: oklch(0.948 0.011 78);
-  --ink: oklch(0.22 0.014 60);
-  --ink-2: oklch(0.46 0.014 62);
-  --rule: oklch(0.87 0.011 75);
-  --rule-strong: oklch(0.7 0.012 70);
-  --accent: oklch(0.52 0.19 33);
-  --accent-ink: oklch(0.985 0.008 80);
-  --code-string: oklch(0.45 0.07 60);
+@import "./theme.css";
 
+:root {
   /* Names the registry demos and Fold Synth already use. */
   --background: var(--paper);
   --foreground: var(--ink);
@@ -26,11 +13,10 @@
   --signal: var(--accent);
   --signal-foreground: var(--accent-ink);
   --radius: 0.375rem;
-  --crease-rgb: 32 25 20;
 
   /* Paper resting on paper, lit from above. */
-  --lift: 0 1px 0 oklch(0.22 0.014 60 / 0.06), 0 1px 2px oklch(0.22 0.014 60 / 0.08),
-    0 12px 28px -14px oklch(0.22 0.014 60 / 0.28);
+  --lift: 0 1px 0 rgb(var(--fold-crease) / 0.06), 0 1px 2px rgb(var(--fold-crease) / 0.08),
+    0 12px 28px -14px rgb(var(--fold-crease) / 0.28);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --gutter: clamp(1.25rem, 4vw, 3rem);
@@ -38,13 +24,7 @@
 
 @media (prefers-contrast: more) {
   :root {
-    --ink: oklch(0.15 0.012 60);
-    --ink-2: oklch(0.3 0.012 62);
-    --rule: oklch(0.55 0.012 70);
-    --rule-strong: oklch(0.35 0.012 70);
-    --stage: oklch(0.96 0.008 78);
-    --accent: oklch(0.45 0.18 33);
-    --lift: 0 0 0 1px oklch(0.3 0.012 62);
+    --lift: 0 0 0 1px var(--rule-strong);
   }
 }
 
