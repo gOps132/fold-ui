@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { AccordionInstrument } from "@/components/accordion-instrument";
+import { FoldSynth } from "@/components/fold-synth";
 import { ArchiveInteractiveCard } from "@/components/archive-card";
 import { CodeBlock } from "@/components/code-block";
 import { CascadingFoldExample } from "@/components/creative-examples";
@@ -640,32 +640,14 @@ export function CascadingMap() {
     </div>
   )
 }`,
-  accordionInstrument: `import { useState } from "react"
-import { FoldDrawer } from "@/components/ui/fold-drawer"
+  foldSynth: `import { FoldSynth } from "@/components/fold-synth"
 
-export function AccordionBellows() {
-  const [openPleats, setOpenPleats] = useState(6)
-
-  return (
-    <div className="inline-flex h-[480px] items-stretch">
-      {/* Left 24-button Stradella bass + 10 horizontal FoldDrawer pleats + right 25-key keyboard */}
-      {Array.from({ length: 10 }).map((_, i) => (
-        <FoldDrawer
-          key={i}
-          orientation="horizontal"
-          origin="left"
-          open={i < openPleats}
-          angle={87}
-          duration={210 + i * 16}
-          perspective={1000}
-          creaseOpacity={0.44}
-        >
-          <div className="h-full w-8 border-y border-r bg-card" />
-        </FoldDrawer>
-      ))}
-    </div>
-  )
+// 24 square pads (C4-B5) that fold when played, with a Web Audio synth,
+// built-in pieces, and local .mid playback. Nothing is uploaded.
+export function InstrumentDemo() {
+  return <FoldSynth creaseColor="14 20 58" />
 }`,
+
 };
 
 const AGENT_PROMPTS = {
@@ -913,7 +895,7 @@ export function DemoPlayground() {
   const [cascadeTab, setCascadeTab] = React.useState<"preview" | "code">(
     "preview"
   );
-  const [accordionTab, setAccordionTab] = React.useState<"preview" | "code">(
+  const [synthTab, setSynthTab] = React.useState<"preview" | "code">(
     "preview"
   );
   const [agentPromptKey, setAgentPromptKey] = React.useState<
@@ -1035,7 +1017,7 @@ export function DemoPlayground() {
                   href="#accordion-instrument"
                   className="transition-colors hover:text-foreground"
                 >
-                  Accordion
+                  Fold Synth
                 </a>
                 <a
                   href="#agent-prompt"
@@ -1089,7 +1071,7 @@ export function DemoPlayground() {
                   { href: "#scroll-fold-stack", label: "ScrollFoldStack" },
                   { href: "#viewport-unfold", label: "ViewportUnfold" },
                   { href: "#creative-examples", label: "Cascade Map" },
-                  { href: "#accordion-instrument", label: "MIDI Accordion" },
+                  { href: "#accordion-instrument", label: "Fold Synth" },
                   { href: "#agent-prompt", label: "Agent Prompt" },
                 ].map((link, idx) => (
                   <a
@@ -1984,7 +1966,7 @@ export function DemoPlayground() {
         </section>
         </OrigamiReveal>
 
-        {/* SECTION 05: Playable MIDI Accordion (horizontal bellows-axis fold) */}
+        {/* SECTION 05: Fold Synth (keeps the legacy #accordion-instrument anchor) */}
         <OrigamiReveal
           id="accordion-instrument"
           direction="left"
@@ -2000,21 +1982,21 @@ export function DemoPlayground() {
                 COMPOSITION 02 · FULL INSTRUMENT
               </span>
               <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                Playable MIDI Accordion
+                Fold Synth
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                A 25-key chromatic treble keyboard and 24-button Stradella bass
-                matrix connected by 10 horizontal FoldDrawer bellows. Pick a
-                song, drop in any Standard MIDI (.mid) file, or plug in a USB
-                MIDI keyboard.
+                Twenty-four square paper pads, C4 to B5. Each note folds its
+                own tile and sends two softer, silent waves to its neighbors.
+                Play with touch, mouse, or keyboard, pick a built-in piece, or
+                drop in a Standard MIDI file and play along.
               </p>
             </div>
 
             <div className="flex items-center gap-3">
               <ClipPathTabs
-                ariaLabel="Accordion instrument view"
-                value={accordionTab}
-                onChange={setAccordionTab}
+                ariaLabel="Fold Synth view"
+                value={synthTab}
+                onChange={setSynthTab}
                 options={[
                   { id: "preview", label: "Instrument" },
                   { id: "code", label: "Code" },
@@ -2023,12 +2005,12 @@ export function DemoPlayground() {
             </div>
           </div>
 
-          {accordionTab === "preview" ? (
-            <AccordionInstrument creaseColor={creaseColor} />
+          {synthTab === "preview" ? (
+            <FoldSynth creaseColor={creaseColor} />
           ) : (
             <CodeBlock
-              code={CODE_SNIPPETS.accordionInstrument}
-              filename="accordion-bellows.tsx"
+              code={CODE_SNIPPETS.foldSynth}
+              filename="instrument-demo.tsx"
             />
           )}
         </section>
