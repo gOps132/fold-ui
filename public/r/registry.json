@@ -7,43 +7,182 @@
       "name": "fold-drawer",
       "type": "registry:ui",
       "title": "Fold Drawer",
-      "description": "Toggleable 3D hinged drawer/accordion with smooth auto-height collapse, perspective rotateX, and dynamic crease shading.",
+      "description": "A disclosure that hinges open from one edge. The flap's projected height tracks the layout height exactly, shading follows the angle, and it runs on an interruptible spring.",
       "files": [
         {
           "path": "registry/fold-ui/fold-drawer/fold-drawer.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
         }
-      ]
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#111314",
+          "fold-back": "#a62c37",
+          "fold-crease": "17 19 20"
+        }
+      }
     },
     {
       "name": "scroll-fold-stack",
       "type": "registry:ui",
       "title": "Scroll Fold Stack",
-      "description": "Scroll-linked sequential multi-flap 3D folding stack with dynamic ResizeObserver height measurement and spacer sync.",
+      "description": "Sticky flaps that fold flat one after another as the page (or a scroll box) scrolls, 1:1 with the scroll distance.",
       "files": [
         {
           "path": "registry/fold-ui/scroll-fold-stack/scroll-fold-stack.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
         }
-      ]
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#111314",
+          "fold-back": "#a62c37",
+          "fold-crease": "17 19 20"
+        }
+      }
     },
     {
       "name": "viewport-unfold",
       "type": "registry:ui",
       "title": "Viewport Unfold",
-      "description": "3D hinged panel that smoothly unfolds with crease shading as it enters the viewport.",
+      "description": "A sheet hinged at one edge that opens out flat as it scrolls into view.",
       "files": [
         {
           "path": "registry/fold-ui/viewport-unfold/viewport-unfold.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
         }
-      ]
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#111314",
+          "fold-back": "#a62c37",
+          "fold-crease": "17 19 20"
+        }
+      }
+    },
+    {
+      "name": "origami-text",
+      "type": "registry:ui",
+      "title": "Origami Text",
+      "description": "Any text folded from strips of two-sided paper on a canvas, with springs, drag and flick. Includes the origami engine.",
+      "files": [
+        {
+          "path": "registry/fold-ui/origami-text/origami-text.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/engine.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/canvas.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/geometry.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/layout.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/skeleton.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/strip.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/use-origami.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#111314",
+          "fold-back": "#a62c37",
+          "fold-crease": "17 19 20"
+        }
+      }
+    },
+    {
+      "name": "origami-svg",
+      "type": "registry:ui",
+      "title": "Origami SVG",
+      "description": "Any SVG folded from strips of paper: paths, curves and compound shapes with holes. Never throws on bad input.",
+      "files": [
+        {
+          "path": "registry/fold-ui/origami-svg/origami-svg.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/svg.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/engine.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/canvas.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/geometry.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/layout.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/skeleton.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/strip.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/use-origami.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#111314",
+          "fold-back": "#a62c37",
+          "fold-crease": "17 19 20"
+        }
+      }
     },
     {
       "name": "fold-ui",
       "type": "registry:ui",
-      "title": "Fold UI (All Primitives)",
-      "description": "Installs all three 3D folding primitives: FoldDrawer, ScrollFoldStack, and ViewportUnfold.",
+      "title": "fold-ui",
+      "description": "Everything: FoldDrawer, ScrollFoldStack, ViewportUnfold, OrigamiText, OrigamiSvg and the shared paper and origami libs.",
       "files": [
         {
           "path": "registry/fold-ui/fold-drawer/fold-drawer.tsx",
@@ -56,8 +195,59 @@
         {
           "path": "registry/fold-ui/viewport-unfold/viewport-unfold.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/origami-text/origami-text.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/origami-svg/origami-svg.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/svg.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/engine.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/canvas.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/geometry.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/layout.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/skeleton.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/strip.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/use-origami.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
         }
-      ]
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#111314",
+          "fold-back": "#a62c37",
+          "fold-crease": "17 19 20"
+        }
+      }
     }
   ]
 }

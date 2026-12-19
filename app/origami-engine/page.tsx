@@ -5,8 +5,8 @@ import {
   presets,
   descriptor,
   type Scene,
-} from "@/lib/origami/engine";
-import { renderer } from "@/lib/origami/canvas";
+} from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
 import styles from "./engine.module.css";
 
 export default function Demo() {

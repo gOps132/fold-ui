@@ -1,5 +1,5 @@
 import { random, route, type Fade, type Scene } from "./engine";
-import { flat, hinge, type Pose, type Joint, type Point } from "./geometry";
+import { flat, hinge, map, type Pose, type Joint, type Point } from "./geometry";
 import {
   EM,
   GAP,
@@ -7,6 +7,7 @@ import {
   advance,
   area,
   pieces,
+  place,
   plan,
   planWord,
   traceMask,
@@ -21,23 +22,45 @@ type Glyph = {
   bottom: number;
   draw: (ctx: Context, t: number | number[]) => void;
 };
-function apply(ctx: Context, [u, v, , o]: Pose) {
-  ctx.transform(
-    u[0] + 0.19 * u[2],
-    u[1] - 0.25 * u[2],
-    v[0] + 0.19 * v[2],
-    v[1] - 0.25 * v[2],
-    o[0] + 0.19 * o[2],
-    o[1] - 0.25 * o[2],
-  );
+/** Camera distance in layout units (EM = 100). Smaller is more dramatic. */
+const FOCAL = 520;
+type Lens = (point: [number, number, number]) => Point;
+/** Perspective about a glyph's centre, so it stays put while panels turn. */
+const lens =
+  (cx: number, cy: number, focal = FOCAL): Lens =>
+  ([x, y, z]) => {
+    const k = focal / (focal - Math.min(z, focal * 0.8));
+    return [cx + (x - cx) * k, cy + (y - cy) * k];
+  };
+/**
+ * Set the canvas transform so the cell at (x, y, w, h) on a posed panel lands
+ * where perspective puts three of its corners. Exact at those corners and
+ * close everywhere on a cell this small.
+ */
+function apply(ctx: Context, pose: Pose, view: Lens, x = 0, y = 0, w = 1, h = 1) {
+  const [ox, oy] = view(map(pose, [x, y]));
+  const [ux, uy] = view(map(pose, [x + w, y]));
+  const [vx, vy] = view(map(pose, [x, y + h]));
+  const a = (ux - ox) / w,
+    b = (uy - oy) / w,
+    c = (vx - ox) / h,
+    d = (vy - oy) / h;
+  ctx.transform(a, b, c, d, ox - a * x - c * y, oy - b * x - d * y);
 }
-function light(s: Scene, [, , [x, y, z]]: Pose) {
+/**
+ * Brightness offset for a face with this pose. Light falls from the scene's
+ * light direction and from in front, so a face turned away darkens with its
+ * angle; a flat face gets exactly what it always did.
+ */
+function light(s: Scene, [, , n]: Pose) {
   const a = (s.light * Math.PI) / 180;
+  const facing = n[2] < 0 ? -1 : 1;
+  const [x, y, z] = [n[0] * facing, n[1] * facing, Math.abs(n[2])];
+  const lit = (x * Math.cos(a) + y * Math.sin(a)) * 0.55 - (1 - z) * 0.9;
   return (
-    ((x * Math.cos(a) + y * Math.sin(a)) * 0.55 + 0.14 * Math.abs(z)) *
-      s.shading -
+    (lit + 0.14 * z) * s.shading -
     (1 - s.ambient) * 0.6 -
-    s.shadow * (1 - Math.abs(z))
+    s.shadow * (1 - z)
   );
 }
 function line(ctx: Context, [a, b]: Joint, w: number, color: string) {
@@ -50,6 +73,20 @@ function line(ctx: Context, [a, b]: Joint, w: number, color: string) {
   ctx.stroke();
 }
 const layouts = new Map<string, Layout>();
+const shapes = new Map<string, Layout>();
+let nextShape = 0xe000;
+
+/**
+ * Register a folded shape (from `foldSvg`) and get back a one-character key
+ * in the Private Use Area. Put the key in `scene.text`, alone or among
+ * letters, and the renderer folds the shape in its place.
+ */
+export function defineShape(glyph: StripGlyph): string {
+  const key = String.fromCodePoint(nextShape);
+  nextShape = nextShape === 0xf8ff ? 0xe000 : nextShape + 1;
+  shapes.set(key, plan(glyph));
+  return key;
+}
 
 function traced(char: string): StripGlyph {
   const ctx = surface(RASTER.width, RASTER.height);
@@ -64,7 +101,7 @@ function traced(char: string): StripGlyph {
 /** One letter, or the strips of a whole word run as one piece of paper. */
 function layout(chars: string[]) {
   const key = chars.join("\u0000");
-  let l = layouts.get(key);
+  let l = shapes.get(key) ?? layouts.get(key);
   if (!l) {
     const glyphs = chars.map((c) => designed(c, EM) ?? traced(c));
     l = chars.length > 1 ? planWord(glyphs) : plan(glyphs[0]);
@@ -81,26 +118,33 @@ function folded(chars: string[], s: Scene): Glyph {
   for (let i = 0; i < 1600; i++)
     texture.fillRect(seed() * 240, seed() * 240, 1, 1);
   const ys = l.glyph.strips.flatMap((st) => st.panels.flat().map((p) => p[1]));
-  function panel(ctx: Context, p: Pose, poly: Point[], odd: boolean) {
-    if (area(poly) < 1e-3) return;
-    ctx.save();
-    apply(ctx, p);
+  function panel(ctx: Context, piece: Placed, view: Lens) {
+    const { poly, pose, odd, matrix } = piece;
+    const at = (pt: Point) => {
+      const [x, y, z] = map(pose, pt);
+      return view([...place(matrix, [x, y]), z]);
+    };
+    const shape = poly.map(at);
     ctx.beginPath();
-    poly.forEach((pt, i) => (i ? ctx.lineTo(...pt) : ctx.moveTo(...pt)));
+    shape.forEach((pt, i) => (i ? ctx.lineTo(...pt) : ctx.moveTo(...pt)));
     ctx.closePath();
-    const back = p[2][2] < 0 !== odd;
+    const back = pose[2][2] < 0 !== odd;
     const n = parseInt((back ? s.back : s.paper).slice(1), 16);
-    const amount = light(s, p);
+    const amount = light(s, pose);
     ctx.fillStyle = `rgb(${[16, 8, 0].map((shift) => ((n >> shift) & 255) + amount * 135).join(",")})`;
     ctx.fill();
+    ctx.save();
     ctx.clip();
     if (s.lines) {
-      line(ctx, [poly[0], poly[1]], s.lineWidth * 2, "#ffffff90");
-      line(ctx, [poly[2], poly[3]], s.lineWidth * 2, "#ffffff90");
+      line(ctx, [shape[0], shape[1]], s.lineWidth * 2, "#ffffff90");
+      line(ctx, [shape[2], shape[3]], s.lineWidth * 2, "#ffffff90");
     }
-    line(ctx, [poly[3], poly[0]], s.thickness * 2, "#ffffffaa");
-    if (s.overlay) line(ctx, [poly[0], poly[2]], s.lineWidth, "#ffffff80");
-    if (s.grain) ctx.drawImage(texture.canvas, -15, -15, 120, 120);
+    line(ctx, [shape[3], shape[0]], s.thickness * 2, "#ffffffaa");
+    if (s.overlay) line(ctx, [shape[0], shape[2]], s.lineWidth, "#ffffff80");
+    if (s.grain) {
+      const [x, y] = shape[0];
+      ctx.drawImage(texture.canvas, x - 15, y - 15, 120, 120);
+    }
     ctx.restore();
   }
   return {
@@ -108,15 +152,20 @@ function folded(chars: string[], s: Scene): Glyph {
     top: Math.min(0, ...ys),
     bottom: Math.max(EM, ...ys),
     draw(ctx, t) {
-      for (const { poly, pose, odd, matrix } of pieces(l, t, s)) {
-        ctx.save();
-        ctx.transform(...matrix);
-        panel(ctx, pose, poly, odd);
-        ctx.restore();
-      }
+      const view = lens(advance(l, t) / 2, EM / 2);
+      // Painter's order: the farthest panel first.
+      const list = pieces(l, t, s)
+        .filter(({ poly }) => area(poly) >= 1e-3)
+        .map((piece) => ({
+          piece,
+          depth: piece.poly.reduce((sum, pt) => sum + map(piece.pose, pt)[2], 0) / piece.poly.length,
+        }));
+      if ([t].flat().some((v) => v < 1)) list.sort((a, b) => a.depth - b.depth);
+      for (const { piece } of list) panel(ctx, piece, view);
     },
   };
 }
+type Placed = ReturnType<typeof pieces>[number];
 function surface(width: number, height: number) {
   const el = document.createElement("canvas");
   el.width = width;
@@ -223,6 +272,7 @@ function sheet(letter: string, s: Scene): Glyph {
       const t = Array.isArray(value) ? value[0] : value;
       ctx.translate(0, (y0 - 350) * scale + 99);
       ctx.scale(scale, scale);
+      const view = lens(width / 2, height / 2, FOCAL / scale);
       if (t === 1) {
         ctx.drawImage(front.canvas, 0, 0);
         ctx.globalAlpha *= amount(flat);
@@ -263,7 +313,7 @@ function sheet(letter: string, s: Scene): Glyph {
                 )
               : p;
             ctx.save();
-            apply(ctx, pose);
+            apply(ctx, pose, view, x, y, w, h);
             const img = pose[2][2] < 0 ? back : front;
             ctx.drawImage(img.canvas, x, y, w, h, x, y, w, h);
             ctx.globalAlpha *= amount(pose);
@@ -297,7 +347,9 @@ export function renderer(
       s.connection === "word" &&
       last &&
       letter.trim() &&
-      glyphs[i - 1].trim()
+      glyphs[i - 1].trim() &&
+      !shapes.has(letter) &&
+      !shapes.has(glyphs[i - 1])
     )
       last.letters.push(letter);
     else groups.push({ from: i, letters: [letter] });
@@ -306,23 +358,30 @@ export function renderer(
     const key = letters.join("\u0000");
     let item = cache.get(key);
     if (!item) {
-      item = s.mode === "strip" ? folded(letters, s) : sheet(letters[0], s);
+      item =
+        s.mode === "strip" || shapes.has(letters[0])
+          ? folded(letters, s)
+          : sheet(letters[0], s);
       cache.set(key, item);
     }
     return { glyph: item, from, count: letters.length };
   });
   const top = Math.min(0, ...items.map((g) => g.glyph.top)),
     bottom = Math.max(EM, ...items.map((g) => g.glyph.bottom));
-  // The line is wider while strips lie flat, so the fit follows progress.
+  const span = (t: number) =>
+    items.reduce((sum, g) => sum + g.glyph.width(t) + GAP, -GAP);
+  const formed = span(1);
+  // The camera fits the line as it grows flat, but pulls back at most 30%;
+  // past that a long flat strip runs off the edges rather than the word
+  // shrinking to nothing.
   function paint(values: number[], stretch: number) {
     const at = ({ from, count }: (typeof items)[number]) =>
       count > 1 ? values.slice(from, from + count) : values[from];
     const widths = items.map((g) => g.glyph.width(at(g)));
     const total = widths.reduce((sum, w) => sum + w + GAP, -GAP);
-    const scale = Math.min(
-      canvas.width / (total + 48),
-      canvas.height / (bottom - top + 75),
-    );
+    const fit = (w: number) =>
+      Math.min(canvas.width / (w + 48), canvas.height / (bottom - top + 75));
+    const scale = Math.max(fit(total), fit(formed) * 0.7);
     ctx.resetTransform();
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(scale * stretch, scale);

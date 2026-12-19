@@ -6,23 +6,9 @@ import { ScrollFoldFlap, ScrollFoldStack } from "@/registry/fold-ui/scroll-fold-
 import { ViewportUnfold } from "@/registry/fold-ui/viewport-unfold/viewport-unfold";
 import { cn } from "@/lib/utils";
 
-const CREASE = "32 25 20";
-
-function useReducedMotion() {
-  return React.useSyncExternalStore(
-    (notify) => {
-      const query = matchMedia("(prefers-reduced-motion: reduce)");
-      query.addEventListener("change", notify);
-      return () => query.removeEventListener("change", notify);
-    },
-    () => matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false,
-  );
-}
-
 function Stage({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("grid place-items-center rounded-[calc(var(--radius)*2)] bg-stage px-4 py-10 sm:px-10 sm:py-14", className)}>
+    <div className={cn("grid place-items-center py-6 sm:py-10", className)}>
       {children}
     </div>
   );
@@ -49,12 +35,11 @@ const SPECS = [
 
 export function DrawerDemo() {
   const [open, setOpen] = React.useState(false);
-  const reduced = useReducedMotion();
   const id = React.useId();
 
   return (
     <Stage>
-      <article className="w-full max-w-sm rounded-[calc(var(--radius)*1.5)] bg-sheet shadow-lift">
+      <article className="w-full max-w-sm bg-sheet shadow-lift">
         <div className="flex items-baseline justify-between gap-4 px-5 pt-5">
           <h4 className="font-medium">A5 dot-grid notebook</h4>
           <p className="tabular-nums">$24</p>
@@ -65,7 +50,7 @@ export function DrawerDemo() {
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((v) => !v)}
-          className="press target mx-2 mb-2 mt-3 flex w-[calc(100%-1rem)] items-center justify-between rounded-[var(--radius)] px-3 py-2 t-small font-medium hover:bg-stage"
+          className="press target mx-2 mb-2 mt-3 flex w-[calc(100%-1rem)] items-center justify-between px-3 py-2 t-small font-medium hover:bg-stage"
         >
           {open ? "Hide details" : "Details"}
           <Chevron up={open} />
@@ -73,10 +58,6 @@ export function DrawerDemo() {
         <FoldDrawer
           id={id}
           open={open}
-          duration={reduced ? 0 : 380}
-          creaseColor={CREASE}
-          creaseOpacity={0.3}
-          contentClassName={open && reduced ? "fade-in" : undefined}
         >
           <dl className="mx-5 grid grid-cols-[auto_1fr] gap-x-6 border-t border-rule py-4 t-small">
             {SPECS.map(([term, value]) => (
@@ -113,7 +94,6 @@ const ORDERS = [
 ] as const;
 
 export function StackDemo() {
-  const scroller = React.useRef<HTMLDivElement>(null);
   const [order, setOrder] = React.useState<"bottom-up" | "top-down">("bottom-up");
   const [unreadOnly, setUnreadOnly] = React.useState(false);
   const mail = unreadOnly ? MAIL.filter((m) => m.unread) : MAIL;
@@ -121,19 +101,10 @@ export function StackDemo() {
   return (
     <div className="grid gap-4">
       <Stage className="px-3 py-6 sm:py-10">
-        <div
-          ref={scroller}
-          tabIndex={0}
-          aria-label="Inbox. Scroll it to fold the header away."
-          className="h-[26rem] w-full max-w-sm overflow-y-auto overscroll-contain rounded-[calc(var(--radius)*1.5)] bg-sheet shadow-lift"
-        >
-          <ScrollFoldStack
-            scrollContainerRef={scroller}
-            reserveHeight
-            order={order}
-            creaseColor={CREASE}
-            creaseOpacity={0.32}
-          >
+        {/* The page scroll drives the fold: the header sticks under the site
+            header and folds away as the inbox scrolls past. */}
+        <div className="w-full max-w-sm overflow-clip bg-sheet shadow-lift">
+          <ScrollFoldStack reserveHeight order={order} className="top-[var(--header-h,3rem)]">
             <ScrollFoldFlap flapClassName="bg-ink text-paper">
               <p className="px-4 py-2.5 t-small">Free returns until 31 January</p>
             </ScrollFoldFlap>
@@ -151,7 +122,7 @@ export function StackDemo() {
                     type="button"
                     aria-pressed={unreadOnly === only}
                     onClick={() => setUnreadOnly(only)}
-                    className="press min-h-8 rounded-full border border-rule px-3 t-small aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                    className="press min-h-8 border border-rule px-3 t-small aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
                   >
                     {only ? "Unread" : "All"}
                   </button>
@@ -159,7 +130,7 @@ export function StackDemo() {
               </div>
             </ScrollFoldFlap>
           </ScrollFoldStack>
-          <ul>
+          <ul aria-label="Messages">
             {mail.map((m) => (
               <li key={m.from + m.subject} className="grid grid-cols-[1fr_auto] gap-x-3 border-b border-rule/70 px-4 py-3 last:border-0">
                 <span className={cn("truncate t-small", m.unread ? "font-semibold" : "text-ink-2")}>{m.from}</span>
@@ -175,21 +146,18 @@ export function StackDemo() {
         <span aria-hidden="true" className="t-small text-ink-2">
           Fold order
         </span>
-        <div className="flex rounded-[var(--radius)] border border-rule p-0.5">
+        <div className="flex border border-rule p-0.5">
           {ORDERS.map(({ value, label }) => (
             <label
               key={value}
-              className="press target flex min-h-8 cursor-pointer items-center rounded-[calc(var(--radius)*0.7)] px-3 t-small text-ink-2 has-[:checked]:bg-ink has-[:checked]:text-paper has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+              className="press target flex min-h-8 cursor-pointer items-center px-3 t-small text-ink-2 has-[:checked]:bg-ink has-[:checked]:text-paper has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
             >
               <input
                 type="radio"
                 name="fold-order"
                 value={value}
                 checked={order === value}
-                onChange={() => {
-                  setOrder(value);
-                  scroller.current?.scrollTo({ top: 0 });
-                }}
+                onChange={() => setOrder(value)}
                 className="sr-only"
               />
               {label}
@@ -213,9 +181,7 @@ export function UnfoldDemo() {
     <Stage className="py-12 sm:py-16">
       <ViewportUnfold
         className="w-full max-w-sm"
-        sheetClassName="rounded-[calc(var(--radius)*1.5)] bg-sheet shadow-lift"
-        creaseColor={CREASE}
-        creaseOpacity={0.34}
+        sheetClassName=" bg-sheet shadow-lift"
       >
         <Receipt />
       </ViewportUnfold>

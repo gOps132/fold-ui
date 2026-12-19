@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { OrigamiEngine, presets, validate } from "../lib/origami/engine.ts";
+import { OrigamiEngine, presets, validate } from "../registry/fold-ui/lib/fold-ui/origami/engine";
 import {
   EM,
   advance,
@@ -13,8 +13,8 @@ import {
   planWord,
   project,
   traceMask,
-} from "../lib/origami/layout.ts";
-import { designed } from "../lib/origami/strip.ts";
+} from "../registry/fold-ui/lib/fold-ui/origami/layout";
+import { designed } from "../registry/fold-ui/lib/fold-ui/origami/strip";
 
 const masks = JSON.parse(
   readFileSync(new URL("./fixtures/glyph-masks.json", import.meta.url)),

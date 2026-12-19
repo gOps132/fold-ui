@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { presets, validate } from "../lib/origami/engine.ts";
-import { reactSnippet, sceneJSON } from "../lib/origami/snippet.ts";
+import { presets, validate } from "../registry/fold-ui/lib/fold-ui/origami/engine";
+import { reactSnippet, sceneJSON } from "../registry/fold-ui/lib/fold-ui/origami/snippet";
 
 const scene = { ...presets.crisp, text: "折り紙", start: "pile" };
 

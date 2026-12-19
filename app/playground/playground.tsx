@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { OrigamiEngine, descriptor, type Scene } from "@/lib/origami/engine";
-import { renderer } from "@/lib/origami/canvas";
-import { reactSnippet, sceneJSON } from "@/lib/origami/snippet";
+import { OrigamiEngine, descriptor, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
+import { reactSnippet, sceneJSON } from "@/registry/fold-ui/lib/fold-ui/origami/snippet";
 import { DEFAULT, PRESETS } from "./presets";
 
 const MAX = 24;

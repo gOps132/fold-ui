@@ -1,16 +1,23 @@
 "use client";
 
 import * as React from "react";
-import { OrigamiEngine, type Scene } from "@/lib/origami/engine";
-import { renderer } from "@/lib/origami/canvas";
+import { OrigamiEngine, type Scene } from "./engine";
+import { renderer } from "./canvas";
+import { themePaper } from "../paper";
 
 /**
  * Wire the origami engine to a canvas: pointer drags and flicks, DPR-sharp
  * resizing, and a one-time fold-in the first time the canvas is on screen.
- * Progress 1 is the folded word, 0 the flat strip.
+ * Progress 1 is the folded word, 0 the flat strip. With `themed`, the two
+ * paper faces come from the `--fold-face` and `--fold-back` tokens.
  */
-export function useOrigami(scene: Scene) {
+export function useOrigami(input: Scene, { themed = false } = {}) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
+  const theme = React.useSyncExternalStore(
+    subscribeTheme,
+    () => (themed ? document.documentElement.dataset.theme ?? "" : ""),
+    () => "",
+  );
   const engine = React.useRef<OrigamiEngine | null>(null);
   const introduced = React.useRef(false);
   const [formed, setFormed] = React.useState(true);
@@ -19,6 +26,11 @@ export function useOrigami(scene: Scene) {
     const el = canvas.current;
     if (!el) return;
     const previous = engine.current?.progress;
+    let scene = input;
+    if (themed) {
+      const { face, back } = themePaper(el);
+      scene = { ...input, paper: face, back };
+    }
     const e = new OrigamiEngine(scene);
     const draw = renderer(el, e.glyphs, scene);
     let shown = true;
@@ -76,7 +88,7 @@ export function useOrigami(scene: Scene) {
       resize.disconnect();
       e.pause();
     };
-  }, [scene]);
+  }, [input, themed, theme]);
 
   const toggle = React.useCallback(() => {
     const e = engine.current;
@@ -88,4 +100,11 @@ export function useOrigami(scene: Scene) {
   }, []);
 
   return { canvas, formed, toggle };
+}
+
+/** Repaint themed paper when the page's `data-theme` changes. */
+function subscribeTheme(change: () => void) {
+  const observer = new MutationObserver(change);
+  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
 }

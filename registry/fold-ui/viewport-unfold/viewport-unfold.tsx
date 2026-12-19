@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { paper, shade } from "@/registry/fold-ui/lib/fold-ui/paper";
 
 export interface ViewportUnfoldProps
   extends React.HTMLAttributes<HTMLDivElement> {
-  /** Starting fold angle in degrees when outside the viewport. */
+  /** Angle in degrees the sheet leans back by before it enters the viewport. */
   angle?: number;
-  /** CSS perspective depth in pixels. */
+  /** Perspective distance in pixels. Smaller is more dramatic. */
   perspective?: number;
   /** Hinge edge around which the panel unfolds. */
   origin?: "top" | "bottom";
@@ -16,9 +17,9 @@ export interface ViewportUnfoldProps
    * the unfold completes from 1 -> 0.
    */
   spanRatio?: number;
-  /** Peak opacity (0-1) of the crease shadow when folded. */
+  /** Darkness (0-1) of the sheet turned edge-on. */
   creaseOpacity?: number;
-  /** RGB triplet string for crease shadow (e.g. `"0 0 0"`). */
+  /** "r g b" triplet for the shading. Defaults to `--fold-crease`. */
   creaseColor?: string;
   /**
    * Optional scroll container ref. Defaults to `window`.
@@ -42,11 +43,11 @@ export const ViewportUnfold = React.forwardRef<
 >(function ViewportUnfold(
   {
     angle = 76,
-    perspective = 1200,
+    perspective = 900,
     origin = "top",
     spanRatio = 0.85,
-    creaseOpacity = 0.26,
-    creaseColor = "0 0 0",
+    creaseOpacity = 0.42,
+    creaseColor = paper.crease,
     scrollContainerRef,
     className,
     sheetClassName,
@@ -102,7 +103,9 @@ export const ViewportUnfold = React.forwardRef<
       if (mq.matches) {
         const fold = outOfView ? 1 : 0;
         wrap.style.setProperty("--fold-viewport", String(fold));
+        // Cross-fade in place of the fold.
         sheet.style.transform = "none";
+        sheet.style.opacity = String(1 - fold);
         if (crease) crease.style.opacity = "0";
         onFoldChange?.(fold);
         return;
@@ -116,10 +119,14 @@ export const ViewportUnfold = React.forwardRef<
         ? 0
         : Math.min(1, Math.max(0, (viewportBottom - rect.top) / unfoldSpan));
       const fold = 1 - unfoldProgress;
+      // Ease out so the sheet settles flat as it arrives, like paper laid down.
+      const a = (1 - (1 - fold) ** 2) * angle;
+      const away = origin === "top" ? -a : a;
 
       wrap.style.setProperty("--fold-viewport", fold.toFixed(4));
-      sheet.style.transform = `rotateX(${(fold * angle).toFixed(2)}deg)`;
-      if (crease) crease.style.opacity = fold.toFixed(4);
+      sheet.style.opacity = "";
+      sheet.style.transform = a ? `rotateX(${away.toFixed(2)}deg)` : "";
+      if (crease) crease.style.opacity = shade(a).toFixed(4);
       onFoldChange?.(fold);
     };
 
@@ -143,7 +150,7 @@ export const ViewportUnfold = React.forwardRef<
       window.removeEventListener("resize", schedule);
       mq.removeEventListener("change", schedule);
     };
-  }, [angle, spanRatio, scrollContainerRef, onFoldChange]);
+  }, [angle, origin, spanRatio, scrollContainerRef, onFoldChange]);
 
   const gradientDir = origin === "top" ? "to bottom" : "to top";
 
@@ -154,6 +161,7 @@ export const ViewportUnfold = React.forwardRef<
       className={cn("relative w-full overflow-x-clip", className)}
       style={{
         perspective: `${perspective}px`,
+        perspectiveOrigin: origin === "top" ? "50% 0%" : "50% 100%",
         ...style,
       }}
       {...props}
@@ -162,7 +170,7 @@ export const ViewportUnfold = React.forwardRef<
         ref={sheetRef}
         data-slot="viewport-unfold-sheet"
         className={cn(
-          "relative w-full overflow-hidden [backface-visibility:hidden] [transform-style:preserve-3d] will-change-transform motion-reduce:!transform-none",
+          "relative w-full overflow-hidden will-change-transform [backface-visibility:hidden] motion-reduce:!transform-none motion-reduce:transition-opacity motion-reduce:duration-200",
           sheetClassName
         )}
         style={{
@@ -178,8 +186,8 @@ export const ViewportUnfold = React.forwardRef<
             data-slot="viewport-unfold-crease"
             className="pointer-events-none absolute inset-0 z-10 motion-reduce:hidden"
             style={{
-              opacity: 1,
-              background: `linear-gradient(${gradientDir}, rgb(${creaseColor} / ${creaseOpacity}) 0%, rgb(${creaseColor} / ${(creaseOpacity * 0.3).toFixed(3)}) 55%, transparent 100%)`,
+              opacity: 0,
+              background: `linear-gradient(${gradientDir}, rgb(${creaseColor} / ${creaseOpacity}), rgb(${creaseColor} / ${(creaseOpacity * 0.7).toFixed(3)}))`,
             }}
           />
         )}

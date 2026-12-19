@@ -1,4 +1,4 @@
-import { presets, type Scene } from "@/lib/origami/engine";
+import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 
 /** Red and black two-sided paper, as on the landing page. */
 const paper = { paper: "#2a221c", back: "#bd2703" };
