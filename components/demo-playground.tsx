@@ -333,130 +333,80 @@ function DraggableHeroFold({
   const isClosed = !isDragging && progress >= 0.95;
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-6 bg-signal p-6 text-signal-foreground sm:p-10">
-      {/* Top telemetry bar */}
-      <div className="flex items-center justify-between border-b border-signal-foreground/25 pb-3 font-mono text-xs">
-        <div className="flex items-center gap-3">
+    <div className="sample">
+      <div className="flex items-center justify-between bg-signal px-5 text-signal-foreground">
+        <span className="flex items-center gap-2 font-mono text-sm tabular-nums">
           <DragHingeDiagram progress={progress} />
-          <span className="tabular-nums">
-            {Math.round(clamped * 88)}° HINGE
-          </span>
-        </div>
+          {Math.round(clamped * 88)}°
+        </span>
         <button
           type="button"
+          aria-expanded={!isClosed}
           onClick={() => setProgress((p) => (p > 0.5 ? 0 : 1))}
-          className="pressable border border-signal-foreground/35 px-2.5 py-1 text-[11px] uppercase tracking-wider transition-colors hover:bg-signal-foreground/15"
+          className="min-h-12 font-semibold underline-offset-4 hover:underline"
         >
           {isClosed ? "Unfold" : "Fold shut"}
         </button>
       </div>
-
-      {/* Physical draggable 3D sheet */}
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center py-4">
-        <div className="flex flex-col text-foreground">
-          {/* Fixed top hinge bar */}
-          <div className="relative z-20 flex items-center justify-between rounded-t-[var(--radius)] border border-border bg-card px-4 py-3 text-xs font-mono">
-            <span className="font-medium text-foreground">
-              DRAGGABLE 3D SHEET
-            </span>
-            <span className="text-muted-foreground tabular-nums">
-              {isDragging ? "DRAGGING" : isClosed ? "FOLDED" : "FLAT"}
-            </span>
-          </div>
-
-          {/* 3D Hinged Flap */}
-          <div style={{ perspective: "1100px" }} className="relative w-full">
-            <div
-              className="relative w-full origin-top overflow-hidden rounded-b-[var(--radius)] border-x border-b border-border bg-card [backface-visibility:hidden] [transform-style:preserve-3d] will-change-transform motion-reduce:!transform-none"
-              style={{
-                transform: `rotateX(${angleDeg.toFixed(2)}deg)`,
-                transition: isDragging
-                  ? "none"
-                  : "transform 340ms var(--ease-out)",
-              }}
-            >
-              <div className="flex flex-col gap-5 p-5">
-                <div className="flex flex-col gap-1.5">
-                  <p className="text-lg font-semibold leading-snug tracking-tight text-foreground">
-                    Grab the bottom edge and drag upward, or flick to snap.
-                  </p>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    Pointer capture tracks your drag past the hinge with soft
-                    boundary damping and dynamic top-edge crease lighting.
-                  </p>
-                </div>
-
-                {/* Live material switcher directly on the folding sheet */}
-                <div className="grid grid-cols-2 border border-border font-mono text-[11px] sm:grid-cols-4">
-                  {SURFACES.map((item, idx) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => onSelectSurface(item.id)}
-                      className={cn(
-                        "pressable py-2 transition-colors sm:py-1.5",
-                        idx % 2 === 1 && "border-l border-border",
-                        idx >= 2 && "border-t border-border sm:border-t-0",
-                        idx > 0 && "sm:border-l sm:border-border",
-                        surface === item.id
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-background text-foreground hover:bg-accent"
-                      )}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Dynamic crease shadow */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-10 motion-reduce:hidden"
-                style={{
-                  background: `linear-gradient(to bottom, rgb(${creaseColor} / ${creaseOpacity.toFixed(3)}) 0%, rgb(${creaseColor} / ${(creaseOpacity * 0.3).toFixed(3)}) 55%, transparent 100%)`,
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Tactile Drag Handle */}
+      <div className="relative bg-muted [perspective:1100px]">
+        <div className="absolute inset-0 grid place-content-center text-center text-muted-foreground">
+          <code>rotateX(-88deg)</code>
+        </div>
+        <div
+          aria-hidden="true"
+          className="sample-flap relative origin-top overflow-hidden bg-signal text-signal-foreground"
+          data-closed={isClosed}
+          style={{
+            transform: `rotateX(${angleDeg.toFixed(2)}deg)`,
+            transition: isDragging ? "none" : "transform 340ms var(--ease-out)",
+          }}
+        >
+          <svg viewBox="0 0 540 244" className="block w-full" fill="currentColor">
+            {Array.from({ length: 15 }, (_, i) => (
+              <path key={i} d="M270 210 252 22 288 22Z" transform={`rotate(${(i - 7) * 12} 270 210)`} />
+            ))}
+          </svg>
           <div
-            role="button"
-            tabIndex={0}
-            aria-label={
-              isClosed
-                ? "Unfold interactive sheet"
-                : "Drag upward or click to fold sheet"
-            }
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={finishDrag}
-            onPointerCancel={finishDrag}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                setProgress((p) => (p > 0.5 ? 0 : 1));
-              }
-            }}
-            className="mt-3 flex touch-none select-none items-center justify-between rounded-[var(--radius)] border border-signal-foreground/30 bg-signal-foreground/10 px-4 py-2.5 font-mono text-xs text-signal-foreground transition-colors hover:bg-signal-foreground/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-signal-foreground cursor-grab active:cursor-grabbing"
-          >
-            <span>
-              {isClosed
-                ? "DRAG DOWN OR CLICK TO UNFOLD"
-                : "DRAG UP TO FOLD (OR FLICK)"}
-            </span>
-            <span aria-hidden="true" className="tracking-widest opacity-80">
-              :::
-            </span>
-          </div>
+            className="pointer-events-none absolute inset-0 motion-reduce:hidden"
+            style={{ background: `linear-gradient(rgb(${creaseColor} / ${creaseOpacity}), transparent)` }}
+          />
         </div>
       </div>
-
-      {/* Bottom coordinate bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-signal-foreground/80 sm:text-[11px]">
-        <span>POINTER CAPTURE + VELOCITY FLICK</span>
-        <span>ROTATEX(0° → -88°)</span>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={
+          isClosed
+            ? "Unfold interactive sheet"
+            : "Drag upward or click to fold sheet"
+        }
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setProgress((p) => (p > 0.5 ? 0 : 1));
+          }
+        }}
+        className="flex min-h-14 cursor-grab touch-none items-center justify-between bg-primary px-5 font-semibold text-primary-foreground select-none hover:underline active:cursor-grabbing"
+      >
+        <span>{isClosed ? "↓ Drag down to unfold" : "↑ Drag up to fold"}</span>
+        <span aria-hidden="true" className="h-2 w-10 border-y-2" />
+      </div>
+      <div className="flex flex-wrap justify-between gap-x-1 pt-2" role="group" aria-label="Paper color">
+        {SURFACES.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => onSelectSurface(item.id)}
+            aria-pressed={surface === item.id}
+            className="min-h-11 text-sm underline-offset-4 hover:underline aria-pressed:font-bold aria-pressed:text-signal aria-pressed:underline"
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -972,7 +922,7 @@ export function DemoPlayground() {
         className="z-40"
       >
         {/* Pinned top rail */}
-        <header className="border-b border-border bg-background/95 backdrop-blur-md">
+        <header className="border-b border-border bg-background">
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 border-x border-border/80 px-4 sm:px-8">
             <div className="flex min-w-0 items-center gap-5">
               <a
@@ -987,7 +937,7 @@ export function DemoPlayground() {
 
               <nav
                 aria-label="Components"
-                className="hidden items-center gap-4 whitespace-nowrap font-mono text-xs text-muted-foreground lg:flex xl:gap-5"
+                className="hidden items-center gap-4 whitespace-nowrap text-sm text-muted-foreground lg:flex xl:gap-5"
               >
                 <a
                   href="#fold-drawer"
@@ -1031,6 +981,7 @@ export function DemoPlayground() {
             <div className="flex shrink-0 items-center gap-3">
               <a
                 href={GITHUB_URL}
+                aria-label="GitHub"
                 target="_blank"
                 rel="noreferrer"
                 className="pressable inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
@@ -1064,7 +1015,7 @@ export function DemoPlayground() {
             >
               <nav
                 aria-label="Mobile navigation"
-                className="mx-auto grid max-w-6xl grid-cols-2 border-x border-border/80 font-mono text-xs sm:grid-cols-3"
+                className="mx-auto grid max-w-6xl grid-cols-2 border-x border-border/80 text-sm sm:grid-cols-3"
               >
                 {[
                   { href: "#fold-drawer", label: "FoldDrawer" },
@@ -1079,7 +1030,7 @@ export function DemoPlayground() {
                     href={link.href}
                     onClick={() => setMobileNavOpen(false)}
                     className={cn(
-                      "flex items-center justify-between border-b border-border px-4 py-3 text-foreground transition-colors hover:bg-muted",
+                      "flex items-center justify-between border-b border-border px-2 py-3 text-foreground transition-colors hover:bg-muted",
                       idx % 2 === 1 && "border-l",
                       idx % 3 !== 0 && "sm:border-l",
                       idx % 3 === 0 && "sm:border-l-0"
@@ -1094,42 +1045,10 @@ export function DemoPlayground() {
           </div>
         </header>
 
-        {/* Masthead Flap 1: Live telemetry & radius */}
-        <ScrollFoldFlap
-          scrollRange={90}
-          flapClassName="border-b border-border bg-card/95 backdrop-blur-md"
-        >
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 border-x border-border/80 px-4 py-2 font-mono text-[11px] text-muted-foreground sm:px-8 sm:text-xs">
-            <div className="flex items-center gap-3 sm:gap-4">
-              <span>SHADCN REGISTRY</span>
-              <span aria-hidden="true">/</span>
-              <span>RADIUS {currentSurface.radiusLabel}</span>
-              <span aria-hidden="true" className="hidden sm:inline">
-                /
-              </span>
-              <span className="hidden tabular-nums sm:inline">
-                MASTHEAD {Math.round(mastheadFold * 88)}°
-              </span>
-            </div>
-            <span className="hidden truncate text-foreground lg:inline">
-              npx shadcn@latest add {REGISTRY_BASE}/fold-ui.json
-            </span>
-          </div>
-        </ScrollFoldFlap>
-
-        {/* Masthead Flap 2: Scroll cue */}
-        <ScrollFoldFlap
-          scrollRange={85}
-          flapClassName="border-b border-border bg-muted/90 backdrop-blur-md"
-        >
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 border-x border-border/80 px-4 py-2 text-xs text-muted-foreground sm:px-8">
-            <span className="truncate">
-              Scroll to hinge masthead with{" "}
-              <span className="font-mono text-foreground">ScrollFoldStack</span>
-            </span>
-            <span className="hidden shrink-0 font-mono sm:inline">
-              3 PRIMITIVES · 0 DEPS
-            </span>
+        <ScrollFoldFlap scrollRange={90} flapClassName="border-b border-border bg-muted">
+          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-2 text-sm sm:px-8">
+            <span>Scroll to fold this header</span>
+            <span className="font-mono tabular-nums">{Math.round(mastheadFold * 88)}°</span>
           </div>
         </ScrollFoldFlap>
       </ScrollFoldStack>
@@ -1138,114 +1057,28 @@ export function DemoPlayground() {
         id="main-content"
         className="mx-auto flex w-full max-w-6xl flex-1 flex-col border-x border-border/80"
       >
-        {/* HERO: Two separate vertical origami panels unfolding top-down */}
-        <section
-          style={{ perspective: "1600px" }}
-          className="grid overflow-x-clip max-sm:grid-cols-[minmax(0,1fr)] lg:grid-cols-[1.02fr_0.98fr]"
-        >
-          {/* Left Panel (unfolds vertically from top hinge) */}
-          <div className="hero-panel-left relative flex flex-col justify-between gap-7 border-b border-border bg-background p-6 sm:gap-10 sm:p-10 lg:border-r lg:border-b-0 lg:p-12">
-            <div
-              aria-hidden="true"
-              className="hero-fold-crease pointer-events-none absolute inset-0 z-30"
-              style={{
-                background: `linear-gradient(to bottom, rgb(${creaseColor} / 0.28) 0%, rgb(${creaseColor} / 0.08) 45%, transparent 100%)`,
-              }}
-            />
-            <div className="flex flex-col gap-4 sm:gap-6">
-              <h1
-                aria-label="Fold the surface."
-                className="text-[clamp(3rem,calc(25vw-0.75rem),5.75rem)] leading-[0.92] font-bold tracking-[-0.04em] text-foreground sm:text-[clamp(5.75rem,11vw,6.75rem)]"
-              >
-                {(["Fold the", "surface."] as const).map((line, lineIdx) => {
-                  const offset = lineIdx === 0 ? 0 : 8;
-                  return (
-                    <span key={line} aria-hidden="true" className="block">
-                      {Array.from(line).map((char, charIdx) =>
-                        char === " " ? (
-                          <span key={`${lineIdx}-${charIdx}`}>&nbsp;</span>
-                        ) : (
-                          <span
-                            key={`${lineIdx}-${charIdx}`}
-                            className="hero-letter-hit cursor-default"
-                          >
-                            <span
-                              className="hero-letter-unfold"
-                              style={{
-                                animationDelay: `${300 + (offset + charIdx) * 48}ms`,
-                              }}
-                            >
-                              <span className="hero-letter-glyph">{char}</span>
-                            </span>
-                          </span>
-                        )
-                      )}
-                    </span>
-                  );
-                })}
-              </h1>
-
-              <p className="max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">
-                Physical 3D hinged primitives for shadcn/ui. Built on pure CSS
-                perspective, dynamic crease lighting, and zero runtime
-                dependencies.
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-6">
-              <CliLine
-                command={heroInstall}
-                label="npx shadcn@latest add fold-ui.json"
-                className="w-full"
-              />
-
-              <div className="grid grid-cols-3 border-t border-border pt-5 text-[11px] sm:text-xs">
-                <a
-                  href="#fold-drawer"
-                  className="group flex flex-col gap-1 pr-2 sm:pr-3"
-                >
-                  <span className="font-mono text-muted-foreground">01</span>
-                  <span className="truncate font-semibold text-foreground transition-colors group-hover:text-signal">
-                    FoldDrawer
-                  </span>
-                </a>
-                <a
-                  href="#scroll-fold-stack"
-                  className="group flex flex-col gap-1 border-l border-border px-2 sm:px-3"
-                >
-                  <span className="font-mono text-muted-foreground">02</span>
-                  <span className="truncate font-semibold text-foreground transition-colors group-hover:text-signal">
-                    ScrollFoldStack
-                  </span>
-                </a>
-                <a
-                  href="#viewport-unfold"
-                  className="group flex flex-col gap-1 border-l border-border pl-2 sm:pl-3"
-                >
-                  <span className="font-mono text-muted-foreground">03</span>
-                  <span className="truncate font-semibold text-foreground transition-colors group-hover:text-signal">
-                    ViewportUnfold
-                  </span>
-                </a>
-              </div>
-            </div>
+        <section className="sample-book">
+          <div className="sample-title">
+            <h1>fold-ui</h1>
+            <p>Three React components for folding drawers, headers and pages like paper.</p>
           </div>
-
-          {/* Right Panel (unfolds vertically from top hinge, staggered 160ms after left) */}
-          <div className="hero-panel-right relative flex flex-col">
-            <div
-              aria-hidden="true"
-              className="hero-fold-crease pointer-events-none absolute inset-0 z-30"
-              style={{
-                animationDelay: "240ms",
-                background: `linear-gradient(to bottom, rgb(${creaseColor} / 0.34) 0%, rgb(${creaseColor} / 0.1) 45%, transparent 100%)`,
-              }}
+          <DraggableHeroFold
+            creaseColor={creaseColor}
+            surface={surface}
+            onSelectSurface={setSurface}
+          />
+          <div>
+            <CliLine
+              command={heroInstall}
+              label="Install with shadcn"
+              className="min-h-12 w-full"
             />
-            <DraggableHeroFold
-              creaseColor={creaseColor}
-              surface={surface}
-              onSelectSurface={setSurface}
-            />
+            <a
+              href="#fold-drawer"
+              className="inline-flex min-h-11 items-center gap-2 text-sm underline-offset-4 hover:text-signal hover:underline"
+            >
+              <code>{"<FoldDrawer open={open}>"}</code> ↓
+            </a>
           </div>
         </section>
 
@@ -1254,8 +1087,8 @@ export function DemoPlayground() {
           id="fold-drawer"
           direction="left"
           creaseColor={creaseColor}
-          className="scroll-mt-16"
-          sheetClassName="bg-background"
+          className="scroll-mt-16 overflow-clip"
+          sheetClassName="bg-background max-md:!transform-none max-md:!opacity-100 max-md:[&>div[aria-hidden=true]]:hidden"
         >
           <section className="grid border-t border-border lg:grid-cols-[310px_minmax(0,1fr)]">
           <div className="flex flex-col justify-between gap-8 border-b border-border p-6 sm:p-8 lg:border-r lg:border-b-0">
@@ -1265,9 +1098,8 @@ export function DemoPlayground() {
                 FoldDrawer
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                A toggleable 3D hinged sheet that collapses to exact
-                auto-height, nests cleanly inside itself, and deepens its crease
-                shadow as it closes.
+                Pick a session on the pass. Change the hinge angle, then fold
+                the pass shut.
               </p>
             </div>
 
@@ -1283,7 +1115,7 @@ export function DemoPlayground() {
                     : "border-border bg-card text-foreground hover:border-foreground"
                 )}
               >
-                <span>PHYSICS LAB</span>
+                <span>Hinge settings</span>
                 <span>{showPhysics ? "−" : "+"}</span>
               </button>
 
@@ -1622,9 +1454,7 @@ export function DemoPlayground() {
                 ScrollFoldStack
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Coordinates stacked header flaps to fold sequentially as you
-                scroll: the exact primitive driving this page&apos;s masthead
-                above.
+                Scroll the archive to tuck its header away one row at a time. Switch the order to see which row folds first.
               </p>
             </div>
 
@@ -1786,28 +1616,28 @@ export function DemoPlayground() {
           className="scroll-mt-16"
           sheetClassName="bg-background"
         >
-          <section className="grid border-t border-border lg:grid-cols-[minmax(0,1fr)_310px]">
+          <section className="grid grid-cols-1 border-t border-border lg:grid-cols-[minmax(0,1fr)_310px]">
           <div className="order-2 min-w-0 p-6 sm:p-10 lg:order-1">
             {viewportTab === "preview" ? (
               <div className="overflow-hidden rounded-[var(--radius)] border border-border bg-muted/25">
                 <div
                   ref={viewportScrollRef}
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Scroll to unfold two sheets"
                   className="relative h-[430px] overflow-x-hidden overflow-y-auto p-6 sm:p-10"
                 >
                   <div className="mx-auto flex max-w-lg flex-col gap-4 pb-24">
                     <h3 className="text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl">
-                      Why physical hinges feel calmer than slide-ins
+                      Watch the top edge
                     </h3>
                     <p className="text-sm leading-relaxed text-muted-foreground">
-                      Most scroll reveals translate elements upward and fade
-                      opacity. A top-hinged fold anchors the leading edge to the
-                      document flow so new surfaces settle into place like a
-                      turned sheet rather than drifting in from nowhere.
+                      The top edge stays pinned to the page. The bottom edge
+                      swings toward you as you scroll.
                     </p>
                     <p className="text-sm leading-relaxed text-muted-foreground">
-                      Because rotation and crease shading tie directly to scroll
-                      position through a single passive rAF listener, scrubbing
-                      stays immediate with zero layout thrashing.
+                      Stop halfway and the sheet holds its angle. Scroll back
+                      up to close it.
                     </p>
                     <p className="pt-2 font-mono text-xs uppercase tracking-wider text-signal">
                       Scroll inside to unfold both sheets ↓
@@ -1822,16 +1652,14 @@ export function DemoPlayground() {
                       angle={70}
                       sheetClassName="rounded-[var(--radius)] border border-border bg-card p-6"
                     >
-                      <blockquote className="flex flex-col gap-3">
+                      <div className="flex flex-col gap-3">
                         <p className="text-xl font-medium leading-snug tracking-tight text-foreground">
-                          &ldquo;When every surface obeys one physical rule,
-                          motion stops feeling like decoration and starts
-                          feeling like material.&rdquo;
+                          Watch the shadow along the crease fade as this sheet opens.
                         </p>
                         <footer className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
                           Sheet 01 · rotateX(70° → 0°)
                         </footer>
-                      </blockquote>
+                      </div>
                     </ViewportUnfold>
                   </div>
 
@@ -1849,7 +1677,7 @@ export function DemoPlayground() {
                             Sheet 02
                           </span>
                           <h4 className="text-xl font-bold tracking-tight text-foreground">
-                            Drop straight into your registry
+                            Follow a scroll container
                           </h4>
                           <p className="text-sm text-muted-foreground">
                             Works on window scrolling or any nested scroll
@@ -1879,9 +1707,7 @@ export function DemoPlayground() {
                 ViewportUnfold
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                Starts hinged away below the viewport and smoothly flattens from
-                76° to 0° as it enters view, anchoring new surfaces like turned
-                pages.
+                Scroll until the sheet comes into view. It opens from 76° to flat as it enters the frame.
               </p>
             </div>
 
@@ -1927,15 +1753,13 @@ export function DemoPlayground() {
           <div className="flex flex-col justify-between gap-8 border-b border-border p-6 sm:p-8 lg:border-r lg:border-b-0">
             <div className="flex flex-col gap-3">
               <span className="font-mono text-xs text-signal">
-                COMPOSITION 01
+                Example 01
               </span>
               <h2 className="text-3xl font-bold tracking-tight text-foreground">
                 Cascading Pocket Map
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                Four chained FoldDrawer panels that ripple open top-down and
-                collapse in reverse bottom-up order, with adjustable stagger
-                timing and a live cross-section schematic.
+                Unfold four drawers in sequence. Adjust the delay between folds, then close the map in reverse.
               </p>
             </div>
 
@@ -1979,16 +1803,13 @@ export function DemoPlayground() {
           <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
             <div className="flex max-w-2xl flex-col gap-2">
               <span className="font-mono text-xs text-signal">
-                COMPOSITION 02 · FULL INSTRUMENT
+                Example 02
               </span>
               <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                 Fold Synth
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Twenty-four square paper pads, C4 to B5. Each note folds its
-                own tile and sends two softer, silent waves to its neighbors.
-                Play with touch, mouse, or keyboard, pick a built-in piece, or
-                drop in a Standard MIDI file and play along.
+                Play a note to fold a pad and ripple the paper around it. Use touch, mouse or keyboard, or load a MIDI file.
               </p>
             </div>
 
@@ -2029,15 +1850,13 @@ export function DemoPlayground() {
             <div className="flex flex-col justify-between gap-8 border-b border-border p-6 sm:p-8 lg:border-r lg:border-b-0">
               <div className="flex flex-col gap-3">
                 <span className="font-mono text-xs text-signal">
-                  AI AGENT READY
+                  Setup
                 </span>
                 <h2 className="text-3xl font-bold tracking-tight text-foreground">
                   Prompt your agent
                 </h2>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  Copy a ready-to-paste prompt for Claude Code, Cursor, Codex,
-                  or Antigravity. Includes the shadcn registry install command
-                  and exact 3D hinge layout rules.
+                  Copy the install command and hinge settings into your coding assistant.
                 </p>
               </div>
 
@@ -2088,7 +1907,7 @@ export function DemoPlayground() {
                     {promptCopied ? "Copied ✓" : "Copy"}
                   </button>
                 </div>
-                <pre className="h-[340px] w-full overflow-auto whitespace-pre-wrap p-5 font-mono text-xs leading-6 text-foreground">
+                <pre tabIndex={0} className="h-[340px] w-full overflow-auto whitespace-pre-wrap p-5 font-mono text-xs leading-6 text-foreground">
                   {AGENT_PROMPTS[agentPromptKey]}
                 </pre>
               </div>
@@ -2106,7 +1925,7 @@ export function DemoPlayground() {
         <footer className="mx-auto flex max-w-6xl flex-col gap-10 border-x border-signal-foreground/20 px-6 py-16 sm:px-10">
           <div className="flex flex-col justify-between gap-8 md:flex-row md:items-end">
             <div className="flex flex-col gap-2">
-              <span className="font-mono text-xs uppercase tracking-[0.14em] opacity-80">
+              <span className="font-mono text-xs">
                 Unfolded with ViewportUnfold
               </span>
               <p className="text-[clamp(3.25rem,8vw,6.25rem)] leading-[0.88] font-bold tracking-[-0.045em]">
@@ -2115,7 +1934,7 @@ export function DemoPlayground() {
             </div>
 
             <div className="flex flex-col items-start gap-2 md:items-end">
-              <span className="font-mono text-xs uppercase tracking-wider opacity-80">
+              <span className="font-mono text-xs">
                 Install all three primitives
               </span>
               <CliLine
@@ -2127,7 +1946,7 @@ export function DemoPlayground() {
           </div>
 
           <div className="flex flex-col gap-3 border-t border-signal-foreground/25 pt-6 font-mono text-xs opacity-90 sm:flex-row sm:items-center sm:justify-between">
-            <span>SURFACE-AGNOSTIC 3D PRIMITIVES FOR SHADCN/UI</span>
+            <span>Registry files</span>
             <div className="flex flex-wrap items-center gap-5">
               <a
                 href="/r/fold-drawer.json"

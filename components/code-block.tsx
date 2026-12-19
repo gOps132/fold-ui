@@ -32,7 +32,7 @@ function highlightLine(line: string): React.ReactNode[] {
     let className = "text-foreground";
 
     if (token.startsWith("//")) {
-      className = "text-muted-foreground/75 italic";
+      className = "text-muted-foreground italic";
     } else if (
       token.startsWith('"') ||
       token.startsWith("'") ||
@@ -98,13 +98,13 @@ export function CodeBlock({
         </button>
       </div>
 
-      <pre className="max-h-[430px] overflow-auto p-5 font-mono text-xs leading-6 text-foreground">
+      <pre tabIndex={0} className="max-h-[430px] overflow-auto p-5 font-mono text-xs leading-6 text-foreground">
         <code>
           {lines.map((line, i) => (
             <div key={i} className="flex gap-4">
               <span
                 aria-hidden="true"
-                className="w-6 shrink-0 select-none text-right text-muted-foreground/45 tabular-nums"
+                className="w-6 shrink-0 select-none text-right text-muted-foreground tabular-nums"
               >
                 {i + 1}
               </span>
