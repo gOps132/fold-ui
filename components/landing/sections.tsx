@@ -260,7 +260,7 @@ export function Install() {
       id="install"
       aria-labelledby="install-title"
       data-wada="190"
-      className="scroll-mt-20 border-t border-rule py-20 lg:py-28"
+      className="crease scroll-mt-20 py-20 lg:py-28"
     >
       <div className="wrap grid gap-x-12 gap-y-10 lg:grid-cols-12">
         <div className="lg:col-span-5">
@@ -311,6 +311,14 @@ export function Footer() {
           <li>
             <a href="https://github.com/edemaine/font-strip" className="target inline-flex items-center hover:text-ink">
               Strip-folding font by Erik Demaine
+            </a>
+          </li>
+          <li>
+            <a
+              href="https://github.com/mattdesl/dictionary-of-colour-combinations"
+              className="target inline-flex items-center hover:text-ink"
+            >
+              Colours from Sanzo Wada&apos;s Dictionary of Color Combinations
             </a>
           </li>
         </ul>

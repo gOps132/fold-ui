@@ -20,11 +20,6 @@
       "fold-face": "#111314",
       "fold-back": "#a62c37",
       "fold-crease": "17 19 20"
-    },
-    "dark": {
-      "fold-face": "#111314",
-      "fold-back": "#a62c37",
-      "fold-crease": "0 0 0"
     }
   },
   "type": "registry:ui"

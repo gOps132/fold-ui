@@ -38,11 +38,11 @@ export function OrigamiText({
   toggleClassName,
   ...props
 }: OrigamiTextProps) {
+  // Compare the scene by value, so an inline object does not rebuild the fold.
+  const sceneKey = JSON.stringify(scene ?? {});
   const value = React.useMemo<Scene>(
-    () => ({ ...presets[preset], ...scene, text: text || " " }),
-    // Scenes are small; compare by value so inline objects do not rebuild it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [preset, text, JSON.stringify(scene)],
+    () => ({ ...presets[preset], ...JSON.parse(sceneKey), text: text || " " }),
+    [preset, text, sceneKey],
   );
   const { canvas, formed, toggle } = useOrigami(value, { themed });
   return (

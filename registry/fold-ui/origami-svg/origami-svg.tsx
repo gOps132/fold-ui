@@ -46,10 +46,11 @@ export function OrigamiSvg({
     report.current = onReport;
   });
   React.useEffect(() => report.current?.(folded.report), [folded]);
+  // Compare the scene by value, so an inline object does not rebuild the fold.
+  const sceneKey = JSON.stringify(scene ?? {});
   const value = React.useMemo<Scene>(
-    () => ({ ...presets[preset], ...scene, mode: "strip", text: key }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [preset, key, JSON.stringify(scene)],
+    () => ({ ...presets[preset], ...JSON.parse(sceneKey), mode: "strip", text: key }),
+    [preset, key, sceneKey],
   );
   const { canvas, formed, toggle } = useOrigami(value, { themed });
   return (
