@@ -6,18 +6,16 @@ import { useOrigami } from "./use-origami";
 
 export const INSTALL_ALL = "npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json";
 
-// Two-sided paper: ink on the front, vermilion on the back.
+// Two-sided paper; the faces come from the theme tokens.
 const scene: Scene = {
   ...presets.crisp,
   text: "FOLD",
-  paper: "#2a221c",
-  back: "#bd2703",
   stagger: 0.3,
   response: 0.75,
 };
 
 export function Hero() {
-  const { canvas, formed, toggle } = useOrigami(scene);
+  const { canvas, formed, toggle } = useOrigami(scene, { themed: true });
 
   return (
     <section

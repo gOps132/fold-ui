@@ -11,10 +11,10 @@ export function OrigamiPlayground() {
   const [text, setText] = React.useState("Origami");
   const word = text.trim() || "Origami";
   const scene = React.useMemo<Scene>(
-    () => ({ ...presets.crisp, text: word, paper: "#2a221c", back: "#bd2703", stagger: 0.22 }),
+    () => ({ ...presets.crisp, text: word, stagger: 0.22 }),
     [word],
   );
-  const { canvas, formed, toggle } = useOrigami(scene);
+  const { canvas, formed, toggle } = useOrigami(scene, { themed: true });
   const id = React.useId();
 
   return (

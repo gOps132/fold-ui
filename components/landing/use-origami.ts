@@ -3,13 +3,15 @@
 import * as React from "react";
 import { OrigamiEngine, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
+import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
 
 /**
  * Wire the origami engine to a canvas: pointer drags and flicks, DPR-sharp
  * resizing, and a one-time fold-in the first time the canvas is on screen.
- * Progress 1 is the folded word, 0 the flat strip.
+ * Progress 1 is the folded word, 0 the flat strip. With `themed`, the two
+ * paper faces come from the `--fold-face` and `--fold-back` tokens.
  */
-export function useOrigami(scene: Scene) {
+export function useOrigami(input: Scene, { themed = false } = {}) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const engine = React.useRef<OrigamiEngine | null>(null);
   const introduced = React.useRef(false);
@@ -19,6 +21,11 @@ export function useOrigami(scene: Scene) {
     const el = canvas.current;
     if (!el) return;
     const previous = engine.current?.progress;
+    let scene = input;
+    if (themed) {
+      const { face, back } = themePaper(el);
+      scene = { ...input, paper: face, back };
+    }
     const e = new OrigamiEngine(scene);
     const draw = renderer(el, e.glyphs, scene);
     let shown = true;
@@ -76,7 +83,7 @@ export function useOrigami(scene: Scene) {
       resize.disconnect();
       e.pause();
     };
-  }, [scene]);
+  }, [input, themed]);
 
   const toggle = React.useCallback(() => {
     const e = engine.current;

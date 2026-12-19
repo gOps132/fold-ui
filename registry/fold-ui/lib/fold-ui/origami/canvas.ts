@@ -331,16 +331,16 @@ export function renderer(
     bottom = Math.max(EM, ...items.map((g) => g.bottom));
   const span = (t: number) =>
     items.reduce((sum, g) => sum + g.width(t) + GAP, -GAP);
-  // One scale for every progress, sized to the wider of flat and folded, so
-  // the word holds still while it folds instead of zooming.
-  const widest = Math.max(span(0), span(1));
+  const formed = span(1);
+  // The camera fits the line as it grows flat, but pulls back at most 30%;
+  // past that a long flat strip runs off the edges rather than the word
+  // shrinking to nothing.
   function paint(values: number[], stretch: number) {
     const widths = items.map((g, i) => g.width(values[i]));
     const total = widths.reduce((sum, w) => sum + w + GAP, -GAP);
-    const scale = Math.min(
-      canvas.width / (widest + 48),
-      canvas.height / (bottom - top + 75),
-    );
+    const fit = (w: number) =>
+      Math.min(canvas.width / (w + 48), canvas.height / (bottom - top + 75));
+    const scale = Math.max(fit(total), fit(formed) * 0.7);
     ctx.resetTransform();
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(scale * stretch, scale);
