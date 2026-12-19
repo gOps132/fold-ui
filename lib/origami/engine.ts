@@ -15,9 +15,13 @@
  *   velocity handoff and momentum projection on release.
  * - `engine.bind(element, { span })`: wires pointer events to grab/drag/release
  *   with pointer capture; drag right to open. Returns an unbind function.
+ * - `connection`: `letter` hinges each letter's panels into one strip that
+ *   folds along its creases, `word` runs one strip through each word, `loose`
+ *   lets panels travel on their own. Hinged strips always share their crease.
  * - `start`, `envelope`, `panelOrder`, `panelStagger`: what progress 0 looks
  *   like, how far panels may stray from the final shape, and the order they
- *   open in (see layout.ts).
+ *   open in (see layout.ts). Hinged strips take every start as a whole;
+ *   `panelOrder` then orders strips, not panels.
  * - `engine.onFrame(values, progress, fade?)`: `progress` may leave [0, 1]
  *   while rubber-banding or bouncing; `values` never do. Under reduced motion
  *   animations become a short cross-fade, reported as `fade`.
@@ -64,6 +68,12 @@ const params = {
     enum: ["strip", "blob", "pile", "fan", "pinwheel"],
     description:
       "Shape at progress 0: flat strip, gathered blob, stacked pile, fan or pinwheel",
+  },
+  connection: {
+    type: "string",
+    enum: ["letter", "word", "loose"],
+    description:
+      "How panels hold together: hinged in one strip per letter, in one strip through each word, or as loose pieces",
   },
   envelope: num(0, 40, "Margin around the final shape that panels stay inside (% em)"),
   panelOrder: {
@@ -163,6 +173,7 @@ const plain: Scene = {
   stagger: 0.24,
   order: "left-to-right",
   start: "strip",
+  connection: "letter",
   envelope: 10,
   panelOrder: "along-strip",
   panelStagger: 0.5,
@@ -351,6 +362,7 @@ export class OrigamiEngine {
             damping: plain.damping,
             response: plain.response,
             start: plain.start,
+            connection: plain.connection,
             envelope: plain.envelope,
             panelOrder: plain.panelOrder,
             panelStagger: plain.panelStagger,

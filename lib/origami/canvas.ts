@@ -8,6 +8,7 @@ import {
   area,
   pieces,
   plan,
+  planWord,
   traceMask,
   type Layout,
 } from "./layout";
@@ -15,10 +16,10 @@ import { designed, type StripGlyph } from "./strip";
 type Context = CanvasRenderingContext2D;
 type Glyph = {
   /** Advance at progress `t`; strips laid out flat are wider than folded. */
-  width: (t: number) => number;
+  width: (t: number | number[]) => number;
   top: number;
   bottom: number;
-  draw: (ctx: Context, t: number) => void;
+  draw: (ctx: Context, t: number | number[]) => void;
 };
 function apply(ctx: Context, [u, v, , o]: Pose) {
   ctx.transform(
@@ -60,17 +61,20 @@ function traced(char: string): StripGlyph {
   for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[i * 4 + 3];
   return traceMask(alpha, Math.min(ctx.measureText(char).width, room));
 }
-function layout(char: string) {
-  let l = layouts.get(char);
+/** One letter, or the strips of a whole word run as one piece of paper. */
+function layout(chars: string[]) {
+  const key = chars.join("\u0000");
+  let l = layouts.get(key);
   if (!l) {
-    l = plan(designed(char, EM) ?? traced(char));
-    layouts.set(char, l);
+    const glyphs = chars.map((c) => designed(c, EM) ?? traced(c));
+    l = chars.length > 1 ? planWord(glyphs) : plan(glyphs[0]);
+    layouts.set(key, l);
   }
   return l;
 }
 
-function folded(char: string, s: Scene): Glyph {
-  const l = layout(char);
+function folded(chars: string[], s: Scene): Glyph {
+  const l = layout(chars);
   const seed = random(s.seed);
   const texture = surface(240, 240);
   texture.fillStyle = `rgba(255,255,255,${s.grain})`;
@@ -215,7 +219,8 @@ function sheet(letter: string, s: Scene): Glyph {
     width: () => width * scale,
     top: Math.min(0, (y0 - 350) * scale + 99),
     bottom: Math.max(EM, (y1 - 350) * scale + 99),
-    draw(ctx, t) {
+    draw(ctx, value) {
+      const t = Array.isArray(value) ? value[0] : value;
       ctx.translate(0, (y0 - 350) * scale + 99);
       ctx.scale(scale, scale);
       if (t === 1) {
@@ -283,19 +288,36 @@ export function renderer(
 ) {
   const ctx = canvas.getContext("2d")!;
   const cache = new Map<string, Glyph>();
-  const items = glyphs.map((letter) => {
-    let item = cache.get(letter);
-    if (!item) {
-      item = s.mode === "strip" ? folded(letter, s) : sheet(letter, s);
-      cache.set(letter, item);
-    }
-    return item;
+  // A word is one item when its strips run through it; otherwise each letter is.
+  const groups: { from: number; letters: string[] }[] = [];
+  glyphs.forEach((letter, i) => {
+    const last = groups.at(-1);
+    if (
+      s.mode === "strip" &&
+      s.connection === "word" &&
+      last &&
+      letter.trim() &&
+      glyphs[i - 1].trim()
+    )
+      last.letters.push(letter);
+    else groups.push({ from: i, letters: [letter] });
   });
-  const top = Math.min(0, ...items.map((g) => g.top)),
-    bottom = Math.max(EM, ...items.map((g) => g.bottom));
+  const items = groups.map(({ from, letters }) => {
+    const key = letters.join("\u0000");
+    let item = cache.get(key);
+    if (!item) {
+      item = s.mode === "strip" ? folded(letters, s) : sheet(letters[0], s);
+      cache.set(key, item);
+    }
+    return { glyph: item, from, count: letters.length };
+  });
+  const top = Math.min(0, ...items.map((g) => g.glyph.top)),
+    bottom = Math.max(EM, ...items.map((g) => g.glyph.bottom));
   // The line is wider while strips lie flat, so the fit follows progress.
   function paint(values: number[], stretch: number) {
-    const widths = items.map((g, i) => g.width(values[i]));
+    const at = ({ from, count }: (typeof items)[number]) =>
+      count > 1 ? values.slice(from, from + count) : values[from];
+    const widths = items.map((g) => g.glyph.width(at(g)));
     const total = widths.reduce((sum, w) => sum + w + GAP, -GAP);
     const scale = Math.min(
       canvas.width / (total + 48),
@@ -306,13 +328,13 @@ export function renderer(
     ctx.scale(scale * stretch, scale);
     ctx.translate(-total / 2, -(top + bottom) / 2);
     items.forEach((g, i) => {
-      const t = values[i],
+      const t = values[g.from],
         w = widths[i];
       ctx.save();
       ctx.translate(w / 2, EM / 2);
       ctx.scale(1 + (s.stretch - 1) * (1 - t), 1 + (s.squash - 1) * (1 - t));
       ctx.translate(-w / 2, -EM / 2);
-      g.draw(ctx, t);
+      g.glyph.draw(ctx, at(g));
       ctx.restore();
       ctx.translate(w + GAP, 0);
     });

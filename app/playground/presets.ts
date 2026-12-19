@@ -9,6 +9,7 @@ export const DEFAULT: Scene = base;
 /** Everything but the text, so a preset keeps what you typed. */
 export const PRESETS: { name: string; scene: Omit<Scene, "text"> }[] = [
   { name: "Strip", scene: base },
+  { name: "Word strip", scene: { ...base, connection: "word", stagger: 0.5, order: "left-to-right" } },
   {
     name: "Gathered",
     scene: { ...base, start: "blob", panelOrder: "random-seeded", panelStagger: 0.6, order: "center-out" },
@@ -24,6 +25,10 @@ export const PRESETS: { name: string; scene: Omit<Scene, "text"> }[] = [
   {
     name: "Pinwheel",
     scene: { ...base, start: "pinwheel", panelOrder: "along-strip", panelStagger: 0.7, angle: 150 },
+  },
+  {
+    name: "Loose pieces",
+    scene: { ...base, connection: "loose", start: "blob", panelOrder: "random-seeded", panelStagger: 0.6 },
   },
   {
     name: "Crease map",

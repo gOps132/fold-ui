@@ -46,10 +46,10 @@ const box = (polys) => {
 const mid = ([x0, y0, x1, y1]) => [(x0 + x1) / 2, (y0 + y1) / 2];
 const STARTS = ["strip", "blob", "pile", "fan", "pinwheel"];
 const ORDERS = ["along-strip", "left-to-right", "center-out", "random-seeded"];
-const scene = (extra) => ({ ...presets.crisp, ...extra });
+const scene = (extra) => ({ ...presets.crisp, connection: "loose", ...extra });
 
 test("start, envelope and panel order are part of the scene schema", () => {
-  for (const key of ["start", "envelope", "panelOrder", "panelStagger"])
+  for (const key of ["start", "connection", "envelope", "panelOrder", "panelStagger"])
     assert.ok(key in descriptor.params, key);
   for (const start of STARTS) assert.ok(validate(scene({ start })), start);
   assert.equal(validate(scene({ start: "heap" })), false);

@@ -14,6 +14,9 @@ const LABELS: Record<string, string> = {
   pile: "Pile",
   fan: "Fan",
   pinwheel: "Pinwheel",
+  letter: "Per letter",
+  word: "Per word",
+  loose: "Loose",
   "along-strip": "Along the strip",
   "left-to-right": "Left to right",
   "center-out": "Center out",
@@ -154,8 +157,21 @@ export function Playground() {
             </ul>
           </Group>
 
-          <Group title="Start" note={sheet ? "Start shape and order apply to strips." : undefined}>
+          <Group title="Start" note={sheet ? "Connection, start shape and order apply to strips." : undefined}>
             <fieldset disabled={sheet} className="grid gap-5 disabled:opacity-50">
+              <Choice
+                label="Connection"
+                options={descriptor.params.connection.enum}
+                value={scene.connection}
+                onChange={(connection) => set({ connection })}
+              />
+              <p className="t-small text-ink-2">
+                {scene.connection === "loose"
+                  ? "Panels travel on their own."
+                  : scene.connection === "word"
+                    ? "One strip runs through each word and folds along its creases."
+                    : "Each letter is one strip, hinged along its creases."}
+              </p>
               <Choice
                 label="Start shape"
                 options={descriptor.params.start.enum}
@@ -163,12 +179,12 @@ export function Playground() {
                 onChange={(start) => set({ start })}
               />
               <Choice
-                label="Panel order"
+                label={scene.connection === "loose" ? "Panel order" : "Strip order"}
                 options={descriptor.params.panelOrder.enum}
                 value={scene.panelOrder}
                 onChange={(panelOrder) => set({ panelOrder })}
               />
-              <Range label="Panel stagger" value={scene.panelStagger} min={0} max={0.9} step={0.01} onChange={(panelStagger) => set({ panelStagger })} />
+              <Range label={scene.connection === "loose" ? "Panel stagger" : "Strip stagger"} value={scene.panelStagger} min={0} max={0.9} step={0.01} onChange={(panelStagger) => set({ panelStagger })} />
               <Range label="Envelope" unit="em" value={scene.envelope} min={0} max={40} step={1} scale={0.01} onChange={(envelope) => set({ envelope })} />
             </fieldset>
             <Choice
