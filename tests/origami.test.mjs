@@ -7,7 +7,7 @@ import {
   validate,
   route,
   descriptor,
-} from "../lib/origami/engine.ts";
+} from "../registry/fold-ui/lib/fold-ui/origami/engine.ts";
 
 test("scrubbing is independent of playback history and round trips", () => {
   const scene = { ...presets.crisp, text: "Fö👩🏽‍🚀紙", order: "random-seeded" };
@@ -59,14 +59,14 @@ test("crease route tracks occupied contour rows and ignores blank glyphs", () =>
     [2, 4, 6],
   );
 });
-import { flat, hinge, map } from "../lib/origami/geometry.ts";
+import { flat, hinge, map } from "../registry/fold-ui/lib/fold-ui/origami/geometry.ts";
 import {
   stepSpring,
   rubberband,
   project,
-} from "../lib/origami/engine.ts";
-import { designed, stripFromRoute, CAP } from "../lib/origami/strip.ts";
-import { analyze, foldable } from "../lib/origami/skeleton.ts";
+} from "../registry/fold-ui/lib/fold-ui/origami/engine.ts";
+import { designed, stripFromRoute, CAP } from "../registry/fold-ui/lib/fold-ui/origami/strip.ts";
+import { analyze, foldable } from "../registry/fold-ui/lib/fold-ui/origami/skeleton.ts";
 
 // A manual frame clock: `run` advances in fixed 16 ms frames.
 function fakeClock() {
@@ -312,7 +312,7 @@ import {
   plan,
   project as projectPoint,
   traceMask,
-} from "../lib/origami/layout.ts";
+} from "../registry/fold-ui/lib/fold-ui/origami/layout.ts";
 const masks = JSON.parse(
   readFileSync(new URL("./fixtures/glyph-masks.json", import.meta.url)),
 );

@@ -1,6 +1,6 @@
 "use client";
 
-import { presets, type Scene } from "@/lib/origami/engine";
+import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import { Command } from "./copy";
 import { useOrigami } from "./use-origami";
 

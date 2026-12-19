@@ -1,7 +1,7 @@
 import type { Scene } from "./engine";
-import { flat, hinge, map, type Point, type Pose } from "./geometry.ts";
-import { analyze } from "./skeleton.ts";
-import { CAP, UNIT, stripFromRoute, type Strip, type StripGlyph } from "./strip.ts";
+import { flat, hinge, map, type Point, type Pose } from "./geometry";
+import { analyze } from "./skeleton";
+import { CAP, UNIT, stripFromRoute, type Strip, type StripGlyph } from "./strip";
 
 /** Cap height in layout units; one strip is a fifth of it, as in the designed font. */
 export const EM = 100;

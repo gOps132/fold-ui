@@ -1,5 +1,5 @@
 font-strip (https://github.com/edemaine/font-strip)
-Used in lib/origami/strip.ts: letter and digit encodings and the strip folding logic.
+Used in registry/fold-ui/lib/fold-ui/origami/strip.ts (installed as lib/fold-ui/origami/strip.ts): letter and digit encodings and the strip folding logic.
 
 MIT License
 

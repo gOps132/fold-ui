@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { OrigamiEngine, type Scene } from "@/lib/origami/engine";
-import { renderer } from "@/lib/origami/canvas";
+import { OrigamiEngine, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
 
 /**
  * Wire the origami engine to a canvas: pointer drags and flicks, DPR-sharp

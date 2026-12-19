@@ -89,8 +89,8 @@ const UNFOLD = `<ViewportUnfold angle={76}>
   <Receipt />
 </ViewportUnfold>`;
 
-const ORIGAMI = `import { OrigamiEngine, presets } from "@/lib/origami/engine"
-import { renderer } from "@/lib/origami/canvas"
+const ORIGAMI = `import { OrigamiEngine, presets } from "@/lib/fold-ui/origami/engine"
+import { renderer } from "@/lib/fold-ui/origami/canvas"
 
 const scene = { ...presets.crisp, text: "Hello" }
 const engine = new OrigamiEngine(scene)
@@ -196,7 +196,7 @@ export function OrigamiText() {
             <Code code={ORIGAMI} file="hello.ts" />
             <p className="t-small max-w-[46ch] text-ink-2">
               Not in the registry yet. Copy{" "}
-              <a href={`${REPO}/tree/main/lib/origami`} className="font-medium text-ink underline underline-offset-4">
+              <a href={`${REPO}/tree/main/registry/fold-ui/lib/fold-ui/origami`} className="font-medium text-ink underline underline-offset-4">
                 lib/origami
               </a>{" "}
               into your project. Latin letters use Erik Demaine&apos;s strip-folding font, MIT licensed; other

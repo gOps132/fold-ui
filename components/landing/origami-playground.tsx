@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { presets, type Scene } from "@/lib/origami/engine";
+import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import { useOrigami } from "./use-origami";
 
 const EXAMPLES = ["Origami", "fold-ui", "折り紙", "Hello 123"];
