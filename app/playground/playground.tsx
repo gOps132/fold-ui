@@ -154,7 +154,8 @@ export function Playground() {
         </div>
       </header>
 
-      <main className="wrap frame py-[var(--seam)] lg:grid-cols-12">
+      <main className="wrap frame py-[var(--seam)]">
+        <div className="frame lg:grid-cols-12">
         <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-5 lg:min-h-[12rem]">
           <h1 className="t-title">Playground</h1>
         </div>
@@ -164,7 +165,10 @@ export function Playground() {
             combination.
           </p>
         </div>
+        </div>
 
+        {/* Sticky is bounded by its parent, so the stage and its controls live in their own frame and release before the export blocks. */}
+        <div className="frame lg:grid-cols-12">
         <section
           aria-label="Preview"
           className="leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 lg:row-span-6 lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto] lg:self-start"
@@ -349,8 +353,12 @@ export function Playground() {
           <p className="t-small text-ink-2">At 1 the paper settles without bounce. Lower it for a flick that overshoots.</p>
         </Group>
 
+        </div>
+
+        <div className="frame lg:grid-cols-12">
         <Output id="config" title="Config" text={configJSON({ scene, theme: printed, svg: shape ? svg : undefined })} />
         <Output id="react" title="React" text={reactSnippet({ scene, theme: printed, svg: shape ? svg : undefined })} />
+        </div>
       </main>
     </>
   );
