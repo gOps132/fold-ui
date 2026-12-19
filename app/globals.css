@@ -179,3 +179,14 @@ p {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Reduced motion swaps a fold for a short cross-fade. */
+.fade-in {
+  animation: fade-in 180ms ease-out;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

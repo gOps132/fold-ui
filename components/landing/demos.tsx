@@ -74,9 +74,9 @@ export function DrawerDemo() {
           id={id}
           open={open}
           duration={reduced ? 0 : 380}
-          creaseColor={`rgb(${CREASE})`}
+          creaseColor={CREASE}
           creaseOpacity={0.3}
-          contentClassName={cn("transition-opacity duration-200", !open && reduced && "opacity-0")}
+          contentClassName={open && reduced ? "fade-in" : undefined}
         >
           <dl className="mx-5 grid grid-cols-[auto_1fr] gap-x-6 border-t border-rule py-4 t-small">
             {SPECS.map(([term, value]) => (
@@ -212,11 +212,19 @@ export function UnfoldDemo() {
   return (
     <Stage className="py-12 sm:py-16">
       <ViewportUnfold
-        className="max-w-sm"
+        className="w-full max-w-sm"
         sheetClassName="rounded-[calc(var(--radius)*1.5)] bg-sheet shadow-lift"
         creaseColor={CREASE}
         creaseOpacity={0.34}
       >
+        <Receipt />
+      </ViewportUnfold>
+    </Stage>
+  );
+}
+
+function Receipt() {
+  return (
         <div className="px-6 py-6">
           <div className="flex items-baseline justify-between gap-4">
             <h4 className="font-semibold">Paper &amp; Co.</h4>
@@ -246,7 +254,5 @@ export function UnfoldDemo() {
           </table>
           <p className="mt-6 t-small text-ink-2">Thank you. Keep this receipt for returns.</p>
         </div>
-      </ViewportUnfold>
-    </Stage>
   );
 }

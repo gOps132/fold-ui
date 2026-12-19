@@ -54,13 +54,13 @@ export function Header() {
           aria-label="Sections"
           className="no-scrollbar order-last -mx-[var(--gutter)] w-[calc(100%+2*var(--gutter))] overflow-x-auto px-[var(--gutter)] sm:order-none sm:mx-0 sm:w-auto sm:px-0"
         >
-          <ul className="flex gap-1 pb-2 sm:gap-2 sm:pb-0">
+          <ul className="-ml-2 flex pb-2 sm:ml-0 sm:gap-2 sm:pb-0">
             {SECTIONS.map(({ id, label }) => (
               <li key={id}>
                 <a
                   href={`#${id}`}
                   aria-current={current === id ? "true" : undefined}
-                  className="target flex min-h-9 items-center whitespace-nowrap rounded-[var(--radius)] px-2.5 t-small text-ink-2 transition-colors hover:text-ink aria-[current]:bg-stage aria-[current]:text-ink"
+                  className="target flex min-h-9 items-center whitespace-nowrap rounded-[var(--radius)] px-2 t-small sm:px-2.5 text-ink-2 transition-colors hover:text-ink aria-[current]:bg-stage aria-[current]:text-ink"
                 >
                   {label}
                 </a>

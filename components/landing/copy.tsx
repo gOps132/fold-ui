@@ -45,20 +45,16 @@ export function CopyButton({
   );
 }
 
-/** A shell command on one line, scrollable when it is wider than its box. */
+/** A shell command that wraps instead of scrolling, so the whole URL stays visible. */
 export function Command({ command, className }: { command: string; className?: string }) {
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center gap-2 rounded-[var(--radius)] border border-rule bg-sheet py-1 pl-3.5 pr-1",
+        "flex min-w-0 items-start gap-2 rounded-[var(--radius)] border border-rule bg-sheet py-1 pl-3.5 pr-1",
         className,
       )}
     >
-      <code
-        tabIndex={0}
-        aria-label={`Command: ${command}`}
-        className="no-scrollbar min-w-0 flex-1 overflow-x-auto whitespace-nowrap py-1.5 font-mono text-[0.8125rem] text-ink"
-      >
+      <code className="min-w-0 flex-1 py-1.5 font-mono text-[0.8125rem] leading-[1.6] text-ink break-words">
         {command}
       </code>
       <CopyButton text={command} />

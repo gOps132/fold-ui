@@ -44,7 +44,7 @@ function makePiece(id: string, title: string, notes: SynthNote[]): Piece {
 const BUILT_INS: Piece[] = BUILTIN_SONGS.map((song) => makePiece(song.id, song.title, songNotes(song)));
 
 const control =
-  "min-h-10 min-w-0 rounded-[var(--radius)] border border-border bg-background px-2 font-mono text-xs text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
+  "min-h-10 min-w-0 rounded-[var(--radius)] border border-border bg-sheet px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -224,7 +224,7 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
       const loaded = makePiece("loaded", file.name.replace(/\.midi?$/i, ""), notes);
       setPieces([loaded, ...BUILT_INS]);
       setSelected(loaded.id);
-      setStatus({ text: `Loaded ${file.name} · ${notes.length} notes. Press Play to listen.`, error: false });
+      setStatus({ text: `Loaded ${file.name}, ${notes.length} notes. Press Play to listen.`, error: false });
     } catch (error) {
       fail(error instanceof Error ? error.message : "Could not read the MIDI file.");
     }
@@ -234,7 +234,7 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
   const seconds = String(Math.floor(current.duration % 60)).padStart(2, "0");
 
   return (
-    <div className="grid min-w-0 gap-4 border border-border bg-card p-3 font-mono sm:p-5 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
+    <div className="grid min-w-0 gap-6 rounded-[calc(var(--radius)*2)] bg-stage p-4 sm:p-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
       <div
         role="group"
         aria-label="Fold Synth pads, C4 to B5"
@@ -245,7 +245,7 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
             key={name}
             type="button"
             aria-label={name}
-            className="relative aspect-square min-w-0 cursor-pointer touch-manipulation select-none overflow-hidden rounded-[calc(var(--radius)*0.5)] border border-border bg-background p-0 text-foreground [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+            className="relative aspect-square min-w-0 cursor-pointer touch-manipulation select-none overflow-hidden rounded-[calc(var(--radius)*0.5)] border border-border bg-sheet p-0 text-foreground [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
             style={{ perspective: "260px" }}
             onPointerDown={(event) => {
               // Contact plays immediately; each finger is its own pointer, so chords work.
@@ -272,13 +272,13 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
               style={{ transformStyle: "preserve-3d" }}
             >
               <span
-                className="absolute inset-0 grid place-items-center bg-card text-[10px] font-semibold sm:text-xs"
+                className="absolute inset-0 grid place-items-center bg-sheet text-[11px] font-medium tabular-nums sm:text-xs"
                 style={{
                   backfaceVisibility: "hidden",
                   backgroundImage: `linear-gradient(to bottom, transparent calc(50% - 1px), rgb(${creaseColor} / 0.22) 50%, transparent calc(50% + 1px))`,
                 }}
               >
-                <span className="bg-card px-0.5">{name}</span>
+                <span className="bg-sheet px-0.5">{name}</span>
               </span>
               <span
                 className="absolute inset-0 bg-signal"
@@ -294,8 +294,8 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
       </div>
 
       <div className="grid min-w-0 content-start gap-3">
-        <div className="flex items-baseline justify-between gap-3 text-[10px] tracking-wider text-muted-foreground">
-          <span>FOLD SYNTH · 6 × 4 · C4–B5</span>
+        <div className="t-small flex items-baseline justify-between gap-3 text-muted-foreground">
+          <span>24 pads, C4 to B5</span>
           <span className="tabular-nums">
             {minutes}:{seconds}
           </span>
@@ -341,8 +341,8 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <label className="grid min-w-0 gap-1 text-[10px] text-muted-foreground">
-            FOLD
+          <label className="t-small grid min-w-0 gap-1 text-muted-foreground">
+            Fold pattern
             <select
               className={control}
               value={pattern}
@@ -357,8 +357,8 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
               ))}
             </select>
           </label>
-          <label className="grid min-w-0 gap-1 text-[10px] text-muted-foreground">
-            VOICE
+          <label className="t-small grid min-w-0 gap-1 text-muted-foreground">
+            Voice
             <select
               className={control}
               value={voice}
@@ -393,8 +393,8 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
         >
           <label
             htmlFor={inputId}
-            className={`grid min-h-12 cursor-pointer place-items-center rounded-[var(--radius)] border border-dashed px-2 text-center text-xs text-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal ${
-              dragging ? "border-signal bg-accent" : "border-border"
+            className={`grid min-h-12 cursor-pointer place-items-center rounded-[var(--radius)] border border-dashed bg-sheet px-2 text-center text-sm text-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal ${
+              dragging ? "border-foreground" : "border-border"
             }`}
           >
             Choose or drop a .mid file
@@ -412,8 +412,8 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
           </label>
           <p
             role={status.error ? "alert" : "status"}
-            className={`break-words text-[11px] leading-snug ${
-              status.error ? "border-l-2 border-signal pl-2 font-semibold text-foreground" : "text-muted-foreground"
+            className={`t-small break-words ${
+              status.error ? "rounded-[var(--radius)] bg-sheet px-2 py-1.5 font-medium text-foreground" : "text-muted-foreground"
             }`}
           >
             {status.text}
