@@ -387,15 +387,17 @@ function DraggableHeroFold({
                 </div>
 
                 {/* Live material switcher directly on the folding sheet */}
-                <div className="grid grid-cols-4 border border-border font-mono text-[11px]">
+                <div className="grid grid-cols-2 border border-border font-mono text-[11px] sm:grid-cols-4">
                   {SURFACES.map((item, idx) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => onSelectSurface(item.id)}
                       className={cn(
-                        "pressable py-1.5 transition-colors",
-                        idx > 0 && "border-l border-border",
+                        "pressable py-2 transition-colors sm:py-1.5",
+                        idx % 2 === 1 && "border-l border-border",
+                        idx >= 2 && "border-t border-border sm:border-t-0",
+                        idx > 0 && "sm:border-l sm:border-border",
                         surface === item.id
                           ? "bg-primary text-primary-foreground"
                           : "bg-background text-foreground hover:bg-accent"
@@ -452,7 +454,7 @@ function DraggableHeroFold({
       </div>
 
       {/* Bottom coordinate bar */}
-      <div className="flex items-center justify-between font-mono text-[11px] text-signal-foreground/80">
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] text-signal-foreground/80 sm:text-[11px]">
         <span>POINTER CAPTURE + VELOCITY FLICK</span>
         <span>ROTATEX(0° → -88°)</span>
       </div>
@@ -502,36 +504,97 @@ export function ExhibitionPass() {
     </div>
   )
 }`,
-  scrollFoldStack: `import { useRef } from "react"
+  scrollFoldStack: `import { useEffect, useRef, useState } from "react"
+import { FoldDrawer } from "@/components/ui/fold-drawer"
 import {
   ScrollFoldStack,
   ScrollFoldFlap,
 } from "@/components/ui/scroll-fold-stack"
 
+function ArchiveBox({
+  title,
+  summary,
+  scrollRef,
+}: {
+  title: string
+  summary: string
+  scrollRef: React.RefObject<HTMLDivElement | null>
+}) {
+  const boxRef = useRef<HTMLElement>(null)
+  const [revealed, setRevealed] = useState(false)
+  const [hovered, setHovered] = useState(false)
+
+  // Slowly fold each box as it scrolls into view; hover resets to read
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      ([entry]) => setRevealed(Boolean(entry?.isIntersecting)),
+      { root: scrollRef.current, threshold: 0.45 }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [scrollRef])
+
+  const active = hovered ? false : revealed
+
+  return (
+    <article
+      ref={boxRef}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      className="border-t border-border bg-card p-5"
+      style={{
+        transformOrigin: "top center",
+        transform: active
+          ? "perspective(650px) rotateX(-34deg)"
+          : "perspective(650px) rotateX(0deg)",
+        transition: "transform 680ms cubic-bezier(0.22, 1, 0.36, 1)",
+      }}
+    >
+      <h3 className="text-base font-semibold">{title}</h3>
+      <FoldDrawer open={!active} angle={-84} duration={280}>
+        <p className="mt-2 text-sm text-muted-foreground">{summary}</p>
+      </FoldDrawer>
+    </article>
+  )
+}
+
 export function ArchiveHeader() {
   const scrollRef = useRef<HTMLDivElement>(null)
 
   return (
-    <div ref={scrollRef} className="h-[460px] overflow-x-hidden overflow-y-auto">
+    <div ref={scrollRef} className="h-[470px] overflow-x-hidden overflow-y-auto">
       <ScrollFoldStack
         order="bottom-up"
         scrollContainerRef={scrollRef}
         reserveHeight
       >
-        <div className="border-b bg-card px-5 py-3 text-sm font-medium">
+        <div className="border-b bg-card px-5 py-3.5 text-sm font-semibold">
           Design Archive
         </div>
 
-        <ScrollFoldFlap scrollRange={90} flapClassName="border-b bg-card">
-          <div className="px-5 py-2.5 text-sm">Category filters</div>
+        <ScrollFoldFlap scrollRange={80} flapClassName="border-b bg-card">
+          <div className="px-5 py-2.5 text-xs">Category filters</div>
         </ScrollFoldFlap>
 
-        <ScrollFoldFlap scrollRange={90} flapClassName="border-b bg-card">
+        <ScrollFoldFlap scrollRange={80} flapClassName="border-b bg-muted/60">
+          <div className="px-5 py-2 text-xs">3 sequential flaps · 240px range</div>
+        </ScrollFoldFlap>
+
+        <ScrollFoldFlap scrollRange={80} flapClassName="border-b bg-card">
           <div className="px-5 py-3.5 text-sm">Collection overview</div>
         </ScrollFoldFlap>
       </ScrollFoldStack>
 
-      <div className="p-5">{/* Scrollable content */}</div>
+      <div className="grid min-h-[720px] content-start sm:grid-cols-2 lg:grid-cols-4">
+        <ArchiveBox
+          title="Perspective Height Projection"
+          summary="Exact 3D projected bounds keep lower surfaces flush."
+          scrollRef={scrollRef}
+        />
+        {/* ...repeat for remaining archive boxes */}
+      </div>
     </div>
   )
 }`,
@@ -833,6 +896,9 @@ function CliLine({
 export function DemoPlayground() {
   const [surface, setSurface] = React.useState<SurfacePreset>("chalk");
 
+  // Mobile navigation FoldDrawer state
+  const [mobileNavOpen, setMobileNavOpen] = React.useState(false);
+
   // Page-level living masthead fold progress (0..1)
   const [mastheadFold, setMastheadFold] = React.useState(0);
 
@@ -925,8 +991,8 @@ export function DemoPlayground() {
       >
         {/* Pinned top rail */}
         <header className="border-b border-border bg-background/95 backdrop-blur-md">
-          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 border-x border-border/80 px-5 sm:px-8">
-            <div className="flex min-w-0 items-center gap-6">
+          <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 border-x border-border/80 px-4 sm:px-8">
+            <div className="flex min-w-0 items-center gap-5">
               <a
                 href="#"
                 className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-foreground"
@@ -939,7 +1005,7 @@ export function DemoPlayground() {
 
               <nav
                 aria-label="Components"
-                className="hidden items-center gap-5 whitespace-nowrap font-mono text-xs text-muted-foreground md:flex"
+                className="hidden items-center gap-4 whitespace-nowrap font-mono text-xs text-muted-foreground lg:flex xl:gap-5"
               >
                 <a
                   href="#fold-drawer"
@@ -980,15 +1046,69 @@ export function DemoPlayground() {
               </nav>
             </div>
 
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="pressable inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+            <div className="flex shrink-0 items-center gap-3">
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="pressable inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-xs text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <GitHubMark />
+                <span className="hidden sm:inline">GitHub</span>
+              </a>
+
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen((o) => !o)}
+                aria-expanded={mobileNavOpen}
+                aria-label="Toggle navigation menu"
+                className="pressable inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-border bg-card px-2.5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-foreground lg:hidden"
+              >
+                <span>{mobileNavOpen ? "Close" : "Menu"}</span>
+                <HingeChevron open={mobileNavOpen} />
+              </button>
+            </div>
+          </div>
+
+          {/* Mobile/Tablet 3D FoldDrawer Navigation */}
+          <div className="lg:hidden">
+            <FoldDrawer
+              open={mobileNavOpen}
+              angle={-84}
+              duration={280}
+              creaseColor={creaseColor}
+              creaseOpacity={0.28}
+              flapClassName="border-t border-border bg-card"
             >
-              <GitHubMark />
-              <span>GitHub</span>
-            </a>
+              <nav
+                aria-label="Mobile navigation"
+                className="mx-auto grid max-w-6xl grid-cols-2 border-x border-border/80 font-mono text-xs sm:grid-cols-3"
+              >
+                {[
+                  { href: "#fold-drawer", label: "FoldDrawer" },
+                  { href: "#scroll-fold-stack", label: "ScrollFoldStack" },
+                  { href: "#viewport-unfold", label: "ViewportUnfold" },
+                  { href: "#creative-examples", label: "Cascade Map" },
+                  { href: "#accordion-instrument", label: "MIDI Accordion" },
+                  { href: "#agent-prompt", label: "Agent Prompt" },
+                ].map((link, idx) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setMobileNavOpen(false)}
+                    className={cn(
+                      "flex items-center justify-between border-b border-border px-4 py-3 text-foreground transition-colors hover:bg-muted",
+                      idx % 2 === 1 && "border-l",
+                      idx % 3 !== 0 && "sm:border-l",
+                      idx % 3 === 0 && "sm:border-l-0"
+                    )}
+                  >
+                    <span>{link.label}</span>
+                    <span className="text-signal">→</span>
+                  </a>
+                ))}
+              </nav>
+            </FoldDrawer>
           </div>
         </header>
 
@@ -997,8 +1117,8 @@ export function DemoPlayground() {
           scrollRange={90}
           flapClassName="border-b border-border bg-card/95 backdrop-blur-md"
         >
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-x border-border/80 px-5 py-2 font-mono text-xs text-muted-foreground sm:px-8">
-            <div className="flex items-center gap-4">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 border-x border-border/80 px-4 py-2 font-mono text-[11px] text-muted-foreground sm:px-8 sm:text-xs">
+            <div className="flex items-center gap-3 sm:gap-4">
               <span>SHADCN REGISTRY</span>
               <span aria-hidden="true">/</span>
               <span>RADIUS {currentSurface.radiusLabel}</span>
@@ -1009,7 +1129,7 @@ export function DemoPlayground() {
                 MASTHEAD {Math.round(mastheadFold * 88)}°
               </span>
             </div>
-            <span className="hidden text-foreground md:inline">
+            <span className="hidden truncate text-foreground lg:inline">
               npx shadcn@latest add {REGISTRY_BASE}/fold-ui.json
             </span>
           </div>
@@ -1020,12 +1140,14 @@ export function DemoPlayground() {
           scrollRange={85}
           flapClassName="border-b border-border bg-muted/90 backdrop-blur-md"
         >
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 border-x border-border/80 px-5 py-2 text-xs text-muted-foreground sm:px-8">
-            <span>
-              Scroll down to hinge this masthead upward with{" "}
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 border-x border-border/80 px-4 py-2 text-xs text-muted-foreground sm:px-8">
+            <span className="truncate">
+              Scroll to hinge masthead with{" "}
               <span className="font-mono text-foreground">ScrollFoldStack</span>
             </span>
-            <span className="hidden font-mono sm:inline">3 PRIMITIVES · 0 DEPS</span>
+            <span className="hidden shrink-0 font-mono sm:inline">
+              3 PRIMITIVES · 0 DEPS
+            </span>
           </div>
         </ScrollFoldFlap>
       </ScrollFoldStack>
@@ -1095,31 +1217,31 @@ export function DemoPlayground() {
                 className="w-full"
               />
 
-              <div className="grid grid-cols-3 border-t border-border pt-5 text-xs">
+              <div className="grid grid-cols-3 border-t border-border pt-5 text-[11px] sm:text-xs">
                 <a
                   href="#fold-drawer"
-                  className="group flex flex-col gap-1 pr-3"
+                  className="group flex flex-col gap-1 pr-2 sm:pr-3"
                 >
                   <span className="font-mono text-muted-foreground">01</span>
-                  <span className="font-semibold text-foreground transition-colors group-hover:text-signal">
+                  <span className="truncate font-semibold text-foreground transition-colors group-hover:text-signal">
                     FoldDrawer
                   </span>
                 </a>
                 <a
                   href="#scroll-fold-stack"
-                  className="group flex flex-col gap-1 border-l border-border px-3"
+                  className="group flex flex-col gap-1 border-l border-border px-2 sm:px-3"
                 >
                   <span className="font-mono text-muted-foreground">02</span>
-                  <span className="font-semibold text-foreground transition-colors group-hover:text-signal">
+                  <span className="truncate font-semibold text-foreground transition-colors group-hover:text-signal">
                     ScrollFoldStack
                   </span>
                 </a>
                 <a
                   href="#viewport-unfold"
-                  className="group flex flex-col gap-1 border-l border-border pl-3"
+                  className="group flex flex-col gap-1 border-l border-border pl-2 sm:pl-3"
                 >
                   <span className="font-mono text-muted-foreground">03</span>
-                  <span className="font-semibold text-foreground transition-colors group-hover:text-signal">
+                  <span className="truncate font-semibold text-foreground transition-colors group-hover:text-signal">
                     ViewportUnfold
                   </span>
                 </a>
@@ -1624,7 +1746,7 @@ export function DemoPlayground() {
                   {/* Flap 2: Metadata & fold-order telemetry strip */}
                   <ScrollFoldFlap
                     scrollRange={80}
-                    flapClassName="border-b border-border bg-muted/60"
+                    flapClassName="border-b border-border bg-muted"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-2 font-mono text-[11px] text-muted-foreground">
                       <span>3 SEQUENTIAL FLAPS · 240PX TOTAL RANGE</span>

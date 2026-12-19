@@ -31,7 +31,7 @@ export function ArchiveInteractiveCard({
   );
   const [liveDeg, setLiveDeg] = React.useState(0);
 
-  // Slowly activate each card on its own as it scrolls into view
+  // Slowly activate each card on its own once the user scrolls down to reveal it
   React.useEffect(() => {
     const el = cardRef.current;
     if (!el) return;
@@ -39,16 +39,32 @@ export function ArchiveInteractiveCard({
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (mq.matches) return;
 
+    const container = scrollContainerRef?.current ?? null;
     let timerId: number | null = null;
+    let isVisible = false;
+
+    const scheduleIfScrolled = () => {
+      const scrollY = container ? container.scrollTop : window.scrollY;
+      if (isVisible && scrollY > 12) {
+        if (timerId !== null) window.clearTimeout(timerId);
+        timerId = window.setTimeout(
+          () => setRevealed(true),
+          160 + (index % 4) * 140
+        );
+      } else if (scrollY <= 4) {
+        if (timerId !== null) window.clearTimeout(timerId);
+        setRevealed(false);
+        setManualOverride(null);
+      }
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
-        if (entry.isIntersecting) {
-          timerId = window.setTimeout(
-            () => setRevealed(true),
-            180 + (index % 4) * 150
-          );
+        isVisible = entry.isIntersecting;
+        if (isVisible) {
+          scheduleIfScrolled();
         } else {
           if (timerId !== null) window.clearTimeout(timerId);
           setRevealed(false);
@@ -56,15 +72,19 @@ export function ArchiveInteractiveCard({
         }
       },
       {
-        root: scrollContainerRef?.current ?? null,
+        root: container,
         threshold: 0.45,
       }
     );
 
     observer.observe(el);
+    const target: EventTarget = container ?? window;
+    target.addEventListener("scroll", scheduleIfScrolled, { passive: true });
+
     return () => {
       if (timerId !== null) window.clearTimeout(timerId);
       observer.disconnect();
+      target.removeEventListener("scroll", scheduleIfScrolled);
     };
   }, [index, scrollContainerRef]);
 
