@@ -1,8 +1,7 @@
 import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 
-/** Red and black two-sided paper, as on the landing page. */
-const paper = { paper: "#2a221c", back: "#bd2703" };
-const base: Scene = { ...presets.crisp, ...paper, text: "Origami", stagger: 0.22 };
+/** The paper faces come from the chosen Wada combination, not from a preset. */
+const base: Scene = { ...presets.crisp, text: "Origami", stagger: 0.22 };
 
 export const DEFAULT: Scene = base;
 
@@ -32,6 +31,6 @@ export const PRESETS: { name: string; scene: Omit<Scene, "text"> }[] = [
   },
   {
     name: "Crease map",
-    scene: { ...presets["crease-map"], ...paper, stagger: 0.22 },
+    scene: { ...presets["crease-map"], stagger: 0.22 },
   },
 ];

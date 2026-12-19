@@ -2,9 +2,12 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { ThemeSwitch } from "@/components/landing/theme-switch";
 import { OrigamiEngine, descriptor, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
-import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
-import { reactSnippet, sceneJSON } from "@/registry/fold-ui/lib/fold-ui/origami/snippet";
+import { defineShape, renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
+import { foldSvg, type SvgReport } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
+import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
+import { configJSON, reactSnippet } from "@/lib/playground-export";
 import { DEFAULT, PRESETS } from "./presets";
 
 const MAX = 24;
@@ -23,14 +26,80 @@ const LABELS: Record<string, string> = {
   "random-seeded": "Random",
 };
 
+// Original shapes only: the fold-ui mark and plain geometry.
+const SAMPLES = [
+  { name: "Mark", svg: `<svg viewBox="0 0 20 20"><path d="M2 2h16v9l-7 7H2z"/></svg>` },
+  {
+    name: "Ring",
+    svg: `<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22a11 11 0 1 0 0-22zm0 6a5 5 0 1 1 0 10a5 5 0 1 1 0-10z"/></svg>`,
+  },
+  {
+    name: "Arrow",
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><path d="M4 12h15M13 5l7 7-7 7"/></svg>`,
+  },
+] as const;
+
+function subscribe(change: () => void) {
+  const observer = new MutationObserver(change);
+  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
+/** The Wada combination the whole page is printed in, as the site switch sets it. */
+function usePrinted() {
+  const attr = React.useSyncExternalStore(
+    subscribe,
+    () => document.documentElement.getAttribute("data-theme") ?? DEFAULT_THEME,
+    () => DEFAULT_THEME,
+  );
+  const theme = THEMES.find((t) => t.id === attr) ?? THEMES[0];
+  return React.useMemo(() => {
+    const hex = (name: string) => bookColours(theme.id).find((c) => c.name === name)!.hex;
+    return { id: theme.id, name: theme.name, face: hex(theme.face), back: hex(theme.back) };
+  }, [theme]);
+}
+
+function describe(report: SvgReport | undefined) {
+  if (!report) return "";
+  if (report.fallback) return `${report.fallback}, so it folds a plain square instead.`;
+  const parts = [
+    `${report.shapes} ${report.shapes === 1 ? "shape" : "shapes"}`,
+    `${report.points} points`,
+    report.holes ? `${report.holes} ${report.holes === 1 ? "hole" : "holes"}` : "",
+    `${report.strips} ${report.strips === 1 ? "strip" : "strips"}`,
+  ].filter(Boolean);
+  return `${parts.join(", ")}.${report.warnings.length ? ` ${report.warnings[0]}.` : ""}`;
+}
+
 export function Playground() {
-  const [scene, setScene] = React.useState<Scene>(DEFAULT);
-  const set = (changes: Partial<Scene>) => setScene((s) => ({ ...s, ...changes }));
+  const [settings, setSettings] = React.useState<Scene>(DEFAULT);
+  const set = (changes: Partial<Scene>) => setSettings((s) => ({ ...s, ...changes }));
+  const [source, setSource] = React.useState<"text" | "svg">("text");
+  const [markup, setMarkup] = React.useState<string>(SAMPLES[0].svg);
+  const svg = React.useDeferredValue(markup);
+  const printed = usePrinted();
+
+  // Folding an SVG registers one shape; its key stands in for the text.
+  const folded = React.useMemo(() => (source === "svg" ? foldSvg(svg) : null), [source, svg]);
+  const key = React.useMemo(() => (folded ? defineShape(folded.glyph) : null), [folded]);
+  const scene = React.useMemo<Scene>(
+    () => ({
+      ...settings,
+      paper: printed.face,
+      back: printed.back,
+      ...(key ? { text: key, mode: "strip" as const } : {}),
+    }),
+    [settings, printed, key],
+  );
+
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const engine = React.useRef<OrigamiEngine | null>(null);
   const scrub = React.useRef<HTMLInputElement>(null);
   const percent = React.useRef<HTMLOutputElement>(null);
+  // The first unfold plays once; later rebuilds keep the paper where it is.
+  const introduced = React.useRef(false);
   const sheet = scene.mode === "sheet";
+  const shape = source === "svg";
 
   React.useEffect(() => {
     const el = canvas.current!;
@@ -40,6 +109,7 @@ export function Playground() {
     e.onFrame = (values, progress, fade) => {
       draw(values, progress, fade);
       const shown = Math.min(1, Math.max(0, progress));
+      if (shown === 1) introduced.current = true;
       if (scrub.current) scrub.current.value = String(shown);
       if (percent.current) percent.current.value = `${Math.round(shown * 100)}%`;
     };
@@ -56,180 +126,233 @@ export function Playground() {
     resize.observe(el);
     const unbind = e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
     engine.current = e;
-    if (previous === undefined) {
-      e.seek(0);
+    const touch = () => (introduced.current = true);
+    el.addEventListener("pointerdown", touch);
+    if (introduced.current) e.seek(previous ?? 1);
+    else {
+      e.seek(previous ?? 0);
       e.play();
-    } else e.seek(previous);
+    }
     return () => {
+      el.removeEventListener("pointerdown", touch);
       unbind();
       resize.disconnect();
       e.pause();
     };
   }, [scene]);
 
+  const label = shape ? "Your SVG, folded from paper strips" : `The text ${settings.text}, folded from paper strips`;
+
   return (
-    <div className="min-h-svh bg-paper text-ink">
-      <header className="border-b border-rule">
-        <div className="wrap flex min-h-14 items-center justify-between gap-4">
-          <Link href="/" className="target -ml-1 flex min-h-11 items-center px-1 font-semibold tracking-[-0.02em]">
+    <>
+      <header className="border-b border-rule bg-paper">
+        <div className="wrap flex min-h-12 items-center justify-between gap-4">
+          <Link href="/" className="target -ml-1 flex min-h-12 items-center px-1 font-semibold tracking-[-0.02em]">
             fold-ui
           </Link>
-          <a
-            href="#output"
-            className="target flex min-h-11 items-center t-small text-ink-2 hover:text-ink"
-          >
-            Jump to code
-          </a>
+          <ThemeSwitch className="min-w-0 justify-end" />
         </div>
       </header>
 
-      <main className="wrap grid gap-10 py-8 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-14 lg:py-12">
-        <div className="grid min-w-0 content-start gap-8">
-          <div className="grid gap-3">
-            <h1 className="t-title">Playground</h1>
-            <p className="t-lead max-w-[52ch] text-ink-2">
-              Type a word, shape the paper, copy the code.
-            </p>
-          </div>
-
-          <section aria-label="Preview" className="sticky top-0 z-10 -mx-[var(--gutter)] grid gap-3 bg-paper px-[var(--gutter)] py-3 lg:static lg:mx-0 lg:p-0">
-            <div className=" bg-stage">
-              <canvas
-                ref={canvas}
-                role="img"
-                aria-label={`The text ${scene.text}, folded from paper strips`}
-                className="block h-[clamp(10rem,30svh,24rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <Action onClick={() => engine.current?.play()}>Play</Action>
-              <Action onClick={() => engine.current?.reverse()}>Reverse</Action>
-              <label className="flex min-w-40 flex-1 items-center gap-3 t-small text-ink-2">
-                Progress
-                <input
-                  ref={scrub}
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.001}
-                  defaultValue={0}
-                  onInput={(event) => engine.current?.seek(+event.currentTarget.value)}
-                  className="min-h-6 w-full min-w-0 flex-1 accent-[var(--accent)]"
-                />
-                <output ref={percent} className="w-10 text-right tabular-nums text-ink">
-                  0%
-                </output>
-              </label>
-            </div>
-            <p className="t-small text-ink-2">Drag the paper sideways, or flick it. A tap toggles.</p>
-          </section>
-
-          <Field label="Text" htmlFor="text">
-            <input
-              id="text"
-              type="text"
-              value={scene.text}
-              maxLength={MAX}
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(event) => set({ text: event.target.value || " " })}
-              className="min-h-11 w-full border border-rule-strong bg-sheet px-3 text-ink"
-            />
-          </Field>
-
-          <Output scene={scene} />
+      <main className="wrap frame py-[var(--seam)] lg:grid-cols-12">
+        <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-5 lg:min-h-[12rem]">
+          <h1 className="t-title">Playground</h1>
+        </div>
+        <div className="leaf flex items-end lg:col-span-7">
+          <p className="t-lead max-w-[44ch]">
+            Type a word or paste an SVG, shape the paper, copy the code. The paper is printed in one Wada
+            combination.
+          </p>
         </div>
 
-        <aside aria-label="Settings" className="grid min-w-0 content-start gap-8">
-          <Group title="Presets">
-            <ul className="flex flex-wrap gap-2">
-              {PRESETS.map(({ name, scene: preset }) => (
-                <li key={name}>
-                  <button
-                    type="button"
-                    onClick={() => set({ ...preset, text: scene.text })}
-                    className="press target min-h-9 border border-rule px-3.5 t-small hover:border-rule-strong"
-                  >
-                    {name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Group>
-
-          <Group title="Start" note={sheet ? "Connection, start shape and order apply to strips." : undefined}>
-            <fieldset disabled={sheet} className="grid gap-5 disabled:opacity-50">
-              <Choice
-                label="Connection"
-                options={descriptor.params.connection.enum}
-                value={scene.connection}
-                onChange={(connection) => set({ connection })}
-              />
-              <p className="t-small text-ink-2">
-                {scene.connection === "loose"
-                  ? "Panels travel on their own."
-                  : scene.connection === "word"
-                    ? "One strip runs through each word and folds along its creases."
-                    : "Each letter is one strip, hinged along its creases."}
-              </p>
-              <Choice
-                label="Start shape"
-                options={descriptor.params.start.enum}
-                value={scene.start}
-                onChange={(start) => set({ start })}
-              />
-              <Choice
-                label={scene.connection === "loose" ? "Panel order" : "Strip order"}
-                options={descriptor.params.panelOrder.enum}
-                value={scene.panelOrder}
-                onChange={(panelOrder) => set({ panelOrder })}
-              />
-              <Range label={scene.connection === "loose" ? "Panel stagger" : "Strip stagger"} value={scene.panelStagger} min={0} max={0.9} step={0.01} onChange={(panelStagger) => set({ panelStagger })} />
-              <Range label="Envelope" unit="em" value={scene.envelope} min={0} max={40} step={1} scale={0.01} onChange={(envelope) => set({ envelope })} />
-            </fieldset>
-            <Choice
-              label="Letter order"
-              options={descriptor.params.order.enum.filter((o) => o !== "custom")}
-              value={scene.order}
-              onChange={(order) => set({ order })}
+        <section
+          aria-label="Preview"
+          className="leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 lg:row-span-6 lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto] lg:self-start"
+        >
+          <div className="relative h-[clamp(9rem,26svh,20rem)] lg:h-auto lg:min-h-48">
+            <canvas
+              ref={canvas}
+              role="img"
+              aria-label={label}
+              className="absolute inset-0 block size-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
             />
-            <Range label="Letter stagger" value={scene.stagger} min={0} max={0.95} step={0.01} onChange={(stagger) => set({ stagger })} />
-          </Group>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Action onClick={() => engine.current?.play()}>Play</Action>
+            <Action onClick={() => engine.current?.reverse()}>Reverse</Action>
+            <label className="flex min-w-40 flex-1 items-center gap-3 t-small text-ink-2">
+              Progress
+              <input
+                ref={scrub}
+                type="range"
+                min={0}
+                max={1}
+                step={0.001}
+                defaultValue={0}
+                onInput={(event) => engine.current?.seek(+event.currentTarget.value)}
+                className="min-h-6 w-full min-w-0 flex-1 accent-[var(--accent)]"
+              />
+              <output ref={percent} className="w-10 text-right tabular-nums text-ink">
+                0%
+              </output>
+            </label>
+          </div>
+          <p className="t-small text-ink-2">Drag the paper sideways, or flick it. A tap toggles.</p>
+        </section>
 
-          <Group title="Paper">
-            <div className="grid grid-cols-2 gap-4">
-              <Swatch label="Front" value={scene.paper} onChange={(paper) => set({ paper })} />
-              <Swatch label="Back" value={scene.back} onChange={(back) => set({ back })} />
+        <Group className="leaf-2 lg:col-span-5 lg:col-start-8" title="Printed in">
+          <ThemeSwitch className="min-w-0" />
+          <p className="t-small">
+            Wada No. {printed.id}. Its two colours are the faces of the paper; the ground stays Ivory Buff.
+          </p>
+        </Group>
+
+        <Group className="lg:col-span-5 lg:col-start-8" title="Presets">
+          <ul className="flex flex-wrap gap-2">
+            {PRESETS.map(({ name, scene: preset }) => (
+              <li key={name}>
+                <button
+                  type="button"
+                  onClick={() => set({ ...preset, text: settings.text })}
+                  className="press target min-h-9 border border-rule px-3.5 t-small hover:border-rule-strong"
+                >
+                  {name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Group>
+
+        <Group className="lg:col-span-5 lg:col-start-8" title="Source">
+          <Choice
+            label="Fold"
+            options={["text", "svg"] as const}
+            names={{ text: "Text", svg: "SVG" }}
+            value={source}
+            onChange={setSource}
+          />
+          {shape ? (
+            <div className="grid gap-3">
+              <ul aria-label="Shapes" className="flex flex-wrap gap-2">
+                {SAMPLES.map((sample) => (
+                  <li key={sample.name}>
+                    <button
+                      type="button"
+                      aria-pressed={markup === sample.svg}
+                      onClick={() => setMarkup(sample.svg)}
+                      className="press target min-h-9 border border-rule px-3 t-small hover:border-rule-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                    >
+                      {sample.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <Field label="SVG markup" htmlFor="svg">
+                <textarea
+                  id="svg"
+                  value={markup}
+                  rows={5}
+                  spellCheck={false}
+                  autoComplete="off"
+                  placeholder="Paste an <svg> here"
+                  onChange={(event) => setMarkup(event.target.value)}
+                  className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 font-mono text-[0.8125rem] leading-relaxed text-ink"
+                />
+              </Field>
+              <p aria-live="polite" className="t-small text-ink-2">
+                {describe(folded?.report)}
+              </p>
             </div>
+          ) : (
+            <Field label="Text" htmlFor="text">
+              <input
+                id="text"
+                type="text"
+                value={settings.text}
+                maxLength={MAX}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(event) => set({ text: event.target.value || " " })}
+                className="min-h-11 w-full border border-rule-strong bg-paper px-3 text-ink"
+              />
+            </Field>
+          )}
+        </Group>
+
+        <Group
+          className="lg:col-span-5 lg:col-start-8"
+          title="Start"
+          note={sheet && !shape ? "Connection, start shape and order apply to strips." : undefined}
+        >
+          <fieldset disabled={sheet && !shape} className="grid gap-5 disabled:opacity-50">
+            <Choice
+              label="Connection"
+              options={descriptor.params.connection.enum}
+              value={settings.connection}
+              onChange={(connection) => set({ connection })}
+            />
+            <p className="t-small text-ink-2">
+              {settings.connection === "loose"
+                ? "Panels travel on their own."
+                : settings.connection === "word"
+                  ? "One strip runs through each word and folds along its creases."
+                  : "Each letter is one strip, hinged along its creases."}
+            </p>
+            <Choice
+              label="Start shape"
+              options={descriptor.params.start.enum}
+              value={settings.start}
+              onChange={(start) => set({ start })}
+            />
+            <Choice
+              label={settings.connection === "loose" ? "Panel order" : "Strip order"}
+              options={descriptor.params.panelOrder.enum}
+              value={settings.panelOrder}
+              onChange={(panelOrder) => set({ panelOrder })}
+            />
+            <Range label={settings.connection === "loose" ? "Panel stagger" : "Strip stagger"} value={settings.panelStagger} min={0} max={0.9} step={0.01} onChange={(panelStagger) => set({ panelStagger })} />
+            <Range label="Envelope" unit="em" value={settings.envelope} min={0} max={40} step={1} scale={0.01} onChange={(envelope) => set({ envelope })} />
+          </fieldset>
+          <Choice
+            label="Letter order"
+            options={descriptor.params.order.enum.filter((o) => o !== "custom")}
+            value={settings.order}
+            onChange={(order) => set({ order })}
+          />
+          <Range label="Letter stagger" value={settings.stagger} min={0} max={0.95} step={0.01} onChange={(stagger) => set({ stagger })} />
+        </Group>
+
+        <Group className="lg:col-span-5 lg:col-start-8" title="Paper">
+          {shape ? null : (
             <Choice
               label="Method"
               options={descriptor.params.mode.enum}
               names={{ strip: "Strips", sheet: "Sheet" }}
-              value={scene.mode}
+              value={settings.mode}
               onChange={(mode) => set({ mode, overlay: mode === "sheet" })}
             />
-            <div className="grid gap-1">
-              <Toggle label="Crease lines" checked={scene.lines} onChange={(lines) => set({ lines })} />
-              <Toggle label="Crease map" checked={scene.overlay} onChange={(overlay) => set({ overlay })} />
-            </div>
-            <Range label="Fold angle" unit="°" value={scene.angle} min={90} max={180} step={1} onChange={(angle) => set({ angle })} />
-          </Group>
+          )}
+          <div className="grid gap-1">
+            <Toggle label="Crease lines" checked={settings.lines} onChange={(lines) => set({ lines })} />
+            <Toggle label="Crease map" checked={settings.overlay} onChange={(overlay) => set({ overlay })} />
+          </div>
+          <Range label="Fold angle" unit="°" value={settings.angle} min={90} max={180} step={1} onChange={(angle) => set({ angle })} />
+          <Range label="Shading" value={settings.shading} min={0} max={1} step={0.01} onChange={(shading) => set({ shading })} />
+          <Range label="Light direction" unit="°" value={settings.light} min={0} max={360} step={1} onChange={(light) => set({ light })} />
+          <Range label="Ambient" value={settings.ambient} min={0} max={1} step={0.01} onChange={(ambient) => set({ ambient })} />
+          <Range label="Valley shadow" value={settings.shadow} min={0} max={1} step={0.01} onChange={(shadow) => set({ shadow })} />
+        </Group>
 
-          <Group title="Light">
-            <Range label="Shading" value={scene.shading} min={0} max={1} step={0.01} onChange={(shading) => set({ shading })} />
-            <Range label="Light direction" unit="°" value={scene.light} min={0} max={360} step={1} onChange={(light) => set({ light })} />
-            <Range label="Ambient" value={scene.ambient} min={0} max={1} step={0.01} onChange={(ambient) => set({ ambient })} />
-            <Range label="Valley shadow" value={scene.shadow} min={0} max={1} step={0.01} onChange={(shadow) => set({ shadow })} />
-          </Group>
+        <Group className="lg:col-span-5 lg:col-start-8" title="Spring">
+          <Range label="Damping" value={settings.damping} min={0.1} max={1} step={0.01} onChange={(damping) => set({ damping })} />
+          <Range label="Response" unit="s" value={settings.response} min={0.1} max={3} step={0.05} onChange={(response) => set({ response })} />
+          <p className="t-small text-ink-2">At 1 the paper settles without bounce. Lower it for a flick that overshoots.</p>
+        </Group>
 
-          <Group title="Spring">
-            <Range label="Damping" value={scene.damping} min={0.1} max={1} step={0.01} onChange={(damping) => set({ damping })} />
-            <Range label="Response" unit="s" value={scene.response} min={0.1} max={3} step={0.05} onChange={(response) => set({ response })} />
-            <p className="t-small text-ink-2">At 1 the paper settles without bounce. Lower it for a flick that overshoots.</p>
-          </Group>
-        </aside>
+        <Output id="config" title="Config" text={configJSON({ scene, theme: printed, svg: shape ? svg : undefined })} />
+        <Output id="react" title="React" text={reactSnippet({ scene, theme: printed, svg: shape ? svg : undefined })} />
       </main>
-    </div>
+    </>
   );
 }
 
@@ -245,9 +368,20 @@ function Action({ children, onClick }: { children: React.ReactNode; onClick: () 
   );
 }
 
-function Group({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+/** One block of the sheet: a titled set of controls. */
+function Group({
+  title,
+  note,
+  className,
+  children,
+}: {
+  title: string;
+  note?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="grid gap-5 border-t border-rule pt-5">
+    <section aria-label={title} className={`leaf grid content-start gap-5 ${className ?? ""}`}>
       <h2 className="font-semibold tracking-[-0.01em]">{title}</h2>
       {note ? <p className="t-small text-ink-2">{note}</p> : null}
       {children}
@@ -343,27 +477,6 @@ function Range({
   );
 }
 
-function Swatch({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const id = React.useId();
-  return (
-    <div className="grid gap-1.5">
-      <label htmlFor={id} className="t-small text-ink-2">
-        {label}
-      </label>
-      <div className="flex items-center gap-2">
-        <input
-          id={id}
-          type="color"
-          value={value}
-          onChange={(event) => onChange(event.currentTarget.value)}
-          className="target size-11 shrink-0 cursor-pointer border border-rule-strong bg-sheet p-1"
-        />
-        <span className="t-small tabular-nums text-ink-2">{value}</span>
-      </div>
-    </div>
-  );
-}
-
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
     <label className="target flex min-h-9 cursor-pointer items-center gap-3 t-small">
@@ -378,22 +491,11 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-function Output({ scene }: { scene: Scene }) {
-  const json = React.useMemo(() => sceneJSON(scene), [scene]);
-  const code = React.useMemo(() => reactSnippet(scene), [scene]);
-  return (
-    <section id="output" aria-label="Output" className="grid min-w-0 gap-8 scroll-mt-4 xl:grid-cols-2">
-      <Block title="Config" text={json} />
-      <Block title="React" text={code} />
-    </section>
-  );
-}
-
-function Block({ title, text }: { title: string; text: string }) {
+function Output({ id, title, text }: { id: string; title: string; text: string }) {
   const [result, setResult] = React.useState<{ text: string; ok: boolean } | null>(null);
   const state = result?.text !== text ? "idle" : result.ok ? "copied" : "failed";
   return (
-    <div className="grid min-w-0 gap-3">
+    <section id={id} aria-label={title} className="leaf grid min-w-0 content-start gap-3 lg:col-span-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold tracking-[-0.01em]">{title}</h2>
         <button
@@ -414,12 +516,9 @@ function Block({ title, text }: { title: string; text: string }) {
       <p role="status" className="t-small min-h-[1.45em] text-ink-2">
         {state === "copied" ? "Copied." : state === "failed" ? "Clipboard unavailable. Select the text and copy it." : ""}
       </p>
-      <pre
-        tabIndex={0}
-        className="max-h-96 min-w-0 overflow-auto bg-stage p-4 font-mono text-[0.8125rem] leading-6"
-      >
+      <pre tabIndex={0} className="max-h-96 min-w-0 overflow-auto bg-stage p-4 font-mono text-[0.8125rem] leading-6">
         <code>{text}</code>
       </pre>
-    </div>
+    </section>
   );
 }
