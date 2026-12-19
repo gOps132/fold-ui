@@ -1,9 +1,9 @@
 "use client";
 
 import * as React from "react";
-import { OrigamiEngine, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
-import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
-import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
+import { OrigamiEngine, type Scene } from "./engine";
+import { renderer } from "./canvas";
+import { themePaper } from "../paper";
 
 /**
  * Wire the origami engine to a canvas: pointer drags and flicks, DPR-sharp
@@ -13,6 +13,11 @@ import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
  */
 export function useOrigami(input: Scene, { themed = false } = {}) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
+  const theme = React.useSyncExternalStore(
+    subscribeTheme,
+    () => (themed ? document.documentElement.dataset.theme ?? "" : ""),
+    () => "",
+  );
   const engine = React.useRef<OrigamiEngine | null>(null);
   const introduced = React.useRef(false);
   const [formed, setFormed] = React.useState(true);
@@ -83,7 +88,7 @@ export function useOrigami(input: Scene, { themed = false } = {}) {
       resize.disconnect();
       e.pause();
     };
-  }, [input, themed]);
+  }, [input, themed, theme]);
 
   const toggle = React.useCallback(() => {
     const e = engine.current;
@@ -95,4 +100,11 @@ export function useOrigami(input: Scene, { themed = false } = {}) {
   }, []);
 
   return { canvas, formed, toggle };
+}
+
+/** Repaint themed paper when the page's `data-theme` changes. */
+function subscribeTheme(change: () => void) {
+  const observer = new MutationObserver(change);
+  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
 }

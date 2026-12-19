@@ -170,6 +170,14 @@ const crisp: Scene = {
 export const presets = {
   plain,
   crisp,
+  /** Washi: low contrast, fibre grain, no drawn creases. */
+  soft: {
+    ...plain,
+    shading: 0.4,
+    shadow: 0.14,
+    ambient: 0.94,
+    grain: 0.09,
+  } satisfies Scene,
   "crease-map": {
     ...crisp,
     mode: "sheet" as const,
@@ -178,10 +186,20 @@ export const presets = {
     overlay: true,
   },
 };
+/**
+ * Spring feel, separate from the look so the two combine. Bounce only where a
+ * fold should feel thrown.
+ */
+export const feels = {
+  calm: { damping: 1, response: 0.95, stagger: 0.32 },
+  brisk: { damping: 1, response: 0.45, stagger: 0.16 },
+  springy: { damping: 0.72, response: 0.6, stagger: 0.22 },
+} satisfies Record<string, Pick<Scene, "damping" | "response" | "stagger">>;
 export const descriptor = {
   name: "Origami text",
   params,
   presets,
+  feels,
   examples: [
     { ...crisp, text: "折り紙", order: "center-out" },
     { ...plain, text: "Origami", order: "custom", custom: [3, 1, 5] },

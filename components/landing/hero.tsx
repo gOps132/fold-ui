@@ -1,22 +1,13 @@
 "use client";
 
-import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import { OrigamiText } from "@/registry/fold-ui/origami-text/origami-text";
 import { Command } from "./copy";
-import { useOrigami } from "./use-origami";
 
 export const INSTALL_ALL = "npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json";
 
-// Two-sided paper; the faces come from the theme tokens.
-const scene: Scene = {
-  ...presets.crisp,
-  text: "FOLD",
-  stagger: 0.3,
-  response: 0.75,
-};
+const SCENE = { stagger: 0.3, response: 0.75 };
 
 export function Hero() {
-  const { canvas, formed, toggle } = useOrigami(scene, { themed: true });
-
   return (
     <section
       id="top"
@@ -33,29 +24,20 @@ export function Hero() {
         </p>
       </div>
 
-      <figure className="lg:col-span-7 lg:row-span-2 lg:row-start-1 lg:self-center">
-        <canvas
-          ref={canvas}
-          role="img"
-          aria-label="The word FOLD, folded from a single strip of paper"
-          className="block h-[clamp(11rem,34vw,24rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
-        />
-        <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 t-small text-ink-2">
-          <span>Drag the word sideways or flick it. Tap to fold or unfold.</span>
-          <button
-            type="button"
-            onClick={toggle}
-            className="press target rounded-[var(--radius)] border border-rule px-3 py-1 font-medium text-ink hover:border-rule-strong"
-          >
-            {formed ? "Unfold" : "Fold"}
-          </button>
-        </figcaption>
-      </figure>
+      <OrigamiText
+        text="FOLD"
+        scene={SCENE}
+        label="The word FOLD, folded from a single strip of paper"
+        className="lg:col-span-7 lg:row-span-2 lg:row-start-1 lg:self-center"
+        canvasClassName="block h-[clamp(11rem,34vw,24rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
+        toggleClassName="press target border border-rule px-3 py-1 font-medium text-ink hover:border-rule-strong"
+        caption={<span className="t-small text-ink-2">Drag the word sideways or flick it. Tap to fold or unfold.</span>}
+      />
 
       <div className="grid max-w-xl gap-4 lg:col-span-5 lg:row-start-2">
         <Command command={INSTALL_ALL} />
         <p className="t-small text-ink-2">
-          Installs all three components into <code className="font-mono text-[0.8125rem]">components/ui</code>.{" "}
+          Installs every component and the origami engine into <code className="font-mono text-[0.8125rem]">components/ui</code>.{" "}
           <a href="#components" className="font-medium text-accent underline-offset-4 hover:underline">
             See them working
           </a>

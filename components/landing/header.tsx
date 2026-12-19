@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 export const SECTIONS = [
   { id: "components", label: "Components" },
   { id: "origami-text", label: "Origami text" },
+  { id: "origami-svg", label: "Origami SVG" },
   { id: "fold-synth", label: "Fold Synth" },
   { id: "install", label: "Install" },
 ] as const;
