@@ -1,3 +1,24 @@
+/**
+ * Origami text engine. Public API (stable):
+ *
+ * - `schema`, `validate(input)`, `presets`, `descriptor`: the JSON scene
+ *   format, including the spring (`damping` ratio, `response` in seconds).
+ * - `new OrigamiEngine(scene, options?)` / `OrigamiEngine.fromJSON(json)`.
+ * - `engine.setProgress(t)`: the pure core. Maps t in [0, 1] to one value per
+ *   grapheme (0 folded, 1 open) and emits `onFrame`. Same input, same output.
+ * - `engine.play(spring?)`, `engine.reverse(spring?)`, `engine.animateTo(t)`:
+ *   spring toward 1 or 0 from the live value and velocity, so they can be
+ *   called at any moment, including mid-flight or mid-drag.
+ * - `engine.pause()`, `engine.seek(t)`: stop where it is, or jump.
+ * - `engine.grab()`, `engine.drag(t, time)`, `engine.release(time)`: direct
+ *   manipulation in progress units, with rubber-banding past 0 and 1,
+ *   velocity handoff and momentum projection on release.
+ * - `engine.bind(element, { span })`: wires pointer events to grab/drag/release
+ *   with pointer capture; drag right to open. Returns an unbind function.
+ * - `engine.onFrame(values, progress, fade?)`: `progress` may leave [0, 1]
+ *   while rubber-banding or bouncing; `values` never do. Under reduced motion
+ *   animations become a short cross-fade, reported as `fade`.
+ */
 const num = (minimum: number, maximum: number, description: string) =>
   ({ type: "number", minimum, maximum, description }) as const;
 const color = (description: string) =>
@@ -23,10 +44,12 @@ const params = {
   angle: num(90, 180, "Max angle (degrees)"),
   squash: num(0.2, 1, "Folded height ratio"),
   stretch: num(1, 1.6, "Folded width ratio"),
-  stripWidth: num(10, 28, "Strip width (% em)"),
+  stripWidth: num(10, 28, "Crease map band height (% em)"),
   thickness: num(0, 4, "Edge highlight (% em)"),
   grain: num(0, 0.2, "Paper grain"),
   seed: { ...num(0, 2147483647, "Random seed"), type: "integer" },
+  damping: num(0.1, 1, "Spring damping ratio (1 = no bounce)"),
+  response: num(0.1, 3, "Spring response (seconds)"),
   stagger: num(0, 0.95, "Stagger"),
   order: {
     type: "string",
@@ -119,6 +142,8 @@ const plain: Scene = {
   thickness: 0,
   grain: 0,
   seed: 17,
+  damping: 1,
+  response: 0.7,
   stagger: 0.24,
   order: "left-to-right",
   custom: [],
@@ -187,15 +212,104 @@ function delays(scene: Scene, n: number) {
   order.forEach((id, i) => (ranks[id] = i / Math.max(1, n - 1)));
   return ranks;
 }
-export type Playback = { duration?: number; easing?: (t: number) => number };
+export type Spring = {
+  /** Damping ratio: 1 settles without overshoot, lower values bounce. */
+  damping?: number;
+  /** Seconds for an undamped cycle; lower is snappier. Not a duration. */
+  response?: number;
+  /** Initial velocity in progress per second. Defaults to the live velocity. */
+  velocity?: number;
+};
+/** @deprecated Fixed durations were replaced by springs; use `Spring`. */
+export type Playback = Spring;
+export type Fade = { from: number[]; amount: number };
+export type Clock = {
+  now(): number;
+  request(callback: (time: number) => void): number;
+  cancel(id: number): void;
+};
+export type EngineOptions = {
+  /** Frame clock in milliseconds. Defaults to requestAnimationFrame. */
+  clock?: Clock;
+  /** Defaults to the prefers-reduced-motion media query. */
+  reducedMotion?: () => boolean;
+};
+
+/**
+ * Advance a damped spring by `dt` seconds with the closed-form solution, so
+ * the result depends only on the inputs, not on the frame rate.
+ */
+export function stepSpring(
+  x: number,
+  v: number,
+  target: number,
+  { damping, response }: { damping: number; response: number },
+  dt: number,
+): [number, number] {
+  const w = (2 * Math.PI) / response,
+    z = Math.min(1, damping),
+    x0 = x - target;
+  const decay = Math.exp(-z * w * dt);
+  if (z >= 1) {
+    const b = v + w * x0;
+    return [target + decay * (x0 + b * dt), decay * (v - w * b * dt)];
+  }
+  const wd = w * Math.sqrt(1 - z * z),
+    b = (v + z * w * x0) / wd;
+  const c = Math.cos(wd * dt),
+    s = Math.sin(wd * dt);
+  return [
+    target + decay * (x0 * c + b * s),
+    decay * ((b * wd - z * w * x0) * c - (x0 * wd + z * w * b) * s),
+  ];
+}
+
+const BAND = 0.55;
+/** Resistance past 0 and 1: follows less the further it goes. */
+export function rubberband(t: number) {
+  if (t >= 0 && t <= 1) return t;
+  const d = t < 0 ? -t : t - 1,
+    r = (d * BAND) / (1 + BAND * d);
+  return t < 0 ? -r : 1 + r;
+}
+// Inverse of rubberband, so a grab past an edge continues without a jump.
+const unband = (p: number) => {
+  if (p >= 0 && p <= 1) return p;
+  const r = Math.min(p < 0 ? -p : p - 1, 0.99),
+    d = r / (BAND * (1 - r));
+  return p < 0 ? -d : 1 + d;
+};
+/** Where a release at `velocity` would coast to (Apple's projection). */
+export const project = (velocity: number, rate = 0.998) =>
+  ((velocity / 1000) * rate) / (1 - rate);
+
+const FLICK = 0.8;
+const FADE_MS = 180;
+const frameClock = (): Clock | undefined =>
+  typeof requestAnimationFrame === "function"
+    ? {
+        now: () => performance.now(),
+        request: (cb) => requestAnimationFrame(cb),
+        cancel: (id) => cancelAnimationFrame(id),
+      }
+    : undefined;
+
 export class OrigamiEngine {
   readonly glyphs: string[];
   private readonly config: Scene;
   private readonly offsets: number[];
+  private readonly clock?: Clock;
+  private readonly reduced: () => boolean;
   private frame?: number;
   private position = 0;
-  onFrame?: (values: number[], progress: number) => void;
-  constructor(scene: Scene) {
+  private speed = 0;
+  private target?: number;
+  private heading?: number;
+  private fading?: Fade;
+  private samples: [number, number][] = [];
+  private base = 0;
+  onFrame?: (values: number[], progress: number, fade?: Fade) => void;
+  constructor(scene: Scene, options: EngineOptions = {}) {
     if (!validate(scene)) throw new TypeError("Invalid origami scene");
     this.config = structuredClone(scene);
     this.glyphs = Array.from(
@@ -203,64 +317,217 @@ export class OrigamiEngine {
       (s) => s.segment,
     );
     this.offsets = delays(scene, this.glyphs.length);
+    this.clock = options.clock ?? frameClock();
+    this.reduced =
+      options.reducedMotion ??
+      (() =>
+        !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   }
-  static fromJSON(input: unknown) {
-    if (!validate(input)) throw new TypeError("Invalid origami scene");
-    return new OrigamiEngine(input);
+  /** Accepts scenes saved before the spring keys existed. */
+  static fromJSON(input: unknown, options?: EngineOptions) {
+    const scene =
+      input && typeof input === "object" && !Array.isArray(input)
+        ? {
+            damping: plain.damping,
+            response: plain.response,
+            ...(input as object),
+          }
+        : input;
+    if (!validate(scene)) throw new TypeError("Invalid origami scene");
+    return new OrigamiEngine(scene, options);
   }
   toJSON() {
     return structuredClone(this.config);
   }
+  /** Live (presentation) value; briefly outside [0, 1] when rubber-banding. */
   get progress() {
     return this.position;
   }
-  setProgress(t: number) {
-    if (!Number.isFinite(t)) throw new RangeError("Expected finite progress");
-    this.position = clamp(t);
-    const s = this.config.stagger;
-    const values = this.offsets.map((offset) =>
-      this.position === 1 ? 1 : clamp((this.position - offset * s) / (1 - s)),
+  /** Live velocity in progress per second. */
+  get velocity() {
+    return this.speed;
+  }
+  get animating() {
+    return this.frame !== undefined;
+  }
+  private values(t: number) {
+    const p = clamp(t),
+      s = this.config.stagger;
+    return this.offsets.map((offset) =>
+      p === 1 ? 1 : clamp((p - offset * s) / (1 - s)),
     );
-    this.onFrame?.(values, this.position);
+  }
+  private show(t: number, fade?: Fade) {
+    this.position = t;
+    const values = this.values(t);
+    this.onFrame?.(values, t, fade);
     return values;
   }
+  setProgress(t: number) {
+    if (!Number.isFinite(t)) throw new RangeError("Expected finite progress");
+    return this.show(clamp(t));
+  }
   seek(t: number) {
-    this.pause();
+    this.stop();
+    this.speed = 0;
     return this.setProgress(t);
   }
   pause() {
-    if (this.frame !== undefined) cancelAnimationFrame(this.frame);
+    this.stop();
+    this.speed = 0;
+  }
+  private stop() {
+    if (this.frame !== undefined) this.clock?.cancel(this.frame);
     this.frame = undefined;
+    if (this.fading) {
+      this.fading = undefined;
+      this.show(this.position);
+    }
+    this.target = undefined;
   }
-  play(options: Playback = {}) {
-    this.animate(1, options);
+  play(spring: Spring = {}) {
+    this.animateTo(1, spring);
   }
-  reverse(options: Playback = {}) {
-    this.animate(0, options);
+  reverse(spring: Spring = {}) {
+    this.animateTo(0, spring);
   }
-  private animate(
-    target: number,
-    { duration = 3000, easing = (t) => t }: Playback,
-  ) {
-    this.pause();
-    if (
-      typeof requestAnimationFrame === "undefined" ||
-      globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
-      !Number.isFinite(duration) ||
-      duration <= 0
-    ) {
-      this.setProgress(1);
+  /** Spring to `target` from the live value, keeping the live velocity. */
+  animateTo(target: number, spring: Spring = {}) {
+    if (!Number.isFinite(target)) throw new RangeError("Expected finite target");
+    const goal = clamp(target);
+    const velocity = spring.velocity ?? this.speed;
+    const params = {
+      damping: spring.damping ?? this.config.damping,
+      response: spring.response ?? this.config.response,
+    };
+    this.stop();
+    if (!this.clock) {
+      this.speed = 0;
+      this.show(goal);
       return;
     }
-    const from = this.position === target ? 1 - target : this.position;
-    const start = performance.now();
+    const clock = this.clock;
+    if (this.reduced()) {
+      const from = this.values(this.position),
+        start = clock.now();
+      this.speed = 0;
+      this.position = goal;
+      this.fading = { from, amount: 0 };
+      const tick = (now: number) => {
+        const amount = Math.min(1, (now - start) / FADE_MS);
+        this.frame = amount < 1 ? clock.request(tick) : undefined;
+        this.fading = amount < 1 ? { from, amount } : undefined;
+        this.show(goal, this.fading);
+      };
+      this.show(goal, this.fading);
+      this.frame = clock.request(tick);
+      return;
+    }
+    this.target = goal;
+    this.speed = velocity;
+    let last = clock.now();
     const tick = (now: number) => {
-      const t = clamp((now - start) / (duration * Math.abs(target - from)));
-      this.frame = undefined;
-      if (t < 1) this.frame = requestAnimationFrame(tick);
-      this.setProgress(t === 1 ? target : from + (target - from) * easing(t));
+      const dt = Math.max(0, now - last) / 1000;
+      last = Math.max(last, now);
+      const [x, v] = stepSpring(this.position, this.speed, goal, params, dt);
+      const settled = Math.abs(x - goal) < 5e-4 && Math.abs(v) < 5e-3;
+      this.speed = settled ? 0 : v;
+      this.frame = settled ? undefined : clock.request(tick);
+      if (settled) this.target = undefined;
+      this.show(settled ? goal : x);
     };
-    this.frame = requestAnimationFrame(tick);
+    this.frame = clock.request(tick);
+  }
+  /** Start direct manipulation: stops any motion exactly where it is. */
+  grab(time = this.clock?.now() ?? 0) {
+    this.heading = this.target;
+    this.stop();
+    this.speed = 0;
+    this.base = unband(this.position);
+    this.samples = [[time, this.position]];
+    return this.base;
+  }
+  /**
+   * Track the pointer. `t` is the unresisted progress (grab value plus the
+   * pointer's travel); past 0 and 1 the text follows with resistance.
+   */
+  drag(t: number, time = this.clock?.now() ?? 0) {
+    if (!Number.isFinite(t)) return this.values(this.position);
+    const shown = rubberband(t);
+    this.samples.push([time, shown]);
+    while (this.samples.length > 2 && time - this.samples[0][0] > 100)
+      this.samples.shift();
+    return this.show(shown);
+  }
+  /**
+   * End direct manipulation: hand the release velocity to a spring aimed at
+   * whichever end the momentum projects to. Only a flick adds bounce.
+   */
+  release(time = this.clock?.now() ?? 0) {
+    const [t0, p0] = this.samples[0] ?? [time, this.position];
+    const [t1, p1] = this.samples.at(-1) ?? [time, this.position];
+    const velocity =
+      time - t1 > 60 || t1 - t0 < 1 ? 0 : ((p1 - p0) / (t1 - t0)) * 1000;
+    this.samples = [];
+    const target = this.position + project(velocity) >= 0.5 ? 1 : 0;
+    const flick = Math.abs(velocity) > FLICK;
+    this.animateTo(target, {
+      velocity,
+      damping: flick ? Math.min(this.config.damping, 0.8) : undefined,
+    });
+    return target;
+  }
+  /**
+   * Let people grab the text: horizontal drags open (right) or close (left)
+   * it 1:1 over `span` pixels; a tap toggles. Returns an unbind function.
+   */
+  bind(
+    el: HTMLElement,
+    { span = () => el.clientWidth / 2 }: { span?: () => number } = {},
+  ) {
+    let active: { id: number; x: number; y: number; t: number } | undefined;
+    let moved = 0;
+    const down = (e: PointerEvent) => {
+      if (active || (e.pointerType === "mouse" && e.button !== 0)) return;
+      el.setPointerCapture(e.pointerId);
+      active = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+      moved = 0;
+      this.grab(e.timeStamp);
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== active?.id) return;
+      moved = Math.max(
+        moved,
+        Math.hypot(e.clientX - active.x, e.clientY - active.y),
+      );
+      this.drag(
+        this.base + (e.clientX - active.x) / Math.max(1, span()),
+        e.timeStamp,
+      );
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== active?.id) return;
+      const tap = moved < 6 && e.timeStamp - active.t < 300;
+      active = undefined;
+      if (tap && e.type === "pointerup")
+        this.animateTo((this.heading ?? Math.round(this.base)) >= 0.5 ? 0 : 1, {
+          velocity: 0,
+        });
+      else this.release(e.timeStamp);
+    };
+    const events = [
+      ["pointerdown", down],
+      ["pointermove", move],
+      ["pointerup", up],
+      ["pointercancel", up],
+      ["lostpointercapture", up],
+    ] as const;
+    for (const [type, fn] of events)
+      el.addEventListener(type, fn as EventListener);
+    return () => {
+      for (const [type, fn] of events)
+        el.removeEventListener(type, fn as EventListener);
+    };
   }
 }
 

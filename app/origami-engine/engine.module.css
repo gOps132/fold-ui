@@ -44,7 +44,19 @@
   width: 100%;
   height: clamp(270px, 55svh, 640px);
   background: white;
-  margin: 16px 0;
+  margin: 16px 0 8px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lab canvas:active {
+  cursor: grabbing;
+}
+.hint {
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: #5b6272;
 }
 .lab input[type="text"] {
   font-size: 24px;

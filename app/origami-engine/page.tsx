@@ -27,11 +27,13 @@ export default function Demo() {
       if (motion.matches) e.seek(1);
     };
     motion.addEventListener("change", finish);
-    e.onFrame = (values, t) => {
-      draw(values);
-      bar.value = String(t);
-      label.value = `${Math.round(t * 100)}%`;
+    e.onFrame = (values, t, fade) => {
+      draw(values, t, fade);
+      const shown = Math.min(1, Math.max(0, t));
+      bar.value = String(shown);
+      label.value = `${Math.round(shown * 100)}%`;
     };
+    const unbind = e.bind(el);
     const resize = new ResizeObserver(([entry]) => {
       el.width = Math.round(entry.contentRect.width * devicePixelRatio);
       el.height = Math.round(entry.contentRect.height * devicePixelRatio);
@@ -42,6 +44,7 @@ export default function Demo() {
     engine.current = e;
     return () => {
       resize.disconnect();
+      unbind();
       e.pause();
       motion.removeEventListener("change", finish);
     };
@@ -89,6 +92,7 @@ export default function Demo() {
             ))}
           </div>
           <canvas ref={canvas} aria-label={scene.text} />
+          <p className={styles.hint}>Drag the text sideways to fold it, or tap it.</p>
           <div className={styles.row}>
             <button onClick={() => engine.current?.play()}>Play</button>
             <button onClick={() => engine.current?.pause()}>Pause</button>
