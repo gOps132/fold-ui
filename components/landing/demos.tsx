@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 function Stage({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("grid place-items-center rounded-[calc(var(--radius)*2)] bg-stage px-4 py-10 sm:px-10 sm:py-14", className)}>
+    <div className={cn("grid place-items-center border border-rule bg-stage px-4 py-10 sm:px-10 sm:py-14", className)}>
       {children}
     </div>
   );
@@ -39,7 +39,7 @@ export function DrawerDemo() {
 
   return (
     <Stage>
-      <article className="w-full max-w-sm rounded-[calc(var(--radius)*1.5)] bg-sheet shadow-lift">
+      <article className="w-full max-w-sm bg-sheet shadow-lift">
         <div className="flex items-baseline justify-between gap-4 px-5 pt-5">
           <h4 className="font-medium">A5 dot-grid notebook</h4>
           <p className="tabular-nums">$24</p>
@@ -50,7 +50,7 @@ export function DrawerDemo() {
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((v) => !v)}
-          className="press target mx-2 mb-2 mt-3 flex w-[calc(100%-1rem)] items-center justify-between rounded-[var(--radius)] px-3 py-2 t-small font-medium hover:bg-stage"
+          className="press target mx-2 mb-2 mt-3 flex w-[calc(100%-1rem)] items-center justify-between px-3 py-2 t-small font-medium hover:bg-stage"
         >
           {open ? "Hide details" : "Details"}
           <Chevron up={open} />
@@ -103,7 +103,7 @@ export function StackDemo() {
       <Stage className="px-3 py-6 sm:py-10">
         {/* The page scroll drives the fold: the header sticks under the site
             header and folds away as the inbox scrolls past. */}
-        <div className="w-full max-w-sm overflow-clip rounded-[calc(var(--radius)*1.5)] bg-sheet shadow-lift">
+        <div className="w-full max-w-sm overflow-clip bg-sheet shadow-lift">
           <ScrollFoldStack reserveHeight order={order} className="top-[var(--header-h,3rem)]">
             <ScrollFoldFlap flapClassName="bg-ink text-paper">
               <p className="px-4 py-2.5 t-small">Free returns until 31 January</p>
@@ -122,7 +122,7 @@ export function StackDemo() {
                     type="button"
                     aria-pressed={unreadOnly === only}
                     onClick={() => setUnreadOnly(only)}
-                    className="press min-h-8 rounded-full border border-rule px-3 t-small aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                    className="press min-h-8 border border-rule px-3 t-small aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
                   >
                     {only ? "Unread" : "All"}
                   </button>
@@ -146,11 +146,11 @@ export function StackDemo() {
         <span aria-hidden="true" className="t-small text-ink-2">
           Fold order
         </span>
-        <div className="flex rounded-[var(--radius)] border border-rule p-0.5">
+        <div className="flex border border-rule p-0.5">
           {ORDERS.map(({ value, label }) => (
             <label
               key={value}
-              className="press target flex min-h-8 cursor-pointer items-center rounded-[calc(var(--radius)*0.7)] px-3 t-small text-ink-2 has-[:checked]:bg-ink has-[:checked]:text-paper has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+              className="press target flex min-h-8 cursor-pointer items-center px-3 t-small text-ink-2 has-[:checked]:bg-ink has-[:checked]:text-paper has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
             >
               <input
                 type="radio"
@@ -181,7 +181,7 @@ export function UnfoldDemo() {
     <Stage className="py-12 sm:py-16">
       <ViewportUnfold
         className="w-full max-w-sm"
-        sheetClassName="rounded-[calc(var(--radius)*1.5)] bg-sheet shadow-lift"
+        sheetClassName=" bg-sheet shadow-lift"
       >
         <Receipt />
       </ViewportUnfold>

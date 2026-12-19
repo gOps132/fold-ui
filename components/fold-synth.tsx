@@ -44,7 +44,7 @@ function makePiece(id: string, title: string, notes: SynthNote[]): Piece {
 const BUILT_INS: Piece[] = BUILTIN_SONGS.map((song) => makePiece(song.id, song.title, songNotes(song)));
 
 const control =
-  "min-h-10 min-w-0 rounded-[var(--radius)] border border-border bg-sheet px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
+  "min-h-10 min-w-0 border border-border bg-sheet px-2 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
 
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -234,7 +234,7 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
   const seconds = String(Math.floor(current.duration % 60)).padStart(2, "0");
 
   return (
-    <div className="grid min-w-0 gap-6 rounded-[calc(var(--radius)*2)] bg-stage p-4 sm:p-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
+    <div className="grid min-w-0 gap-6 bg-stage p-4 sm:p-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
       <div
         role="group"
         aria-label="Fold Synth pads, C4 to B5"
@@ -245,7 +245,7 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
             key={name}
             type="button"
             aria-label={name}
-            className="relative aspect-square min-w-0 cursor-pointer touch-manipulation select-none overflow-hidden rounded-[calc(var(--radius)*0.5)] border border-border bg-sheet p-0 text-foreground [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
+            className="relative aspect-square min-w-0 cursor-pointer touch-manipulation select-none overflow-hidden border border-border bg-sheet p-0 text-foreground [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
             style={{ perspective: "260px" }}
             onPointerDown={(event) => {
               // Contact plays immediately; each finger is its own pointer, so chords work.
@@ -393,7 +393,7 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
         >
           <label
             htmlFor={inputId}
-            className={`grid min-h-12 cursor-pointer place-items-center rounded-[var(--radius)] border border-dashed bg-sheet px-2 text-center text-sm text-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal ${
+            className={`grid min-h-12 cursor-pointer place-items-center border border-dashed bg-sheet px-2 text-center text-sm text-foreground focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-signal ${
               dragging ? "border-foreground" : "border-border"
             }`}
           >
@@ -413,7 +413,7 @@ export function FoldSynth({ creaseColor }: { creaseColor: string }) {
           <p
             role={status.error ? "alert" : "status"}
             className={`t-small break-words ${
-              status.error ? "rounded-[var(--radius)] bg-sheet px-2 py-1.5 font-medium text-foreground" : "text-muted-foreground"
+              status.error ? " bg-sheet px-2 py-1.5 font-medium text-foreground" : "text-muted-foreground"
             }`}
           >
             {status.text}

@@ -41,7 +41,7 @@ export function OrigamiPlayground() {
 
   return (
     <div className="grid gap-6">
-      <div className="paper-sheet">
+      <div className="paper-sheet fold-corner">
         <canvas
           ref={canvas}
           role="img"

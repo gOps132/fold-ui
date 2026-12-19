@@ -46,14 +46,14 @@ export function SvgPlayground() {
   return (
     <div className="grid gap-6">
       <OrigamiSvg
-          svg={svg}
-          label={sample ? `The ${sample.name}, folded from paper strips` : "Your SVG, folded from paper strips"}
-          scene={{ stagger: 0, response: 0.8 }}
-          onReport={setReport}
-          caption={<span className="t-small text-ink-2">Drag sideways or flick it.</span>}
-          toggleClassName="press target border border-rule px-3 py-1 font-medium text-ink hover:border-rule-strong"
-          canvasClassName="paper-sheet block h-[clamp(12rem,32vw,20rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
-        />
+        svg={svg}
+        label={sample ? `The ${sample.name}, folded from paper strips` : "Your SVG, folded from paper strips"}
+        scene={{ stagger: 0, response: 0.8 }}
+        onReport={setReport}
+        caption={<span className="t-small text-ink-2">Drag sideways or flick it.</span>}
+        toggleClassName="press target border border-rule px-3 py-1 font-medium text-ink hover:border-rule-strong"
+        canvasClassName="paper-sheet block h-[clamp(12rem,32vw,20rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
+      />
       <ul aria-label="Shapes" className="flex flex-wrap gap-2">
         {SAMPLES.map((s) => (
           <li key={s.name}>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Azeret_Mono, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
+import { ThemeScript } from "@/components/landing/theme-switch";
 
 // Variable with the optical-size axis, so display sizes get the tighter display cut.
 const bricolage = Bricolage_Grotesque({
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f9f5ef",
+  themeColor: "#f9f5e2",
   colorScheme: "light",
 };
 
@@ -32,7 +33,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${bricolage.variable} ${azeretMono.variable} antialiased`}>
+    <html
+      lang="en"
+      data-theme="mixed"
+      suppressHydrationWarning
+      className={`${bricolage.variable} ${azeretMono.variable} antialiased`}
+    >
+      <head>
+        <ThemeScript />
+      </head>
       <body>{children}</body>
     </html>
   );

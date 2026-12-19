@@ -12,19 +12,26 @@
   --border: var(--rule);
   --signal: var(--accent);
   --signal-foreground: var(--accent-ink);
-  --radius: 0.375rem;
+  /* Cut paper: square edges everywhere. Only a folded corner breaks the rectangle. */
+  --radius: 0;
 
-  /* Paper resting on paper, lit from above. */
-  --lift: 0 1px 0 rgb(var(--fold-crease) / 0.06), 0 1px 2px rgb(var(--fold-crease) / 0.08),
-    0 12px 28px -14px rgb(var(--fold-crease) / 0.28);
+  /* Paper resting on paper: the sheet below shows as a crisp offset edge, never a blur. */
+  --lift: 3px 3px 0 -1px var(--stage), 3px 3px 0 0 var(--rule);
+
+  /* Washi fibre: static noise, darkened by the theme's ink through multiply. */
+  --washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .22' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .35 0 0 0 -1.1 .62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.3'/%3E%3C/svg%3E");
+  --corner: 0.875rem;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --gutter: clamp(1.25rem, 4vw, 3rem);
 }
 
 @media (prefers-contrast: more) {
-  :root {
+  :root,
+  [data-wada] {
     --lift: 0 0 0 1px var(--rule-strong);
+    --ink-2: var(--ink);
+    --rule: var(--rule-strong);
   }
 }
 
@@ -53,6 +60,7 @@
 
 html {
   background: var(--paper);
+  background-image: var(--washi);
   color: var(--ink);
   overflow-x: clip;
   scroll-behavior: smooth;
@@ -149,6 +157,125 @@ p {
   .press,
   .press:active {
     transform: none;
+  }
+}
+
+/* A theme change eases the ground and ink rather than cutting. */
+html,
+[data-wada] {
+  transition: background-color 240ms ease, color 240ms ease;
+}
+
+/* A section in its own combination lays its own sheet of washi. */
+:root[data-theme="mixed"] [data-wada] {
+  background-image: var(--washi);
+}
+
+/*
+ * Paper. A sheet is a square-cut piece of washi lying on the page, edged by
+ * a 1px crease line, with the sheet below it showing as an offset edge.
+ */
+.paper-sheet {
+  position: relative;
+  background-color: var(--sheet);
+  background-image: var(--washi);
+  border: 1px solid var(--rule);
+  box-shadow: var(--lift);
+}
+
+/* A folded corner: the cut is the ground showing through, the flap is the back face. */
+.fold-corner {
+  position: relative;
+}
+
+.fold-corner::before,
+.fold-corner::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: var(--corner);
+  height: var(--corner);
+  transform-origin: 100% 0;
+  transition: transform 320ms var(--ease-out);
+  pointer-events: none;
+}
+
+.fold-corner::before {
+  background: var(--paper);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.fold-corner::after {
+  background: var(--fold-back);
+  box-shadow: inset 1px -1px 0 rgb(var(--fold-crease) / 0.18);
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+}
+
+.fold-corner:is(:hover, :focus-within)::before,
+.fold-corner:is(:hover, :focus-within)::after {
+  transform: scale(1.6);
+}
+
+/* The primary action: a square of ink. Hover or focus folds its corner back. */
+.paper-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--sheet);
+  font-weight: 560;
+  border: 1px solid var(--ink);
+}
+
+.paper-button::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  background: var(--fold-back);
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+  transform: scale(0);
+  transform-origin: 100% 0;
+  transition: transform 220ms var(--ease-out);
+}
+
+.paper-button:is(:hover, :focus-visible)::after {
+  transform: scale(1);
+}
+
+/* Where two sheets meet: a valley line with the lit ridge just below it. */
+.crease {
+  border-top: 1px solid var(--rule);
+  box-shadow: inset 0 1px 0 var(--sheet);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold-corner::before,
+  .fold-corner::after,
+  .paper-button::after {
+    transition: opacity 180ms ease;
+    transform: none !important;
+  }
+
+  .paper-button::after {
+    opacity: 0;
+  }
+
+  .paper-button:is(:hover, :focus-visible)::after {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .fold-corner::before,
+  .fold-corner::after,
+  .paper-button::after {
+    display: none;
   }
 }
 

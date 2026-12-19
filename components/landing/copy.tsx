@@ -34,7 +34,7 @@ export function CopyButton({
       type="button"
       onClick={copy}
       className={cn(
-        "press target inline-flex min-h-8 shrink-0 items-center rounded-[var(--radius)] px-2.5 t-small font-medium text-ink-2 hover:bg-stage hover:text-ink",
+        "press target inline-flex min-h-8 shrink-0 items-center px-2.5 t-small font-medium text-ink-2 hover:bg-stage hover:text-ink",
         className,
       )}
     >
@@ -50,7 +50,7 @@ export function Command({ command, className }: { command: string; className?: s
   return (
     <div
       className={cn(
-        "flex min-w-0 items-start gap-2 rounded-[var(--radius)] border border-rule bg-sheet py-1 pl-3.5 pr-1",
+        "flex min-w-0 items-start gap-2 border border-rule bg-sheet py-1 pl-3.5 pr-1",
         className,
       )}
     >
@@ -102,7 +102,7 @@ export function Code({
 }) {
   return (
     <figure
-      className={cn("min-w-0 overflow-hidden rounded-[var(--radius)] border border-rule bg-sheet", className)}
+      className={cn("min-w-0 overflow-hidden border border-rule bg-sheet", className)}
     >
       <figcaption className="flex items-center justify-between gap-3 border-b border-rule py-1 pl-3.5 pr-1">
         <span className="t-small text-ink-2">{file}</span>

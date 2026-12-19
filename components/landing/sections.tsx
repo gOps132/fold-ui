@@ -180,7 +180,8 @@ export function OrigamiText() {
     <section
       id="origami-text"
       aria-labelledby="origami-title"
-      className="scroll-mt-20 border-y border-rule bg-sheet py-20 lg:py-28"
+      data-wada="221"
+      className="scroll-mt-20 border-y border-rule py-20 lg:py-28"
     >
       <div className="wrap">
         <SectionHead id="origami-title" title="Origami text">
@@ -211,24 +212,26 @@ export function OrigamiText() {
 
 export function OrigamiSvgSection() {
   return (
-    <section id="origami-svg" aria-labelledby="origami-svg-title" className="wrap scroll-mt-20 py-20 lg:py-28">
-      <SectionHead id="origami-svg-title" title="Origami SVG">
-        <p>
-          The same paper, folded into any SVG. Paths, curves and shapes with holes are traced to strips
-          that lie flat and straight before they fold. Paste your own.
-        </p>
-      </SectionHead>
-      <div className="mt-12 grid gap-x-12 gap-y-10 lg:mt-16 lg:grid-cols-12">
-        <div className="grid content-start gap-4 lg:col-span-5">
-          <Code code={SVG} file="icon.tsx" />
-          <Command command={`npx shadcn@latest add ${REGISTRY}/origami-svg.json`} />
-          <p className="t-small max-w-[46ch] text-ink-2">
-            Bad input never throws. Large files are simplified, and anything with nothing to fold becomes a
-            folded square; <code className="font-mono text-[0.8125rem]">onReport</code> says which.
+    <section id="origami-svg" aria-labelledby="origami-svg-title" data-wada="228" className="scroll-mt-20 py-20 lg:py-28">
+      <div className="wrap">
+        <SectionHead id="origami-svg-title" title="Origami SVG">
+          <p>
+            The same paper, folded into any SVG. Paths, curves and shapes with holes are traced to strips
+            that lie flat and straight before they fold. Paste your own.
           </p>
-        </div>
-        <div className="lg:col-span-7">
-          <SvgPlayground />
+        </SectionHead>
+        <div className="mt-12 grid gap-x-12 gap-y-10 lg:mt-16 lg:grid-cols-12">
+          <div className="grid content-start gap-4 lg:col-span-5">
+            <Code code={SVG} file="icon.tsx" />
+            <Command command={`npx shadcn@latest add ${REGISTRY}/origami-svg.json`} />
+            <p className="t-small max-w-[46ch] text-ink-2">
+              Bad input never throws. Large files are simplified, and anything with nothing to fold becomes a
+              folded square; <code className="font-mono text-[0.8125rem]">onReport</code> says which.
+            </p>
+          </div>
+          <div className="lg:col-span-7">
+            <SvgPlayground />
+          </div>
         </div>
       </div>
     </section>
@@ -256,9 +259,10 @@ export function Install() {
     <section
       id="install"
       aria-labelledby="install-title"
-      className="wrap scroll-mt-20 border-t border-rule py-20 lg:py-28"
+      data-wada="190"
+      className="scroll-mt-20 border-t border-rule py-20 lg:py-28"
     >
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-12">
+      <div className="wrap grid gap-x-12 gap-y-10 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <h2 id="install-title" className="t-title">
             Install
@@ -274,7 +278,7 @@ export function Install() {
           </div>
           <div className="grid gap-3">
             <h3 className="font-medium">One at a time</h3>
-            {["fold-drawer", "scroll-fold-stack", "viewport-unfold"].map((name) => (
+            {["fold-drawer", "scroll-fold-stack", "viewport-unfold", "origami-text", "origami-svg"].map((name) => (
               <Command key={name} command={`npx shadcn@latest add ${REGISTRY}/${name}.json`} />
             ))}
           </div>

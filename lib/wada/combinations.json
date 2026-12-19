@@ -1,0 +1,147 @@
+{
+  "source": "https://github.com/mattdesl/dictionary-of-colour-combinations (colors.json)",
+  "license": "MIT, Copyright (c) 2020 Matt DesLauriers",
+  "book": "Sanzo Wada, A Dictionary of Color Combinations, Vol. 1 (Seigensha, 2010)",
+  "combinations": {
+    "52": [
+      {
+        "name": "Sulpher Yellow",
+        "hex": "#f5ecc2",
+        "cmyk": [
+          4,
+          4,
+          28,
+          0
+        ]
+      },
+      {
+        "name": "Black",
+        "hex": "#111314",
+        "cmyk": [
+          20,
+          10,
+          15,
+          100
+        ]
+      }
+    ],
+    "104": [
+      {
+        "name": "Carmine Red",
+        "hex": "#a62c37",
+        "cmyk": [
+          25,
+          95,
+          80,
+          16
+        ]
+      },
+      {
+        "name": "Sulpher Yellow",
+        "hex": "#f5ecc2",
+        "cmyk": [
+          4,
+          4,
+          28,
+          0
+        ]
+      }
+    ],
+    "190": [
+      {
+        "name": "Ivory Buff",
+        "hex": "#ebd3a2",
+        "cmyk": [
+          8,
+          15,
+          40,
+          0
+        ]
+      },
+      {
+        "name": "English Red",
+        "hex": "#d96629",
+        "cmyk": [
+          13,
+          73,
+          100,
+          0
+        ]
+      },
+      {
+        "name": "Black",
+        "hex": "#111314",
+        "cmyk": [
+          20,
+          10,
+          15,
+          100
+        ]
+      }
+    ],
+    "221": [
+      {
+        "name": "Carmine Red",
+        "hex": "#a62c37",
+        "cmyk": [
+          25,
+          95,
+          80,
+          16
+        ]
+      },
+      {
+        "name": "Neutral Gray",
+        "hex": "#b6bfc1",
+        "cmyk": [
+          29,
+          18,
+          20,
+          0
+        ]
+      },
+      {
+        "name": "Black",
+        "hex": "#111314",
+        "cmyk": [
+          20,
+          10,
+          15,
+          100
+        ]
+      }
+    ],
+    "228": [
+      {
+        "name": "Carmine Red",
+        "hex": "#a62c37",
+        "cmyk": [
+          25,
+          95,
+          80,
+          16
+        ]
+      },
+      {
+        "name": "Pale Lemon Yellow",
+        "hex": "#ffefae",
+        "cmyk": [
+          0,
+          4,
+          38,
+          0
+        ]
+      },
+      {
+        "name": "Neutral Gray",
+        "hex": "#b6bfc1",
+        "cmyk": [
+          29,
+          18,
+          20,
+          0
+        ]
+      }
+    ]
+  }
+}

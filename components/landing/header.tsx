@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { ThemeSwitch } from "./theme-switch";
 
 export const SECTIONS = [
   { id: "components", label: "Components" },
@@ -75,7 +76,7 @@ export function Header() {
                 <a
                   href={`#${id}`}
                   aria-current={current === id ? "true" : undefined}
-                  className="target flex min-h-9 items-center whitespace-nowrap rounded-[var(--radius)] px-2 t-small sm:px-2.5 text-ink-2 transition-colors hover:text-ink aria-[current]:bg-stage aria-[current]:text-ink"
+                  className="target flex min-h-9 items-center whitespace-nowrap px-2 t-small sm:px-2.5 text-ink-2 transition-colors hover:text-ink aria-[current]:bg-stage aria-[current]:text-ink"
                 >
                   {label}
                 </a>
@@ -83,9 +84,10 @@ export function Header() {
             ))}
           </ul>
         </nav>
+        <ThemeSwitch className="ml-auto" />
         <a
           href="https://github.com/gOps132/fold-ui"
-          className="target ml-auto flex min-h-12 items-center gap-2 t-small text-ink-2 hover:text-ink"
+          className="target flex min-h-12 items-center gap-2 t-small text-ink-2 hover:text-ink"
         >
           <GitHubMark />
           GitHub
