@@ -46,7 +46,7 @@ export function Hero() {
         <p className="t-small text-ink-2 lg:col-span-5 lg:pl-6">
           Installs every component and the origami engine into{" "}
           <code className="font-mono text-[0.8125rem]">components/ui</code>.{" "}
-          <a href="#components" className="font-medium text-accent underline underline-offset-4">
+          <a href="#components" className="font-medium text-ink underline underline-offset-4">
             See them working
           </a>
         </p>

@@ -73,7 +73,7 @@ export function Combination({ className }: { className?: string }) {
     <div className={`flex flex-col justify-between gap-6 ${className ?? ""}`}>
       <p className="t-small">Printed in</p>
       <div>
-        <p className="t-name">Wada No. {id}</p>
+        <p className="t-lead font-medium">Wada No. {id}</p>
         <p className="t-small mt-1">{bookColours(id).map((c) => c.name).join(", ")}</p>
       </div>
     </div>

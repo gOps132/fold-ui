@@ -233,8 +233,8 @@ html,
 .fold-corner::after {
   content: "";
   position: absolute;
-  top: -1px;
-  right: -1px;
+  top: 0;
+  right: 0;
   width: var(--corner);
   height: var(--corner);
   transform-origin: 100% 0;

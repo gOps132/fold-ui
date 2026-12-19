@@ -22,7 +22,7 @@ Precise, tactile, plain-spoken. It should feel like handling good paper: calm, e
 - SaaS hero-metric templates and identical icon-card grids.
 - Monospace "telemetry" labels and uppercase eyebrow text used as decoration.
 - Buzzword copy ("seamless", "powerful", "next-level").
-- Theme switchers that restyle the layout. The switch only picks which Wada combination the paper and ink come from.
+- Theme switchers that restyle the layout. The switch only picks which Wada combination the blocks and folds are printed in; the ground, the layout and the type stay put.
 - Rounded corners, soft drop shadows and decorative texture that moves.
 
 ## Design Principles
@@ -33,7 +33,7 @@ Precise, tactile, plain-spoken. It should feel like handling good paper: calm, e
 4. Motion follows the hand. Drags track 1:1, springs start from the live value, and anything moving can be grabbed again.
 5. Paper, not glass. Depth comes from layered sheets and crease shading on opaque, square-cut surfaces.
 
-The full baseline (material, ma, kanso, shibui, fukinsei, seijaku, the Wada palettes with their contrast checks, motion and review rules) is in [docs/design/PRINCIPLES.md](docs/design/PRINCIPLES.md).
+The full baseline (material, the partitioned-sheet composition from the cover of Wada's dictionary, ma, kanso, shibui, fukinsei, seijaku, the Wada combinations with their contrast checks, motion and review rules) is in [docs/design/PRINCIPLES.md](docs/design/PRINCIPLES.md).
 
 ## Accessibility & Inclusion
 
