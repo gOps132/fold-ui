@@ -72,6 +72,20 @@ function line(ctx: Context, [a, b]: Joint, w: number, color: string) {
   ctx.stroke();
 }
 const layouts = new Map<string, Layout>();
+const shapes = new Map<string, Layout>();
+let nextShape = 0xe000;
+
+/**
+ * Register a folded shape (from `foldSvg`) and get back a one-character key
+ * in the Private Use Area. Put the key in `scene.text`, alone or among
+ * letters, and the renderer folds the shape in its place.
+ */
+export function defineShape(glyph: StripGlyph): string {
+  const key = String.fromCodePoint(nextShape);
+  nextShape = nextShape === 0xf8ff ? 0xe000 : nextShape + 1;
+  shapes.set(key, plan(glyph));
+  return key;
+}
 
 function traced(char: string): StripGlyph {
   const ctx = surface(RASTER.width, RASTER.height);
@@ -84,7 +98,7 @@ function traced(char: string): StripGlyph {
   return traceMask(alpha, Math.min(ctx.measureText(char).width, room));
 }
 function layout(char: string) {
-  let l = layouts.get(char);
+  let l = shapes.get(char) ?? layouts.get(char);
   if (!l) {
     l = plan(designed(char, EM) ?? traced(char));
     layouts.set(char, l);
@@ -322,7 +336,10 @@ export function renderer(
   const items = glyphs.map((letter) => {
     let item = cache.get(letter);
     if (!item) {
-      item = s.mode === "strip" ? folded(letter, s) : sheet(letter, s);
+      item =
+        s.mode === "strip" || shapes.has(letter)
+          ? folded(letter, s)
+          : sheet(letter, s);
       cache.set(letter, item);
     }
     return item;
