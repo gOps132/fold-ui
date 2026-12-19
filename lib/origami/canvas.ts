@@ -1,10 +1,21 @@
 import { random, route, type Fade, type Scene } from "./engine";
 import { flat, hinge, type Pose, type Joint, type Point } from "./geometry";
-import { analyze } from "./skeleton";
-import { CAP, UNIT, designed, stripFromRoute, type StripGlyph } from "./strip";
+import {
+  EM,
+  GAP,
+  RASTER,
+  advance,
+  area,
+  pieces,
+  plan,
+  traceMask,
+  type Layout,
+} from "./layout";
+import { designed, type StripGlyph } from "./strip";
 type Context = CanvasRenderingContext2D;
 type Glyph = {
-  width: number;
+  /** Advance at progress `t`; strips laid out flat are wider than folded. */
+  width: (t: number) => number;
   top: number;
   bottom: number;
   draw: (ctx: Context, t: number) => void;
@@ -37,79 +48,35 @@ function line(ctx: Context, [a, b]: Joint, w: number, color: string) {
   ctx.lineTo(...b);
   ctx.stroke();
 }
-// Cap height is 100 units and one strip is 20, as in the designed font.
-const EM = 100,
-  STRIP = EM / CAP * UNIT;
-const shapes = new Map<string, StripGlyph>();
-const FONT =
-  'system-ui, -apple-system, "Hiragino Sans", "Noto Sans CJK JP", "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+const layouts = new Map<string, Layout>();
 
-// Skeletonize the glyph from the system font and fold a strip along it. The
-// strip keeps the designed width, so the glyph is sized until its strokes
-// match it, within limits.
 function traced(char: string): StripGlyph {
-  const size = 160,
-    w = size * 3,
-    h = Math.round(size * 1.7),
-    baseline = Math.round(size * 1.25);
-  const ctx = surface(w, h);
-  ctx.font = `700 ${size}px ${FONT}`;
-  const advance = Math.min(ctx.measureText(char).width, w - 20);
-  ctx.fillText(char, 10, baseline, w - 20);
-  const pixels = ctx.getImageData(0, 0, w, h).data;
-  const alpha = new Uint8Array(w * h);
+  const ctx = surface(RASTER.width, RASTER.height);
+  ctx.font = RASTER.font;
+  const room = RASTER.width - 20;
+  ctx.fillText(char, 10, RASTER.baseline, room);
+  const pixels = ctx.getImageData(0, 0, RASTER.width, RASTER.height).data;
+  const alpha = new Uint8Array(RASTER.width * RASTER.height);
   for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[i * 4 + 3];
-  const fit = EM / (0.72 * size);
-  const analysis = analyze(alpha, w, h);
-  const k = Math.min(
-    fit * 2,
-    Math.max(fit * 0.85, analysis.stroke ? STRIP / analysis.stroke : fit),
-  );
-  const strips = analysis
-    .route(STRIP / k)
-    .map((route) =>
-      stripFromRoute(
-        route.map(([x, y]): Point => [x * k, (y - baseline) * k + EM]),
-        STRIP,
-      ),
-    )
-    .filter((s) => s.panels.length);
-  const xs = strips.flatMap((s) => s.panels.flat().map((p) => p[0]));
-  if (!xs.length) return { strips: [], width: advance * fit, height: EM };
-  const x0 = Math.min(...xs);
-  const moved = strips.map((s) => ({
-    panels: s.panels.map((poly) => poly.map(([x, y]): Point => [x - x0, y])),
-    creases: s.creases.map(
-      (j) => j.map(([x, y]) => [x - x0, y]) as Joint,
-    ),
-  }));
-  return { strips: moved, width: Math.max(...xs) - x0, height: EM };
+  return traceMask(alpha, Math.min(ctx.measureText(char).width, room));
 }
-function shape(char: string) {
-  let g = shapes.get(char);
-  if (!g) {
-    g = designed(char, EM) ?? traced(char);
-    shapes.set(char, g);
+function layout(char: string) {
+  let l = layouts.get(char);
+  if (!l) {
+    l = plan(designed(char, EM) ?? traced(char));
+    layouts.set(char, l);
   }
-  return g;
+  return l;
 }
-const area = (poly: Point[]) =>
-  Math.abs(
-    poly.reduce(
-      (s, [x, y], i) =>
-        s + x * poly[(i + 1) % poly.length][1] - poly[(i + 1) % poly.length][0] * y,
-      0,
-    ),
-  ) / 2;
 
 function folded(char: string, s: Scene): Glyph {
-  const { strips, width } = shape(char);
+  const l = layout(char);
   const seed = random(s.seed);
   const texture = surface(240, 240);
   texture.fillStyle = `rgba(255,255,255,${s.grain})`;
   for (let i = 0; i < 1600; i++)
     texture.fillRect(seed() * 240, seed() * 240, 1, 1);
-  const ys = strips.flatMap((st) => st.panels.flat().map((p) => p[1]));
+  const ys = l.glyph.strips.flatMap((st) => st.panels.flat().map((p) => p[1]));
   function panel(ctx: Context, p: Pose, poly: Point[], odd: boolean) {
     if (area(poly) < 1e-3) return;
     ctx.save();
@@ -132,49 +99,17 @@ function folded(char: string, s: Scene): Glyph {
     if (s.grain) ctx.drawImage(texture.canvas, -15, -15, 120, 120);
     ctx.restore();
   }
-  // Open from a horizontal panel near the middle, so at progress 0 every
-  // glyph is a flat strip lying along the line of text.
-  const roots = strips.map(({ panels }) => {
-    const mid = (panels.length - 1) / 2;
-    let best = Math.floor(mid),
-      score = Infinity;
-    panels.forEach((poly, i) => {
-      const dx = poly[2][0] + poly[3][0] - poly[0][0] - poly[1][0],
-        dy = poly[2][1] + poly[3][1] - poly[0][1] - poly[1][1];
-      const vertical = Math.abs(dx) > Math.abs(dy) * 2 ? 0 : 1;
-      const cost = vertical * panels.length + Math.abs(i - mid);
-      if (area(poly) > 1e-3 && cost < score) {
-        score = cost;
-        best = i;
-      }
-    });
-    return best;
-  });
   return {
-    width,
-    top: ys.length ? Math.min(0, ...ys) : 0,
-    bottom: ys.length ? Math.max(EM, ...ys) : EM,
+    width: (t) => advance(l, t),
+    top: Math.min(0, ...ys),
+    bottom: Math.max(EM, ...ys),
     draw(ctx, t) {
-      strips.forEach(({ panels, creases }, k) => {
-        const root = roots[k],
-          n = panels.length;
-        const steps = Math.max(1, root, n - 1 - root);
-        panel(ctx, flat, panels[root], false);
-        for (const dir of [-1, 1]) {
-          let p = flat;
-          for (let i = root + dir; i >= 0 && i < n; i += dir) {
-            const depth = Math.abs(i - root) - 1;
-            p = hinge(
-              p,
-              creases[dir === 1 ? i - 1 : i],
-              t * steps - depth,
-              depth,
-              s,
-            );
-            panel(ctx, p, panels[i], depth % 2 === 0);
-          }
-        }
-      });
+      for (const { poly, pose, odd, matrix } of pieces(l, t, s)) {
+        ctx.save();
+        ctx.transform(...matrix);
+        panel(ctx, pose, poly, odd);
+        ctx.restore();
+      }
     },
   };
 }
@@ -195,7 +130,7 @@ function sheet(letter: string, s: Scene): Glyph {
   for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[i * 4 + 3];
   const bands = route(alpha, 620, 480, s.stripWidth * 2.2);
   if (!bands.length)
-    return { width: metrics.width / 2.2, top: 0, bottom: EM, draw() {} };
+    return { width: () => metrics.width / 2.2, top: 0, bottom: EM, draw() {} };
   const x0 = Math.min(...bands.map((b) => b.x)),
     x1 = Math.max(...bands.map((b) => b.x + b.w));
   const y0 = bands[0].y,
@@ -277,7 +212,7 @@ function sheet(letter: string, s: Scene): Glyph {
   shade.fillRect(0, 0, width, height);
   const amount = (p: Pose) => Math.min(0.8, Math.max(0, 0.12 - light(s, p)));
   return {
-    width: width * scale,
+    width: () => width * scale,
     top: Math.min(0, (y0 - 350) * scale + 99),
     bottom: Math.max(EM, (y1 - 350) * scale + 99),
     draw(ctx, t) {
@@ -356,11 +291,12 @@ export function renderer(
     }
     return item;
   });
-  const gap = 12,
-    total = items.reduce((sum, g) => sum + g.width + gap, -gap);
   const top = Math.min(0, ...items.map((g) => g.top)),
     bottom = Math.max(EM, ...items.map((g) => g.bottom));
+  // The line is wider while strips lie flat, so the fit follows progress.
   function paint(values: number[], stretch: number) {
+    const widths = items.map((g, i) => g.width(values[i]));
+    const total = widths.reduce((sum, w) => sum + w + GAP, -GAP);
     const scale = Math.min(
       canvas.width / (total + 48),
       canvas.height / (bottom - top + 75),
@@ -370,14 +306,15 @@ export function renderer(
     ctx.scale(scale * stretch, scale);
     ctx.translate(-total / 2, -(top + bottom) / 2);
     items.forEach((g, i) => {
-      const t = values[i];
+      const t = values[i],
+        w = widths[i];
       ctx.save();
-      ctx.translate(g.width / 2, EM / 2);
+      ctx.translate(w / 2, EM / 2);
       ctx.scale(1 + (s.stretch - 1) * (1 - t), 1 + (s.squash - 1) * (1 - t));
-      ctx.translate(-g.width / 2, -EM / 2);
+      ctx.translate(-w / 2, -EM / 2);
       g.draw(ctx, t);
       ctx.restore();
-      ctx.translate(g.width + gap, 0);
+      ctx.translate(w + GAP, 0);
     });
   }
   return (values: number[], progress = 1, fade?: Fade) => {

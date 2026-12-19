@@ -301,3 +301,78 @@ test("skeleton routing never crashes and follows simple strokes", () => {
   for (const r of analyze(noise, w, h).route(3))
     assert.ok(r.every((p) => p.every(Number.isFinite)));
 });
+
+import { readFileSync } from "node:fs";
+import {
+  EM,
+  STRIP,
+  area,
+  pieces,
+  place,
+  plan,
+  project as projectPoint,
+  traceMask,
+} from "../lib/origami/layout.ts";
+const masks = JSON.parse(
+  readFileSync(new URL("./fixtures/glyph-masks.json", import.meta.url)),
+);
+function glyphOf(char) {
+  const designedGlyph = designed(char, EM);
+  if (designedGlyph) return designedGlyph;
+  const { advance, runs } = masks.glyphs[char];
+  const alpha = new Uint8Array(masks.width * masks.height);
+  let i = 0;
+  runs.forEach((n, k) => {
+    if (k % 2) alpha.fill(255, i, i + n);
+    i += n;
+  });
+  return traceMask(alpha, advance);
+}
+// Drawn panel outlines of one glyph at progress t, grouped by strip.
+const outlines = (layout, t, scene = presets.crisp) =>
+  pieces(layout, t, scene)
+    .filter(({ poly }) => area(poly) > 1e-3)
+    .map(({ poly, pose, matrix }) =>
+      poly.map((p) => place(matrix, projectPoint(pose, p))),
+    );
+
+test("at progress 0 every glyph is flat, horizontal strips on the baseline", () => {
+  for (const text of ["ひらがな", "折り紙", "🦊", "Origami"]) {
+    for (const char of [...new Intl.Segmenter().segment(text)].map((s) => s.segment)) {
+      const layout = plan(glyphOf(char));
+      assert.ok(layout.glyph.strips.length > 0, char);
+      let covered = 0;
+      for (const poly of outlines(layout, 0)) {
+        for (const [x, y] of poly) {
+          assert.ok(y > EM - STRIP - 1e-6 && y < EM + 1e-6, `${char} y ${y}`);
+          assert.ok(x > -1e-6 && x < layout.open + 1e-6, `${char} x ${x}`);
+        }
+        // Side edges run along the strip: both must be horizontal.
+        for (const [a, b] of [[1, 2], [3, 0]])
+          assert.ok(Math.abs(poly[a][1] - poly[b][1]) < 1e-6, `${char} tilt`);
+        covered += area(poly);
+      }
+      // Panels tile the strips exactly, so nothing overlaps: the panel area
+      // adds up to the strips' combined length times their height.
+      const strips = layout.placements.length;
+      const span = layout.open - (strips - 1) * 12;
+      assert.ok(Math.abs(covered - span * STRIP) < 1e-3 * covered, `${char} overlap`);
+    }
+  }
+});
+test("strips only turn and travel once progress leaves 0", () => {
+  const layout = plan(glyphOf("ひ"));
+  const start = outlines(layout, 0);
+  assert.deepEqual(outlines(layout, 1e-9), start);
+  const folded = outlines(layout, 1);
+  const letter = layout.glyph.strips.flatMap((s) =>
+    s.panels.filter((p) => area(p) > 1e-3),
+  );
+  assert.equal(folded.length, letter.length);
+  for (const poly of folded)
+    assert.ok(
+      letter.some((q) =>
+        q.every((p, i) => Math.hypot(p[0] - poly[i][0], p[1] - poly[i][1]) < 1e-6),
+      ),
+    );
+});
