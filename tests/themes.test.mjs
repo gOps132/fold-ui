@@ -12,7 +12,7 @@ test("the switch lists every dye from the paired Wada plates", () => {
     const dyes = new Set(palette.map((c) => c.hex));
     assert.ok(dyes.size >= 5, theme.name);
     const { tokens: t } = tokens(theme);
-    for (const role of ["paper", "nav", "stitch", "block-1", "block-2", "block-3", "fold-face", "fold-back"]) {
+    for (const role of ["paper", "nav-dye", "stitch", "block-1", "block-2", "block-3", "fold-face", "fold-back"]) {
       const value = t[`--${role}`];
       assert.ok(dyes.has(value), `${theme.name}: ${role} missing from switch`);
       assert.ok(sourceColours.some((c) => c.hex === value), `${theme.name}: ${role} missing from plates`);

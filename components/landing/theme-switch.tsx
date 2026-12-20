@@ -161,7 +161,7 @@ function PaletteDrawer({ className, inline }: SwitchProps) {
         id={menuId}
         open={open}
         className={inline ? "w-full" : "absolute right-[var(--gutter)] top-full z-50 mt-px w-[min(19rem,calc(100vw-2*var(--gutter)))] lg:right-0 lg:mt-[7px]"}
-        flapClassName="paper-sheet palette-paper"
+        flapClassName="palette-paper"
       >
         <div ref={list} role="menu" aria-label="Colour palettes" className="grid max-h-[calc(100dvh-5rem)] overflow-y-auto p-1">
           {THEMES.map((t) => (
@@ -177,7 +177,7 @@ function PaletteDrawer({ className, inline }: SwitchProps) {
               }}
               className="target flex min-h-11 items-center gap-3 px-3 py-2 text-left t-small text-ink hover:bg-stage aria-checked:bg-stage aria-checked:font-medium"
             >
-              <Swatches id={t.id} />
+              <Swatches id={t.id} className="w-18" />
               <span className="min-w-0 flex-1">
                 {t.name}
               </span>

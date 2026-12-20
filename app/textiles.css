@@ -69,7 +69,7 @@ html:root[data-textile="c"] {
     &::after {
       /* Unequal warp bands and offset flecks pick up the paper and nav dyes. */
       background: repeating-linear-gradient(90deg,
-        var(--band) 0 16px, var(--nav) 16px 21px, var(--stitch) 21px 36px,
+        var(--band) 0 16px, var(--nav-dye) 16px 21px, var(--stitch) 21px 36px,
         var(--paper) 36px 40px, var(--band) 40px 57px, var(--stitch) 57px 71px);
       mask: var(--loom), var(--kasuri) center / 53px auto repeat,
         repeating-linear-gradient(90deg, transparent 0 14px, black 14px 16px,

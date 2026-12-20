@@ -47,7 +47,7 @@ No auto-playing loops, no parallax, no attention-seeking motion. A theme change 
 Every colour comes from Sanzo Wada's *A Dictionary of Color Combinations*, Vol. 1 (first published in the 1930s, republished by Seigensha in 2010). The values are from Matt DesLauriers' dataset ([dictionary-of-colour-combinations](https://github.com/mattdesl/dictionary-of-colour-combinations), MIT), which builds on Dain M. Blodorn Kim's transcription. Only what the site uses is vendored, in `lib/wada/combinations.json`.
 
 - **Two plates, one palette.** Choose five or six colours from two plates. The first plate number remains the storage key. The switch shows every dye and the palette name. These are site palettes, not numbered reproductions of individual plates.
-- **Ground and navigation.** `--paper` and `--nav` are distinct book colours for each palette. `--sheet` and `--stage` are lighter cuts of that ground for code and demos.
+- **Ground and navigation.** Print `--nav-dye` at 25% over `--paper` to make `--nav`. Both source colours come from the selected plates. `--sheet` and `--stage` are lighter cuts of that ground for code and demos.
 - **Roles.** Use exact book colours for the three blocks and two fold faces. Use `--stitch` for woven accents. Reserve full-strength prints for unlettered swatches; only use contrast-checked shades behind text.
 - **Legibility.** Body ink reaches 7:1 on paper and navigation. Secondary text and text on colour blocks must pass 4.5:1. Adjust lightness when needed. Test both the base fill and the printed thread.
 

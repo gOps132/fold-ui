@@ -19,7 +19,8 @@
 :root,
 :root[data-theme="221"] {
   --paper: #ebd3a2;
-  --nav: #a5c8d1;
+  --nav: #dad0ae;
+  --nav-dye: #a5c8d1;
   --stitch: #099197;
   --sheet: #f8f0df;
   --stage: #f2e3c5;
@@ -27,9 +28,9 @@
   --ink-2: #474135;
   --rule: #b29b6c;
   --rule-strong: #111314;
-  --accent: #9a1f2e;
+  --accent: #a42a36;
   --accent-ink: #f8f0df;
-  --code-string: #5b1f22;
+  --code-string: #602326;
   --block-1: #111314;
   --on-block-1: #ebd3a2;
   --thread-1: #323436;
@@ -47,7 +48,8 @@
 
 :root[data-theme="117"] {
   --paper: #fdd4bd;
-  --nav: #f9c1ce;
+  --nav: #fccfc1;
+  --nav-dye: #f9c1ce;
   --stitch: #cc1236;
   --sheet: #feefe7;
   --stage: #fee4d5;
@@ -55,9 +57,9 @@
   --ink-2: #723939;
   --rule: #c29b85;
   --rule-strong: #81061e;
-  --accent: #b10e2e;
+  --accent: #b91b34;
   --accent-ink: #feefe7;
-  --code-string: #7a061d;
+  --code-string: #7e0c20;
   --block-1: #cc1236;
   --on-block-1: #feefe7;
   --thread-1: #870c21;
@@ -75,7 +77,8 @@
 
 :root[data-theme="177"] {
   --paper: #ffefae;
-  --nav: #f8b6ba;
+  --nav: #fde1b1;
+  --nav-dye: #f8b6ba;
   --stitch: #a1a39a;
   --sheet: #fdf8e3;
   --stage: #fef4cd;
@@ -103,7 +106,8 @@
 
 :root[data-theme="219"] {
   --paper: #b4cdc2;
-  --nav: #fdd4bd;
+  --nav: #c6cfc1;
+  --nav-dye: #fdd4bd;
   --stitch: #b2b73e;
   --sheet: #e4eeea;
   --stage: #cfe0d9;
@@ -131,7 +135,8 @@
 
 :root[data-theme="212"] {
   --paper: #a7d4e4;
-  --nav: #f5ecc2;
+  --nav: #bbdadc;
+  --nav-dye: #f5ecc2;
   --stitch: #986f2d;
   --sheet: #e0f0f6;
   --stage: #c8e4ee;
@@ -159,7 +164,8 @@
 
 :root[data-theme="211"] {
   --paper: #bce4e5;
-  --nav: #c1c494;
+  --nav: #bddcd1;
+  --nav-dye: #c1c494;
   --stitch: #a6a159;
   --sheet: #e7f6f6;
   --stage: #d5eeef;
@@ -167,9 +173,9 @@
   --ink-2: #344463;
   --rule: #84abac;
   --rule-strong: #051230;
-  --accent: #10575b;
+  --accent: #15666a;
   --accent-ink: #e7f6f6;
-  --code-string: #033a3d;
+  --code-string: #064144;
   --block-1: #051230;
   --on-block-1: #bce4e5;
   --thread-1: #243556;
@@ -187,7 +193,8 @@
 
 :root[data-theme="307"] {
   --paper: #b5decc;
-  --nav: #fcc79b;
+  --nav: #c7d8c0;
+  --nav-dye: #fcc79b;
   --stitch: #f8ed43;
   --sheet: #e5f4ed;
   --stage: #d0eadf;

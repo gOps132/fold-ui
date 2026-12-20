@@ -187,6 +187,12 @@ for (const width of [375, 768, 1280]) {
         return Math.abs(box.top - button.bottom) <= 8 && box.left < button.right && box.right > button.left;
       });
       check(await attached(), `${path} ${width}px: palette opens at its trigger`);
+      const aligned = await drawer.evaluate((el) => {
+        const rows = [...el.querySelectorAll('[role="menuitemradio"]')];
+        const offsets = rows.map((row) => row.children[1].getBoundingClientRect().left - row.getBoundingClientRect().left);
+        return offsets.length > 0 && Math.max(...offsets) - Math.min(...offsets) < 1;
+      });
+      check(aligned, `${path} ${width}px: palette labels align after five or six chips`);
       const overlaps = await drawer.evaluate((el) => {
         const box = el.getBoundingClientRect();
         return Array.from(document.querySelectorAll(".sticky")).some((sticky) => {

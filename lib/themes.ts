@@ -175,7 +175,10 @@ const contrastAll = (colour: string, grounds: string[]) => Math.min(...grounds.m
 export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
   const colour = (name: string) => book(theme, name).hex;
   const ground = colour(theme.ground);
-  const nav = colour(theme.nav);
+  const navDye = colour(theme.nav);
+  // Print the navigation dye lightly on the same stock as the page.
+  const dye = rgb(navDye);
+  const nav = hexOf(rgb(ground).map((channel, i) => channel * 0.75 + dye[i] * 0.25));
   const [gl, gc, hue] = oklch(ground);
   const white = hex([0.99, 0.004, hue]);
 
@@ -240,6 +243,7 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
     tokens: {
       "--paper": paper,
       "--nav": nav,
+      "--nav-dye": navDye,
       "--stitch": colour(theme.thread),
       "--sheet": sheet,
       "--stage": stage,

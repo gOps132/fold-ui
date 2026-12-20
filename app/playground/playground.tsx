@@ -145,12 +145,12 @@ export function Playground() {
 
   return (
     <>
-      <header className="border-b border-rule bg-[var(--nav)]">
-        <div className="wrap flex min-h-12 items-start justify-between gap-4">
-          <Link href="/" className="target -ml-1 flex min-h-12 items-center px-1 font-semibold tracking-[-0.02em]">
+      <header className="playground-header">
+        <div className="wrap grid grid-cols-[auto_1fr] items-center">
+          <Link href="/" className="target -ml-1 flex h-14 items-center px-1 font-semibold tracking-[-0.02em]">
             fold-ui
           </Link>
-          <ThemeSwitch inline className="min-w-0 flex-1 py-1.5 [&>button]:ml-auto [&>[data-slot=fold-drawer]]:ml-auto [&>[data-slot=fold-drawer]]:max-w-[19rem]" />
+          <ThemeSwitch inline className="contents" />
         </div>
       </header>
 
