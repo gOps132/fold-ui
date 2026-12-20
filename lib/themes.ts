@@ -196,6 +196,17 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
     check(`--on-block-${i + 1}`, on, TEXT, on, [fill]);
     blocks[`--block-${i + 1}`] = fill;
     blocks[`--on-block-${i + 1}`] = on;
+    // Shift only lightness. Keep the entire thread on the safe side of AA,
+    // including when a dark fill is already too close to black to shade.
+    const [lightness, chroma, angle] = oklch(fills[i] ?? fills[0]);
+    const direction = luminance(on) > luminance(fill) ? -1 : 1;
+    const shade = (delta: number) => hex([Math.max(0, Math.min(1, lightness + delta)), chroma, angle]);
+    const toward = shade(-direction * 0.14);
+    // A two-colour combination uses a pale tint of its first dye on paper.
+    const thread = !fills[i] ? hex([0.84, chroma * 0.22, angle])
+      : contrast(on, toward) >= TEXT ? toward : shade(direction * 0.14);
+    blocks[`--thread-${i + 1}`] = thread;
+    check(`--on-thread-${i + 1}`, on, TEXT, on, [thread]);
   });
 
   const crease = rgb(ink).map((c) => Math.round(c * 255)).join(" ");

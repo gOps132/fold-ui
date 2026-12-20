@@ -1,0 +1,93 @@
+/* The landing page is a single cut of cloth. The other routes keep their paper. */
+:root:where(:has(#main > #top)) {
+  --seam: 4px;
+  --gutter: clamp(0.5rem, 1.6vw, 1.5rem);
+  --pad: clamp(1rem, 2vw, 1.75rem);
+  --weight: 0.48;
+  --print: 0.065;
+  --selvedge: color-mix(in srgb, var(--block-1) 13%, transparent);
+  background-image: repeating-conic-gradient(var(--selvedge) 0 25%, transparent 0 50%);
+  background-size: 4px 4px;
+
+  /* Alpha masks only: all dye comes from the current combination. */
+  --shippo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='52' height='52' fill='none' stroke='black' stroke-width='1.5'%3E%3Ccircle cx='26' cy='26' r='25'/%3E%3Cpath d='M25 0A25 25 0 0 1 0 25M27 0A25 25 0 0 0 52 25M0 27A25 25 0 0 1 25 52M52 27A25 25 0 0 0 27 52'/%3E%3C/svg%3E");
+  --sashiko: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Cpath d='M0 18H36M18 0V36M0 0L36 36M36 0L0 36' stroke='black' stroke-linecap='round' stroke-dasharray='3 3'/%3E%3C/svg%3E");
+  --kasuri: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='48'%3E%3Cpath d='M5 11h6V7h2v6h6v2h-6v5h-2v-7H5zm16 23h6v-6h2v7h3v2h-3v6h-2v-7h-6zM0 35h3v2H0zM9 5h1v9H9zm16 29h1v6h-1z'/%3E%3C/svg%3E");
+  --yagasuri: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='48'%3E%3Cpath d='M1 0l6 6v17l-6-6zm14 0L9 6v17l6-6zm2 47l6-6V24l-6 6zm14 0l-6-6V24l6 6z'/%3E%3C/svg%3E");
+  --waves: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='24' fill='none' stroke='black' stroke-width='1.4'%3E%3Cpath d='M0 12Q24 -12 48 12M5 12Q24 -6 43 12M10 13Q24 0 38 13M15 14Q24 6 33 14M-24 24Q0 0 24 24T72 24M-19 24Q0 6 19 24M29 24Q48 6 67 24M-12 24Q0 12 12 24M36 24Q48 12 60 24'/%3E%3C/svg%3E");
+}
+
+html[data-textile="c"] {
+  --weight: 0.95;
+  --print: 0.12;
+}
+
+/* Keep the folded corner's two pseudo-elements free for the flap. */
+:is(#main, footer.wrap) .leaf {
+  background-image: none;
+}
+
+@media (prefers-contrast: no-preference) and (forced-colors: none) {
+  html:not([data-textile="a"]) :is(#main, footer.wrap) .leaf:not(.fold-corner) {
+    position: relative;
+    isolation: isolate;
+    --motif: var(--kasuri);
+    --dye: var(--block-1);
+    --density: var(--print);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: var(--dye);
+      mask: var(--motif) center repeat;
+      opacity: var(--density);
+    }
+
+    &.leaf-1 {
+      --motif: var(--shippo);
+      --dye: var(--thread-1);
+      --density: var(--weight);
+    }
+
+    &.leaf-2 {
+      --motif: var(--waves);
+      --dye: var(--thread-2);
+      --density: var(--weight);
+    }
+
+    &.leaf-3 {
+      --motif: var(--yagasuri);
+      --dye: var(--thread-3);
+      --density: var(--weight);
+    }
+
+    :is(#components, #install) > &:nth-child(2) { --motif: var(--sashiko); }
+    #top > &:nth-child(2) { --motif: var(--sashiko); --density: 0.045; }
+    #top > &:last-child { --motif: var(--kasuri); }
+    #origami-svg > &:last-child { --motif: var(--sashiko); }
+    #origami-text > &:last-child { --motif: var(--waves); }
+    #origami-text > &.leaf-1 { --motif: var(--sashiko); }
+    #origami-svg > &.leaf-2 { --motif: var(--shippo); }
+    #install > &.leaf-1 { --motif: var(--yagasuri); }
+    #install > &:last-child { --motif: var(--waves); }
+
+    &.bg-stage {
+      --motif: var(--shippo);
+      --dye: var(--block-2);
+      --density: calc(var(--print) * 1.5);
+      background-color: color-mix(in srgb, var(--block-2) 13%, var(--stage));
+    }
+
+    #scroll-fold-stack > &.bg-stage { --motif: var(--sashiko); }
+    #viewport-unfold > &.bg-stage { --motif: var(--waves); }
+  }
+
+  html[data-textile="c"] #main #top > .leaf-2::before { display: none; }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  html:has(#main > #top) { background-image: none; }
+}

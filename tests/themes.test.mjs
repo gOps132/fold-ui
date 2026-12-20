@@ -38,6 +38,7 @@ test("every text token passes WCAG AA on every ground it sits on", () => {
     assert.ok(contrast(t["--accent-ink"], t["--accent"]) >= 4.5, `${theme.id} accent-ink`);
     for (const i of [1, 2, 3]) {
       assert.ok(contrast(t[`--on-block-${i}`], t[`--block-${i}`]) >= 4.5, `${theme.id} on-block-${i}`);
+      assert.ok(contrast(t[`--on-block-${i}`], t[`--thread-${i}`]) >= 4.5, `${theme.id} thread-${i}`);
     }
   }
 });

@@ -8,13 +8,17 @@ import { DEFAULT_THEME, STORAGE_KEY, THEMES, THEME_IDS, bookColours } from "@/li
 /** Runs before first paint so a saved theme never flashes the default. */
 export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});if(t&&${JSON.stringify(THEME_IDS)}.indexOf(t)>-1)document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
+const textilePreview = process.env.NODE_ENV === "development"
+  ? `;{const v=new URLSearchParams(location.search).get('textile');if(v==='a'||v==='c')document.documentElement.dataset.textile=v}`
+  : "";
+
 /** An inline script React does not warn about: it only runs from the server HTML. */
 export function ThemeScript() {
   return (
     <script
       type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
       suppressHydrationWarning
-      dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }}
+      dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + textilePreview }}
     />
   );
 }
@@ -185,7 +189,7 @@ export function Combination({ className }: { className?: string }) {
   const theme = React.useSyncExternalStore(subscribe, read, () => DEFAULT_THEME);
   const id = THEME_IDS.includes(theme) ? theme : DEFAULT_THEME;
   return (
-    <div className={`flex min-h-40 flex-col items-end justify-end gap-1 text-right ${className ?? ""}`}>
+    <div className={`flex min-h-28 flex-col items-end justify-end gap-1 text-right ${className ?? ""}`}>
       <p className="t-small">Printed in</p>
       <div>
         <p className="t-lead font-medium">Wada No. {id}</p>

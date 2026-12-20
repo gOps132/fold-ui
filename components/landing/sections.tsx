@@ -142,7 +142,7 @@ function SectionHead({
 }) {
   return (
     <>
-      <div className={cn("leaf flex min-h-40 lg:col-span-5 lg:min-h-[13rem]", ANCHOR[titleAt], `leaf-${lead}`)}>
+      <div className={cn("leaf flex min-h-24 lg:col-span-5 lg:min-h-32", ANCHOR[titleAt], `leaf-${lead}`)}>
         <h2
           id={id}
           className={cn(
