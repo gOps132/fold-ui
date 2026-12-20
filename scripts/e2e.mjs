@@ -212,6 +212,27 @@ for (const [width, height] of [[1280, 720], [375, 667]]) {
   await context.close();
 }
 
+// ScrollFoldStack demo: no horizontal overflow, and it scrolls in both filters.
+for (const [width, height] of [[320, 568], [375, 667], [1280, 720]]) {
+  const { page, context } = await open(width, { height });
+  const surface = page.locator("#scroll-fold-stack [data-slot=stack-demo-scroller]");
+  await surface.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  const dims = () => surface.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth, max: el.scrollHeight - el.clientHeight }));
+  for (const name of ["All", "Unread"]) {
+    await surface.getByRole("button", { name, exact: true }).click();
+    await page.waitForTimeout(300);
+    const d = await dims();
+    check(d.sw <= d.cw, `ScrollFoldStack ${width}: ${name} has no horizontal overflow (${d.sw} vs ${d.cw})`);
+    check(d.max > 0, `ScrollFoldStack ${width}: ${name} still scrolls (max ${d.max})`);
+  }
+  await surface.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.waitForTimeout(300);
+  const folded = await surface.evaluate((el) => [...el.querySelectorAll("[data-slot=scroll-fold-flap-wrap]")].every((f) => f.dataset.folded === "true"));
+  check(folded, `ScrollFoldStack ${width}: Unread list folds every flap`);
+  await context.close();
+}
+
 // ---- Chrome: the colour list and the menu are FoldDrawers ------------------
 {
   const { page, errors, context } = await open(1280);
