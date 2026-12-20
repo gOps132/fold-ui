@@ -1,34 +1,35 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GROUND, THEMES, contrast, themeCss, tokens, bookColours } from "../lib/themes.ts";
+import { THEMES, contrast, themeCss, tokens, bookColours } from "../lib/themes.ts";
 
 const source = JSON.parse(readFileSync(new URL("../lib/wada/combinations.json", import.meta.url)));
 
-test("every theme is one whole book combination of two or three colours", () => {
+test("the switch lists every dye from the paired Wada plates", () => {
   for (const theme of THEMES) {
-    const names = bookColours(theme.id).map((c) => c.name);
-    assert.ok(names.length >= 2 && names.length <= 3, theme.id);
-    assert.deepEqual([...theme.blocks].sort(), [...names].sort(), `${theme.id} blocks`);
-    for (const role of ["accent", "face", "back"]) assert.ok(names.includes(theme[role]), `${theme.id} ${role}`);
+    const palette = bookColours(theme.id);
+    const sourceColours = [...source.combinations[theme.id], ...source.combinations[theme.companion]];
+    const dyes = new Set(palette.map((c) => c.hex));
+    assert.ok(dyes.size >= 5, theme.name);
+    const { tokens: t } = tokens(theme);
+    for (const role of ["paper", "nav-dye", "stitch", "block-1", "block-2", "block-3", "fold-face", "fold-back"]) {
+      const value = t[`--${role}`];
+      assert.ok(dyes.has(value), `${theme.name}: ${role} missing from switch`);
+      assert.ok(sourceColours.some((c) => c.hex === value), `${theme.name}: ${role} missing from plates`);
+    }
   }
 });
 
-test("the ground, the blocks and the faces are exact book colours", () => {
-  for (const theme of THEMES) {
-    const hex = (name) => source.combinations[theme.id].find((c) => c.name === name).hex;
-    const { tokens: t } = tokens(theme);
-    assert.equal(t["--paper"], GROUND.hex);
-    theme.blocks.forEach((name, i) => assert.equal(t[`--block-${i + 1}`], hex(name)));
-    assert.equal(t["--fold-face"], hex(theme.face));
-    assert.equal(t["--fold-back"], hex(theme.back));
+test("each palette changes paper, navigation and ink", () => {
+  for (const role of ["--paper", "--nav", "--ink"]) {
+    assert.equal(new Set(THEMES.map((theme) => tokens(theme).tokens[role])).size, THEMES.length, role);
   }
 });
 
 test("every text token passes WCAG AA on every ground it sits on", () => {
   for (const theme of THEMES) {
     const { tokens: t } = tokens(theme);
-    for (const ground of [t["--paper"], t["--sheet"], t["--stage"]]) {
+    for (const ground of [t["--paper"], t["--sheet"], t["--stage"], t["--nav"]]) {
       assert.ok(contrast(t["--ink"], ground) >= 7, `${theme.id} ink`);
       for (const token of ["--ink-2", "--accent", "--code-string"]) {
         assert.ok(contrast(t[token], ground) >= 4.5, `${theme.id} ${token} ${contrast(t[token], ground)}`);
@@ -38,6 +39,7 @@ test("every text token passes WCAG AA on every ground it sits on", () => {
     assert.ok(contrast(t["--accent-ink"], t["--accent"]) >= 4.5, `${theme.id} accent-ink`);
     for (const i of [1, 2, 3]) {
       assert.ok(contrast(t[`--on-block-${i}`], t[`--block-${i}`]) >= 4.5, `${theme.id} on-block-${i}`);
+      assert.ok(contrast(t[`--on-block-${i}`], t[`--thread-${i}`]) >= 4.5, `${theme.id} thread-${i}`);
     }
   }
 });

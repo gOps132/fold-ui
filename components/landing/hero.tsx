@@ -17,7 +17,7 @@ const SCENE = { stagger: 0.3, response: 0.75 };
 export function Hero() {
   return (
     <section id="top" aria-labelledby="hero-title" className="frame lg:grid-cols-12">
-      <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-6 lg:min-h-[26rem]">
+      <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-6">
         <h1 id="hero-title" className="t-display">
           Components for React and shadcn/ui that<span className="sr-only"> fold</span>
         </h1>
@@ -34,14 +34,17 @@ export function Hero() {
         />
       </div>
 
-      <div className="leaf leaf-2 flex items-start lg:col-span-8">
+      <div className="leaf leaf-2 flex items-start lg:col-span-7">
         <p className="t-lead max-w-[44ch]">
           Drawers that hinge open, headers that fold away as you scroll, and sheets that unfold into view,
           built on CSS 3D transforms with shaded creases.
         </p>
       </div>
 
-      <Combination className="leaf leaf-3 lg:col-span-4" />
+      <div className="frame grid-cols-[2fr_3fr] lg:col-span-5">
+        <div className="bolt" aria-hidden="true" />
+        <Combination className="leaf leaf-3" />
+      </div>
 
       <div className="leaf grid gap-4 lg:col-span-12 lg:grid-cols-12 lg:items-center lg:gap-x-[var(--seam)]">
         <Command command={INSTALL_ALL} className="lg:col-span-7" />

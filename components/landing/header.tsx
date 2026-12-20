@@ -81,7 +81,7 @@ export function Header() {
     <header
       ref={ref}
       className={cn(
-        "sticky top-0 z-40 border-b bg-paper transition-[border-color] duration-200",
+        "sticky top-0 z-40 border-b bg-[var(--nav)] transition-[border-color] duration-200",
         scrolled ? "border-rule" : "border-transparent",
       )}
     >

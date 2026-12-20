@@ -2,18 +2,29 @@
   "source": "https://github.com/mattdesl/dictionary-of-colour-combinations (colors.json)",
   "license": "MIT, Copyright (c) 2020 Matt DesLauriers",
   "book": "Sanzo Wada, A Dictionary of Color Combinations, Vol. 1 (Seigensha, 2010)",
-  "ground": {
-    "name": "Ivory Buff",
-    "hex": "#ebd3a2",
-    "cmyk": [
-      8,
-      15,
-      40,
-      0
-    ],
-    "note": "The paper every combination is shown on. A book colour, used alone."
-  },
   "combinations": {
+    "72": [
+      {
+        "name": "Sulpher Yellow",
+        "hex": "#f5ecc2",
+        "cmyk": [
+          4,
+          4,
+          28,
+          0
+        ]
+      },
+      {
+        "name": "Pale King's Blue",
+        "hex": "#a7d4e4",
+        "cmyk": [
+          33,
+          4,
+          7,
+          0
+        ]
+      }
+    ],
     "117": [
       {
         "name": "Carmine",
@@ -33,6 +44,102 @@
           10,
           15,
           100
+        ]
+      }
+    ],
+    "150": [
+      {
+        "name": "Seashell Pink",
+        "hex": "#fdd4bd",
+        "cmyk": [
+          0,
+          19,
+          23,
+          0
+        ]
+      },
+      {
+        "name": "Citron Yellow",
+        "hex": "#b2b73e",
+        "cmyk": [
+          35,
+          17,
+          95,
+          0
+        ]
+      },
+      {
+        "name": "Glaucous Green",
+        "hex": "#b4cdc2",
+        "cmyk": [
+          30,
+          9,
+          24,
+          0
+        ]
+      }
+    ],
+    "169": [
+      {
+        "name": "Corinthian Pink",
+        "hex": "#f8b6ba",
+        "cmyk": [
+          0,
+          35,
+          15,
+          0
+        ]
+      },
+      {
+        "name": "Pale Lemon Yellow",
+        "hex": "#ffefae",
+        "cmyk": [
+          0,
+          4,
+          38,
+          0
+        ]
+      },
+      {
+        "name": "Warm Gray",
+        "hex": "#a1a39a",
+        "cmyk": [
+          37,
+          28,
+          36,
+          3
+        ]
+      }
+    ],
+    "176": [
+      {
+        "name": "Hermosa Pink",
+        "hex": "#f9c1ce",
+        "cmyk": [
+          0,
+          30,
+          6,
+          0
+        ]
+      },
+      {
+        "name": "Seashell Pink",
+        "hex": "#fdd4bd",
+        "cmyk": [
+          0,
+          19,
+          23,
+          0
+        ]
+      },
+      {
+        "name": "Calamine BLue",
+        "hex": "#78cdd0",
+        "cmyk": [
+          50,
+          0,
+          20,
+          0
         ]
       }
     ],
@@ -65,6 +172,70 @@
           28,
           0,
           0
+        ]
+      }
+    ],
+    "178": [
+      {
+        "name": "Ivory Buff",
+        "hex": "#ebd3a2",
+        "cmyk": [
+          8,
+          15,
+          40,
+          0
+        ]
+      },
+      {
+        "name": "Light Glaucous Blue",
+        "hex": "#a5c8d1",
+        "cmyk": [
+          35,
+          10,
+          14,
+          0
+        ]
+      },
+      {
+        "name": "Green Blue",
+        "hex": "#099197",
+        "cmyk": [
+          82,
+          24,
+          40,
+          3
+        ]
+      }
+    ],
+    "211": [
+      {
+        "name": "Apricot Orange",
+        "hex": "#f68c50",
+        "cmyk": [
+          0,
+          55,
+          75,
+          0
+        ]
+      },
+      {
+        "name": "Olive Yellow",
+        "hex": "#a6a159",
+        "cmyk": [
+          40,
+          30,
+          80,
+          0
+        ]
+      },
+      {
+        "name": "Deep Indigo",
+        "hex": "#051230",
+        "cmyk": [
+          100,
+          92,
+          52,
+          60
         ]
       }
     ],
@@ -161,6 +332,132 @@
           10,
           15,
           100
+        ]
+      }
+    ],
+    "307": [
+      {
+        "name": "Carmine",
+        "hex": "#cc1236",
+        "cmyk": [
+          0,
+          100,
+          75,
+          16
+        ]
+      },
+      {
+        "name": "Grayish Lavender - A",
+        "hex": "#b5b1d8",
+        "cmyk": [
+          28,
+          28,
+          0,
+          0
+        ]
+      },
+      {
+        "name": "Aconite Violet",
+        "hex": "#a36aa5",
+        "cmyk": [
+          39,
+          68,
+          5,
+          0
+        ]
+      },
+      {
+        "name": "Cotinga Purple",
+        "hex": "#501345",
+        "cmyk": [
+          66,
+          100,
+          42,
+          40
+        ]
+      }
+    ],
+    "317": [
+      {
+        "name": "Light Pinkish Cinnamon",
+        "hex": "#fcc79b",
+        "cmyk": [
+          0,
+          25,
+          40,
+          0
+        ]
+      },
+      {
+        "name": "Ecru",
+        "hex": "#c2ae93",
+        "cmyk": [
+          20,
+          25,
+          40,
+          6
+        ]
+      },
+      {
+        "name": "Lemon Yellow",
+        "hex": "#f8ed43",
+        "cmyk": [
+          5,
+          0,
+          85,
+          0
+        ]
+      },
+      {
+        "name": "Turquoise Green",
+        "hex": "#b5decc",
+        "cmyk": [
+          29,
+          0,
+          24,
+          0
+        ]
+      }
+    ],
+    "330": [
+      {
+        "name": "Olive Buff",
+        "hex": "#c1c494",
+        "cmyk": [
+          16,
+          6,
+          42,
+          12
+        ]
+      },
+      {
+        "name": "Nile Blue",
+        "hex": "#bce4e5",
+        "cmyk": [
+          25,
+          0,
+          10,
+          0
+        ]
+      },
+      {
+        "name": "Salvia Blue",
+        "hex": "#97acc8",
+        "cmyk": [
+          41,
+          25,
+          10,
+          0
+        ]
+      },
+      {
+        "name": "Green Blue",
+        "hex": "#099197",
+        "cmyk": [
+          82,
+          24,
+          40,
+          3
         ]
       }
     ]

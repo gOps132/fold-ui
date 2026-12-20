@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <!-- Broken warp ends and uneven rings of resisted dye. -->
+  <defs>
+    <g id="tie">
+      <path fill-rule="evenodd" d="M-20-1L-15-5-15-9-12-8-9-14-6-12-2-21 2-17 4-19 6-11 9-14 11-7 16-8 16-4 21 1 16 4 15 10 11 8 9 14 6 12 3 19 0 16-3 21-6 12-10 15-12 7-16 8-15 4ZM-11 1L-7 4-6 9-3 7 1 12 4 7 7 8 8 3 12 0 7-3 5-9 2-7-1-12-4-7-8-7-7-3Z"/>
+      <path d="M-4 0L0-5 3 1-1 4ZM-3-16v-8h1v8zm13 21v12h1V5zm-24-9v-8h1v8zm16 16v11h1V12z"/>
+    </g>
+  </defs>
+  <use href="#tie" x="24" y="24"/><use href="#tie" x="72" y="72"/>
+  <use href="#tie" transform="translate(72 24) scale(.72 1)"/>
+  <use href="#tie" transform="translate(24 72) rotate(180) scale(.85)"/>
+  <path d="M43 47h4v-8h2v7h5v3h-5v7h-2v-6h-4z"/>
+</svg>
