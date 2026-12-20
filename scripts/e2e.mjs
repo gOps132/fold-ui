@@ -7,6 +7,7 @@
 // Needs a Chromium that Playwright can find (`npx playwright install chromium`).
 import { createRequire } from "node:module";
 import { readFileSync, mkdirSync } from "node:fs";
+import { THEMES } from "../lib/themes.ts";
 import { chromium } from "playwright";
 
 const require = createRequire(import.meta.url);
@@ -145,7 +146,8 @@ function unscaled(samples, label) {
   await page.keyboard.press("ArrowDown");
   await page.waitForTimeout(700);
   const items = page.getByRole("menuitemradio");
-  check((await items.count()) === 5, "theme list shows every combination");
+  check((await items.count()) === THEMES.length, "theme list shows every palette");
+  check(await items.evaluateAll((rows) => rows.every((row) => row.querySelectorAll("span[style]").length >= 5)), "each palette shows at least five swatches");
   check(await items.nth(0).evaluate((el) => el === document.activeElement), "theme list focuses the current combination");
   await page.keyboard.press("ArrowDown");
   check(await items.nth(1).evaluate((el) => el === document.activeElement), "ArrowDown moves focus");
@@ -161,6 +163,47 @@ function unscaled(samples, label) {
   check(await trigger.evaluate((el) => el === document.activeElement), "Escape returns focus to the button");
   check((await trigger.getAttribute("aria-expanded")) === "false", "Escape closes the list");
   check(errors.length === 0, "chrome: no console errors");
+  await context.close();
+}
+
+// The playground has a second, in-flow switch inside the Printed in panel.
+// Exercise both it and the header: a drawer positioned against the page can
+// otherwise land several panels below its trigger on a long document.
+for (const width of [375, 768, 1280]) {
+  const { page, context, errors } = await open(width, { reduced: true });
+  for (const path of ["/", "/playground"]) {
+    if (path !== "/") await page.goto(new URL(path, BASE).href, { waitUntil: "networkidle" });
+    const triggers = page.getByRole("button", { name: /^Colours:/ });
+    check((await triggers.count()) === (path === "/" ? 1 : 2), `${path}: palette triggers present`);
+    for (const trigger of await triggers.all()) {
+      await trigger.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await trigger.click();
+      const drawer = page.locator(`[id="${await trigger.getAttribute("aria-controls")}"]`);
+      await drawer.waitFor({ state: "visible" });
+      await page.waitForTimeout(500);
+      const attached = () => trigger.evaluate((el) => {
+        const box = document.getElementById(el.getAttribute("aria-controls")).getBoundingClientRect();
+        const button = el.getBoundingClientRect();
+        return Math.abs(box.top - button.bottom) <= 8 && box.left < button.right && box.right > button.left;
+      });
+      check(await attached(), `${path} ${width}px: palette opens at its trigger`);
+      const overlaps = await drawer.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return Array.from(document.querySelectorAll(".sticky")).some((sticky) => {
+          const rect = sticky.getBoundingClientRect();
+          return box.left < rect.right && rect.left < box.right && box.top < rect.bottom && rect.top < box.bottom;
+        });
+      });
+      check(!overlaps, `${path} ${width}px: palette clears sticky UI`);
+      await page.evaluate(() => window.scrollBy(0, 800));
+      await page.waitForTimeout(500);
+      const closed = (await trigger.getAttribute("aria-expanded")) === "false";
+      check(closed || (await attached()), `${path} ${width}px: palette closes or stays attached after scrolling`);
+      if (!closed) await page.keyboard.press("Escape");
+      await drawer.waitFor({ state: "hidden" });
+    }
+  }
+  check(errors.length === 0, `${width}px: palette routes have no console errors ${errors.join(" / ")}`);
   await context.close();
 }
 

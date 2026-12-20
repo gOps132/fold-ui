@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { FoldDrawer } from "@/registry/fold-ui/fold-drawer/fold-drawer";
 import { DEFAULT_THEME, STORAGE_KEY, THEMES, THEME_IDS, bookColours } from "@/lib/themes";
@@ -57,7 +58,13 @@ function apply(next: Id) {
  * FoldDrawer that hinges open under the button. Arrows move, Enter or Space
  * chooses, Escape closes, and focus goes back to the button.
  */
-export function ThemeSwitch({ className }: { className?: string }) {
+type SwitchProps = { className?: string; inline?: boolean };
+
+export function ThemeSwitch(props: SwitchProps) {
+  return <PaletteDrawer key={usePathname()} {...props} />;
+}
+
+function PaletteDrawer({ className, inline }: SwitchProps) {
   const theme = React.useSyncExternalStore(subscribe, read, () => DEFAULT_THEME);
   const current = THEME_IDS.includes(theme) ? theme : DEFAULT_THEME;
   const [open, setOpen] = React.useState(false);
@@ -80,7 +87,9 @@ export function ThemeSwitch({ className }: { className?: string }) {
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         const all = items();
-        (all.find((el) => el.getAttribute("aria-checked") === "true") ?? all[0])?.focus();
+        const selected = all.find((el) => el.getAttribute("aria-checked") === "true") ?? all[0];
+        selected?.focus({ preventScroll: true });
+        if (selected && list.current) list.current.scrollTop = selected.offsetTop - list.current.clientHeight / 2;
       });
     });
     return () => cancelAnimationFrame(frame);
@@ -91,8 +100,20 @@ export function ThemeSwitch({ className }: { className?: string }) {
     const away = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) close(false);
     };
+    const dismiss = () => close(false);
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) dismiss();
+    });
+    if (button.current) observer.observe(button.current);
     document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
+    window.addEventListener("hashchange", dismiss);
+    window.addEventListener("pagehide", dismiss);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("pointerdown", away);
+      window.removeEventListener("hashchange", dismiss);
+      window.removeEventListener("pagehide", dismiss);
+    };
   }, [open, close]);
 
   const keys = (event: React.KeyboardEvent) => {
@@ -120,7 +141,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        aria-label={`Colours: No. ${current} ${THEMES.find((t) => t.id === current)?.name}`}
+        aria-label={`Colours: ${THEMES.find((t) => t.id === current)?.name}`}
         onClick={() => setOpen((v) => !v)}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" && !open) {
@@ -130,22 +151,19 @@ export function ThemeSwitch({ className }: { className?: string }) {
         }}
         className="target press flex min-h-9 max-w-full cursor-pointer items-center gap-2 px-1 t-small text-ink-2 hover:text-ink"
       >
-        <Swatches id={current} />
-        <span className="truncate" aria-hidden="true">
-          <span className="xl:hidden">No. {current}</span>
-          <span className="max-xl:hidden">
-            No. {current} {THEMES.find((t) => t.id === current)?.name}
-          </span>
+        <Swatches id={current} className="max-sm:[&>span]:size-2.5" />
+        <span className="truncate max-sm:hidden lg:max-xl:hidden" aria-hidden="true">
+          {THEMES.find((t) => t.id === current)?.name}
         </span>
         <Chevron up={open} />
       </button>
       <FoldDrawer
         id={menuId}
         open={open}
-        className="absolute right-[var(--gutter)] top-full z-50 lg:right-0 w-[min(19rem,calc(100vw-2*var(--gutter)))]"
-        flapClassName="paper-sheet"
+        className={inline ? "w-full" : "absolute right-[var(--gutter)] top-full z-50 mt-px w-[min(19rem,calc(100vw-2*var(--gutter)))] lg:right-0 lg:mt-[7px]"}
+        flapClassName="paper-sheet palette-paper"
       >
-        <div ref={list} role="menu" aria-label="Colour combinations" className="grid p-1">
+        <div ref={list} role="menu" aria-label="Colour palettes" className="grid max-h-[calc(100dvh-5rem)] overflow-y-auto p-1">
           {THEMES.map((t) => (
             <button
               key={t.id}
@@ -161,7 +179,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
             >
               <Swatches id={t.id} />
               <span className="min-w-0 flex-1">
-                No. {t.id} {t.name}
+                {t.name}
               </span>
               <span aria-hidden="true" className={cn("size-1.5 bg-accent", t.id !== current && "invisible")} />
             </button>
@@ -184,16 +202,16 @@ function Chevron({ up }: { up: boolean }) {
   );
 }
 
-/** The combination the page is printed in, named the way the book names it. */
+/** Credit both source plates for the selected palette. */
 export function Combination({ className }: { className?: string }) {
   const theme = React.useSyncExternalStore(subscribe, read, () => DEFAULT_THEME);
-  const id = THEME_IDS.includes(theme) ? theme : DEFAULT_THEME;
+  const palette = THEMES.find((t) => t.id === theme) ?? THEMES[0];
   return (
     <div className={`flex min-h-28 flex-col items-end justify-end gap-1 text-right ${className ?? ""}`}>
       <p className="t-small">Printed in</p>
       <div>
-        <p className="t-lead font-medium">Wada No. {id}</p>
-        <p className="t-small mt-1">{bookColours(id).map((c) => c.name).join(", ")}</p>
+        <p className="t-lead font-medium">{palette.name}</p>
+        <p className="t-small mt-1">Wada {palette.id} + {palette.companion}</p>
       </div>
     </div>
   );

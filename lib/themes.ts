@@ -1,54 +1,82 @@
-/**
- * Site themes. The whole site shows one combination from Sanzo Wada's
- * "A Dictionary of Color Combinations", Vol. 1, at a time, with the
- * book's values (lib/wada/combinations.json). Wada pairs two or three
- * colours, so a theme has two or three blocks. They sit on one paper
- * ground, Ivory Buff, which never changes: the ground is what holds the
- * site together, the combination is what the switch changes.
- *
- * Text must pass WCAG AA on every ground it sits on. When a book colour
- * fails as text, the theme keeps it for surfaces and derives a text
- * colour from it: same hue, lightness moved until it passes.
- */
+/** The first plate is also the stable storage key. Each palette draws five or six
+ * colours from two Wada plates; roles are ordered for the swatch strip. */
 import wada from "./wada/combinations.json" with { type: "json" };
 
 type Combination = keyof typeof wada.combinations;
 
 export type Theme = {
   id: Combination;
-  /** Short name for the switch. */
+  companion: Combination;
   name: string;
-  /** Book colour names, the leading block first. Two or three, as in the book. */
-  blocks: [string, string] | [string, string, string];
-  /** The colour links and focus rings use. */
+  blocks: [string, string, string];
+  ground: string;
+  nav: string;
+  thread: string;
   accent: string;
-  /** Origami paper: the two faces of the sheet. */
   face: string;
   back: string;
 };
 
-/** Curated so that every combination works across the whole page. The first is the default. */
 export const THEMES: Theme[] = [
-  { id: "221", name: "Carmine and black", blocks: ["Black", "Carmine Red", "Neutral Gray"], accent: "Carmine Red", face: "Black", back: "Carmine Red" },
-  { id: "117", name: "Carmine", blocks: ["Carmine", "Black"], accent: "Carmine", face: "Black", back: "Carmine" },
-  { id: "177", name: "Burnt lake", blocks: ["Pale Burnt Lake", "Buffy Citrine", "Grayish Lavender - A"], accent: "Pale Burnt Lake", face: "Pale Burnt Lake", back: "Buffy Citrine" },
-  { id: "219", name: "Dusky green", blocks: ["Dusky Green", "Jasper Red", "Chromium Green"], accent: "Dusky Green", face: "Dusky Green", back: "Jasper Red" },
-  { id: "212", name: "Pompeian", blocks: ["Pompeian Red", "Orange Citrine", "Salvia Blue"], accent: "Pompeian Red", face: "Pompeian Red", back: "Orange Citrine" },
+  {
+    id: "221", companion: "178", name: "Lacquer",
+    blocks: ["Black", "Carmine Red", "Neutral Gray"],
+    ground: "Ivory Buff", nav: "Light Glaucous Blue", thread: "Green Blue",
+    accent: "Carmine Red", face: "Black", back: "Carmine Red",
+  },
+  {
+    id: "117", companion: "176", name: "Camellia",
+    blocks: ["Carmine", "Black", "Calamine BLue"],
+    ground: "Seashell Pink", nav: "Hermosa Pink", thread: "Carmine",
+    accent: "Carmine", face: "Black", back: "Carmine",
+  },
+  {
+    id: "177", companion: "169", name: "Autumn mist",
+    blocks: ["Pale Burnt Lake", "Buffy Citrine", "Grayish Lavender - A"],
+    ground: "Pale Lemon Yellow", nav: "Corinthian Pink", thread: "Warm Gray",
+    accent: "Pale Burnt Lake", face: "Pale Burnt Lake", back: "Buffy Citrine",
+  },
+  {
+    id: "219", companion: "150", name: "Tea garden",
+    blocks: ["Dusky Green", "Jasper Red", "Chromium Green"],
+    ground: "Glaucous Green", nav: "Seashell Pink", thread: "Citron Yellow",
+    accent: "Dusky Green", face: "Dusky Green", back: "Jasper Red",
+  },
+  {
+    id: "212", companion: "72", name: "Porcelain",
+    blocks: ["Pompeian Red", "Orange Citrine", "Salvia Blue"],
+    ground: "Pale King's Blue", nav: "Sulpher Yellow", thread: "Orange Citrine",
+    accent: "Pompeian Red", face: "Pompeian Red", back: "Orange Citrine",
+  },
+  {
+    id: "211", companion: "330", name: "Tidal pool",
+    blocks: ["Deep Indigo", "Apricot Orange", "Green Blue"],
+    ground: "Nile Blue", nav: "Olive Buff", thread: "Olive Yellow",
+    accent: "Green Blue", face: "Deep Indigo", back: "Apricot Orange",
+  },
+  {
+    id: "307", companion: "317", name: "Wisteria",
+    blocks: ["Cotinga Purple", "Aconite Violet", "Grayish Lavender - A"],
+    ground: "Turquoise Green", nav: "Light Pinkish Cinnamon", thread: "Lemon Yellow",
+    accent: "Cotinga Purple", face: "Cotinga Purple", back: "Aconite Violet",
+  },
 ];
 
 export const DEFAULT_THEME = THEMES[0].id;
 export const THEME_IDS = THEMES.map((theme) => theme.id);
 export const STORAGE_KEY = "fold-ui:theme";
-export const GROUND = wada.ground;
 
-export function bookColours(id: Combination) {
-  return wada.combinations[id];
+function book(theme: Theme, name: string) {
+  const colour = [...wada.combinations[theme.id], ...wada.combinations[theme.companion]].find((c) => c.name === name);
+  if (!colour) throw new Error(`Palette ${theme.name} has no "${name}"`);
+  return colour;
 }
 
-function book(id: Combination, name: string) {
-  const colour = wada.combinations[id].find((entry) => entry.name === name);
-  if (!colour) throw new Error(`Combination ${id} has no "${name}"`);
-  return colour.hex;
+export function bookColours(id: Combination) {
+  const theme = THEMES.find((t) => t.id === id);
+  if (!theme) throw new Error(`Unknown palette ${id}`);
+  const names = new Set([...theme.blocks, theme.ground, theme.nav, theme.thread]);
+  return Array.from(names, (name) => book(theme, name));
 }
 
 /* ---------- Colour math: sRGB <-> OKLCH, WCAG contrast ---------- */
@@ -141,14 +169,13 @@ export type Report = { token: string; on: string; ratio: number; min: number; de
 export const BODY = 7;
 export const TEXT = 4.5;
 export const UI = 3;
-/** A derived ink aims for this, so body text on a derived theme reads as firmly as on a book black. */
-export const DERIVED_INK = 12;
 
 const contrastAll = (colour: string, grounds: string[]) => Math.min(...grounds.map((g) => contrast(colour, g)));
 
 export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
-  const colour = (name: string) => book(theme.id, name);
-  const ground = GROUND.hex;
+  const colour = (name: string) => book(theme, name).hex;
+  const ground = colour(theme.ground);
+  const nav = colour(theme.nav);
   const [gl, gc, hue] = oklch(ground);
   const white = hex([0.99, 0.004, hue]);
 
@@ -156,7 +183,7 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
   const paper = ground;
   const stage = mix(ground, white, 0.6);
   const sheet = mix(ground, white, 0.3);
-  const grounds = [paper, sheet, stage];
+  const grounds = [paper, sheet, stage, nav];
 
   const report: Report = [];
   // A colour that fails is derived to `aim`, which can sit above the floor.
@@ -169,11 +196,10 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
   };
 
   const fills = theme.blocks.map(colour);
-  // Ink is the combination's own black when it has one, otherwise sumi mixed from the ground's hue.
-  const darkest = [...fills].sort((a, b) => luminance(a) - luminance(b))[0];
-  const sumi = hex([0.24, Math.min(gc, 0.03), hue]);
-  const inkSource = contrastAll(darkest, grounds) >= DERIVED_INK ? darkest : sumi;
-  const ink = check("--ink", inkSource, BODY, inkSource, grounds, DERIVED_INK);
+  // Shade the lead dye for ink. Cap lightness so secondary text has headroom.
+  const [l, c, h] = oklch(fills[0]);
+  const inkSource = hex([Math.min(l, 0.23), c, h]);
+  const ink = check("--ink", inkSource, BODY, fills[0]);
   const ink2Mix = mix(ink, paper, 0.72);
   const ink2 = check("--ink-2", ink2Mix, TEXT, ink2Mix);
   const accentBook = colour(theme.accent);
@@ -191,20 +217,18 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
   // otherwise in ink, otherwise in a lighter cut of the ground.
   const blocks: Tokens = {};
   [0, 1, 2].forEach((i) => {
-    const fill = fills[i] ?? stage;
+    const fill = fills[i];
     const on = [paper, sheet, ink].find((c) => contrast(c, fill) >= TEXT) ?? derive(paper, [fill], TEXT);
     check(`--on-block-${i + 1}`, on, TEXT, on, [fill]);
     blocks[`--block-${i + 1}`] = fill;
     blocks[`--on-block-${i + 1}`] = on;
     // Shift only lightness. Keep the entire thread on the safe side of AA,
     // including when a dark fill is already too close to black to shade.
-    const [lightness, chroma, angle] = oklch(fills[i] ?? fills[0]);
+    const [lightness, chroma, angle] = oklch(fill);
     const direction = luminance(on) > luminance(fill) ? -1 : 1;
     const shade = (delta: number) => hex([Math.max(0, Math.min(1, lightness + delta)), chroma, angle]);
     const toward = shade(-direction * 0.14);
-    // A two-colour combination uses a pale tint of its first dye on paper.
-    const thread = !fills[i] ? hex([0.84, chroma * 0.22, angle])
-      : contrast(on, toward) >= TEXT ? toward : shade(direction * 0.14);
+    const thread = contrast(on, toward) >= TEXT ? toward : shade(direction * 0.14);
     blocks[`--thread-${i + 1}`] = thread;
     check(`--on-thread-${i + 1}`, on, TEXT, on, [thread]);
   });
@@ -215,6 +239,8 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
     report,
     tokens: {
       "--paper": paper,
+      "--nav": nav,
+      "--stitch": colour(theme.thread),
       "--sheet": sheet,
       "--stage": stage,
       "--ink": ink,
@@ -241,20 +267,19 @@ const rule = (selector: string, values: Tokens) =>
 /** The whole of app/theme.css. */
 export function themeCss() {
   const list = THEMES.map(
-    (t) => ` *   No. ${t.id.padEnd(4)} ${t.name.padEnd(18)} ${bookColours(t.id).map((c) => `${c.name} ${c.hex}`).join(", ")}`,
+    (t) => ` *   ${t.id} + ${t.companion} ${t.name.padEnd(18)} ${bookColours(t.id).map((c) => `${c.name} ${c.hex}`).join(", ")}`,
   ).join("\n");
 
   let css = `/*
  * Generated by scripts/themes.mjs from lib/themes.ts. Do not edit by hand:
  * change lib/themes.ts and run \`pnpm themes\`.
  *
- * Every colour on the site. The ground is ${GROUND.name} ${GROUND.hex} in every theme;
- * each theme is one combination from Sanzo Wada, "A Dictionary of Color
- * Combinations", Vol. 1. Book values come from lib/wada/combinations.json
+ * Palettes inspired by Sanzo Wada, "A Dictionary of Color Combinations",
+ * Vol. 1. Book values come from lib/wada/combinations.json
  * (MIT, Matt DesLauriers).
 ${list}
  *
- * <html data-theme="ID"> picks the combination for the whole page.
+ * <html data-theme="ID"> picks the palette for the whole page.
  */
 
 `;

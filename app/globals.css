@@ -4,6 +4,9 @@
 @import "./textiles.css";
 
 :root {
+  /* Preserve paper ink when the palette drawer opens inside a coloured leaf. */
+  --paper-ink: var(--ink);
+  --paper-accent: var(--accent);
   /* Names the registry demos already use. */
   --background: var(--paper);
   --foreground: var(--ink);
@@ -217,6 +220,11 @@ html,
  * Paper. A sheet is a square-cut piece of washi lying on the page, edged by
  * a 1px crease line, with the sheet below it showing as an offset edge.
  */
+.palette-paper {
+  --ink: var(--paper-ink);
+  --accent: var(--paper-accent);
+}
+
 .paper-sheet {
   position: relative;
   background-color: var(--sheet);
