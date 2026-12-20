@@ -1,6 +1,69 @@
-# Origami SVG
+# Origami SVG & Chains
 
-`OrigamiSvg` turns SVG markup into hinged convex paper panels that fold flat along shared creases at progress `0` and unfold in 3D to the SVG silhouette at progress `1`.
+`OrigamiSvg` and `OrigamiChain` fold any SVG, letter, or standard shape out of a shared standard paper sheet using pure 3D hinge rotations (hinge gaps `< 1e-12`, zero 2D scaling).
+
+## Standard start shapes
+
+Every shape folds out of a chosen standard start shape, and the start state at progress `0` is **identical** regardless of the target silhouette:
+
+| Start shape | Geometry at `t = 0` | Area |
+| :-- | :-- | :-- |
+| `square` (default) | Flat `100 × 100` square sheet (`[0, 100] × [0, 100]`) | `10,000` (`1 em²`) |
+| `strip` | Flat `500 × 20` horizontal letter strip on the baseline (`[0, 500] × [80, 100]`) | `10,000` (`1 em²`) |
+| `diamond` | Flat 45°-rotated `100 × 100` square sheet | `10,000` (`1 em²`) |
+
+Register additional standard shapes with `registerStandardShape({ id, label, polygon })`; polygons are automatically area-normalized to `STANDARD_AREA` (`10,000`).
+
+## Area normalization rule
+
+Because targets cover different amounts of area (a solid circle vs. a star vs. a thin letter), every target is normalized to the standard sheet's area:
+
+1. Every standard start shape has the exact canonical sheet area **`STANDARD_AREA = 10,000` layout units² (`1 em²`)**.
+2. Non-standard targets are uniformly scaled toward a balanced **`55%` reference area (`5,500`)**, clamped so the silhouette fits strictly inside the sheet's safe inscribed bounds.
+3. In **`fold` mode** (default), **100% of the unused paper area (`10,000 − visibleArea`) is conserved** as folded layers recursively tucked behind visible panels along straight creases (area conserved within `< 1e-6`).
+
+## Morph modes (`fold` vs `cut`)
+
+Pass `morphMode` to `OrigamiSvg`, `OrigamiChain`, `compileChain`, or `OrigamiEngine`:
+
+- **`"fold"` (default)**: Paper is conserved (`totalArea === 10,000` within `< 1e-6`), using only 3D crease rotations and tucked hidden layers — no cutting. In chains `A → B`, target `A` unfolds to the shared standard sheet and refolds into `B` (or folds/unfolds directly when either end is the standard sheet).
+- **`"cut"`**: Allowed to cut panels along shared edges. Overlapping area (`A ∩ B`) stays flat in place while departing panels (`A \ B`) fold away and arriving panels (`B \ A`) unfold along cut edges.
+
+## Chains (`A → B → C → D → E`)
+
+Letters, SVGs, and standard shapes share the exact same `OrigamiTarget` representation (`textTarget`, `svgTarget`, `standardTarget`), so a letter can fold to any SVG and back, or through an arbitrary chain over `progress` in `0 .. targets.length - 1`:
+
+```tsx
+import { OrigamiChain } from "@/components/ui/origami-chain";
+import { standardTarget, svgTarget, textTarget } from "@/lib/fold-ui/origami/morph";
+
+const targets = [
+  standardTarget("square", "Square"),
+  svgTarget(appleSvg, undefined, "Apple"),
+  textTarget("A", "Letter A"),
+  svgTarget(heartSvg, undefined, "Heart"),
+  standardTarget("strip", "Strip"),
+];
+
+<OrigamiChain
+  targets={targets}
+  label="Square to Apple to Letter A to Heart to Strip"
+  startShape="square"
+  morphMode="fold"
+  preserveColors
+/>
+```
+
+Programmatic API (`compileChain` + `OrigamiChainEngine`):
+
+```ts
+import { compileChain, OrigamiChainEngine } from "@/lib/fold-ui/origami/chain";
+
+const chain = compileChain(targets, { startShape: "square", morphMode: "fold" });
+const frame = chain.evaluate(1.5); // 0 .. targets.length - 1
+const engine = new OrigamiChainEngine(chain.maxProgress);
+engine.stepTo(2); // spring to target index 2; cross-fades under prefers-reduced-motion
+```
 
 ## Supported SVG features
 
@@ -11,17 +74,18 @@
 - **Strokes**: converted to filled outline polygons using `stroke-width`, `stroke-linecap` (`butt`, `round`, `square`), `stroke-linejoin` (`miter`, `round`, `bevel`), `stroke-miterlimit`, and `stroke-dasharray`.
 - **Colours**: hex, `rgb()`/`rgba()`, `hsl()`/`hsla()`, named CSS colours, `currentColor`, and opacity. Pass `preserveColors` (or toggle **Keep SVG colours** in `/playground`) to keep the SVG's own colours instead of the active Wada palette.
 
-## Unsupported features (reported honestly)
+## Unsupported features & honest warnings
 
-Features that cannot be converted directly to flat paper panels are reported in plain text in `report.warnings` (and displayed in `/playground`) instead of being dropped silently:
+Features that cannot be converted directly to uncut flat paper panels are reported in plain text in `report.warnings` (and shown in `/playground`) instead of being dropped silently:
 
 - `<linearGradient>` / `<radialGradient>` fills and strokes are flattened to the average colour of their stops.
 - `<pattern>` fills are flattened to a solid colour.
 - `<filter>`, `<mask>`, `<clipPath>`, `<image>`, `<text>`, and `<foreignObject>` are skipped with a plain-text notice.
+- Interior holes on a flat sheet report the internal tuck-slit used to open the hole while conserving 100% of paper area; multi-piece silhouettes report the resulting separate hinged assemblies.
 
 ## Fidelity setting
 
-Pass `fidelity` to `OrigamiSvg` or `foldSvg(markup, options)`:
+Pass `fidelity` to `OrigamiSvg`, `OrigamiChain`, or `foldSvg(markup, options)`:
 
 | Option | Default | Effect |
 | :-- | :-- | :-- |
@@ -32,6 +96,8 @@ Pass `fidelity` to `OrigamiSvg` or `foldSvg(markup, options)`:
 <OrigamiSvg
   svg={svg}
   label="Folded emblem"
+  startShape="square"
+  morphMode="fold"
   fidelity={{ tolerance: 0.0025, maxPanels: 180 }}
   preserveColors
   onReport={(report) => console.log(report.panels, report.warnings)}

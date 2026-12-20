@@ -30,6 +30,7 @@ npx shadcn@latest add https://fold-ui.cedrake.dev/r/scroll-fold-stack.json
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/viewport-unfold.json
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-text.json
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-svg.json
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-chain.json
 ```
 
 Or register the namespace in `components.json` and use `@fold-ui/fold-drawer`:
@@ -46,7 +47,8 @@ Or register the namespace in `components.json` and use `@fold-ui/fold-drawer`:
 | `ScrollFoldStack` | A header made of flaps that fold flat, one after another, as the content under them scrolls. |
 | `ViewportUnfold` | A sheet that opens out flat as it scrolls into view, and folds again as it leaves. |
 | `OrigamiText` | Any string folded from one strip of paper per letter, drawn to a canvas. Drag it, flick it or tap it. |
-| `OrigamiSvg` | Any SVG folded from hinged paper panels. Unfolds to the real silhouette; bad input never throws. |
+| `OrigamiSvg` | Any SVG folded out of a shared standard start sheet (`square`, `strip`, `diamond`) via hinged paper panels. Supports `fold` and `cut` modes; bad input never throws. |
+| `OrigamiChain` | Morphs paper through an ordered chain of letters, SVGs, and standard shapes (`A → B → C → D → E`) over progress `0..n-1`. |
 
 A folding panel keeps its size and turns in 3D about its crease, so its paper, border and shadow turn with it. Only the layout box shrinks, by exactly what the fold hides. Nothing is scaled in 2D. With `prefers-reduced-motion` they cross-fade instead.
 
@@ -65,18 +67,22 @@ const [open, setOpen] = useState(false)
 <OrigamiText text="Hello" preset="soft" scene={{ order: "center-out" }} />
 ```
 
-### Origami SVG
+### Origami SVG & Chains
 
-`OrigamiSvg` decomposes filled and stroked SVG regions into hinged convex paper panels so the unfolded state matches the input silhouette while keeping crease continuity and 3D folding across every start shape.
+`OrigamiSvg` and `OrigamiChain` fold any SVG, letter, or standard shape out of a shared standard start shape (`square`, `strip`, `diamond`, or a custom registered shape) so every target begins from the exact same flat sheet rather than a shape-specific crumpled blob.
 
-- **Supported SVG features**: all path commands (`M L H V C S Q T A Z`, absolute and relative) with adaptive curve flattening; basic shapes (`rect` including `rx`/`ry`, `circle`, `ellipse`, `polygon`, `polyline`, `line`); nested group transforms; `<use>`, `<symbol>`, `<defs>`, and `<style>` class rules; `viewBox` and `preserveAspectRatio` (`meet`, `slice`, `none`); `fill-rule` (`nonzero` and `evenodd`), subpath holes, and multi-shape occlusion; strokes converted to filled outlines (`stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`); fill and stroke colours (kept when `preserveColors` is set, or mapped to the active palette).
-- **Unsupported features**: filters, masks, clip paths, `<image>`, `<text>`, `<foreignObject>`, patterns, and gradients (flattened to their average colour) are reported in plain text via `onReport` and in the playground — never silently dropped.
-- **Fidelity**: pass `fidelity={{ tolerance: 0.0025, maxPanels: 180 }}` (defaults: `0.25%` curve chord tolerance and `180` panels) to balance curve smoothness against 60fps drag on complex paths. Contours over the panel budget are simplified with Visvalingam–Whyatt and reported in `report.warnings`. See [docs/origami-svg.md](docs/origami-svg.md).
+- **Standard start shapes & area rule**: every standard sheet has canonical area `10,000` (`1 em²`: a `100 × 100` square, a `500 × 20` letter strip, or a `100 × 100` diamond). Targets scale uniformly toward a `55%` reference area clamped to the sheet's safe inscribed bounds; in `fold` mode (default), 100% of unused paper is conserved as tucked hidden layers behind visible panels (area conserved within `< 1e-6`, hinge gaps `< 1e-12`, 3D rotations only).
+- **Unified targets & chains**: letters and SVGs use the same `OrigamiTarget` format (`textTarget`, `svgTarget`, `standardTarget`), so a letter can fold to any SVG and back, or through multi-step chains (`A → B → C → D → E`) over progress `0..n-1`.
+- **Morph modes**: `"fold"` (default; paper conserved, only 3D creases) or `"cut"` (allowed to cut panels along edges for direct overlap-preserving morphs).
+- **Supported SVG features**: all path commands (`M L H V C S Q T A Z`, absolute and relative) with adaptive curve flattening; basic shapes (`rect` including `rx`/`ry`, `circle`, `ellipse`, `polygon`, `polyline`, `line`); nested group transforms; `<use>`, `<symbol>`, `<defs>`, and `<style>` class rules; `viewBox` and `preserveAspectRatio` (`meet`, `slice`, `none`); `fill-rule` (`nonzero` and `evenodd`), subpath holes, and multi-shape occlusion; strokes converted to filled outlines; fill and stroke colours (`preserveColors`).
+- **Unsupported features & fidelity**: filters, masks, clip paths, `<image>`, `<text>`, `<foreignObject>`, patterns, gradients, holes, multi-piece silhouettes, and panel simplification are reported honestly in `report.warnings`. See [docs/origami-svg.md](docs/origami-svg.md).
 
 ```tsx
 <OrigamiSvg
   svg={markup}
   label="Folded icon"
+  startShape="square"
+  morphMode="fold"
   fidelity={{ tolerance: 0.0025, maxPanels: 180 }}
   preserveColors
 />

@@ -11,7 +11,8 @@
     "registry:build": "shadcn build",
     "themes": "node scripts/themes.mjs",
     "e2e": "node scripts/e2e.mjs",
-    "e2e:svg": "node scripts/e2e-svg.mjs"
+    "e2e:svg": "node scripts/e2e-svg.mjs",
+    "e2e:chain": "node scripts/e2e-chain.mjs"
   },
   "dependencies": {
     "clipper2-ts": "^3.0.1",

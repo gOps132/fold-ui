@@ -1,20 +1,33 @@
 "use client";
 
 import * as React from "react";
-import { defineShape } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
-import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import {
+  OrigamiChainEngine,
+  chainRenderer,
+  compileChain,
+} from "@/registry/fold-ui/lib/fold-ui/origami/chain";
+import { presets, type MorphMode, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import {
+  standardTarget,
+  svgTarget,
+  type StandardShapeId,
+} from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import {
   foldSvg,
   type SvgOptions,
   type SvgReport,
 } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
-import { useOrigami } from "@/registry/fold-ui/lib/fold-ui/origami/use-origami";
+import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
 
 export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> & {
   /** SVG markup. Paths, basic shapes, transforms and holes are folded. */
   svg: string;
   /** Accessible name for the drawing. */
   label: string;
+  /** Shared standard start shape at progress 0 ("square", "strip", "diamond", or custom). */
+  startShape?: StandardShapeId;
+  /** "fold" conserves paper area via 3D creases; "cut" allows edge cuts (default "fold"). */
+  morphMode?: MorphMode;
   preset?: keyof typeof presets;
   scene?: Partial<Omit<Scene, "text" | "mode">>;
   themed?: boolean;
@@ -29,14 +42,23 @@ export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> &
   onReport?: (report: SvgReport) => void;
 };
 
+function subscribeTheme(change: () => void) {
+  const observer = new MutationObserver(change);
+  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
 /**
- * An SVG folded from strips of paper. Lies flat as straight strips at
- * progress 0 and folds into the drawing at 1. Bad input never throws: it is
- * simplified, or becomes a folded square, and `onReport` says which.
+ * An SVG folded out of a standard start shape (a flat square sheet or letter
+ * strip at progress 0, identical across all targets) into the SVG silhouette
+ * at progress 1. Bad input never throws: it simplifies or falls back cleanly,
+ * and `onReport` reports everything honestly.
  */
 export function OrigamiSvg({
   svg,
   label,
+  startShape = "square",
+  morphMode = "fold",
   preset = "crisp",
   scene,
   themed = true,
@@ -55,23 +77,122 @@ export function OrigamiSvg({
     () => foldSvg(svg, { tolerance, maxPanels, preserveColors }),
     [svg, tolerance, maxPanels, preserveColors],
   );
-  const key = React.useMemo(() => defineShape(folded.glyph), [folded]);
+  const compiled = React.useMemo(
+    () =>
+      compileChain(
+        [
+          standardTarget(startShape),
+          svgTarget(svg, { tolerance, maxPanels, preserveColors }, label),
+        ],
+        { startShape, morphMode, fidelity: { tolerance, maxPanels }, preserveColors },
+      ),
+    [svg, startShape, morphMode, tolerance, maxPanels, preserveColors, label],
+  );
+
   const report = React.useRef(onReport);
   React.useEffect(() => {
     report.current = onReport;
   });
-  React.useEffect(() => report.current?.(folded.report), [folded]);
-  // Compare the scene by value, so an inline object does not rebuild the fold.
+  React.useEffect(() => {
+    const mergedWarnings = [...new Set([...folded.report.warnings, ...compiled.report.warnings])];
+    report.current?.({ ...folded.report, warnings: mergedWarnings });
+  }, [folded, compiled]);
+
+  const theme = React.useSyncExternalStore(
+    subscribeTheme,
+    () => (themed ? document.documentElement.dataset.theme ?? "" : ""),
+    () => "",
+  );
   const sceneKey = JSON.stringify(scene ?? {});
   const value = React.useMemo<Scene>(
-    () => ({ ...presets[preset], ...JSON.parse(sceneKey), mode: "strip", text: key }),
-    [preset, key, sceneKey],
+    () => ({ ...presets[preset], ...JSON.parse(sceneKey), mode: "strip", morphMode }),
+    [preset, sceneKey, morphMode],
   );
-  const { canvas, formed, toggle } = useOrigami(value, { themed });
+
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
+  const engineRef = React.useRef<OrigamiChainEngine | null>(null);
+  const introduced = React.useRef(false);
+  const [formed, setFormed] = React.useState(true);
+
+  React.useEffect(() => {
+    const el = canvasRef.current;
+    if (!el) return;
+    const previous = engineRef.current?.progress;
+    let activeScene = value;
+    if (themed) {
+      const { face, back } = themePaper(el);
+      activeScene = { ...value, paper: face, back };
+    }
+    const e = new OrigamiChainEngine(compiled.maxProgress, {
+      damping: activeScene.damping,
+      response: activeScene.response,
+    });
+    const draw = chainRenderer(el, compiled, activeScene);
+    let shown = true;
+    e.onFrame = (progress, fade) => {
+      draw(progress, fade);
+      const next = progress >= 0.5;
+      if (next !== shown) setFormed((shown = next));
+    };
+
+    const resize = new ResizeObserver(() => {
+      const { width, height } = el.getBoundingClientRect();
+      const w = Math.round(width * devicePixelRatio);
+      const h = Math.round(height * devicePixelRatio);
+      if (el.width !== w || el.height !== h) {
+        el.width = w;
+        el.height = h;
+      }
+      if (!e.animating) e.setProgress(e.progress);
+    });
+    resize.observe(el);
+
+    let intro: IntersectionObserver | undefined;
+    if (introduced.current) {
+      e.seek(previous ?? 1);
+    } else {
+      e.seek(0);
+      intro = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          introduced.current = true;
+          intro?.disconnect();
+          if (e.progress === 0 && !e.animating) e.play();
+        },
+        { threshold: 0.6 },
+      );
+      intro.observe(el);
+    }
+
+    const unbind = e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
+    const touch = () => {
+      introduced.current = true;
+      intro?.disconnect();
+    };
+    el.addEventListener("pointerdown", touch);
+    engineRef.current = e;
+
+    return () => {
+      el.removeEventListener("pointerdown", touch);
+      unbind();
+      intro?.disconnect();
+      resize.disconnect();
+      e.pause();
+    };
+  }, [compiled, value, themed, theme]);
+
+  const toggle = React.useCallback(() => {
+    const e = engineRef.current;
+    if (!e) return;
+    introduced.current = true;
+    const heading = e.animating && e.velocity !== 0 ? e.velocity > 0 : e.progress >= 0.5;
+    e.animateTo(heading ? 0 : 1);
+  }, []);
+
   return (
     <figure data-slot="origami-svg" className={className} {...props}>
       <canvas
-        ref={canvas}
+        ref={canvasRef}
         role="img"
         aria-label={label}
         className={
