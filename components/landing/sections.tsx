@@ -71,14 +71,19 @@ const DRAWER = `const [open, setOpen] = useState(false)
   <SpecList />
 </FoldDrawer>`;
 
-const STACK = `<section className="overflow-clip">
-  <ScrollFoldStack reserveHeight className="top-12">
+const STACK = `const scroller = useRef(null)
+
+<div ref={scroller} tabIndex={0} className="h-96 overflow-y-auto">
+  <ScrollFoldStack
+    reserveHeight
+    scrollContainerRef={scroller}
+    className="top-0"
+  >
     <ScrollFoldFlap><Promo /></ScrollFoldFlap>
     <ScrollFoldFlap><Title /></ScrollFoldFlap>
-    <ScrollFoldFlap><Filters /></ScrollFoldFlap>
   </ScrollFoldStack>
   <MessageList />
-</section>`;
+</div>`;
 
 const UNFOLD = `<ViewportUnfold angle={76}>
   <Receipt />

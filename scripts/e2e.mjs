@@ -129,11 +129,86 @@ function unscaled(samples, label) {
   const scroll = await run(sheet, `(() => { const y = scrollY; scrollTo(0, y - 500); setTimeout(() => scrollTo(0, y), 600); })()`);
   unscaled(scroll, "ViewportUnfold");
 
-  // ScrollFoldStack: scroll the page through the stack.
+  // ScrollFoldStack: wheel over the demo's own scroll surface.
   await page.locator("#scroll-fold-stack").scrollIntoViewIfNeeded();
   const flap = "#scroll-fold-stack [data-slot=scroll-fold-flap]";
-  const through = await run(flap, `(() => { const y = scrollY; let n = 0; const id = setInterval(() => { scrollTo(0, y + (++n) * 12); if (n > 40) clearInterval(id); }, 30); })()`);
+  const through = await run(flap, `(() => { const s = document.querySelector("#scroll-fold-stack [data-slot=stack-demo-scroller]"); s.scrollTop = 0; let n = 0; const id = setInterval(() => { s.scrollTop = (++n) * 3; if (n > 40) clearInterval(id); }, 30); })()`);
   unscaled(through, "ScrollFoldStack");
+  await context.close();
+}
+
+// ---- ScrollFoldStack showcase: one viewport, own scroll, page chains -------
+for (const [width, height] of [[1280, 720], [375, 667]]) {
+  const { page, errors, context } = await open(width, { height });
+  const surface = page.locator("#scroll-fold-stack [data-slot=stack-demo-scroller]");
+  await surface.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const box = await surface.boundingBox();
+  check(
+    !!box && box.y >= 0 && box.y + box.height <= height && box.x >= 0 && box.x + box.width <= width,
+    `ScrollFoldStack ${width}x${height}: fits in the viewport (y ${box?.y.toFixed(0)}, h ${box?.height.toFixed(0)})`,
+  );
+  const read = () =>
+    surface.evaluate((el) => ({
+      top: el.scrollTop,
+      max: el.scrollHeight - el.clientHeight,
+      y: scrollY,
+      flaps: [...el.querySelectorAll("[data-slot=scroll-fold-flap-wrap]")].map((f) => parseFloat(f.style.getPropertyValue("--fold-progress") || "0")),
+      transforms: [...el.querySelectorAll("[data-slot=scroll-fold-flap]")].map((f) => f.style.transform),
+    }));
+  const rest = await read();
+  check(rest.flaps.some((p) => p > 0 && p < 1), `ScrollFoldStack ${width}: a partial fold shows at rest`);
+  check(!/Scroll|Wheel|Swipe|Drag/i.test(await surface.innerText()), `ScrollFoldStack ${width}: no instructional text`);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 40);
+  await page.waitForTimeout(300);
+  const down = await read();
+  await page.mouse.wheel(0, 60);
+  await page.waitForTimeout(300);
+  const folded = await read();
+  const sum = (r) => r.flaps.reduce((a, b) => a + b, 0);
+  check(sum(down) > sum(rest), `ScrollFoldStack ${width}: wheel down folds further`);
+  check(sum(folded) >= sum(down) && folded.flaps.every((p) => p === 1), `ScrollFoldStack ${width}: wheel down folds fully`);
+  check(folded.y === rest.y, `ScrollFoldStack ${width}: window scrollY unchanged mid-surface`);
+  check(
+    folded.transforms.every((t) => t === "" || /^rotateX\(-?[\d.]+deg\)$/.test(t)),
+    `ScrollFoldStack ${width}: fold is rotate only (${folded.transforms.join(", ")})`,
+  );
+  await page.mouse.wheel(0, -200);
+  await page.waitForTimeout(300);
+  const up = await read();
+  check(sum(up) < sum(folded) && up.y === rest.y, `ScrollFoldStack ${width}: wheel up unfolds, page still`);
+  await page.mouse.wheel(0, -400);
+  await page.waitForTimeout(300);
+  const top = await read();
+  check(top.flaps.every((p) => p === 0) && top.top === 0, `ScrollFoldStack ${width}: fully reversible to open`);
+  // Keyboard on the focused surface.
+  await surface.evaluate((el) => el.focus({ preventScroll: true }));
+  const focused = await read();
+  await page.keyboard.press("PageDown");
+  await page.waitForTimeout(500);
+  const key = await read();
+  check(key.top > 0 && sum(key) > 0 && key.y === focused.y, `ScrollFoldStack ${width}: PageDown folds`);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Home");
+  await page.waitForTimeout(400);
+  check((await read()).top === 0, `ScrollFoldStack ${width}: Home / ArrowUp unfold`);
+  // At its end the page takes over.
+  await page.keyboard.press("End");
+  await page.waitForTimeout(400);
+  const end = await read();
+  check(end.top >= end.max - 1, `ScrollFoldStack ${width}: reaches its end`);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(500);
+  check((await read()).y > end.y, `ScrollFoldStack ${width}: at its end the page scrolls on`);
+  if (SHOTS) {
+    await surface.scrollIntoViewIfNeeded();
+    await surface.evaluate((el) => (el.scrollTop = 48));
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${SHOTS}/stack-mid-${width}.png` });
+  }
+  check(errors.length === 0, `ScrollFoldStack ${width}: no console errors ${errors.join(" / ")}`);
   await context.close();
 }
 

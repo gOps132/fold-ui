@@ -95,40 +95,64 @@ const ORDERS = [
   { value: "top-down", label: "Top row first" },
 ] as const;
 
+/** Page-scroll distance of the first fold at rest, so a partial fold shows. */
+const REST_SCROLL = 26;
+
 export function StackDemo() {
   const [order, setOrder] = React.useState<"bottom-up" | "top-down">("bottom-up");
   const [unreadOnly, setUnreadOnly] = React.useState(false);
   const mail = unreadOnly ? MAIL.filter((m) => m.unread) : MAIL;
+  const scroller = React.useRef<HTMLDivElement>(null);
+
+  // Rest slightly scrolled so one flap is already part folded.
+  React.useEffect(() => {
+    const node = scroller.current;
+    // Reduced motion cross-fades instead of turning, so leave it fully open.
+    if (node && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      node.scrollTop = REST_SCROLL;
+    }
+  }, []);
 
   return (
     <div className="grid gap-4">
       <Stage className="px-3 py-6 sm:py-10">
-        {/* The page scroll drives the fold: the header sticks under the site
-            header and folds away as the inbox scrolls past. */}
-        <div className="w-full max-w-sm overflow-clip bg-sheet shadow-lift">
-          <ScrollFoldStack reserveHeight order={order} className="top-[var(--header-h,3rem)]">
+        {/* A scroll surface sized to the viewport. Wheel, touch and arrow keys
+            over it fold the flaps; at either end the page takes over. */}
+        <div
+          ref={scroller}
+          role="region"
+          aria-label="Inbox"
+          tabIndex={0}
+          data-slot="stack-demo-scroller"
+          className="h-[min(26rem,calc(100svh-9rem))] w-full max-w-sm overflow-y-auto overscroll-auto bg-sheet shadow-lift"
+        >
+          <ScrollFoldStack
+            reserveHeight
+            order={order}
+            scrollContainerRef={scroller}
+            className="top-0"
+          >
             <ScrollFoldFlap flapClassName="bg-ink text-paper">
               <p className="px-4 py-2.5 t-small">Free returns until 31 January</p>
             </ScrollFoldFlap>
-            <ScrollFoldFlap flapClassName="bg-sheet">
-              <div className="flex items-baseline justify-between px-4 pb-1 pt-4">
-                <h4 className="t-name">Inbox</h4>
-                <p className="t-small text-ink-2">{MAIL.filter((m) => m.unread).length} unread</p>
-              </div>
-            </ScrollFoldFlap>
             <ScrollFoldFlap flapClassName="bg-sheet border-b border-rule">
-              <div className="flex gap-1 px-3 py-2.5" role="group" aria-label="Filter">
-                {[false, true].map((only) => (
-                  <button
-                    key={String(only)}
-                    type="button"
-                    aria-pressed={unreadOnly === only}
-                    onClick={() => setUnreadOnly(only)}
-                    className="press min-h-8 border border-rule px-3 t-small aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
-                  >
-                    {only ? "Unread" : "All"}
-                  </button>
-                ))}
+              <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                <h4 className="whitespace-nowrap pl-1 t-name">
+                  Inbox <span className="t-small font-normal text-ink-2">{MAIL.filter((m) => m.unread).length} unread</span>
+                </h4>
+                <div className="flex shrink-0 gap-1" role="group" aria-label="Filter">
+                  {[false, true].map((only) => (
+                    <button
+                      key={String(only)}
+                      type="button"
+                      aria-pressed={unreadOnly === only}
+                      onClick={() => setUnreadOnly(only)}
+                      className="press min-h-8 border border-rule px-3 t-small aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                    >
+                      {only ? "Unread" : "All"}
+                    </button>
+                  ))}
+                </div>
               </div>
             </ScrollFoldFlap>
           </ScrollFoldStack>
