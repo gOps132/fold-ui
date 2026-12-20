@@ -3,7 +3,11 @@
 import * as React from "react";
 import { defineShape } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
 import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
-import { foldSvg, type SvgReport } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
+import {
+  foldSvg,
+  type SvgOptions,
+  type SvgReport,
+} from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 import { useOrigami } from "@/registry/fold-ui/lib/fold-ui/origami/use-origami";
 
 export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> & {
@@ -14,6 +18,10 @@ export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> &
   preset?: keyof typeof presets;
   scene?: Partial<Omit<Scene, "text" | "mode">>;
   themed?: boolean;
+  /** Curve flattening tolerance & panel budget. */
+  fidelity?: Omit<SvgOptions, "preserveColors">;
+  /** Keep the SVG's own fill/stroke colours instead of the active palette. */
+  preserveColors?: boolean;
   caption?: React.ReactNode;
   canvasClassName?: string;
   toggleClassName?: string;
@@ -32,6 +40,8 @@ export function OrigamiSvg({
   preset = "crisp",
   scene,
   themed = true,
+  fidelity,
+  preserveColors = false,
   caption,
   className,
   canvasClassName,
@@ -39,7 +49,12 @@ export function OrigamiSvg({
   onReport,
   ...props
 }: OrigamiSvgProps) {
-  const folded = React.useMemo(() => foldSvg(svg), [svg]);
+  const tolerance = fidelity?.tolerance;
+  const maxPanels = fidelity?.maxPanels;
+  const folded = React.useMemo(
+    () => foldSvg(svg, { tolerance, maxPanels, preserveColors }),
+    [svg, tolerance, maxPanels, preserveColors],
+  );
   const key = React.useMemo(() => defineShape(folded.glyph), [folded]);
   const report = React.useRef(onReport);
   React.useEffect(() => {

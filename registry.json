@@ -131,7 +131,11 @@
       "name": "origami-svg",
       "type": "registry:ui",
       "title": "Origami SVG",
-      "description": "Any SVG folded from strips of paper: paths, curves and compound shapes with holes. Never throws on bad input.",
+      "description": "Any SVG folded from hinged paper panels: paths, curves, strokes, transforms, <use> and compound shapes with holes. Never throws on bad input.",
+      "dependencies": [
+        "clipper2-ts",
+        "earcut"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/origami-svg/origami-svg.tsx",
@@ -139,6 +143,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/svg.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/mesh.ts",
           "type": "registry:lib"
         },
         {
@@ -191,6 +199,10 @@
       "type": "registry:ui",
       "title": "fold-ui",
       "description": "Everything: FoldDrawer, ScrollFoldStack, ViewportUnfold, OrigamiText, OrigamiSvg and the shared paper and origami libs.",
+      "dependencies": [
+        "clipper2-ts",
+        "earcut"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-drawer/fold-drawer.tsx",
@@ -214,6 +226,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/svg.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/mesh.ts",
           "type": "registry:lib"
         },
         {

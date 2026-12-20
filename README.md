@@ -46,7 +46,7 @@ Or register the namespace in `components.json` and use `@fold-ui/fold-drawer`:
 | `ScrollFoldStack` | A header made of flaps that fold flat, one after another, as the content under them scrolls. |
 | `ViewportUnfold` | A sheet that opens out flat as it scrolls into view, and folds again as it leaves. |
 | `OrigamiText` | Any string folded from one strip of paper per letter, drawn to a canvas. Drag it, flick it or tap it. |
-| `OrigamiSvg` | The same paper folded into any SVG. Bad input never throws. |
+| `OrigamiSvg` | Any SVG folded from hinged paper panels. Unfolds to the real silhouette; bad input never throws. |
 
 A folding panel keeps its size and turns in 3D about its crease, so its paper, border and shadow turn with it. Only the layout box shrinks, by exactly what the fold hides. Nothing is scaled in 2D. With `prefers-reduced-motion` they cross-fade instead.
 
@@ -63,6 +63,23 @@ const [open, setOpen] = useState(false)
 
 ```tsx
 <OrigamiText text="Hello" preset="soft" scene={{ order: "center-out" }} />
+```
+
+### Origami SVG
+
+`OrigamiSvg` decomposes filled and stroked SVG regions into hinged convex paper panels so the unfolded state matches the input silhouette while keeping crease continuity and 3D folding across every start shape.
+
+- **Supported SVG features**: all path commands (`M L H V C S Q T A Z`, absolute and relative) with adaptive curve flattening; basic shapes (`rect` including `rx`/`ry`, `circle`, `ellipse`, `polygon`, `polyline`, `line`); nested group transforms; `<use>`, `<symbol>`, `<defs>`, and `<style>` class rules; `viewBox` and `preserveAspectRatio` (`meet`, `slice`, `none`); `fill-rule` (`nonzero` and `evenodd`), subpath holes, and multi-shape occlusion; strokes converted to filled outlines (`stroke-width`, `stroke-linecap`, `stroke-linejoin`, `stroke-miterlimit`, `stroke-dasharray`); fill and stroke colours (kept when `preserveColors` is set, or mapped to the active palette).
+- **Unsupported features**: filters, masks, clip paths, `<image>`, `<text>`, `<foreignObject>`, patterns, and gradients (flattened to their average colour) are reported in plain text via `onReport` and in the playground — never silently dropped.
+- **Fidelity**: pass `fidelity={{ tolerance: 0.0025, maxPanels: 180 }}` (defaults: `0.25%` curve chord tolerance and `180` panels) to balance curve smoothness against 60fps drag on complex paths. Contours over the panel budget are simplified with Visvalingam–Whyatt and reported in `report.warnings`. See [docs/origami-svg.md](docs/origami-svg.md).
+
+```tsx
+<OrigamiSvg
+  svg={markup}
+  label="Folded icon"
+  fidelity={{ tolerance: 0.0025, maxPanels: 180 }}
+  preserveColors
+/>
 ```
 
 ## Colour

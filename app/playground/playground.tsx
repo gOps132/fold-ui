@@ -5,7 +5,12 @@ import Link from "next/link";
 import { ThemeSwitch } from "@/components/landing/theme-switch";
 import { OrigamiEngine, descriptor, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import { defineShape, renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
-import { foldSvg, type SvgReport } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
+import {
+  DEFAULT_FIDELITY,
+  foldSvg,
+  type SvgOptions,
+  type SvgReport,
+} from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import { configJSON, reactSnippet } from "@/lib/playground-export";
 import { DEFAULT, PRESETS } from "./presets";
@@ -37,6 +42,10 @@ const SAMPLES = [
     name: "Arrow",
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><path d="M4 12h15M13 5l7 7-7 7"/></svg>`,
   },
+  {
+    name: "Apple",
+    svg: `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 28 C41 21 27 22 19 32 C10 43 11 63 20 77 C27 88 36 93 44 91 C47 90 48 89 50 89 C52 89 53 90 56 91 C64 93 74 88 81 76 C84 71 86 67 87 63 C78 60 73 53 73 45 C73 37 78 31 85 28 C78 21 63 20 50 28 Z"/><path fill="#3b7a42" d="M52 24 C52 14 59 7 70 6 C71 16 63 24 52 24 Z"/></svg>`,
+  },
 ] as const;
 
 function subscribe(change: () => void) {
@@ -64,11 +73,11 @@ function describe(report: SvgReport | undefined) {
   if (report.fallback) return `${report.fallback}, so it folds a plain square instead.`;
   const parts = [
     `${report.shapes} ${report.shapes === 1 ? "shape" : "shapes"}`,
-    `${report.points} points`,
+    `${report.panels} ${report.panels === 1 ? "panel" : "panels"}`,
     report.holes ? `${report.holes} ${report.holes === 1 ? "hole" : "holes"}` : "",
-    `${report.strips} ${report.strips === 1 ? "strip" : "strips"}`,
+    `${report.strips} ${report.strips === 1 ? "piece" : "pieces"}`,
   ].filter(Boolean);
-  return `${parts.join(", ")}.${report.warnings.length ? ` ${report.warnings[0]}.` : ""}`;
+  return `${parts.join(", ")}.`;
 }
 
 export function Playground() {
@@ -76,11 +85,26 @@ export function Playground() {
   const set = (changes: Partial<Scene>) => setSettings((s) => ({ ...s, ...changes }));
   const [source, setSource] = React.useState<"text" | "svg">("text");
   const [markup, setMarkup] = React.useState<string>(SAMPLES[0].svg);
+  const [tolerancePct, setTolerancePct] = React.useState<number>(DEFAULT_FIDELITY.tolerance * 100);
+  const [maxPanels, setMaxPanels] = React.useState<number>(DEFAULT_FIDELITY.maxPanels);
+  const [preserveColors, setPreserveColors] = React.useState<boolean>(false);
   const svg = React.useDeferredValue(markup);
   const printed = usePrinted();
 
+  const svgOptions = React.useMemo<SvgOptions>(
+    () => ({
+      tolerance: Math.round(tolerancePct * 100) / 10_000,
+      maxPanels,
+      preserveColors,
+    }),
+    [tolerancePct, maxPanels, preserveColors],
+  );
+
   // Folding an SVG registers one shape; its key stands in for the text.
-  const folded = React.useMemo(() => (source === "svg" ? foldSvg(svg) : null), [source, svg]);
+  const folded = React.useMemo(
+    () => (source === "svg" ? foldSvg(svg, svgOptions) : null),
+    [source, svg, svgOptions],
+  );
   const key = React.useMemo(() => (folded ? defineShape(folded.glyph) : null), [folded]);
   const scene = React.useMemo<Scene>(
     () => ({
@@ -263,9 +287,40 @@ export function Playground() {
                   className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 font-mono text-[0.8125rem] leading-relaxed text-ink"
                 />
               </Field>
-              <p aria-live="polite" className="t-small text-ink-2">
-                {describe(folded?.report)}
-              </p>
+              <div aria-live="polite" className="grid gap-1.5 t-small text-ink-2">
+                <p>{describe(folded?.report)}</p>
+                {folded?.report.warnings.length ? (
+                  <ul data-slot="svg-warnings" className="grid gap-1 border-l-2 border-rule-strong pl-3 text-ink">
+                    {folded.report.warnings.map((warning) => (
+                      <li key={warning}>{warning}.</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+              <div className="grid gap-3 border-t border-rule pt-3">
+                <Toggle
+                  label="Keep SVG colours"
+                  checked={preserveColors}
+                  onChange={setPreserveColors}
+                />
+                <Range
+                  label="Curve tolerance"
+                  unit="%"
+                  value={tolerancePct}
+                  min={0.05}
+                  max={2}
+                  step={0.05}
+                  onChange={setTolerancePct}
+                />
+                <Range
+                  label="Panel budget"
+                  value={maxPanels}
+                  min={24}
+                  max={400}
+                  step={4}
+                  onChange={setMaxPanels}
+                />
+              </div>
             </div>
           ) : (
             <Field label="Text" htmlFor="text">
@@ -356,8 +411,8 @@ export function Playground() {
         </div>
 
         <div className="frame lg:grid-cols-12">
-        <Output id="config" title="Config" text={configJSON({ scene, theme: printed, svg: shape ? svg : undefined })} />
-        <Output id="react" title="React" text={reactSnippet({ scene, theme: printed, svg: shape ? svg : undefined })} />
+        <Output id="config" title="Config" text={configJSON({ scene, theme: printed, svg: shape ? svg : undefined, svgOptions: shape ? svgOptions : undefined })} />
+        <Output id="react" title="React" text={reactSnippet({ scene, theme: printed, svg: shape ? svg : undefined, svgOptions: shape ? svgOptions : undefined })} />
         </div>
       </main>
     </>
