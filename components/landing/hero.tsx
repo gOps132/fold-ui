@@ -9,37 +9,39 @@ export const INSTALL_ALL = "npx shadcn@latest add https://fold-ui.cedrake.dev/r/
 const SCENE = { stagger: 0.3, response: 0.75 };
 
 /*
- * The cover of Wada's dictionary, as a page: a tall block holds the title
- * in the ground colour, the folding word takes the widest block, and the
- * smaller blocks carry the lead and the combination the page is printed in.
+ * The cover of Wada's dictionary, as a page. One sentence runs across two
+ * blocks and ends in the folded word: the title block says what the kit is,
+ * the paper block finishes it with FOLD. On a narrow screen the blocks stack
+ * in the same order, so the word still comes last.
  */
 export function Hero() {
   return (
     <section id="top" aria-labelledby="hero-title" className="frame lg:grid-cols-12">
-      <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-5 lg:row-span-2 lg:min-h-[34rem]">
+      <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-6 lg:min-h-[26rem]">
         <h1 id="hero-title" className="t-display">
-          Folding components for React and shadcn/ui
+          Components for React and shadcn/ui that<span className="sr-only"> fold</span>
         </h1>
       </div>
 
-      <OrigamiText
-        text="FOLD"
-        scene={SCENE}
-        label="The word FOLD, folded from a single strip of paper"
-        className="leaf lg:col-span-7"
-        canvasClassName="block h-[clamp(11rem,30vw,21rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
-        toggleClassName="press target border border-rule px-3 py-1 font-medium text-ink hover:border-rule-strong"
-        caption={<span className="t-small text-ink-2">Drag the word sideways or flick it. Tap to fold or unfold.</span>}
-      />
+      <div className="leaf flex flex-col justify-center lg:col-span-6">
+        <OrigamiText
+          text="FOLD"
+          scene={SCENE}
+          label="Fold the word"
+          caption={null}
+          demo
+          canvasClassName="block h-[clamp(9rem,26vw,19rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
+        />
+      </div>
 
-      <div className="leaf leaf-2 lg:col-span-4">
-        <p className="t-lead max-w-[34ch]">
+      <div className="leaf leaf-2 flex items-start lg:col-span-8">
+        <p className="t-lead max-w-[44ch]">
           Drawers that hinge open, headers that fold away as you scroll, and sheets that unfold into view,
           built on CSS 3D transforms with shaded creases.
         </p>
       </div>
 
-      <Combination className="leaf leaf-3 lg:col-span-3" />
+      <Combination className="leaf leaf-3 lg:col-span-4" />
 
       <div className="leaf grid gap-4 lg:col-span-12 lg:grid-cols-12 lg:items-center lg:gap-x-[var(--seam)]">
         <Command command={INSTALL_ALL} className="lg:col-span-7" />

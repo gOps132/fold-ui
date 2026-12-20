@@ -10,7 +10,7 @@ React and shadcn/ui developers deciding whether to install a folding UI kit. The
 
 ## Product Purpose
 
-fold-ui is a shadcn registry of folding components (FoldDrawer, ScrollFoldStack, ViewportUnfold), an origami text engine that folds any string from paper strips, and Fold Synth, an instrument built on the same hinges. The landing page has to show that the kit is paid-quality and get the visitor to copy the install command.
+fold-ui is a shadcn registry of folding components (FoldDrawer, ScrollFoldStack, ViewportUnfold) and an origami engine that folds any text or SVG from paper strips. The landing page has to show that the kit is paid-quality and get the visitor to copy the install command.
 
 ## Brand Personality
 
@@ -27,7 +27,7 @@ Precise, tactile, plain-spoken. It should feel like handling good paper: calm, e
 
 ## Design Principles
 
-1. The demo is the pitch. Every component is shown working before it is described.
+1. The demo is the pitch. Every component is shown working before it is described, and the site is built from them: the colour list and the menu are FoldDrawers, and each section lays itself down with ViewportUnfold.
 2. Every claim comes with code you can run.
 3. One signature moment: the hero fold. Everything else stays quiet so it can be heard.
 4. Motion follows the hand. Drags track 1:1, springs start from the live value, and anything moving can be grabbed again.

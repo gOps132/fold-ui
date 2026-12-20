@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { cn } from "@/lib/utils";
+import { FoldDrawer } from "@/registry/fold-ui/fold-drawer/fold-drawer";
 import { DEFAULT_THEME, STORAGE_KEY, THEMES, THEME_IDS, bookColours } from "@/lib/themes";
 
 /** Runs before first paint so a saved theme never flashes the default. */
@@ -27,41 +29,154 @@ type Id = (typeof THEMES)[number]["id"];
 
 const read = () => (document.documentElement.getAttribute("data-theme") ?? DEFAULT_THEME) as Id;
 
-/** Picks the Wada combination the whole page is printed in. */
+function Swatches({ id, className }: { id: Id; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("flex shrink-0", className)}>
+      {bookColours(id).map((c) => (
+        <span key={c.hex} className="size-3 outline outline-1 -outline-offset-1 outline-rule" style={{ background: c.hex }} />
+      ))}
+    </span>
+  );
+}
+
+function apply(next: Id) {
+  document.documentElement.setAttribute("data-theme", next);
+  try {
+    localStorage.setItem(STORAGE_KEY, next);
+  } catch {
+    // Private mode: the choice lasts for this page only.
+  }
+}
+
+/**
+ * Picks the Wada combination the whole page is printed in. The list is a
+ * FoldDrawer that hinges open under the button. Arrows move, Enter or Space
+ * chooses, Escape closes, and focus goes back to the button.
+ */
 export function ThemeSwitch({ className }: { className?: string }) {
   const theme = React.useSyncExternalStore(subscribe, read, () => DEFAULT_THEME);
-  const swatch = bookColours(THEME_IDS.includes(theme) ? theme : DEFAULT_THEME);
+  const current = THEME_IDS.includes(theme) ? theme : DEFAULT_THEME;
+  const [open, setOpen] = React.useState(false);
+  const root = React.useRef<HTMLDivElement>(null);
+  const button = React.useRef<HTMLButtonElement>(null);
+  const list = React.useRef<HTMLDivElement>(null);
+  const menuId = React.useId();
 
-  const choose = (event: React.ChangeEvent<HTMLSelectElement>) => {
-    const next = event.target.value;
-    document.documentElement.setAttribute("data-theme", next);
-    try {
-      localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Private mode: the choice lasts for this page only.
-    }
+  const items = () => Array.from(list.current?.querySelectorAll<HTMLElement>("[role=menuitemradio]") ?? []);
+
+  const close = React.useCallback((restore: boolean) => {
+    setOpen(false);
+    if (restore) button.current?.focus();
+  }, []);
+
+  // Focus the chosen colours once the drawer has started to open: it is hidden
+  // until its first frame.
+  React.useEffect(() => {
+    if (!open) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const all = items();
+        (all.find((el) => el.getAttribute("aria-checked") === "true") ?? all[0])?.focus();
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) close(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open, close]);
+
+  const keys = (event: React.KeyboardEvent) => {
+    const all = items();
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const go = (i: number) => {
+      event.preventDefault();
+      all[(i + all.length) % all.length]?.focus();
+    };
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close(true);
+    } else if (event.key === "ArrowDown") go(at + 1);
+    else if (event.key === "ArrowUp") go(at - 1);
+    else if (event.key === "Home") go(0);
+    else if (event.key === "End") go(all.length - 1);
+    else if (event.key === "Tab") close(false);
   };
 
   return (
-    <label className={`relative flex items-center gap-2 t-small text-ink-2 ${className ?? ""}`}>
-      <span aria-hidden="true" className="flex">
-        {swatch.map((c) => (
-          <span key={c.hex} className="size-2.5 outline outline-1 -outline-offset-1 outline-rule" style={{ background: c.hex }} />
-        ))}
-      </span>
-      <span className="sr-only">Colours</span>
-      <select
-        value={theme}
-        onChange={choose}
-        className="target min-h-9 min-w-0 max-w-full cursor-pointer appearance-none truncate border-0 bg-transparent py-1 pr-1 text-ink-2 hover:text-ink"
+    <div ref={root} className={className} onKeyDown={keys}>
+      <button
+        ref={button}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        aria-label={`Colours: No. ${current} ${THEMES.find((t) => t.id === current)?.name}`}
+        onClick={() => setOpen((v) => !v)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" && !open) {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+        className="target press flex min-h-9 max-w-full cursor-pointer items-center gap-2 px-1 t-small text-ink-2 hover:text-ink"
       >
-        {THEMES.map((t) => (
-          <option key={t.id} value={t.id}>
-            No. {t.id} {t.name}
-          </option>
-        ))}
-      </select>
-    </label>
+        <Swatches id={current} />
+        <span className="truncate" aria-hidden="true">
+          <span className="xl:hidden">No. {current}</span>
+          <span className="max-xl:hidden">
+            No. {current} {THEMES.find((t) => t.id === current)?.name}
+          </span>
+        </span>
+        <Chevron up={open} />
+      </button>
+      <FoldDrawer
+        id={menuId}
+        open={open}
+        className="absolute right-[var(--gutter)] top-full z-50 lg:right-0 w-[min(19rem,calc(100vw-2*var(--gutter)))]"
+        flapClassName="paper-sheet"
+      >
+        <div ref={list} role="menu" aria-label="Colour combinations" className="grid p-1">
+          {THEMES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={t.id === current}
+              tabIndex={-1}
+              onClick={() => {
+                apply(t.id);
+                close(true);
+              }}
+              className="target flex min-h-11 items-center gap-3 px-3 py-2 text-left t-small text-ink hover:bg-stage aria-checked:bg-stage aria-checked:font-medium"
+            >
+              <Swatches id={t.id} />
+              <span className="min-w-0 flex-1">
+                No. {t.id} {t.name}
+              </span>
+              <span aria-hidden="true" className={cn("size-1.5 bg-accent", t.id !== current && "invisible")} />
+            </button>
+          ))}
+        </div>
+      </FoldDrawer>
+    </div>
+  );
+}
+
+function Chevron({ up }: { up: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      className={cn("size-3.5 shrink-0 transition-transform duration-300 ease-[var(--ease-out)] motion-reduce:transition-none", up && "rotate-180")}
+    >
+      <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -70,7 +185,7 @@ export function Combination({ className }: { className?: string }) {
   const theme = React.useSyncExternalStore(subscribe, read, () => DEFAULT_THEME);
   const id = THEME_IDS.includes(theme) ? theme : DEFAULT_THEME;
   return (
-    <div className={`flex flex-col justify-between gap-6 ${className ?? ""}`}>
+    <div className={`flex min-h-40 flex-col items-end justify-end gap-1 text-right ${className ?? ""}`}>
       <p className="t-small">Printed in</p>
       <div>
         <p className="t-lead font-medium">Wada No. {id}</p>

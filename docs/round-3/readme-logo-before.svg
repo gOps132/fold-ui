@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect width="120" height="120" rx="14" fill="#1D4ED8"/>
+  <!-- Drafting crosshairs -->
+  <path d="M18 18H28M18 18V28M102 18H92M102 18V28M18 102H28M18 102V92M102 102H92M102 102V92" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.5"/>
+  <!-- Upper flat hinged sheet -->
+  <path d="M24 30H96V58H24V30Z" fill="#FFFFFF"/>
+  <!-- Lower 3D perspective-folded sheet with crease gradient -->
+  <defs>
+    <linearGradient id="crease" x1="60" y1="58" x2="60" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#93B4F8"/>
+      <stop offset="45%" stop-color="#DCE8FF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+  </defs>
+  <path d="M24 58H96L86 90H34L24 58Z" fill="url(#crease)"/>
+  <!-- Crease fold line -->
+  <path d="M24 58H96" stroke="#1D4ED8" stroke-width="2" stroke-dasharray="4 3"/>
+</svg>

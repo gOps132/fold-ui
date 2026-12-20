@@ -9,9 +9,11 @@ import { themePaper } from "../paper";
  * Wire the origami engine to a canvas: pointer drags and flicks, DPR-sharp
  * resizing, and a one-time fold-in the first time the canvas is on screen.
  * Progress 1 is the folded word, 0 the flat strip. With `themed`, the two
- * paper faces come from the `--fold-face` and `--fold-back` tokens.
+ * paper faces come from the `--fold-face` and `--fold-back` tokens. With
+ * `demo`, the word unfolds and folds once after the intro, to show it can be
+ * moved; any touch cancels it, and reduced motion skips it.
  */
-export function useOrigami(input: Scene, { themed = false } = {}) {
+export function useOrigami(input: Scene, { themed = false, demo = false } = {}) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const theme = React.useSyncExternalStore(
     subscribeTheme,
@@ -20,6 +22,8 @@ export function useOrigami(input: Scene, { themed = false } = {}) {
   );
   const engine = React.useRef<OrigamiEngine | null>(null);
   const introduced = React.useRef(false);
+  const demoed = React.useRef(false);
+  const touched = React.useRef(false);
   const [formed, setFormed] = React.useState(true);
 
   React.useEffect(() => {
@@ -54,6 +58,28 @@ export function useOrigami(input: Scene, { themed = false } = {}) {
     const resize = new ResizeObserver(size);
     resize.observe(el);
 
+    let cancelled = false;
+    const timers: number[] = [];
+    const wait = (ms: number) =>
+      new Promise<void>((done) => timers.push(window.setTimeout(done, ms)));
+    const rest = () =>
+      new Promise<void>((done) => {
+        const tick = () => (cancelled || !e.animating ? done() : void requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
+      });
+    const rehearse = async () => {
+      if (!demo || demoed.current || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+      demoed.current = true;
+      await rest();
+      await wait(900);
+      if (cancelled || touched.current) return;
+      e.animateTo(0, { damping: 1, response: 0.9 });
+      await rest();
+      await wait(200);
+      if (cancelled || touched.current) return;
+      e.animateTo(1);
+    };
+
     let intro: IntersectionObserver | undefined;
     if (introduced.current) {
       e.seek(previous ?? 1);
@@ -65,7 +91,10 @@ export function useOrigami(input: Scene, { themed = false } = {}) {
           introduced.current = true;
           intro?.disconnect();
           // Respect a visitor who grabbed it first.
-          if (e.progress === 0 && !e.animating) e.play();
+          if (e.progress === 0 && !e.animating) {
+            e.play();
+            void rehearse();
+          }
         },
         { threshold: 0.6 },
       );
@@ -76,24 +105,28 @@ export function useOrigami(input: Scene, { themed = false } = {}) {
     // Any contact counts as having seen the intro.
     const touch = () => {
       introduced.current = true;
+      touched.current = true;
       intro?.disconnect();
     };
     el.addEventListener("pointerdown", touch);
     engine.current = e;
 
     return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
       el.removeEventListener("pointerdown", touch);
       unbind();
       intro?.disconnect();
       resize.disconnect();
       e.pause();
     };
-  }, [input, themed, theme]);
+  }, [input, themed, theme, demo]);
 
   const toggle = React.useCallback(() => {
     const e = engine.current;
     if (!e) return;
     introduced.current = true;
+    touched.current = true;
     // Mid-flight, reverse the way it is heading; at rest, go to the other end.
     const heading = e.animating && e.velocity !== 0 ? e.velocity > 0 : e.progress >= 0.5;
     e.animateTo(heading ? 0 : 1);

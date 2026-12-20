@@ -36,7 +36,7 @@ Surfaces are plain at rest and show their depth in the hand: a corner folds back
 
 ## 6. Fukinsei (不均整): balance without symmetry
 
-Blocks pair unevenly on the 12-column grid: 5 and 7, 7 and 5, 4 and 3. Title blocks sit left with their lead to the right, so the eye travels. Which colour leads changes from section to section (hero and origami text lead with the first colour, components and SVG with the second, Fold Synth with the third, install with the first again), so the page has rhythm without a second combination. Edges still line up to the grid; asymmetry is in the weights, not in sloppy alignment.
+Blocks pair unevenly on the 12-column grid: 5 and 7, 7 and 5, 4 and 3. Title blocks sit left with their lead to the right, so the eye travels. Which colour leads changes from section to section (hero and origami text lead with the first colour, components and SVG with the second, install with the first again), so the page has rhythm without a second combination. Edges still line up to the grid; asymmetry is in the weights, not in sloppy alignment.
 
 ## 7. Seijaku (静寂): calm
 
@@ -90,3 +90,11 @@ Each layout pass is read against Shift Nudge's sixteen: typography, grids, colou
 ## 11. No kitsch, plain copy
 
 No cherry blossoms, torii, brush fonts, rising suns, or decorative kanji. Japanese appears only where it means something: 折り紙 is an example word for the origami engine, because it folds. Copy says what a thing does, in short sentences, then shows it. No em dashes, no buzzwords, no "seamless".
+
+## Reading path and text placement
+
+Every block holds one phrase of a single sentence and sets it in a different place, as on the cover of the dictionary: bottom-left in one block, centred in the next, top-right in a third. The anchors zigzag so each phrase sits across from the one before it. DOM order is the reading order; on a narrow screen the blocks stack in that order and keep their anchors where they fit.
+
+## Folds are turned, never scaled
+
+A folding surface keeps its layout size and rotates in 3D about its hinge. Whatever paints it (background, border, shadow) is on the turning face. Only the layout box may shrink, and nothing is clipped to it. No fold uses `scale`, `height` or `width` on the painted surface.

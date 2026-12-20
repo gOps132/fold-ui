@@ -1,6 +1,6 @@
 import { Header } from "@/components/landing/header";
 import { Hero } from "@/components/landing/hero";
-import { Components, Footer, Install, OrigamiSvgSection, OrigamiText, Synth } from "@/components/landing/sections";
+import { Components, Footer, Install, OrigamiSvgSection, OrigamiText } from "@/components/landing/sections";
 
 export default function HomePage() {
   return (
@@ -17,7 +17,6 @@ export default function HomePage() {
         <Components />
         <OrigamiText />
         <OrigamiSvgSection />
-        <Synth />
         <Install />
       </main>
       <Footer />

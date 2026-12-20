@@ -66,10 +66,13 @@ const HINGE = {
 const AWAY = { top: "to bottom", bottom: "to top", left: "to right", right: "to left" };
 
 /**
- * A panel that folds shut along one crease. Its box shrinks by exactly what
- * the fold hides, so content below moves with the paper edge: no gap, no
- * overlap. Opening and closing run on a spring and can be reversed at any
- * moment; under reduced motion the panel cross-fades instead.
+ * A panel that folds shut along one crease. The panel keeps its full size and
+ * turns in 3D about the crease, so whatever paints it (background, border,
+ * shadow) turns with it. Only the layout box shrinks, by exactly what the
+ * fold hides, so content below moves with the paper edge: no gap, no
+ * overlap. Nothing is ever scaled in 2D. Opening and closing run on a spring
+ * and can be reversed at any moment; under reduced motion the panel
+ * cross-fades instead.
  */
 export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
   function FoldDrawer(
@@ -130,7 +133,13 @@ export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
         const open = p >= 1 - 1e-4;
         box.style[horizontal ? "width" : "height"] = open ? "" : `${reduced ? (p > 0 ? full : 0) : shown}px`;
         box.style.visibility = p <= 1e-4 ? "hidden" : "";
+        // The turned face already fits the box, so nothing is clipped, and its
+        // background and shadow turn with it. Clip only when the angle is
+        // capped below 90 (the rest of the panel is meant to be hidden), or
+        // an open horizontal panel wider than its box.
+        box.style.overflow = (a >= limit && limit < 90) || (horizontal && a === 0) ? "hidden" : "visible";
         flap.current.style.transform = a ? ROTATE[edge](a) : "";
+        box.dataset.foldAngle = a.toFixed(2);
         if (crease.current) crease.current.style.opacity = String(shade(a));
         if (body.current) body.current.style.opacity = reduced ? String(p) : "";
         if (p === 0 || p === 1) rest.current?.(p === 1);
@@ -176,10 +185,11 @@ export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
         data-state={isOpen ? "open" : "closed"}
         aria-hidden={!isOpen}
         inert={!isOpen}
-        className={cn("relative overflow-hidden", className)}
+        className={cn("relative", className)}
         style={{
           perspective: `${perspective}px`,
           perspectiveOrigin: HINGE[edge],
+          overflow: initial && !horizontal ? "visible" : "hidden",
           ...(initial ? {} : { [horizontal ? "width" : "height"]: 0, visibility: "hidden" }),
           ...style,
         }}

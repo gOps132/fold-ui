@@ -15,8 +15,14 @@ export type OrigamiTextProps = Omit<React.ComponentProps<"figure">, "children"> 
   scene?: Partial<Omit<Scene, "text">>;
   /** Take the paper faces from `--fold-face` and `--fold-back`. On by default. */
   themed?: boolean;
-  /** Shown beside the fold toggle. Pass `null` to hide the caption row. */
+  /**
+   * Shown beside the fold toggle. Pass `null` to drop the caption row; the
+   * canvas itself then becomes the toggle (a focusable button, Enter or
+   * Space to fold), named by `label`.
+   */
   caption?: React.ReactNode;
+  /** Unfold and fold once after the intro, to show the word can be moved. */
+  demo?: boolean;
   canvasClassName?: string;
   toggleClassName?: string;
 };
@@ -24,7 +30,7 @@ export type OrigamiTextProps = Omit<React.ComponentProps<"figure">, "children"> 
 /**
  * Text folded from strips of two-sided paper on a canvas. Folds in the first
  * time it is on screen; drag sideways or flick to fold and unfold, or use the
- * toggle. Reduced motion turns every change into a short cross-fade.
+ * toggle (or, with `caption={null}`, tap or press Enter on the word). Reduced motion turns every change into a short cross-fade.
  */
 export function OrigamiText({
   text,
@@ -33,6 +39,7 @@ export function OrigamiText({
   scene,
   themed = true,
   caption,
+  demo = false,
   className,
   canvasClassName,
   toggleClassName,
@@ -44,19 +51,31 @@ export function OrigamiText({
     () => ({ ...presets[preset], ...JSON.parse(sceneKey), text: text || " " }),
     [preset, text, sceneKey],
   );
-  const { canvas, formed, toggle } = useOrigami(value, { themed });
+  const { canvas, formed, toggle } = useOrigami(value, { themed, demo });
+  const bare = caption === null;
   return (
     <figure data-slot="origami-text" className={className} {...props}>
       <canvas
         ref={canvas}
-        role="img"
+        role={bare ? "button" : "img"}
         aria-label={label ?? `${text}, folded from paper strips`}
+        aria-pressed={bare ? formed : undefined}
+        tabIndex={bare ? 0 : undefined}
+        onKeyDown={
+          bare
+            ? (event) => {
+                if (event.key !== "Enter" && event.key !== " ") return;
+                event.preventDefault();
+                toggle();
+              }
+            : undefined
+        }
         className={
           canvasClassName ??
           "block h-48 w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
         }
       />
-      {caption !== null && (
+      {!bare && (
         <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           {caption}
           <button
