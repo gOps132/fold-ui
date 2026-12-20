@@ -109,7 +109,7 @@ export function ThemeSwitch({ className }: { className?: string }) {
   };
 
   return (
-    <div ref={root} className={cn("relative", className)} onKeyDown={keys}>
+    <div ref={root} className={className} onKeyDown={keys}>
       <button
         ref={button}
         type="button"

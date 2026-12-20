@@ -164,6 +164,19 @@ function unscaled(samples, label) {
   await context.close();
 }
 
+// The colour drawer must sit fully inside the viewport at every width.
+for (const width of [320, 375, 768, 1280]) {
+  const { page, context } = await open(width);
+  await page.getByRole("button", { name: /^Colours:/ }).click();
+  await page.waitForTimeout(800);
+  const box = await page.locator("#" + (await page.getByRole("button", { name: /^Colours:/ }).getAttribute("aria-controls")) + " [role=menu]").boundingBox();
+  check(
+    !!box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width,
+    `colour drawer inside viewport at ${width}px (x ${box?.x.toFixed(0)}, w ${box?.width.toFixed(0)})`,
+  );
+  await context.close();
+}
+
 {
   const { page, context } = await open(375);
   const menu = page.getByRole("button", { name: "Menu" });
