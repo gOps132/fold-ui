@@ -3,7 +3,7 @@
 @import "./theme.css";
 
 :root {
-  /* Names the registry demos and Fold Synth already use. */
+  /* Names the registry demos already use. */
   --background: var(--paper);
   --foreground: var(--ink);
   --card: var(--sheet);

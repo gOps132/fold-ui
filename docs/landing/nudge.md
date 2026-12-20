@@ -22,8 +22,8 @@ The page sells a folding UI kit for React and shadcn/ui to a developer deciding 
 
 ### Working well
 
-- **One frame, one gutter.** Every block in the hero, the section heads, the demos, Synth, Install and the footer shares the same 6 px seam of the ground. Nothing floats, and corners are square. (2. Grids, 8. Order)
-- **The lead colour rotates and the combination does not.** The hero leads with Black; Components with Carmine; Origami text with Black; SVG with Carmine; Synth with Neutral Gray; Install with Black. The switch changes all of them at once. (3. Color)
+- **One frame, one gutter.** Every block in the hero, the section heads, the demos, Install and the footer shares the same 6 px seam of the ground. Nothing floats, and corners are square. (2. Grids, 8. Order)
+- **The lead colour rotates and the combination does not.** The hero leads with Black; Components with Carmine; Origami text with Black; SVG with Carmine; Install with Black. The switch changes all of them at once. (3. Color)
 - **The display type follows the cover's rule.** The headline is set in the ground colour inside the black block, and the lead sentence and the combination name sit in different blocks. One display and text face (Bricolage Grotesque, optical sizing), with mono only for code. (1. Typography)
 - **The origami faces come from the same combination.** FOLD folds Black over Carmine Red in No. 221, Dusky Green over Jasper Red in No. 219, and so on. (3. Color)
 
@@ -77,5 +77,5 @@ The page has to sell a folding UI kit for React and shadcn/ui to someone decidin
 - Use one accent, reserved for interaction and for the back of the origami paper. Remove the four surface themes, the grid backgrounds, the dashed borders and the telemetry labels.
 - Give each component the same treatment: what it does, the props that matter, a live demo with its controls beside it, real code, and a per-component install line.
 - Add an origami text section with editable text and real engine code, and credit font-strip.
-- Keep Fold Synth, framed plainly. Replace the agent prompt with a short install section and use a static footer.
+- Replace the agent prompt with a short install section and use a static footer.
 - Cap each section at three type sizes. Use mono only for code.

@@ -1,4 +1,4 @@
-import { FoldSynth } from "@/components/fold-synth";
+import { ViewportUnfold } from "@/registry/fold-ui/viewport-unfold/viewport-unfold";
 import { cn } from "@/lib/utils";
 import { Code, Command } from "./copy";
 import { DrawerDemo, StackDemo, UnfoldDemo } from "./demos";
@@ -108,26 +108,53 @@ export function Faq() {
   return <FoldDrawer open={open}>…</FoldDrawer>
 }`;
 
+/*
+ * Reading path. As on the cover of Wada's dictionary, every block holds one
+ * phrase and sets it in a different place, yet the eye still runs down the
+ * sheet in order: DOM order is the reading order, and on a narrow screen the
+ * blocks stack in that same order. The anchors zigzag, so each phrase is a
+ * step to the other side of the one before it.
+ */
+const ANCHOR = {
+  "bottom-left": "items-end justify-start",
+  "top-right": "items-start justify-end",
+  "bottom-right": "items-end justify-end",
+  centre: "items-center justify-center",
+} as const;
+
+type Anchor = keyof typeof ANCHOR;
+
 /** A section opens with its title in a colour block and its lead in a paper block beside it. */
 function SectionHead({
   id,
   title,
   lead,
+  titleAt,
+  leadAt,
   children,
 }: {
   id: string;
   title: string;
   lead: 1 | 2 | 3;
+  titleAt: Anchor;
+  leadAt: Anchor;
   children: React.ReactNode;
 }) {
   return (
     <>
-      <div className={cn("leaf flex items-end lg:col-span-5 lg:min-h-[13rem]", `leaf-${lead}`)}>
-        <h2 id={id} className="t-title">
+      <div className={cn("leaf flex min-h-40 lg:col-span-5 lg:min-h-[13rem]", ANCHOR[titleAt], `leaf-${lead}`)}>
+        <h2
+          id={id}
+          className={cn(
+            "t-title",
+            titleAt === "centre" && "text-center",
+            (titleAt === "top-right" || titleAt === "bottom-right") && "text-right",
+          )}
+        >
           {title}
         </h2>
       </div>
-      <div className="leaf flex items-end lg:col-span-7">
+      <div className={cn("leaf flex lg:col-span-7", ANCHOR[leadAt])}>
         <div className="t-lead max-w-[46ch] text-ink-2">{children}</div>
       </div>
     </>
@@ -137,10 +164,11 @@ function SectionHead({
 export function Components() {
   return (
     <section id="components" aria-labelledby="components-title" className="frame scroll-mt-20 lg:grid-cols-12">
-      <SectionHead id="components-title" title="Three components" lead={2}>
+      <SectionHead id="components-title" title="Three components" lead={2} titleAt="bottom-left" leadAt="top-right">
         <p>
-          Each is one file that the shadcn CLI copies into your project, so you can read and change all of it. With
-          reduced motion on, they open without the fold.
+          Each is one file that the shadcn CLI copies into your project, so you can read and change all of it. This page
+          is built from them: the colour list and the menu above are FoldDrawers, and each section below lays itself
+          down with ViewportUnfold. With reduced motion on, they cross-fade instead.
         </p>
       </SectionHead>
       <Component
@@ -187,90 +215,89 @@ export function Components() {
   );
 }
 
+/** Each section lays itself down as it arrives: the page uses its own ViewportUnfold. */
+function Sheet({ children }: { children: React.ReactNode }) {
+  return (
+    <ViewportUnfold angle={38} spanRatio={0.5}>
+      {children}
+    </ViewportUnfold>
+  );
+}
+
 export function OrigamiText() {
   return (
-    <section id="origami-text" aria-labelledby="origami-title" className="frame scroll-mt-20 lg:grid-cols-12">
-      <SectionHead id="origami-title" title="Origami text" lead={1}>
-        <p>
-          Any word, folded from one strip of paper per letter, drawn to a canvas. Drag it, flick it, or type your own.
-          The engine is plain TypeScript with no dependencies.
-        </p>
-      </SectionHead>
-      <div className="leaf fold-corner lg:col-span-7">
-        <OrigamiPlayground />
-      </div>
-      <div className="leaf grid content-start gap-4 lg:col-span-5">
-        <Code code={ORIGAMI} file="hello.ts" />
-        <Command command={`npx shadcn@latest add ${REGISTRY}/origami-text.json`} />
-        <p className="t-small max-w-[46ch] text-ink-2">
-          The engine underneath is plain TypeScript in{" "}
-          <code className="font-mono text-[0.8125rem]">lib/fold-ui/origami</code>, with no dependencies. Latin letters
-          use Erik Demaine&apos;s strip-folding font, MIT licensed; other scripts are traced from the system font.
-        </p>
-      </div>
-    </section>
+    <Sheet>
+      <section id="origami-text" aria-labelledby="origami-title" className="frame scroll-mt-20 lg:grid-cols-12">
+        <SectionHead id="origami-title" title="Origami text" lead={1} titleAt="top-right" leadAt="bottom-left">
+          <p>
+            Any word, folded from one strip of paper per letter, drawn to a canvas. Drag it, flick it, or type your own.
+            The engine is plain TypeScript with no dependencies.
+          </p>
+        </SectionHead>
+        <div className="leaf fold-corner lg:col-span-7">
+          <OrigamiPlayground />
+        </div>
+        <div className="leaf grid content-start gap-4 lg:col-span-5">
+          <Code code={ORIGAMI} file="hello.ts" />
+          <Command command={`npx shadcn@latest add ${REGISTRY}/origami-text.json`} />
+          <p className="t-small max-w-[46ch] text-ink-2">
+            The engine underneath is plain TypeScript in{" "}
+            <code className="font-mono text-[0.8125rem]">lib/fold-ui/origami</code>, with no dependencies. Latin letters
+            use Erik Demaine&apos;s strip-folding font, MIT licensed; other scripts are traced from the system font.
+          </p>
+        </div>
+      </section>
+    </Sheet>
   );
 }
 
 export function OrigamiSvgSection() {
   return (
-    <section id="origami-svg" aria-labelledby="origami-svg-title" className="frame scroll-mt-20 lg:grid-cols-12">
-      <SectionHead id="origami-svg-title" title="Origami SVG" lead={2}>
-        <p>
-          The same paper, folded into any SVG. Paths, curves and shapes with holes are traced to strips that lie flat
-          and straight before they fold. Paste your own.
-        </p>
-      </SectionHead>
-      <div className="leaf grid content-start gap-4 lg:col-span-5">
-        <Code code={SVG} file="icon.tsx" />
-        <Command command={`npx shadcn@latest add ${REGISTRY}/origami-svg.json`} />
-        <p className="t-small max-w-[46ch] text-ink-2">
-          Bad input never throws. Large files are simplified, and anything with nothing to fold becomes a folded square;{" "}
-          <code className="font-mono text-[0.8125rem]">onReport</code> says which.
-        </p>
-      </div>
-      <div className="leaf lg:col-span-7">
-        <SvgPlayground />
-      </div>
-    </section>
-  );
-}
-
-export function Synth() {
-  return (
-    <section id="fold-synth" aria-labelledby="synth-title" className="frame scroll-mt-20 lg:grid-cols-12">
-      <SectionHead id="synth-title" title="Fold Synth" lead={3}>
-        <p>
-          A toy built from the same folds. Each pad flips over when its note plays. Press the pads, play one of the
-          pieces, or drop in a MIDI file.
-        </p>
-      </SectionHead>
-      <div className="leaf p-0 lg:col-span-12">
-        <FoldSynth creaseColor="var(--fold-crease)" />
-      </div>
-    </section>
+    <Sheet>
+      <section id="origami-svg" aria-labelledby="origami-svg-title" className="frame scroll-mt-20 lg:grid-cols-12">
+        <SectionHead id="origami-svg-title" title="Origami SVG" lead={2} titleAt="centre" leadAt="bottom-right">
+          <p>
+            The same paper, folded into any SVG. Paths, curves and shapes with holes are traced to strips that lie flat
+            and straight before they fold. Paste your own.
+          </p>
+        </SectionHead>
+        <div className="leaf grid content-start gap-4 lg:col-span-5">
+          <Code code={SVG} file="icon.tsx" />
+          <Command command={`npx shadcn@latest add ${REGISTRY}/origami-svg.json`} />
+          <p className="t-small max-w-[46ch] text-ink-2">
+            Bad input never throws. Large files are simplified, and anything with nothing to fold becomes a folded
+            square; <code className="font-mono text-[0.8125rem]">onReport</code> says which.
+          </p>
+        </div>
+        <div className="leaf lg:col-span-7">
+          <SvgPlayground />
+        </div>
+      </section>
+    </Sheet>
   );
 }
 
 export function Install() {
   return (
-    <section id="install" aria-labelledby="install-title" className="frame scroll-mt-20 lg:grid-cols-12">
-      <SectionHead id="install-title" title="Install" lead={1}>
-        <p>You need a shadcn/ui project with Tailwind. There are no other dependencies.</p>
-      </SectionHead>
-      <div className="leaf grid min-w-0 content-start gap-3 lg:col-span-5">
-        <h3 className="font-medium">Everything</h3>
-        <Command command={INSTALL_ALL} />
-        <h3 className="mt-5 font-medium">Then import it</h3>
-        <Code code={USAGE} file="faq.tsx" />
-      </div>
-      <div className="leaf grid min-w-0 content-start gap-3 lg:col-span-7">
-        <h3 className="font-medium">One at a time</h3>
-        {["fold-drawer", "scroll-fold-stack", "viewport-unfold", "origami-text", "origami-svg"].map((name) => (
-          <Command key={name} command={`npx shadcn@latest add ${REGISTRY}/${name}.json`} />
-        ))}
-      </div>
-    </section>
+    <Sheet>
+      <section id="install" aria-labelledby="install-title" className="frame scroll-mt-20 lg:grid-cols-12">
+        <SectionHead id="install-title" title="Install" lead={1} titleAt="bottom-left" leadAt="top-right">
+          <p>You need a shadcn/ui project with Tailwind. There are no other dependencies.</p>
+        </SectionHead>
+        <div className="leaf grid min-w-0 content-start gap-3 lg:col-span-5">
+          <h3 className="font-medium">Everything</h3>
+          <Command command={INSTALL_ALL} />
+          <h3 className="mt-5 font-medium">Then import it</h3>
+          <Code code={USAGE} file="faq.tsx" />
+        </div>
+        <div className="leaf grid min-w-0 content-start gap-3 lg:col-span-7">
+          <h3 className="font-medium">One at a time</h3>
+          {["fold-drawer", "scroll-fold-stack", "viewport-unfold", "origami-text", "origami-svg"].map((name) => (
+            <Command key={name} command={`npx shadcn@latest add ${REGISTRY}/${name}.json`} />
+          ))}
+        </div>
+      </section>
+    </Sheet>
   );
 }
 

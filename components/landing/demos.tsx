@@ -39,27 +39,29 @@ export function DrawerDemo() {
 
   return (
     <Stage>
-      <article className="w-full max-w-sm bg-sheet shadow-lift">
-        <div className="flex items-baseline justify-between gap-4 px-5 pt-5">
-          <h4 className="font-medium">A5 dot-grid notebook</h4>
-          <p className="tabular-nums">$24</p>
+      {/* Two sheets: the card is fixed, the details are a second sheet hinged
+          to its lower edge. The sheet carries its own paper, so the whole of
+          it turns in 3D and nothing around it changes size. */}
+      <article className="w-full max-w-sm">
+        <div className="relative z-10 bg-sheet shadow-lift">
+          <div className="flex items-baseline justify-between gap-4 px-5 pt-5">
+            <h4 className="font-medium">A5 dot-grid notebook</h4>
+            <p className="tabular-nums">$24</p>
+          </div>
+          <p className="px-5 pt-1 t-small text-ink-2">Linen cover in rust, 192 pages.</p>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            onClick={() => setOpen((v) => !v)}
+            className="press target mx-2 mb-2 mt-3 flex w-[calc(100%-1rem)] items-center justify-between px-3 py-2 t-small font-medium hover:bg-stage"
+          >
+            {open ? "Hide details" : "Details"}
+            <Chevron up={open} />
+          </button>
         </div>
-        <p className="px-5 pt-1 t-small text-ink-2">Linen cover in rust, 192 pages.</p>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen((v) => !v)}
-          className="press target mx-2 mb-2 mt-3 flex w-[calc(100%-1rem)] items-center justify-between px-3 py-2 t-small font-medium hover:bg-stage"
-        >
-          {open ? "Hide details" : "Details"}
-          <Chevron up={open} />
-        </button>
-        <FoldDrawer
-          id={id}
-          open={open}
-        >
-          <dl className="mx-5 grid grid-cols-[auto_1fr] gap-x-6 border-t border-rule py-4 t-small">
+        <FoldDrawer id={id} open={open} flapClassName="bg-sheet shadow-lift">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 px-5 py-4 t-small">
             {SPECS.map(([term, value]) => (
               <div key={term} className="col-span-2 grid grid-cols-subgrid py-1">
                 <dt className="text-ink-2">{term}</dt>

@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { FoldDrawer } from "@/registry/fold-ui/fold-drawer/fold-drawer";
 import { ThemeSwitch } from "./theme-switch";
 
 export const SECTIONS = [
   { id: "components", label: "Components" },
   { id: "origami-text", label: "Origami text" },
   { id: "origami-svg", label: "Origami SVG" },
-  { id: "fold-synth", label: "Fold Synth" },
   { id: "install", label: "Install" },
 ] as const;
 
@@ -16,7 +16,10 @@ export const SECTIONS = [
 export function Header() {
   const [current, setCurrent] = React.useState<string | null>(null);
   const [scrolled, setScrolled] = React.useState(false);
+  const [menu, setMenu] = React.useState(false);
   const ref = React.useRef<HTMLElement>(null);
+  const menuButton = React.useRef<HTMLButtonElement>(null);
+  const menuId = React.useId();
 
   // Sticky things below the header (the ScrollFoldStack demo) sit under it.
   React.useEffect(() => {
@@ -53,6 +56,27 @@ export function Header() {
     };
   }, []);
 
+  // Escape closes the menu from anywhere inside it and returns focus to its button.
+  React.useEffect(() => {
+    if (!menu) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setMenu(false);
+      menuButton.current?.focus();
+    };
+    const away = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setMenu(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", away);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", away);
+    };
+  }, [menu]);
+
+  const link = "target flex min-h-9 items-center whitespace-nowrap px-2 t-small text-ink-2 transition-colors hover:text-ink";
+
   return (
     <header
       ref={ref}
@@ -61,22 +85,19 @@ export function Header() {
         scrolled ? "border-rule" : "border-transparent",
       )}
     >
-      <div className="wrap flex flex-wrap items-center gap-x-4 sm:flex-nowrap sm:gap-x-8">
+      <div className="wrap relative flex items-center gap-x-4 lg:gap-x-8">
         <a href="#top" className="target -ml-1 flex min-h-12 items-center gap-2 px-1 font-semibold tracking-[-0.02em]">
           <Mark />
           fold-ui
         </a>
-        <nav
-          aria-label="Sections"
-          className="no-scrollbar order-last -mx-[var(--gutter)] w-[calc(100%+2*var(--gutter))] overflow-x-auto px-[var(--gutter)] sm:order-none sm:mx-0 sm:w-auto sm:px-0"
-        >
-          <ul className="-ml-2 flex pb-2 sm:ml-0 sm:gap-2 sm:pb-0">
+        <nav aria-label="Sections" className="max-lg:hidden">
+          <ul className="flex gap-2">
             {SECTIONS.map(({ id, label }) => (
               <li key={id}>
                 <a
                   href={`#${id}`}
                   aria-current={current === id ? "true" : undefined}
-                  className="target flex min-h-9 items-center whitespace-nowrap px-2 t-small sm:px-2.5 text-ink-2 transition-colors hover:text-ink aria-[current]:bg-stage aria-[current]:text-ink"
+                  className={cn(link, "lg:px-2.5 aria-[current]:bg-stage aria-[current]:text-ink")}
                 >
                   {label}
                 </a>
@@ -84,20 +105,50 @@ export function Header() {
             ))}
           </ul>
         </nav>
-        <ThemeSwitch className="ml-auto min-w-0 flex-1 justify-end sm:flex-none" />
-        <a
-          href="/playground"
-          className="target flex min-h-12 items-center t-small text-ink-2 hover:text-ink"
-        >
+        <ThemeSwitch className="ml-auto lg:relative" />
+        <a href="/playground" className="target flex min-h-12 items-center t-small text-ink-2 hover:text-ink max-lg:hidden">
           Playground
         </a>
         <a
           href="https://github.com/gOps132/fold-ui"
-          className="target flex min-h-12 items-center gap-2 t-small text-ink-2 hover:text-ink"
+          className="target flex min-h-12 items-center gap-2 t-small text-ink-2 hover:text-ink max-lg:hidden"
         >
           <GitHubMark />
-          <span className="max-sm:sr-only">GitHub</span>
+          GitHub
         </a>
+        <button
+          ref={menuButton}
+          type="button"
+          aria-expanded={menu}
+          aria-controls={menuId}
+          onClick={() => setMenu((v) => !v)}
+          className="target press -mr-2 flex min-h-12 items-center px-2 t-small font-medium text-ink-2 hover:text-ink lg:hidden"
+        >
+          Menu
+        </button>
+        <FoldDrawer
+          id={menuId}
+          open={menu}
+          className="absolute inset-x-0 top-full lg:hidden"
+          flapClassName="paper-sheet"
+        >
+          <nav aria-label="Menu" className="px-[var(--gutter)] py-2">
+            <ul>
+              {[...SECTIONS, { id: "", label: "Playground" }, { id: "", label: "GitHub" }].map(({ id, label }) => (
+                <li key={label}>
+                  <a
+                    href={id ? `#${id}` : label === "GitHub" ? "https://github.com/gOps132/fold-ui" : "/playground"}
+                    aria-current={current === id && id ? "true" : undefined}
+                    onClick={() => setMenu(false)}
+                    className="target flex min-h-11 items-center border-b border-rule/70 py-2 text-ink last:border-0 aria-[current]:font-semibold"
+                  >
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </FoldDrawer>
       </div>
     </header>
   );
