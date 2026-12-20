@@ -413,3 +413,223 @@ test("morphMode is an engine schema option and playground export supports chains
   assert.match(snippet, /morphMode="cut"/);
   assert.match(snippet, /startShape="strip"/);
 });
+
+function distPtSeg2D(p, a, b) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len2 = dx * dx + dy * dy;
+  if (len2 < 1e-12) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2));
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+}
+
+function distPtPoly2D(p, poly) {
+  let best = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    best = Math.min(best, distPtSeg2D(p, poly[i], poly[(i + 1) % poly.length]));
+  }
+  return best;
+}
+
+test("fold mode connectivity: single connected piece with exact shared-edge hinges and < 1e-12 gap at every frame", () => {
+  const targets = [
+    svgTarget(SVG_FIXTURES.apple, { preserveColors: true }, "Apple"),
+    svgTarget(SVG_FIXTURES.circle, {}, "Circle"),
+    svgTarget(SVG_FIXTURES.heart, {}, "Heart"),
+    svgTarget(SVG_FIXTURES["star-evenodd"], {}, "Star"),
+    svgTarget(SVG_FIXTURES["letter-a"], {}, "Letter A SVG"),
+    svgTarget(SVG_FIXTURES["multi-subpath-icon"], { preserveColors: true }, "Multi"),
+    textTarget("A", "Letter A"),
+    standardTarget("square", "Square"),
+  ];
+
+  for (const target of targets) {
+    const prog = compileFromStandardStart(target, { startShape: "square", morphMode: "fold" });
+    for (const phase of prog.phases) {
+      const panels = phase.sheet.panels;
+      // 1. Single connected spanning tree (exactly 1 root, every panel reaches root 0).
+      const roots = panels.filter((p) => p.parent < 0);
+      assert.equal(roots.length, 1, `${target.label}: expected 1 root, got ${roots.length}`);
+      for (let i = 0; i < panels.length; i++) {
+        let cur = i;
+        let hops = 0;
+        while (cur >= 0 && hops <= panels.length) {
+          cur = panels[cur].parent;
+          hops++;
+        }
+        assert.equal(cur, -1, `${target.label}: panel ${i} has a parent cycle`);
+      }
+
+      // 2. Every panel crease lies strictly on both child and parent polygon boundaries (no detached flaps).
+      for (let i = 0; i < panels.length; i++) {
+        const p = panels[i];
+        if (p.parent < 0) continue;
+        const par = panels[p.parent];
+        for (const end of p.crease) {
+          const dChild = distPtPoly2D(end, p.poly);
+          const dParent = distPtPoly2D(end, par.poly);
+          assert.ok(
+            Math.max(dChild, dParent) <= 0.15,
+            `${target.label} panel ${i} -> ${p.parent}: detached crease (dChild=${dChild.toFixed(3)}, dParent=${dParent.toFixed(3)})`,
+          );
+        }
+      }
+    }
+
+    // 3. 3D hinge gaps stay < 1e-12 across every frame.
+    for (let k = 0; k <= 20; k++) {
+      const frame = evaluateProgram(prog, k / 20, presets.crisp);
+      const gap = worstHingeGap3D(frame);
+      assert.ok(gap < 1e-12, `${target.label} t=${(k / 20).toFixed(2)}: hinge gap ${gap}`);
+    }
+  }
+});
+
+test("fold mode stays bounded inside the sheet and behind the front face (no blow-up or covering layers)", () => {
+  const chains = [
+    {
+      name: "apple->square",
+      targets: [
+        svgTarget(SVG_FIXTURES.apple, { preserveColors: true }, "Apple"),
+        standardTarget("square", "Square"),
+      ],
+    },
+    {
+      name: "square->letter",
+      targets: [standardTarget("square", "Square"), textTarget("A", "Letter A")],
+    },
+    {
+      name: "apple->letter->square",
+      targets: [
+        svgTarget(SVG_FIXTURES.apple, { preserveColors: true }, "Apple"),
+        textTarget("A", "Letter A"),
+        standardTarget("square", "Square"),
+      ],
+    },
+    {
+      name: "fixtures->square",
+      targets: [
+        svgTarget(SVG_FIXTURES.circle, {}, "Circle"),
+        svgTarget(SVG_FIXTURES.heart, {}, "Heart"),
+        svgTarget(SVG_FIXTURES["star-evenodd"], {}, "Star"),
+        svgTarget(SVG_FIXTURES["multi-subpath-icon"], { preserveColors: true }, "Multi"),
+      ],
+    },
+  ];
+
+  const win = [-20, -20, 120, 120];
+  const N = 120;
+  const cellArea = ((win[2] - win[0]) / N) * ((win[3] - win[1]) / N);
+
+  for (const { name, targets } of chains) {
+    const chain = compileChain(targets, { startShape: "square", morphMode: "fold" });
+    const steps = chain.maxProgress * 20;
+    for (let i = 0; i <= steps; i++) {
+      const p = (i / steps) * chain.maxProgress;
+      const frame = chain.evaluate(p, presets.crisp);
+
+      let maxZ = -Infinity;
+      let minX = Infinity,
+        maxX = -Infinity,
+        minY = Infinity,
+        maxY = -Infinity;
+      for (const panel of frame.panels) {
+        for (const pt of panel.poly) {
+          const [x, y, z] = map(panel.pose, pt);
+          if (z > maxZ) maxZ = z;
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+
+      // Tucked panels stay behind the front face (never swing over +z to cover the figure).
+      assert.ok(maxZ <= 0.25, `${name} p=${p.toFixed(2)}: panel intruded to z=${maxZ.toFixed(2)}`);
+
+      // Every vertex stays tightly bounded around the [0, 100] sheet (no blow-up / spiky shards).
+      assert.ok(
+        minX >= -8 && maxX <= 108 && minY >= -8 && maxY <= 108,
+        `${name} p=${p.toFixed(2)}: bbox [${minX.toFixed(1)}, ${minY.toFixed(1)}, ${maxX.toFixed(1)}, ${maxY.toFixed(1)}] blew up`,
+      );
+
+      // Projected silhouette area stays strictly bounded by the sheet area (+5% raster margin).
+      const mask = rasterWindow(frame, win, N);
+      let covered = 0;
+      for (let m = 0; m < mask.length; m++) if (mask[m]) covered++;
+      const silArea = covered * cellArea;
+      assert.ok(
+        silArea <= STANDARD_AREA * 1.05,
+        `${name} p=${p.toFixed(2)}: silhouette area ${silArea.toFixed(0)} exceeded bounded sheet area`,
+      );
+    }
+  }
+});
+
+test("per-frame continuity: smooth motion with zero pops across steps and sheet midpoints", () => {
+  const chains = [
+    {
+      name: "apple->square",
+      targets: [
+        svgTarget(SVG_FIXTURES.apple, { preserveColors: true }, "Apple"),
+        standardTarget("square", "Square"),
+      ],
+    },
+    {
+      name: "square->letter",
+      targets: [standardTarget("square", "Square"), textTarget("A", "Letter A")],
+    },
+    {
+      name: "apple->letter->square",
+      targets: [
+        svgTarget(SVG_FIXTURES.apple, { preserveColors: true }, "Apple"),
+        textTarget("A", "Letter A"),
+        standardTarget("square", "Square"),
+      ],
+    },
+  ];
+
+  const win = [-10, -10, 110, 110];
+  for (const { name, targets } of chains) {
+    const chain = compileChain(targets, { startShape: "square", morphMode: "fold" });
+    const dt = 0.05;
+    const count = Math.round(chain.maxProgress / dt);
+    let prevMask = null;
+    let prevBlend = null;
+
+    for (let i = 0; i <= count; i++) {
+      const p = Math.min(chain.maxProgress, i * dt);
+      const frame = chain.evaluate(p, presets.crisp);
+      const mask = rasterWindow(frame, win, 128);
+      if (prevMask) {
+        const iou = maskIoU(prevMask, mask);
+        assert.ok(
+          iou >= 0.72,
+          `${name}: discontinuous jump between p=${((i - 1) * dt).toFixed(2)} and ${p.toFixed(2)} (IoU=${iou.toFixed(3)})`,
+        );
+      }
+      if (prevBlend !== null) {
+        const dBlend = Math.abs(frame.colorBlend - prevBlend);
+        assert.ok(
+          dBlend <= 0.25,
+          `${name}: sudden colour pop at p=${p.toFixed(2)} (ΔcolorBlend=${dBlend.toFixed(3)})`,
+        );
+      }
+      prevMask = mask;
+      prevBlend = frame.colorBlend;
+    }
+
+    // Check exact continuity across the apple->letter sheet midpoint (p = 0.5) and step boundary (p = 1.0).
+    for (const seam of [0.5, 1.0]) {
+      if (seam >= chain.maxProgress) continue;
+      const before = chain.evaluate(seam - 1e-4, presets.crisp);
+      const after = chain.evaluate(seam + 1e-4, presets.crisp);
+      const iou = maskIoU(rasterWindow(before, win, 128), rasterWindow(after, win, 128));
+      assert.ok(iou >= 0.99, `${name}: pop across p=${seam} (IoU=${iou.toFixed(4)})`);
+      assert.ok(
+        Math.abs(before.colorBlend - after.colorBlend) < 1e-3,
+        `${name}: colour pop across p=${seam}`,
+      );
+    }
+  }
+});

@@ -677,16 +677,26 @@ export function chainRenderer(
       projectedCache.push({ panel, pts3d, depth: avgZ + panel.layer * 1e-3 });
     }
 
-    const bw = Math.max(EM * 0.9, x1 - x0);
-    const bh = Math.max(EM * 0.9, y1 - y0);
+    // Keep camera rock-steady on the standard sheet bounds (for square/diamond) while
+    // still allowing smooth framing when a wide 500x20 strip folds into a 100x100 shape.
+    if (compiled.startShape !== "strip") {
+      const [bx0, by0, bx1, by1] = frame.bounds;
+      if (bx0 < x0) x0 = bx0;
+      if (by0 < y0) y0 = by0;
+      if (bx1 > x1) x1 = bx1;
+      if (by1 > y1) y1 = by1;
+    }
+
+    const bw = Math.max(EM, x1 - x0);
+    const bh = Math.max(EM, y1 - y0);
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
 
-    const padX = Math.max(36, bw * 0.14);
-    const padY = Math.max(48, bh * 0.22);
+    const padX = Math.max(32, bw * 0.14);
+    const padY = Math.max(40, bh * 0.2);
     const scale = Math.min(canvas.width / (bw + padX * 2), canvas.height / (bh + padY * 2));
     const view = makeLens(cx, cy);
-    const seamWidth = 0.65 / (scale || 1);
+    const seamWidth = 1.15 / (scale || 1);
 
     // Painter's order: farthest / deepest layer first.
     projectedCache.sort((a, b) => a.depth - b.depth);
@@ -709,12 +719,20 @@ export function chainRenderer(
       ctx.closePath();
 
       const back = panel.pose[2][2] < 0 !== panel.odd;
-      const baseHex =
+      const paperBase = parseInt((back ? scene.back : scene.paper).slice(1), 16);
+      const svgBase =
         frame.preserveColors && panel.color
           ? back
             ? mixHex(panel.color, "#e6ddd0", 0.55)
             : parseInt(panel.color.slice(1), 16)
-          : parseInt((back ? scene.back : scene.paper).slice(1), 16);
+          : paperBase;
+      const blend = frame.preserveColors && panel.color ? frame.colorBlend : 0;
+      const mixInt = (a: number, b: number, r: number) => {
+        const ch = (shift: number) =>
+          Math.round(((a >> shift) & 255) * (1 - r) + ((b >> shift) & 255) * r);
+        return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+      };
+      const baseHex = blend >= 0.999 ? svgBase : blend <= 0.001 ? paperBase : mixInt(paperBase, svgBase, blend);
       const amt = lightAmount(scene, panel.pose);
       const r = Math.min(255, Math.max(0, Math.round(((baseHex >> 16) & 255) + amt * 135)));
       const g = Math.min(255, Math.max(0, Math.round(((baseHex >> 8) & 255) + amt * 135)));
@@ -724,40 +742,50 @@ export function chainRenderer(
       ctx.fillStyle = fill;
       ctx.fill();
 
-      // Anti-crack seam stroke on front-facing visible panels (not tucked hidden edges).
-      if ((panel.visible || panel.layer === 0) && seamWidth > 0) {
+      // Anti-crack seam stroke on front-facing panels and flat sheet panels (t ≈ 0).
+      if ((panel.visible || panel.layer === 0 || panel.foldAmount < 0.05) && seamWidth > 0) {
         ctx.strokeStyle = fill;
         ctx.lineWidth = seamWidth;
         ctx.lineJoin = "round";
         ctx.stroke();
       }
 
-      if (scene.lines || scene.overlay || scene.thickness || texture) {
+      const showCrease = panel.isCrease && (scene.overlay || panel.foldAmount > 0.02);
+      if (showCrease || texture) {
         ctx.save();
         ctx.clip();
-        if (scene.lines && panel.parent >= 0) {
+        if (showCrease && scene.lines && panel.parent >= 0) {
           const ca = view(map(panel.pose, panel.crease[0]));
           const cb = view(map(panel.pose, panel.crease[1]));
-          strokeLine(ctx, ca, cb, scene.lineWidth * 1.4, "#ffffff70");
+          const creaseAlpha = scene.overlay
+            ? 0.45
+            : Math.min(0.45, Math.sin(panel.foldAmount * Math.PI) * 0.55 + 0.12);
+          strokeLine(
+            ctx,
+            ca,
+            cb,
+            scene.lineWidth * 1.4,
+            `rgba(255,255,255,${creaseAlpha.toFixed(2)})`,
+          );
         }
-        if (scene.thickness && shape.length >= 2) {
-          strokeLine(ctx, shape.at(-1)!, shape[0], scene.thickness * 1.6, "#ffffff90");
-        }
-        if (scene.overlay) {
-          if (panel.parent >= 0) {
-            const ca = view(map(panel.pose, panel.crease[0]));
-            const cb = view(map(panel.pose, panel.crease[1]));
-            strokeLine(ctx, ca, cb, scene.lineWidth * 1.2, "#ffffff80");
-          }
-          if (shape.length >= 3) {
+        if (showCrease && scene.thickness && panel.parent >= 0) {
+          const ca = view(map(panel.pose, panel.crease[0]));
+          const cb = view(map(panel.pose, panel.crease[1]));
+          const edgeAlpha = Math.min(0.5, Math.sin(panel.foldAmount * Math.PI) * 0.55);
+          if (edgeAlpha > 0.02) {
             strokeLine(
               ctx,
-              shape[0],
-              shape[Math.floor(shape.length / 2)],
-              scene.lineWidth,
-              "#ffffff60",
+              ca,
+              cb,
+              scene.thickness * 1.4,
+              `rgba(255,255,255,${edgeAlpha.toFixed(2)})`,
             );
           }
+        }
+        if (scene.overlay && panel.isCrease && panel.parent >= 0) {
+          const ca = view(map(panel.pose, panel.crease[0]));
+          const cb = view(map(panel.pose, panel.crease[1]));
+          strokeLine(ctx, ca, cb, scene.lineWidth * 1.2, "rgba(255,255,255,0.5)");
         }
         if (texture) {
           const [tx, ty] = shape[0];

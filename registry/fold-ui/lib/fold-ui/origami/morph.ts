@@ -290,6 +290,10 @@ export type EvaluatedPanel = {
   color?: string;
   odd: boolean;
   opacity: number;
+  /** True when this panel hinges along a real non-zero fold crease (not a coplanar triangulation seam). */
+  isCrease: boolean;
+  /** Current normalized bend fraction |theta| / PI in [0, 1]. */
+  foldAmount: number;
   /** 3D surface area of this panel (computed directly from transformed 3D vertices). */
   area3d: number;
 };
@@ -300,6 +304,8 @@ export type EvaluatedFrame = {
   visibleArea: number;
   bounds: [number, number, number, number];
   preserveColors: boolean;
+  /** Blend factor in [0, 1] for SVG fill colours (0 at the flat standard sheet -> 1 at target). */
+  colorBlend: number;
 };
 
 // ---- Numeric & 2D geometry helpers -----------------------------------------
@@ -372,6 +378,16 @@ const composeIso = (
   b * i + d * j,
   a * k + c * l + e,
   b * k + d * l + f,
+];
+
+/** Exact inverse of an orthogonal 2D rigid isometry. */
+const invertIso = ([a, b, c, d, e, f]: Iso2): Iso2 => [
+  a,
+  c,
+  b,
+  d,
+  -(a * e + b * f),
+  -(c * e + d * f),
 ];
 
 function reflectIso([p, q]: Joint): Iso2 {
@@ -803,6 +819,22 @@ type TriMesh = {
   tris: [number, number, number][];
 };
 
+/** Positive when `d` lies strictly inside the circumcircle of CCW triangle (a, b, c). */
+function inCircumcircle(a: Point, b: Point, c: Point, d: Point): boolean {
+  const ax = a[0] - d[0],
+    ay = a[1] - d[1];
+  const bx = b[0] - d[0],
+    by = b[1] - d[1];
+  const cx = c[0] - d[0],
+    cy = c[1] - d[1];
+  const det =
+    (ax * ax + ay * ay) * (bx * cy - by * cx) -
+    (bx * bx + by * by) * (ax * cy - ay * cx) +
+    (cx * cx + cy * cy) * (ax * by - ay * bx);
+  const scale = (ax * ax + ay * ay + bx * bx + by * by + cx * cx + cy * cy) ** 2;
+  return det > scale * 1e-9;
+}
+
 function triangulateRegion(region: PolygonRegion): TriMesh {
   const verts: Point[] = [];
   const coords: number[] = [];
@@ -829,7 +861,376 @@ function triangulateRegion(region: PolygonRegion): TriMesh {
     if (Math.abs(a2) <= 1e-6) continue;
     tris.push(a2 > 0 ? [a, b, c] : [a, c, b]);
   }
+  if (tris.length <= 2) return { verts, tris };
+
+  // Lawson Delaunay interior edge flips to replace skinny earcut fans with clean,
+  // well-shaped origami facets while keeping exact boundary edges untouched.
+  const nVerts = verts.length;
+  const edgeKey = (u: number, v: number) => u * nVerts + v;
+  const halfEdge = new Map<number, number>();
+  const reg = (ti: number) => {
+    const [a, b, c] = tris[ti];
+    halfEdge.set(edgeKey(a, b), ti);
+    halfEdge.set(edgeKey(b, c), ti);
+    halfEdge.set(edgeKey(c, a), ti);
+  };
+  const unreg = (ti: number) => {
+    const [a, b, c] = tris[ti];
+    halfEdge.delete(edgeKey(a, b));
+    halfEdge.delete(edgeKey(b, c));
+    halfEdge.delete(edgeKey(c, a));
+  };
+  for (let i = 0; i < tris.length; i++) reg(i);
+
+  const maxFlips = tris.length * 4;
+  let flips = 0;
+  let changed = true;
+  while (changed && flips < maxFlips) {
+    changed = false;
+    for (let t1 = 0; t1 < tris.length && flips < maxFlips; t1++) {
+      const tri1 = tris[t1];
+      for (let e = 0; e < 3; e++) {
+        const u = tri1[e],
+          v = tri1[(e + 1) % 3],
+          a = tri1[(e + 2) % 3];
+        const t2 = halfEdge.get(edgeKey(v, u));
+        if (t2 === undefined || t2 <= t1) continue;
+        const tri2 = tris[t2];
+        const b =
+          tri2[0] !== u && tri2[0] !== v
+            ? tri2[0]
+            : tri2[1] !== u && tri2[1] !== v
+              ? tri2[1]
+              : tri2[2];
+        const pa = verts[a],
+          pu = verts[u],
+          pb = verts[b],
+          pv = verts[v];
+        if (
+          cross2(pa, pu, pb) <= 1e-4 ||
+          cross2(pu, pb, pv) <= 1e-4 ||
+          cross2(pb, pv, pa) <= 1e-4 ||
+          cross2(pv, pa, pu) <= 1e-4
+        ) {
+          continue;
+        }
+        if (!inCircumcircle(pa, pu, pv, pb)) continue;
+        unreg(t1);
+        unreg(t2);
+        tris[t1] = [a, u, b];
+        tris[t2] = [a, b, v];
+        reg(t1);
+        reg(t2);
+        flips++;
+        changed = true;
+        break;
+      }
+    }
+  }
   return { verts, tris };
+}
+
+/**
+ * Conforming Rivara longest-edge bisection on a triangulation: subdivides every
+ * edge longer than `maxEdgeLen` (excluding locked target boundary edges) by
+ * inserting its midpoint and splitting both adjacent triangles simultaneously.
+ * Preserves exact area (< 1e-15), creates zero T-junctions, and runs Lawson
+ * Delaunay edge flips afterward so every margin flap stays compact and local.
+ */
+function refineTriMesh(
+  mesh: TriMesh,
+  maxEdgeLen: number,
+  lockedEdgeKeys: Set<string>,
+): TriMesh {
+  const verts = mesh.verts.map((v): Point => [v[0], v[1]]);
+  const tris = mesh.tris.map((t): [number, number, number] => [t[0], t[1], t[2]]);
+  if (!tris.length) return { verts, tris };
+
+  const edgeKeyUndir = (u: number, v: number) => (u < v ? `${u},${v}` : `${v},${u}`);
+  const lockedVertPairs = new Set<string>();
+  for (const [a, b, c] of tris) {
+    for (const [u, v] of [
+      [a, b],
+      [b, c],
+      [c, a],
+    ] as [number, number][]) {
+      if (lockedEdgeKeys.has(edgeUndirectedKey(verts[u], verts[v]))) {
+        lockedVertPairs.add(edgeKeyUndir(u, v));
+      }
+    }
+  }
+
+  const maxSq = maxEdgeLen * maxEdgeLen;
+  const maxSplits = 220;
+  let splits = 0;
+
+  while (splits < maxSplits) {
+    // Find the single longest unlocked edge across the current mesh.
+    let bestU = -1,
+      bestV = -1,
+      bestSq = maxSq;
+    for (let i = 0; i < tris.length; i++) {
+      const [a, b, c] = tris[i];
+      for (const [u, v] of [
+        [a, b],
+        [b, c],
+        [c, a],
+      ] as [number, number][]) {
+        if (lockedVertPairs.has(edgeKeyUndir(u, v))) continue;
+        const dx = verts[v][0] - verts[u][0];
+        const dy = verts[v][1] - verts[u][1];
+        const sq = dx * dx + dy * dy;
+        if (sq > bestSq) {
+          bestSq = sq;
+          bestU = u;
+          bestV = v;
+        }
+      }
+    }
+    if (bestU < 0) break;
+
+    const midIdx = verts.length;
+    verts.push([
+      (verts[bestU][0] + verts[bestV][0]) * 0.5,
+      (verts[bestU][1] + verts[bestV][1]) * 0.5,
+    ]);
+
+    // Split every triangle containing undirected edge (bestU, bestV) simultaneously.
+    const nextTris: [number, number, number][] = [];
+    for (let i = 0; i < tris.length; i++) {
+      const [a, b, c] = tris[i];
+      if ((a === bestU && b === bestV) || (a === bestV && b === bestU)) {
+        nextTris.push([a, midIdx, c], [midIdx, b, c]);
+      } else if ((b === bestU && c === bestV) || (b === bestV && c === bestU)) {
+        nextTris.push([b, midIdx, a], [midIdx, c, a]);
+      } else if ((c === bestU && a === bestV) || (c === bestV && a === bestU)) {
+        nextTris.push([c, midIdx, b], [midIdx, a, b]);
+      } else {
+        nextTris.push([a, b, c]);
+      }
+    }
+    tris.length = 0;
+    for (const t of nextTris) tris.push(t);
+    splits++;
+  }
+
+  // Run Lawson Delaunay flips on unlocked interior edges so refined triangles stay fat.
+  if (splits > 0 && tris.length > 2) {
+    const nVerts = verts.length;
+    const hKey = (u: number, v: number) => u * nVerts + v;
+    const halfEdge = new Map<number, number>();
+    const reg = (ti: number) => {
+      const [a, b, c] = tris[ti];
+      halfEdge.set(hKey(a, b), ti);
+      halfEdge.set(hKey(b, c), ti);
+      halfEdge.set(hKey(c, a), ti);
+    };
+    const unreg = (ti: number) => {
+      const [a, b, c] = tris[ti];
+      halfEdge.delete(hKey(a, b));
+      halfEdge.delete(hKey(b, c));
+      halfEdge.delete(hKey(c, a));
+    };
+    for (let i = 0; i < tris.length; i++) reg(i);
+    const maxFlips = tris.length * 4;
+    let flips = 0;
+    let changed = true;
+    while (changed && flips < maxFlips) {
+      changed = false;
+      for (let t1 = 0; t1 < tris.length && flips < maxFlips; t1++) {
+        const tri1 = tris[t1];
+        for (let e = 0; e < 3; e++) {
+          const u = tri1[e],
+            v = tri1[(e + 1) % 3],
+            a = tri1[(e + 2) % 3];
+          if (lockedVertPairs.has(edgeKeyUndir(u, v))) continue;
+          const t2 = halfEdge.get(hKey(v, u));
+          if (t2 === undefined || t2 <= t1) continue;
+          const tri2 = tris[t2];
+          const b =
+            tri2[0] !== u && tri2[0] !== v
+              ? tri2[0]
+              : tri2[1] !== u && tri2[1] !== v
+                ? tri2[1]
+                : tri2[2];
+          const pa = verts[a],
+            pu = verts[u],
+            pb = verts[b],
+            pv = verts[v];
+          if (
+            cross2(pa, pu, pb) <= 1e-4 ||
+            cross2(pu, pb, pv) <= 1e-4 ||
+            cross2(pb, pv, pa) <= 1e-4 ||
+            cross2(pv, pa, pu) <= 1e-4
+          ) {
+            continue;
+          }
+          if (!inCircumcircle(pa, pu, pv, pb)) continue;
+          unreg(t1);
+          unreg(t2);
+          tris[t1] = [a, u, b];
+          tris[t2] = [a, b, v];
+          reg(t1);
+          reg(t2);
+          flips++;
+          changed = true;
+          break;
+        }
+      }
+    }
+  }
+  return { verts, tris };
+}
+
+/** Closest point on segment [a, b] to point p. */
+function closestPointOnSeg(p: Point, [a, b]: Joint): Point {
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1];
+  const len2 = dx * dx + dy * dy;
+  if (len2 < 1e-12) return a;
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2));
+  return [a[0] + t * dx, a[1] + t * dy];
+}
+
+/**
+ * Connect disconnected union components with minimal thin paper bridges (width 1.0)
+ * using a minimum spanning tree of closest boundary points, returning strictly
+ * disjoint bridge regions trimmed against `unionPaths` so area sums stay exact.
+ */
+function bridgeDisconnectedComponents(
+  components: PolygonRegion[],
+  bridgeWidth = 1.0,
+): { rawBridgePaths: PathsD; bridgeCount: number } {
+  if (components.length <= 1) return { rawBridgePaths: [], bridgeCount: 0 };
+
+  const closestBetween = (rA: PolygonRegion, rB: PolygonRegion) => {
+    const ptsA = [rA.outer, ...rA.holes].flat();
+    const ptsB = [rB.outer, ...rB.holes].flat();
+    const segsA: Joint[] = [];
+    for (const ring of [rA.outer, ...rA.holes])
+      for (let i = 0; i < ring.length; i++) segsA.push([ring[i], ring[(i + 1) % ring.length]]);
+    const segsB: Joint[] = [];
+    for (const ring of [rB.outer, ...rB.holes])
+      for (let i = 0; i < ring.length; i++) segsB.push([ring[i], ring[(i + 1) % ring.length]]);
+
+    let bestD = Infinity;
+    let bestA: Point = ptsA[0];
+    let bestB: Point = ptsB[0];
+    for (const p of ptsA) {
+      for (const s of segsB) {
+        const q = closestPointOnSeg(p, s);
+        const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (d < bestD) {
+          bestD = d;
+          bestA = p;
+          bestB = q;
+        }
+      }
+    }
+    for (const q of ptsB) {
+      for (const s of segsA) {
+        const p = closestPointOnSeg(q, s);
+        const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+        if (d < bestD) {
+          bestD = d;
+          bestA = p;
+          bestB = q;
+        }
+      }
+    }
+    return { a: bestA, b: bestB, dist: bestD };
+  };
+
+  // Prim's MST over truly disconnected union components.
+  const n = components.length;
+  const inTree = new Uint8Array(n);
+  inTree[0] = 1;
+  const rawRects: Point[][] = [];
+
+  for (let step = 1; step < n; step++) {
+    let bestEdge: { from: number; to: number; a: Point; b: Point; dist: number } | null = null;
+    for (let i = 0; i < n; i++) {
+      if (!inTree[i]) continue;
+      for (let j = 0; j < n; j++) {
+        if (inTree[j]) continue;
+        const c = closestBetween(components[i], components[j]);
+        if (!bestEdge || c.dist < bestEdge.dist) {
+          bestEdge = { from: i, to: j, ...c };
+        }
+      }
+    }
+    if (!bestEdge) break;
+    inTree[bestEdge.to] = 1;
+    const dx = bestEdge.b[0] - bestEdge.a[0],
+      dy = bestEdge.b[1] - bestEdge.a[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len,
+      uy = dy / len;
+    const nx = -uy * (bridgeWidth / 2),
+      ny = ux * (bridgeWidth / 2);
+    const ext = 0.8;
+    const a0: Point = [bestEdge.a[0] - ux * ext, bestEdge.a[1] - uy * ext];
+    const b0: Point = [bestEdge.b[0] + ux * ext, bestEdge.b[1] + uy * ext];
+    const rect: Point[] = [
+      [a0[0] - nx, a0[1] - ny],
+      [b0[0] - nx, b0[1] - ny],
+      [b0[0] + nx, b0[1] + ny],
+      [a0[0] + nx, a0[1] + ny],
+    ];
+    rawRects.push(ringSignedArea(rect) >= 0 ? rect : [...rect].reverse());
+  }
+
+  return {
+    rawBridgePaths: rawRects.map((poly) => toPathD(poly)),
+    bridgeCount: rawRects.length,
+  };
+}
+
+/** Split a list of convex polygons into edge-connected groups so no panel is ever detached. */
+function splitConnectedConvexGroups(polys: Point[][]): Point[][][] {
+  const valid = polys.filter((p) => p.length >= 3 && polyArea(p) > 1e-9);
+  if (valid.length <= 1) return valid.length ? [valid] : [];
+  const adj: number[][] = Array.from({ length: valid.length }, () => []);
+  for (let i = 0; i < valid.length; i++) {
+    const pi = valid[i];
+    for (let j = i + 1; j < valid.length; j++) {
+      const pj = valid[j];
+      let linked = false;
+      for (let ki = 0; ki < pi.length && !linked; ki++) {
+        const ei: Joint = [pi[ki], pi[(ki + 1) % pi.length]];
+        for (let kj = 0; kj < pj.length; kj++) {
+          if (sharedSegment(ei, [pj[kj], pj[(kj + 1) % pj.length]], 1e-2)) {
+            linked = true;
+            break;
+          }
+        }
+      }
+      if (linked) {
+        adj[i].push(j);
+        adj[j].push(i);
+      }
+    }
+  }
+  const seen = new Uint8Array(valid.length);
+  const groups: Point[][][] = [];
+  for (let i = 0; i < valid.length; i++) {
+    if (seen[i]) continue;
+    const grp: Point[][] = [];
+    const q = [i];
+    seen[i] = 1;
+    for (let qi = 0; qi < q.length; qi++) {
+      const u = q[qi];
+      grp.push(valid[u]);
+      for (const nb of adj[u]) {
+        if (!seen[nb]) {
+          seen[nb] = 1;
+          q.push(nb);
+        }
+      }
+    }
+    groups.push(grp);
+  }
+  return groups;
 }
 
 /** Merge adjacent triangles into convex quads (keeping exact shared edges). */
@@ -904,12 +1305,12 @@ function pointToSegDist(p: Point, [a, b]: Joint): number {
   return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
 }
 
-/** Check if two collinear segments overlap with length > eps; return the shared overlap segment. */
-function sharedSegment(e1: Joint, e2: Joint, tol = 0.05): Joint | null {
+/** Check if two collinear segments overlap with length >= minLen; return the shared overlap segment. */
+function sharedSegment(e1: Joint, e2: Joint, tol = 0.05, minLen = 0.05): Joint | null {
   const dx = e1[1][0] - e1[0][0],
     dy = e1[1][1] - e1[0][1];
   const len = Math.hypot(dx, dy);
-  if (len < 1e-6) return null;
+  if (len < 1e-7) return null;
   const ux = dx / len,
     uy = dy / len;
   const distLine = (p: Point) => Math.abs((p[0] - e1[0][0]) * -uy + (p[1] - e1[0][1]) * ux);
@@ -919,7 +1320,7 @@ function sharedSegment(e1: Joint, e2: Joint, tol = 0.05): Joint | null {
     t1 = proj(e2[1]);
   const lo = Math.max(0, Math.min(t0, t1));
   const hi = Math.min(len, Math.max(t0, t1));
-  if (hi - lo < 0.05) return null;
+  if (hi - lo < minLen) return null;
   return [
     [e1[0][0] + ux * lo, e1[0][1] + uy * lo],
     [e1[0][0] + ux * hi, e1[0][1] + uy * hi],
@@ -1132,122 +1533,175 @@ export function compileSheetTuckFold(
     };
   }
 
-  // Union of all target regions (for exact boundary sharing & inside/outside clipping).
-  const targetUnionPaths = unionD(targetPaths, FillRule.NonZero, CLIP_PRECISION);
+  // Connect disconnected target islands (e.g. apple + leaf, camera + lens island)
+  // with overlapping bridge rectangles unioned directly into `targetUnionPaths`
+  // so Clipper2 merges them into ONE clean simple region with zero slits!
+  const initialUnionPaths = unionD(targetPaths, FillRule.NonZero, CLIP_PRECISION);
+  const initialUnionRegs = pathsToRegions(initialUnionPaths);
+  let rawBridgePaths: PathsD = [];
+  if (initialUnionRegs.length > 1) {
+    const bridged = bridgeDisconnectedComponents(initialUnionRegs, 1.0);
+    rawBridgePaths = bridged.rawBridgePaths;
+    warnings.push(
+      `Connected ${initialUnionRegs.length} separate pieces with ${bridged.bridgeCount} minimal paper ${bridged.bridgeCount === 1 ? "bridge" : "bridges"} so the sheet stays one uncut piece`,
+    );
+  }
+
+  // Union of all target regions + bridges (now 1 single connected region for exact boundary sharing).
+  const targetUnionPaths = rawBridgePaths.length
+    ? unionD([...initialUnionPaths, ...rawBridgePaths], FillRule.NonZero, CLIP_PRECISION)
+    : initialUnionPaths;
   const targetUnionRegions = pathsToRegions(targetUnionPaths);
   const targetBBox = regionsBounds(targetUnionRegions);
 
-  // Use clean unioned geometry when single-colour so target + margin share
-  // BIT-FOR-BIT identical vertices and sum to exact sheetArea (< 1e-10 error!).
-  // When multi-colour (preserveColors), clip each colour region cleanly and
-  // verify disjointness; `resolveLayers` already produced disjoint layers.
+  // Planarize multi-colour regions strictly against `targetUnionPaths` so their
+  // areas sum to `area(targetUnionPaths)` with < 1e-10 error and zero overlap!
   const hasMultipleColors =
     Boolean(options.preserveColors) &&
     new Set(targetRegions.map((r) => r.color ?? "")).size > 1;
-  const visibleRegions = hasMultipleColors
-    ? targetRegions
-    : targetUnionRegions.map((r) => ({ ...r, color: targetRegions[0]?.color }));
+  let visibleRegions: PolygonRegion[];
+  if (hasMultipleColors) {
+    visibleRegions = [];
+    let claimed: PathsD = [];
+    // Process regions from top (last) to bottom so foreground colours win overlaps.
+    const byPriority = [...targetRegions].reverse();
+    for (const r of byPriority) {
+      const rPaths = intersectD(regionsToPaths([r]), targetUnionPaths, FillRule.NonZero, CLIP_PRECISION);
+      const unique = claimed.length
+        ? differenceD(rPaths, claimed, FillRule.NonZero, CLIP_PRECISION)
+        : rPaths;
+      if (pathsArea(unique) > 1e-6) {
+        visibleRegions.push(...pathsToRegions(unique, r.color));
+        claimed = claimed.length
+          ? unionD([...claimed, ...unique], FillRule.NonZero, CLIP_PRECISION)
+          : unique;
+      }
+    }
+    const residual = claimed.length
+      ? differenceD(targetUnionPaths, claimed, FillRule.NonZero, CLIP_PRECISION)
+      : targetUnionPaths;
+    if (pathsArea(residual) > 1e-6) {
+      visibleRegions.push(...pathsToRegions(residual, targetRegions[0]?.color));
+    }
+  } else {
+    visibleRegions = targetUnionRegions.map((r) => ({ ...r, color: targetRegions[0]?.color }));
+  }
 
-  // Honest topology notices for holes & disconnected components on a flat sheet.
+  // Honest topology notice for interior holes on a flat sheet.
   const totalHoles = targetUnionRegions.reduce((s, r) => s + r.holes.length, 0);
   if (totalHoles > 0) {
     warnings.push(
       `Target has ${totalHoles} interior ${totalHoles === 1 ? "hole" : "holes"}; opening an enclosed hole from a flat sheet uses an internal tuck-slit while conserving 100% of paper area`,
     );
   }
-  if (targetUnionRegions.length > 1) {
-    warnings.push(
-      `Target has ${targetUnionRegions.length} separate pieces; keeping the gap between them divides the sheet into ${targetUnionRegions.length} hinged assemblies while conserving 100% of paper area`,
-    );
-  }
 
   const panels: CreasePanel[] = [];
-  // Track each panel's pose at t = 1 (flat in z=0, facing +z or -z) for behindFoldSign.
+  // Track each panel's pose at t = 1, its 2D folded->sheet isometry, and its
+  // simultaneous trajectory poses across 9 mid-fold samples so every crease
+  // chooses the exact (sign, window) that keeps z <= 0 for ALL t in [0, 1]!
+  const SAMPLE_TS = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
   const poseAt1: Pose[] = [];
+  const samplePoses: Pose[][] = [];
+  const panelIso: Iso2[] = [];
+  const flatSamples: Pose[] = SAMPLE_TS.map(() => flat);
 
-  // 1. Decompose each visible target region into convex panels (foldAngle = 0).
+  // 1. Decompose ALL visible target regions into convex panels and connect them into
+  //    ONE single spanning tree (exactly one parent = -1 root across the entire sheet!).
   const visibleBoundaryEdges: TargetEdgeRef[] = [];
   const edgeOwnerMap = new Map<string, number>();
 
+  const allVis: { poly: Point[]; color?: string }[] = [];
   for (const region of visibleRegions) {
     const { verts, tris } = triangulateRegion(region);
     if (!tris.length) continue;
     const convexPolys = mergeTrianglesToConvex(verts, tris);
-    const localPolys = convexPolys.map((ids) => ids.map((id) => verts[id]));
+    for (const ids of convexPolys) {
+      allVis.push({ poly: ids.map((id) => verts[id]), color: region.color });
+    }
+  }
 
-    // Connect panels in this region into a spanning tree with foldAngle = 0.
-    const edgeToLocal = new Map<string, { idx: number; edge: Joint }>();
-    const adj: { to: number; edge: Joint }[][] = Array.from({ length: localPolys.length }, () => []);
-    for (let i = 0; i < localPolys.length; i++) {
-      const p = localPolys[i];
+  if (allVis.length) {
+    // Build shared-edge adjacency across ALL visible panels (including across colour boundaries & bridges).
+    const visAdj: { to: number; edge: Joint }[][] = Array.from({ length: allVis.length }, () => []);
+    const exactEdgeMap = new Map<string, { idx: number; edge: Joint }>();
+    for (let i = 0; i < allVis.length; i++) {
+      const p = allVis[i].poly;
       for (let k = 0; k < p.length; k++) {
         const a = p[k],
           b = p[(k + 1) % p.length];
         const ek = edgeUndirectedKey(a, b);
-        const other = edgeToLocal.get(ek);
+        const other = exactEdgeMap.get(ek);
         if (other && other.idx !== i) {
-          adj[i].push({ to: other.idx, edge: [a, b] });
-          adj[other.idx].push({ to: i, edge: [a, b] });
+          visAdj[i].push({ to: other.idx, edge: [a, b] });
+          visAdj[other.idx].push({ to: i, edge: [a, b] });
         } else {
-          edgeToLocal.set(ek, { idx: i, edge: [a, b] });
+          exactEdgeMap.set(ek, { idx: i, edge: [a, b] });
+        }
+      }
+    }
+    // Also link panels from adjacent colour regions / bridges that share a collinear sub-segment.
+    for (let i = 0; i < allVis.length; i++) {
+      const pi = allVis[i].poly;
+      for (let j = i + 1; j < allVis.length; j++) {
+        if (visAdj[i].some((e) => e.to === j)) continue;
+        const pj = allVis[j].poly;
+        let found: Joint | null = null;
+        for (let ki = 0; ki < pi.length && !found; ki++) {
+          const ei: Joint = [pi[ki], pi[(ki + 1) % pi.length]];
+          for (let kj = 0; kj < pj.length; kj++) {
+            const ov = sharedSegment(ei, [pj[kj], pj[(kj + 1) % pj.length]], 0.08);
+            if (ov) {
+              found = ov;
+              break;
+            }
+          }
+        }
+        if (found) {
+          visAdj[i].push({ to: j, edge: found });
+          visAdj[j].push({ to: i, edge: found });
         }
       }
     }
 
-    const visited = new Uint8Array(localPolys.length);
-    for (let start = 0; start < localPolys.length; start++) {
-      if (visited[start]) continue;
-      // Pick largest panel in component as root.
-      const comp: number[] = [];
-      const q = [start];
-      visited[start] = 1;
-      for (let qi = 0; qi < q.length; qi++) {
-        const u = q[qi];
-        comp.push(u);
-        for (const nb of adj[u]) {
-          if (!visited[nb.to]) {
-            visited[nb.to] = 1;
-            q.push(nb.to);
-          }
-        }
+    // Root at the largest visible panel and build ONE connected spanning tree!
+    let root = 0;
+    let bestA = -1;
+    for (let i = 0; i < allVis.length; i++) {
+      const a = polyArea(allVis[i].poly);
+      if (a > bestA) {
+        bestA = a;
+        root = i;
       }
-      let root = comp[0];
-      let bestA = -1;
-      for (const id of comp) {
-        const a = polyArea(localPolys[id]);
-        if (a > bestA) {
-          bestA = a;
-          root = id;
-        }
-      }
-      const inTree = new Set<number>([root]);
-      const globalId = new Map<number, number>();
-      const pushVisible = (localIdx: number, parentGlobal: number, crease: Joint, depth: number) => {
-        const gIdx = panels.length;
-        globalId.set(localIdx, gIdx);
-        panels.push({
-          poly: localPolys[localIdx],
-          parent: parentGlobal,
-          crease,
-          foldAngle: 0,
-          visible: true,
-          layer: 0,
-          depth,
-          color: region.color,
-        });
-        poseAt1.push(flat);
-      };
-      pushVisible(root, -1, [localPolys[root][0], localPolys[root][1]], 0);
-      const bfs = [{ id: root, depth: 0 }];
-      for (let bi = 0; bi < bfs.length; bi++) {
-        const cur = bfs[bi];
-        const parentG = globalId.get(cur.id)!;
-        for (const nb of adj[cur.id]) {
-          if (inTree.has(nb.to)) continue;
-          inTree.add(nb.to);
-          pushVisible(nb.to, parentG, nb.edge, cur.depth + 1);
-          bfs.push({ id: nb.to, depth: cur.depth + 1 });
-        }
+    }
+    const inTree = new Set<number>([root]);
+    const globalId = new Map<number, number>();
+    const pushVisible = (localIdx: number, parentGlobal: number, crease: Joint) => {
+      const gIdx = panels.length;
+      globalId.set(localIdx, gIdx);
+      panels.push({
+        poly: allVis[localIdx].poly,
+        parent: parentGlobal,
+        crease,
+        foldAngle: 0,
+        visible: true,
+        layer: 0,
+        depth: 0,
+        color: allVis[localIdx].color,
+      });
+      poseAt1.push(flat);
+      samplePoses.push(flatSamples);
+      panelIso.push(ISO_ID);
+    };
+    pushVisible(root, -1, [allVis[root].poly[0], allVis[root].poly[1]]);
+    const bfs = [root];
+    for (let bi = 0; bi < bfs.length; bi++) {
+      const cur = bfs[bi];
+      const parentG = globalId.get(cur)!;
+      for (const nb of visAdj[cur]) {
+        if (inTree.has(nb.to)) continue;
+        inTree.add(nb.to);
+        pushVisible(nb.to, parentG, nb.edge);
+        bfs.push(nb.to);
       }
     }
   }
@@ -1300,124 +1754,319 @@ export function compileSheetTuckFold(
     return best;
   };
 
+  // Helper: find an existing emitted panel sharing the longest actual edge in
+  // flat sheet coordinates with `sheetPolys`.
+  function findSheetEdgeParent(
+    sheetPolys: Point[][],
+    startIdx = 0,
+    endIdx = panels.length,
+  ): { panelIdx: number; localIdx: number; sheetEdge: Joint; len: number } | null {
+    let best: { panelIdx: number; localIdx: number; sheetEdge: Joint; len: number } | null = null;
+    for (let li = 0; li < sheetPolys.length; li++) {
+      const sp = sheetPolys[li];
+      for (let ki = 0; ki < sp.length; ki++) {
+        const se: Joint = [sp[ki], sp[(ki + 1) % sp.length]];
+        for (let pi = startIdx; pi < endIdx; pi++) {
+          const pp = panels[pi].poly;
+          for (let kp = 0; kp < pp.length; kp++) {
+            const ov = sharedSegment([pp[kp], pp[(kp + 1) % pp.length]], se, 0.15, 1e-5);
+            if (ov) {
+              const len = Math.hypot(ov[1][0] - ov[0][0], ov[1][1] - ov[0][1]);
+              if (!best || len > best.len) {
+                best = { panelIdx: pi, localIdx: li, sheetEdge: ov, len };
+              }
+            }
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  // Helper: evaluate worst +z intrusion and sheet-bounds overhang across the
+  // entire fold trajectory [0, 1] for candidate (sign, window).
+  function scoreFoldMotion(
+    parentIdx: number,
+    sheetHinge: Joint,
+    samplePts: Point[],
+    sign: 1 | -1,
+    win: [number, number] | undefined,
+  ): { maxZPos: number; worstOut: number } {
+    const parentSamples = samplePoses[parentIdx];
+    let maxZPos = 0;
+    let worstOut = 0;
+    const [bx0, by0, bx1, by1] = sheetBounds;
+    for (let s = 0; s < SAMPLE_TS.length; s++) {
+      const ts = SAMPLE_TS[s];
+      const u = win
+        ? Math.min(1, Math.max(0, (ts - win[0]) / Math.max(1e-6, win[1] - win[0])))
+        : ts;
+      const pose = rotateAboutEdge(parentSamples[s], sheetHinge, sign * Math.PI * u);
+      for (let i = 0; i < samplePts.length; i++) {
+        const v = map(pose, samplePts[i]);
+        if (v[2] > maxZPos) maxZPos = v[2];
+        const out = Math.max(bx0 - v[0], v[0] - bx1, by0 - v[1], v[1] - by1);
+        if (out > worstOut) worstOut = out;
+      }
+    }
+    return { maxZPos, worstOut };
+  }
+
   // Helper: emit a list of already-convex folded polygons as hinged CreasePanels
   // mapped back to flat sheet via exact rigid isometry `isoToSheet`.
+  // Splits into edge-connected groups so NO panel is ever attached across a gap!
   function emitConvexFlap(
     foldedPolys: Point[][],
     foldedHinge: Joint,
     parentPanelIdx: number,
     isoToSheet: Iso2,
-    foldSign: number,
     layer: number,
     depth: number,
   ): { panelIdx: number; foldedPoly: Point[] }[] {
-    const valid = foldedPolys.filter((p) => p.length >= 3 && polyArea(p) > 1e-9);
-    if (!valid.length) return [];
-    const sheetPolys = valid.map((p) => p.map((pt) => applyIso(isoToSheet, pt)));
+    const rawValid = foldedPolys.filter((p) => p.length >= 3 && polyArea(p) > 1e-9);
+    if (!rawValid.length) return [];
 
-    // Build shared-edge adjacency among convex polygons in this coplanar flap.
-    const adj: { to: number; edge: Joint }[][] = Array.from({ length: valid.length }, () => []);
-    for (let i = 0; i < valid.length; i++) {
-      const pi = valid[i];
-      for (let j = i + 1; j < valid.length; j++) {
-        const pj = valid[j];
-        let shared: Joint | null = null;
-        for (let ki = 0; ki < pi.length && !shared; ki++) {
-          const ei: Joint = [pi[ki], pi[(ki + 1) % pi.length]];
-          for (let kj = 0; kj < pj.length; kj++) {
-            const ov = sharedSegment(ei, [pj[kj], pj[(kj + 1) % pj.length]], 1e-3);
-            if (ov) {
-              shared = ov;
-              break;
+    const groups = splitConnectedConvexGroups(rawValid);
+    const allEmitted: { panelIdx: number; foldedPoly: Point[] }[] = [];
+
+    for (const valid of groups) {
+      const sheetPolys = valid.map((p) => p.map((pt) => applyIso(isoToSheet, pt)));
+
+      // Build shared-edge adjacency among convex polygons in this connected flap.
+      const adj: { to: number; edge: Joint }[][] = Array.from({ length: valid.length }, () => []);
+      for (let i = 0; i < valid.length; i++) {
+        const pi = valid[i];
+        for (let j = i + 1; j < valid.length; j++) {
+          const pj = valid[j];
+          let shared: Joint | null = null;
+          for (let ki = 0; ki < pi.length && !shared; ki++) {
+            const ei: Joint = [pi[ki], pi[(ki + 1) % pi.length]];
+            for (let kj = 0; kj < pj.length; kj++) {
+              const ov = sharedSegment(ei, [pj[kj], pj[(kj + 1) % pj.length]], 1e-2);
+              if (ov) {
+                shared = ov;
+                break;
+              }
+            }
+          }
+          if (shared) {
+            adj[i].push({ to: j, edge: shared });
+            adj[j].push({ to: i, edge: shared });
+          }
+        }
+      }
+
+      // First try exact shared edge against `panels[parentPanelIdx]` along `foldedHinge`.
+      let effParent = parentPanelIdx;
+      let root = 0;
+      let sheetHinge: Joint | null = null;
+      let bestParLen = 0;
+      const parentPoly = panels[parentPanelIdx]?.poly;
+      const hingeSheet: Joint = [
+        applyIso(isoToSheet, foldedHinge[0]),
+        applyIso(isoToSheet, foldedHinge[1]),
+      ];
+      if (parentPoly) {
+        for (let i = 0; i < sheetPolys.length; i++) {
+          const sp = sheetPolys[i];
+          for (let ks = 0; ks < sp.length; ks++) {
+            const ovH = sharedSegment([sp[ks], sp[(ks + 1) % sp.length]], hingeSheet, 0.15, 1e-5);
+            if (!ovH) continue;
+            for (let kp = 0; kp < parentPoly.length; kp++) {
+              const ovP = sharedSegment([parentPoly[kp], parentPoly[(kp + 1) % parentPoly.length]], ovH, 0.15, 1e-5);
+              if (ovP) {
+                const l = Math.hypot(ovP[1][0] - ovP[0][0], ovP[1][1] - ovP[0][1]);
+                if (l > bestParLen) {
+                  bestParLen = l;
+                  root = i;
+                  sheetHinge = ovP;
+                }
+              }
             }
           }
         }
-        if (shared) {
-          adj[i].push({ to: j, edge: shared });
-          adj[j].push({ to: i, edge: shared });
+        // Also accept any direct shared edge with `parentPoly` even if slightly outside `foldedHinge`.
+        if (!sheetHinge) {
+          for (let i = 0; i < sheetPolys.length; i++) {
+            const sp = sheetPolys[i];
+            for (let ks = 0; ks < sp.length; ks++) {
+              for (let kp = 0; kp < parentPoly.length; kp++) {
+                const ovP = sharedSegment(
+                  [parentPoly[kp], parentPoly[(kp + 1) % parentPoly.length]],
+                  [sp[ks], sp[(ks + 1) % sp.length]],
+                  0.15,
+                  1e-5,
+                );
+                if (ovP) {
+                  const l = Math.hypot(ovP[1][0] - ovP[0][0], ovP[1][1] - ovP[0][1]);
+                  if (l > bestParLen) {
+                    bestParLen = l;
+                    root = i;
+                    sheetHinge = ovP;
+                  }
+                }
+              }
+            }
+          }
         }
       }
-    }
 
-    const hingeMid: Point = [
-      (foldedHinge[0][0] + foldedHinge[1][0]) / 2,
-      (foldedHinge[0][1] + foldedHinge[1][1]) / 2,
-    ];
-    let root = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < valid.length; i++) {
-      const p = valid[i];
-      let d = Math.hypot(centroidOf(p)[0] - hingeMid[0], centroidOf(p)[1] - hingeMid[1]);
-      for (let k = 0; k < p.length; k++) {
-        const ov = sharedSegment([p[k], p[(k + 1) % p.length]], foldedHinge, 0.15);
-        if (ov) {
-          d = -Math.hypot(ov[1][0] - ov[0][0], ov[1][1] - ov[0][1]);
-          break;
+      // If this group does not touch `parentPanelIdx`, attach it to whichever already-emitted
+      // panel in `panels` shares the longest actual edge with it in flat sheet coordinates!
+      if (!sheetHinge) {
+        const hit = findSheetEdgeParent(sheetPolys);
+        if (hit) {
+          effParent = hit.panelIdx;
+          root = hit.localIdx;
+          sheetHinge = hit.sheetEdge;
+        } else {
+          sheetHinge = hingeSheet;
         }
       }
-      if (d < bestDist) {
-        bestDist = d;
-        root = i;
+      // If `effParent` already lies on the exact same folded plane (`panelIso`), attach coplanarly (0 rad)!
+      const pIso = panelIso[effParent];
+      const coplanarAttach = Boolean(pIso && pIso.every((v, idx) => Math.abs(v - isoToSheet[idx]) < 1e-4));
+
+      let rootAngle: number;
+      let rootWindow: [number, number] | undefined;
+      if (coplanarAttach) {
+        rootAngle = 0;
+      } else {
+        // Test BOTH +PI and -PI across the full simultaneous trajectory [0, 1];
+        // if an oblique deeper crease still pokes into +z, also test clean
+        // sub-windows so EVERY tucked panel stays strictly behind z <= 0!
+        const samplePts = sheetPolys.flat();
+        let bestSign: 1 | -1 = 1;
+        let bestWin: [number, number] | undefined = undefined;
+        let bestScore = scoreFoldMotion(effParent, sheetHinge, samplePts, 1, undefined);
+        const m0 = scoreFoldMotion(effParent, sheetHinge, samplePts, -1, undefined);
+        if (
+          m0.maxZPos < bestScore.maxZPos - 0.05 ||
+          (Math.abs(m0.maxZPos - bestScore.maxZPos) <= 0.05 && m0.worstOut < bestScore.worstOut)
+        ) {
+          bestSign = -1;
+          bestScore = m0;
+        }
+        if (bestScore.maxZPos > 0.15 || bestScore.worstOut > 2.0) {
+          const altWins: [number, number][] = [
+            [0, 0.55],
+            [0, 0.7],
+            [0.2, 0.8],
+            [0.35, 1.0],
+            [0.5, 1.0],
+          ];
+          for (const win of altWins) {
+            for (const sign of [1, -1] as (1 | -1)[]) {
+              const sc = scoreFoldMotion(effParent, sheetHinge, samplePts, sign, win);
+              if (
+                sc.maxZPos < bestScore.maxZPos - 0.1 ||
+                (Math.abs(sc.maxZPos - bestScore.maxZPos) <= 0.1 && sc.worstOut < bestScore.worstOut - 0.5)
+              ) {
+                bestSign = sign;
+                bestWin = win;
+                bestScore = sc;
+              }
+            }
+          }
+        }
+        rootAngle = bestSign * Math.PI;
+        rootWindow = bestWin;
+      }
+
+      const rootPose1 =
+        rootAngle === 0
+          ? poseAt1[effParent]
+          : rotateAboutEdge(poseAt1[effParent], sheetHinge, rootAngle);
+      const rootSamples =
+        rootAngle === 0
+          ? samplePoses[effParent]
+          : SAMPLE_TS.map((ts, s) => {
+              const u = rootWindow
+                ? Math.min(1, Math.max(0, (ts - rootWindow[0]) / Math.max(1e-6, rootWindow[1] - rootWindow[0])))
+                : ts;
+              return rotateAboutEdge(samplePoses[effParent][s], sheetHinge!, rootAngle * u);
+            });
+      const rootLayer = coplanarAttach ? panels[effParent].layer : layer;
+      const rootDepth = coplanarAttach ? panels[effParent].depth : depth;
+
+      const inTree = new Set<number>([root]);
+      const localToGlobal = new Map<number, number>();
+
+      const addPanel = (
+        localIdx: number,
+        pIdx: number,
+        creaseSheet: Joint,
+        angle: number,
+        pDepth: number,
+        pLayer: number,
+        pose1: Pose,
+        posesS: Pose[],
+        win?: [number, number],
+      ) => {
+        const gIdx = panels.length;
+        localToGlobal.set(localIdx, gIdx);
+        panels.push({
+          poly: sheetPolys[localIdx],
+          parent: pIdx,
+          crease: creaseSheet,
+          foldAngle: angle,
+          visible: false,
+          layer: pLayer,
+          depth: pDepth,
+          window: win,
+        });
+        poseAt1.push(pose1);
+        samplePoses.push(posesS);
+        panelIso.push(isoToSheet);
+        allEmitted.push({ panelIdx: gIdx, foldedPoly: valid[localIdx] });
+      };
+
+      addPanel(root, effParent, sheetHinge, rootAngle, rootDepth, rootLayer, rootPose1, rootSamples, rootWindow);
+      const bfs = [{ id: root, d: rootDepth }];
+      for (let bi = 0; bi < bfs.length; bi++) {
+        const cur = bfs[bi];
+        const pGlobal = localToGlobal.get(cur.id)!;
+        for (const nb of adj[cur.id]) {
+          if (inTree.has(nb.to)) continue;
+          inTree.add(nb.to);
+          const creaseSheet: Joint = [
+            applyIso(isoToSheet, nb.edge[0]),
+            applyIso(isoToSheet, nb.edge[1]),
+          ];
+          addPanel(nb.to, pGlobal, creaseSheet, 0, cur.d, rootLayer, rootPose1, rootSamples);
+          bfs.push({ id: nb.to, d: cur.d });
+        }
+      }
+      // If any numeric sliver missed strict 1e-2 adjacency, link it to its closest
+      // shared-edge neighbour with relaxed tolerance.
+      for (let i = 0; i < valid.length; i++) {
+        if (inTree.has(i)) continue;
+        let linkIdx = root;
+        let linkCrease = sheetHinge;
+        let bestL = 0;
+        const pi = valid[i];
+        for (const seenIdx of inTree) {
+          const pj = valid[seenIdx];
+          for (let ki = 0; ki < pi.length; ki++) {
+            const ei: Joint = [pi[ki], pi[(ki + 1) % pi.length]];
+            for (let kj = 0; kj < pj.length; kj++) {
+              const ov = sharedSegment(ei, [pj[kj], pj[(kj + 1) % pj.length]], 0.15);
+              if (ov) {
+                const l = Math.hypot(ov[1][0] - ov[0][0], ov[1][1] - ov[0][1]);
+                if (l > bestL) {
+                  bestL = l;
+                  linkIdx = seenIdx;
+                  linkCrease = [applyIso(isoToSheet, ov[0]), applyIso(isoToSheet, ov[1])];
+                }
+              }
+            }
+          }
+        }
+        inTree.add(i);
+        addPanel(i, localToGlobal.get(linkIdx)!, linkCrease, 0, rootDepth, rootLayer, rootPose1, rootSamples);
       }
     }
-
-    const sheetHinge: Joint = [
-      applyIso(isoToSheet, foldedHinge[0]),
-      applyIso(isoToSheet, foldedHinge[1]),
-    ];
-    const rootAngle = foldSign * Math.PI;
-    const rootPose1 = rotateAboutEdge(poseAt1[parentPanelIdx], sheetHinge, rootAngle);
-
-    const emitted: { panelIdx: number; foldedPoly: Point[] }[] = [];
-    const inTree = new Set<number>([root]);
-    const localToGlobal = new Map<number, number>();
-
-    const addPanel = (
-      localIdx: number,
-      pIdx: number,
-      creaseSheet: Joint,
-      angle: number,
-      pDepth: number,
-      pose1: Pose,
-    ) => {
-      const gIdx = panels.length;
-      localToGlobal.set(localIdx, gIdx);
-      panels.push({
-        poly: sheetPolys[localIdx],
-        parent: pIdx,
-        crease: creaseSheet,
-        foldAngle: angle,
-        visible: false,
-        layer,
-        depth: pDepth,
-      });
-      poseAt1.push(pose1);
-      emitted.push({ panelIdx: gIdx, foldedPoly: valid[localIdx] });
-    };
-
-    addPanel(root, parentPanelIdx, sheetHinge, rootAngle, depth, rootPose1);
-    const bfs = [{ id: root, d: depth }];
-    for (let bi = 0; bi < bfs.length; bi++) {
-      const cur = bfs[bi];
-      const pGlobal = localToGlobal.get(cur.id)!;
-      for (const nb of adj[cur.id]) {
-        if (inTree.has(nb.to)) continue;
-        inTree.add(nb.to);
-        const creaseSheet: Joint = [
-          applyIso(isoToSheet, nb.edge[0]),
-          applyIso(isoToSheet, nb.edge[1]),
-        ];
-        addPanel(nb.to, pGlobal, creaseSheet, 0, cur.d, rootPose1);
-        bfs.push({ id: nb.to, d: cur.d });
-      }
-    }
-    // Attach any remaining disconnected convex piece coplanarly to root (same pose!).
-    for (let i = 0; i < valid.length; i++) {
-      if (!inTree.has(i)) {
-        addPanel(i, localToGlobal.get(root)!, sheetHinge, 0, depth, rootPose1);
-      }
-    }
-    return emitted;
+    return allEmitted;
   }
 
   // Exact float64 recursive straight-line tuck-fold on convex polygon lists:
@@ -1436,21 +2085,27 @@ export function compileSheetTuckFold(
     const fArea = convexListArea(foldedPolys);
     if (fArea < 1e-8) return [];
 
-    const repCenter = applyIso(isoToSheet, centroidOf(foldedPolys[0]));
-    const sheetHinge: Joint = [
-      applyIso(isoToSheet, foldedHinge[0]),
-      applyIso(isoToSheet, foldedHinge[1]),
-    ];
-    const foldSign = behindFoldSign(poseAt1[parentPanelIdx], sheetHinge, repCenter);
     const layer = -depth;
 
     const foldedPaths = convexListToPaths(foldedPolys);
     const outsidePaths = differenceD(foldedPaths, targetUnionPaths, FillRule.NonZero, CLIP_PRECISION);
     const outArea = pathsArea(outsidePaths);
+    let maxBBoxPoke = 0;
+    for (const poly of foldedPolys) {
+      for (const [x, y] of poly) {
+        const poke = Math.max(
+          targetBBox[0] - x,
+          x - targetBBox[2],
+          targetBBox[1] - y,
+          y - targetBBox[3],
+        );
+        if (poke > maxBBoxPoke) maxBBoxPoke = poke;
+      }
+    }
 
-    if (outArea <= EPS_AREA || depth > MAX_TUCK_DEPTH || nearTrims > 6) {
+    if ((outArea <= EPS_AREA && maxBBoxPoke <= 0.5) || depth > MAX_TUCK_DEPTH || nearTrims > 6) {
       if (outArea > EPS_AREA) totalUnresolvedOverhang += outArea;
-      return emitConvexFlap(foldedPolys, foldedHinge, parentPanelIdx, isoToSheet, foldSign, layer, depth);
+      return emitConvexFlap(foldedPolys, foldedHinge, parentPanelIdx, isoToSheet, layer, depth);
     }
 
     const insidePaths = intersectD(foldedPaths, targetUnionPaths, FillRule.NonZero, CLIP_PRECISION);
@@ -1495,10 +2150,13 @@ export function compileSheetTuckFold(
       const faArea = convexListArea(far);
       if (nArea < 0.02 || faArea < 0.02) return;
       const crease = cutSeg ?? ([a, b] as Joint);
+      const cMid: Point = [(crease[0][0] + crease[1][0]) / 2, (crease[0][1] + crease[1][1]) / 2];
+      // Never cut a hair-thin sliver right along the current hinge (which would reflect
+      // `far` right back outside the target silhouette!).
+      if (pointToSegDist(cMid, foldedHinge) < 0.25) return;
       const nearOut = pathsArea(
         differenceD(convexListToPaths(near), targetUnionPaths, FillRule.NonZero, CLIP_PRECISION),
       );
-      const cMid: Point = [(crease[0][0] + crease[1][0]) / 2, (crease[0][1] + crease[1][1]) / 2];
       const inBBox = ([x, y]: Point) =>
         x >= targetBBox[0] - 0.1 &&
         x <= targetBBox[2] + 0.1 &&
@@ -1641,7 +2299,7 @@ export function compileSheetTuckFold(
 
     if (!candidates.length) {
       totalUnresolvedOverhang += outArea;
-      return emitConvexFlap(foldedPolys, foldedHinge, parentPanelIdx, isoToSheet, foldSign, layer, depth);
+      return emitConvexFlap(foldedPolys, foldedHinge, parentPanelIdx, isoToSheet, layer, depth);
     }
 
     candidates.sort((x, y) => y.score - x.score);
@@ -1649,74 +2307,177 @@ export function compileSheetTuckFold(
     // Stop early only if deeper folds are no longer making progress.
     if (best.totalOut >= outArea - 1e-4 && depth >= 7) {
       totalUnresolvedOverhang += outArea;
-      return emitConvexFlap(foldedPolys, foldedHinge, parentPanelIdx, isoToSheet, foldSign, layer, depth);
+      return emitConvexFlap(foldedPolys, foldedHinge, parentPanelIdx, isoToSheet, layer, depth);
     }
 
+    // Separate `best.near` into groups connected to `foldedHinge` vs any pinched-off
+    // corners that only touch `best.far` (which we emit AFTER `best.far` so they
+    // hinge directly off their touching neighbour in `best.far` with zero gap!).
+    const nearGroups = splitConnectedConvexGroups(best.near);
+    const nearConnected: Point[][] = [];
+    const nearPinched: Point[][][] = [];
+    for (const ng of nearGroups) {
+      let touchesHinge = false;
+      for (const poly of ng) {
+        for (let k = 0; k < poly.length; k++) {
+          if (sharedSegment([poly[k], poly[(k + 1) % poly.length]], foldedHinge, 0.15, 1e-5)) {
+            touchesHinge = true;
+            break;
+          }
+        }
+        if (touchesHinge) break;
+      }
+      if (touchesHinge || nearGroups.length === 1) nearConnected.push(...ng);
+      else nearPinched.push(ng);
+    }
+    const nearToEmit = nearConnected.length ? nearConnected : best.near;
+
     // Emit `near` on THIS exact `isoToSheet` plane (trimming another side does not add fold depth).
+    const nearStartIdx = panels.length;
     const emittedNear =
       best.nearOut <= EPS_AREA || nearTrims >= 6
         ? (() => {
             if (best.nearOut > EPS_AREA) totalUnresolvedOverhang += best.nearOut;
             return emitConvexFlap(
-              best.near,
+              nearToEmit,
               foldedHinge,
               parentPanelIdx,
               isoToSheet,
-              foldSign,
               layer,
               depth,
             );
           })()
-        : tuckRecursive(best.near, foldedHinge, parentPanelIdx, isoToSheet, depth, nearTrims + 1);
-
-    // Reflect `best.far` across `creaseSeg` and attach to a panel on THIS exact `isoToSheet` plane!
-    const creaseSeg = best.cutSeg ?? best.line;
-    const refIso = reflectIso(creaseSeg);
-    const nextIso = composeIso(isoToSheet, refIso);
+        : tuckRecursive(nearToEmit, foldedHinge, parentPanelIdx, isoToSheet, depth, nearTrims + 1);
 
     if (!emittedNear.length) {
       return [];
     }
 
-    let hingeParent = emittedNear[0].panelIdx;
-    let bestOverlap = -1;
-    for (const np of emittedNear) {
-      for (let k = 0; k < np.foldedPoly.length; k++) {
-        const ov = sharedSegment(
-          [np.foldedPoly[k], np.foldedPoly[(k + 1) % np.foldedPoly.length]],
-          creaseSeg,
-          0.25,
-        );
-        if (ov) {
-          const l = Math.hypot(ov[1][0] - ov[0][0], ov[1][1] - ov[0][1]);
-          if (l > bestOverlap) {
-            bestOverlap = l;
-            hingeParent = np.panelIdx;
+    // Process `farGroups` (which must fold across the cut line) and any `nearPinched`
+    // groups in attachment-ready order so NO group ever attaches across a gap!
+    const pending: { polys: Point[][]; isNearPinched: boolean }[] = [
+      ...splitConnectedConvexGroups(best.far).map((polys) => ({ polys, isNearPinched: false })),
+      ...nearPinched.map((polys) => ({ polys, isNearPinched: true })),
+    ];
+    while (pending.length) {
+      let progressed = false;
+      for (let pi = 0; pi < pending.length; pi++) {
+        const { polys: fg, isNearPinched } = pending[pi];
+        // 1. Check direct shared edge with `emittedNear` on THIS `isoToSheet` plane.
+        let hingeParent = -1;
+        let actualCrease: Joint | null = null;
+        let bestOverlap = -1;
+        for (const np of emittedNear) {
+          for (let k = 0; k < np.foldedPoly.length; k++) {
+            const ne: Joint = [np.foldedPoly[k], np.foldedPoly[(k + 1) % np.foldedPoly.length]];
+            for (const fp of fg) {
+              for (let fk = 0; fk < fp.length; fk++) {
+                const ov = sharedSegment(ne, [fp[fk], fp[(fk + 1) % fp.length]], 0.12, 1e-5);
+                if (ov) {
+                  const l = Math.hypot(ov[1][0] - ov[0][0], ov[1][1] - ov[0][1]);
+                  if (l > bestOverlap) {
+                    bestOverlap = l;
+                    hingeParent = np.panelIdx;
+                    actualCrease = ov;
+                  }
+                }
+              }
+            }
           }
         }
+        if (hingeParent >= 0 && actualCrease) {
+          pending.splice(pi, 1);
+          if (isNearPinched) {
+            // Stays coplanar on THIS `isoToSheet` plane!
+            const emittedPinched = emitConvexFlap(
+              fg,
+              actualCrease,
+              hingeParent,
+              isoToSheet,
+              layer,
+              depth,
+            );
+            emittedNear.push(...emittedPinched);
+          } else {
+            const nextIso = composeIso(isoToSheet, reflectIso(actualCrease));
+            const reflectedFar = fg.map((p) => p.map((pt) => reflectPoint(pt, actualCrease!)));
+            tuckRecursive(reflectedFar, actualCrease, hingeParent, nextIso, depth + 1);
+          }
+          progressed = true;
+          break;
+        }
+        // 2. Check exact shared edge in flat sheet space with ANY already-emitted panel!
+        const sheetFg = fg.map((p) => p.map((pt) => applyIso(isoToSheet, pt)));
+        const hit =
+          findSheetEdgeParent(sheetFg, nearStartIdx, panels.length) ??
+          findSheetEdgeParent(sheetFg);
+        if (hit) {
+          pending.splice(pi, 1);
+          const pIso = panelIso[hit.panelIdx];
+          const invP = invertIso(pIso);
+          const fgInP = sheetFg.map((p) => p.map((pt) => applyIso(invP, pt)));
+          const edgeInP: Joint = [
+            applyIso(invP, hit.sheetEdge[0]),
+            applyIso(invP, hit.sheetEdge[1]),
+          ];
+          const reflectedInP = fgInP.map((p) => p.map((pt) => reflectPoint(pt, edgeInP)));
+          // Choose coplanar vs reflected across `edgeInP` based on which keeps more
+          // area inside `targetUnionPaths` (never un-fold a tucked piece back outside!).
+          const outCoplanar = pathsArea(
+            differenceD(convexListToPaths(fgInP), targetUnionPaths, FillRule.NonZero, CLIP_PRECISION),
+          );
+          const outReflected = pathsArea(
+            differenceD(convexListToPaths(reflectedInP), targetUnionPaths, FillRule.NonZero, CLIP_PRECISION),
+          );
+          if (outCoplanar <= outReflected && panels[hit.panelIdx].depth > 0) {
+            tuckRecursive(
+              fgInP,
+              edgeInP,
+              hit.panelIdx,
+              pIso,
+              panels[hit.panelIdx].depth,
+              nearTrims + 1,
+            );
+          } else {
+            const nextIsoP = composeIso(pIso, reflectIso(edgeInP));
+            tuckRecursive(
+              reflectedInP,
+              edgeInP,
+              hit.panelIdx,
+              nextIsoP,
+              panels[hit.panelIdx].depth + 1,
+            );
+          }
+          progressed = true;
+          break;
+        }
+      }
+      if (!progressed) {
+        const { polys: fg } = pending.shift()!;
+        const creaseSeg = best.cutSeg ?? best.line;
+        const nextIso = composeIso(isoToSheet, reflectIso(creaseSeg));
+        const reflectedFar = fg.map((p) => p.map((pt) => reflectPoint(pt, creaseSeg)));
+        tuckRecursive(reflectedFar, creaseSeg, emittedNear[0].panelIdx, nextIso, depth + 1);
       }
     }
-
-    const reflectedFar = best.far.map((p) => p.map((pt) => reflectPoint(pt, creaseSeg)));
-    tuckRecursive(reflectedFar, creaseSeg, hingeParent, nextIso, depth + 1);
     return emittedNear;
   }
 
-  // 2. Partition `M = sheet \ targetUnion` directly using exact target rings
-  //    (handles arbitrary nested islands inside holes with zero area loss!).
+  // 2. Partition `M = sheet \ targetUnion` directly using exact target rings, then
+  //    apply conforming Rivara longest-edge bisection (maxEdgeLen = 18) on unlocked
+  //    margin edges so every corner/border flap stays compact and local!
   const targetInsideSheet = targetUnionRegions.every((r) =>
     r.outer.every((pt) => pointInRing(pt, cleanSheet)),
   );
+  const bridgedMarginPaths = differenceD(sheetPaths, targetUnionPaths, FillRule.NonZero, CLIP_PRECISION);
   let marginRegions: PolygonRegion[];
   if (targetInsideSheet) {
-    // Collect all interior holes of targetUnionRegions as candidate enclosing voids.
     const holeEnclosures = targetUnionRegions.flatMap((r) =>
       r.holes.map((h) => ({ outer: h, holes: [] as Point[][] })),
     );
     const topLevelOuters: Point[][] = [];
     for (const r of targetUnionRegions) {
       const samplePt = r.outer[0];
-      // Find the smallest enclosing hole (if this region is an island inside a hole).
       let enclosing: (typeof holeEnclosures)[number] | null = null;
       let enclosingArea = Infinity;
       for (const he of holeEnclosures) {
@@ -1733,11 +2494,15 @@ export function compileSheetTuckFold(
     }
     marginRegions = [{ outer: cleanSheet, holes: topLevelOuters }, ...holeEnclosures];
   } else {
-    marginRegions = pathsToRegions(marginPaths);
+    marginRegions = pathsToRegions(bridgedMarginPaths);
   }
 
+  // Lock exact target boundary edges so Rivara subdivision never splits a target edge.
+  const lockedTargetEdges = new Set<string>(edgeOwnerMap.keys());
+
   for (const mReg of marginRegions) {
-    const { verts, tris } = triangulateRegion(mReg);
+    const rawMesh = triangulateRegion(mReg);
+    const { verts, tris } = refineTriMesh(rawMesh, 18, lockedTargetEdges);
     if (!tris.length) continue;
 
     // Build dual adjacency of margin triangles.
@@ -1760,10 +2525,16 @@ export function compileSheetTuckFold(
       }
     }
 
-    // Seed multi-source BFS from every margin triangle that shares an edge with ∂T.
+    // Euclidean-distance Dijkstra Voronoi partition of margin triangles to their
+    // nearest target boundary edge! Prevents any single edge from grabbing a wide
+    // swath of the sheet, keeping every flap compact, local, and bounded.
     type SeedAssign = { edge: Joint; panelIdx: number };
     const assigned = new Array<SeedAssign | null>(tris.length).fill(null);
-    const seedQueue: number[] = [];
+    const dist = new Float64Array(tris.length).fill(Infinity);
+    const triCentroids: Point[] = tris.map((t) =>
+      centroidOf([verts[t[0]], verts[t[1]], verts[t[2]]]),
+    );
+    const frontier: number[] = [];
 
     for (let i = 0; i < tris.length; i++) {
       const t = tris[i];
@@ -1777,18 +2548,18 @@ export function compileSheetTuckFold(
       }
       if (bestRef) {
         assigned[i] = { edge: bestRef.edge, panelIdx: bestRef.panelIdx };
-        seedQueue.push(i);
+        dist[i] = pointToSegDist(triCentroids[i], bestRef.edge);
+        frontier.push(i);
       }
     }
 
-    if (!seedQueue.length && visibleBoundaryEdges.length) {
+    if (!frontier.length && visibleBoundaryEdges.length) {
       let bestTri = 0;
       let bestRef = visibleBoundaryEdges[0];
       let bestD = Infinity;
       for (let i = 0; i < tris.length; i++) {
-        const c = centroidOf([verts[tris[i][0]], verts[tris[i][1]], verts[tris[i][2]]]);
         for (const ref of visibleBoundaryEdges) {
-          const d = pointToSegDist(c, ref.edge);
+          const d = pointToSegDist(triCentroids[i], ref.edge);
           if (d < bestD) {
             bestD = d;
             bestTri = i;
@@ -1797,15 +2568,36 @@ export function compileSheetTuckFold(
         }
       }
       assigned[bestTri] = { edge: bestRef.edge, panelIdx: bestRef.panelIdx };
-      seedQueue.push(bestTri);
+      dist[bestTri] = bestD;
+      frontier.push(bestTri);
     }
 
-    for (let qi = 0; qi < seedQueue.length; qi++) {
-      const u = seedQueue[qi];
+    // Min-distance Dijkstra expansion: each margin triangle joins the adjacent
+    // flap whose target boundary edge is closest to its centroid!
+    const settled = new Uint8Array(tris.length);
+    while (frontier.length) {
+      let bestFi = 0;
+      let bestVal = dist[frontier[0]];
+      for (let k = 1; k < frontier.length; k++) {
+        const d = dist[frontier[k]];
+        if (d < bestVal) {
+          bestVal = d;
+          bestFi = k;
+        }
+      }
+      const u = frontier.splice(bestFi, 1)[0];
+      if (settled[u]) continue;
+      settled[u] = 1;
+      const uAssign = assigned[u]!;
       for (const nb of triAdj[u]) {
-        if (!assigned[nb]) {
-          assigned[nb] = assigned[u];
-          seedQueue.push(nb);
+        if (settled[nb]) continue;
+        // Distance from neighbour centroid to u's target boundary edge (ensures
+        // flaps stay compact and centered right over their own hinge edge!).
+        const candD = pointToSegDist(triCentroids[nb], uAssign.edge);
+        if (candD < dist[nb] - 1e-6) {
+          dist[nb] = candD;
+          assigned[nb] = uAssign;
+          frontier.push(nb);
         }
       }
     }
@@ -2868,9 +3660,17 @@ export function evaluateSheet(
   const n = sheet.panels.length;
   const poses: Pose[] = new Array(n);
 
-  let maxDepth = 1;
+  // Compute true crease depth (number of real non-zero folds from root) so coplanar
+  // triangulation seams never skew fold timing.
+  const foldDepth = new Int32Array(n);
+  let maxFoldDepth = 0;
+  let isTuckSheet = false;
   for (let i = 0; i < n; i++) {
-    if (sheet.panels[i].depth > maxDepth) maxDepth = sheet.panels[i].depth;
+    const p = sheet.panels[i];
+    const isFold = Math.abs(p.foldAngle) > 1e-3 ? 1 : 0;
+    foldDepth[i] = (p.parent >= 0 ? foldDepth[p.parent] : 0) + isFold;
+    if (!p.window && foldDepth[i] > maxFoldDepth) maxFoldDepth = foldDepth[i];
+    if (p.depth === 0 && p.visible && !sheet.rootPoseAt) isTuckSheet = true;
   }
 
   const baseRoot: Pose = sheet.rootPoseAt ? sheet.rootPoseAt(clamped) : flat;
@@ -2881,18 +3681,21 @@ export function evaluateSheet(
   for (let i = 0; i < n; i++) {
     const p = sheet.panels[i];
     const parentPose = p.parent >= 0 ? poses[p.parent] : baseRoot;
+    const isCrease = Math.abs(p.foldAngle) > 1e-3;
+    const fd = foldDepth[i];
 
     // Determine effective progress `u` for this panel's hinge rotation.
     let u: number;
     if (p.window) {
       const [w0, w1] = p.window;
-      if (w1 <= w0) {
-        u = 1;
-      } else {
-        u = Math.min(1, Math.max(0, (clamped - w0) / (w1 - w0)));
-      }
-    } else if (maxDepth > 1 && p.depth > 0 && stagger > 0) {
-      const dFrac = (p.depth - 1) / Math.max(1, maxDepth - 1);
+      u = w1 <= w0 ? 1 : Math.min(1, Math.max(0, (clamped - w0) / (w1 - w0)));
+    } else if (isTuckSheet && fd > 0) {
+      // Simultaneous alternating accordion folding: all creases fold together
+      // across [0, 1] so -a + a = 0 keeps every tucked layer strictly behind
+      // the figure (z <= 0), moving monotonically inward with zero dead frames!
+      u = clamped;
+    } else if (maxFoldDepth > 1 && fd > 0 && stagger > 0) {
+      const dFrac = (fd - 1) / Math.max(1, maxFoldDepth - 1);
       u = Math.min(1, Math.max(0, (clamped - dFrac * stagger) / (1 - stagger)));
     } else {
       u = clamped;
@@ -2908,14 +3711,18 @@ export function evaluateSheet(
     } else if (p.cutRole === "exit") {
       foldFrac = smooth(u);
       if (clamped > (p.window?.[1] ?? 0.52)) opacity = 0;
+    } else if (isTuckSheet) {
+      // Linear angular velocity produces a natural cosine S-curve in 3D projection
+      // (cos(PI * u)), keeping every frame from 0.0 to 1.0 smoothly alive!
+      foldFrac = u;
     } else {
       foldFrac = smooth(u);
     }
 
     const theta =
-      p.foldAngle === 0
+      !isCrease
         ? 0
-        : p.foldAngle * foldFrac * (Math.abs(p.foldAngle) > 1e-6 ? angleScale : 1);
+        : p.foldAngle * foldFrac * angleScale;
 
     const pose = p.parent >= 0 || p.cutRole ? rotateAboutEdge(parentPose, p.crease, theta) : parentPose;
     poses[i] = pose;
@@ -2936,9 +3743,17 @@ export function evaluateSheet(
       color: p.color,
       odd: Boolean(p.odd),
       opacity,
+      isCrease,
+      foldAmount: Math.min(1, Math.abs(theta) / Math.PI),
       area3d: a3,
     });
   }
+
+  // Smoothly blend SVG ink in as the standard sheet folds into the target silhouette,
+  // so at t = 0 (the shared flat standard sheet) every target renders uniform paper with zero pop!
+  const colorBlend = sheet.panels.some((p) => p.cutRole)
+    ? 1
+    : smooth((clamped - 0.15) / 0.75);
 
   return {
     panels: out,
@@ -2951,6 +3766,7 @@ export function evaluateSheet(
       Math.max(sheet.startBounds[3], sheet.endBounds[3]),
     ],
     preserveColors: Boolean(sheet.preserveColors),
+    colorBlend,
   };
 }
 

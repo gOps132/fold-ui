@@ -81,7 +81,7 @@ Features that cannot be converted directly to uncut flat paper panels are report
 - `<linearGradient>` / `<radialGradient>` fills and strokes are flattened to the average colour of their stops.
 - `<pattern>` fills are flattened to a solid colour.
 - `<filter>`, `<mask>`, `<clipPath>`, `<image>`, `<text>`, and `<foreignObject>` are skipped with a plain-text notice.
-- Interior holes on a flat sheet report the internal tuck-slit used to open the hole while conserving 100% of paper area; multi-piece silhouettes report the resulting separate hinged assemblies.
+- Interior holes on a flat sheet report the internal tuck-slit used to open the hole while conserving 100% of paper area; multi-piece silhouettes report the minimal paper bridges added so the sheet stays one single connected uncut piece.
 
 ## Fidelity setting
 
