@@ -83,6 +83,10 @@
           "type": "registry:ui"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/arrange.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/engine.ts",
           "type": "registry:lib"
         },
@@ -135,6 +139,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/svg.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/arrange.ts",
           "type": "registry:lib"
         },
         {
@@ -206,6 +214,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/svg.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/arrange.ts",
           "type": "registry:lib"
         },
         {

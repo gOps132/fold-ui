@@ -86,6 +86,12 @@ export function Header() {
         </nav>
         <ThemeSwitch className="ml-auto min-w-0 flex-1 justify-end sm:flex-none" />
         <a
+          href="/playground"
+          className="target flex min-h-12 items-center t-small text-ink-2 hover:text-ink"
+        >
+          Playground
+        </a>
+        <a
           href="https://github.com/gOps132/fold-ui"
           className="target flex min-h-12 items-center gap-2 t-small text-ink-2 hover:text-ink"
         >
