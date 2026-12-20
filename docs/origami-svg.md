@@ -20,14 +20,14 @@ Because targets cover different amounts of area (a solid circle vs. a star vs. a
 
 1. Every standard start shape has the exact canonical sheet area **`STANDARD_AREA = 10,000` layout units² (`1 em²`)**.
 2. Non-standard targets are uniformly scaled toward a balanced **`55%` reference area (`5,500`)**, clamped so the silhouette fits strictly inside the sheet's safe inscribed bounds.
-3. In **`fold` mode** (default), **100% of the unused paper area (`10,000 − visibleArea`) is conserved** as folded layers recursively tucked behind visible panels along straight creases (area conserved within `< 1e-6`).
+3. In **`fold` mode** (default), the paper starts as a **single uncut 2-manifold sheet** (`totalArea === 10,000` within `< 1e-6`) and is shaped **exclusively by legal straight-line full-sheet folds** (zero cuts, zero loose shards, every interior edge shared by exactly two panels with `< 1e-12` hinge gap at every progress `t`). Excess paper is recursively accordion-folded and tucked completely behind the visible silhouette (`0` pixels outside the 1px-dilated target outline at progress `1`).
 
 ## Morph modes (`fold` vs `cut`)
 
 Pass `morphMode` to `OrigamiSvg`, `OrigamiChain`, `compileChain`, or `OrigamiEngine`:
 
-- **`"fold"` (default)**: Paper is conserved (`totalArea === 10,000` within `< 1e-6`), using only 3D crease rotations and tucked hidden layers — no cutting. In chains `A → B`, target `A` unfolds to the shared standard sheet and refolds into `B` (or folds/unfolds directly when either end is the standard sheet).
-- **`"cut"`**: Allowed to cut panels along shared edges. Overlapping area (`A ∩ B`) stays flat in place while departing panels (`A \ B`) fold away and arriving panels (`B \ A`) unfold along cut edges.
+- **`"fold"` (default — strictly uncut 2-manifold)**: Never cuts the paper. Every interior edge is a hinge shared by exactly one neighbour across the entire fold, and `totalArea === 10,000` is conserved within `< 1e-6` using pure 3D rotations only. Solid silhouettes are carved by folding excess flaps behind the boundary (including concave pockets). Shapes with interior holes (such as a donut ring or the Letter `A` counter) are formed by accordion-pleating the uncut sheet into a continuous ribbon and folding it around the hole perimeter (double-miter ring wrap or mitered polygon loop) so every hole edge is a folded crease with `>= 90%` open background inside the hole. In chains `A → B`, target `A` cleanly unfolds to the shared standard sheet and refolds into `B` (or folds/unfolds directly when either end is the standard sheet).
+- **`"cut"` (explicit opt-in only)**: Allowed to cut panels along shared edges. Overlapping area (`A ∩ B`) stays flat in place while departing panels (`A \ B`) fold away and arriving panels (`B \ A`) unfold along cut edges.
 
 ## Chains (`A → B → C → D → E`)
 
@@ -81,7 +81,12 @@ Features that cannot be converted directly to uncut flat paper panels are report
 - `<linearGradient>` / `<radialGradient>` fills and strokes are flattened to the average colour of their stops.
 - `<pattern>` fills are flattened to a solid colour.
 - `<filter>`, `<mask>`, `<clipPath>`, `<image>`, `<text>`, and `<foreignObject>` are skipped with a plain-text notice.
-- Interior holes on a flat sheet report the internal tuck-slit used to open the hole while conserving 100% of paper area; multi-piece silhouettes report the minimal paper bridges added so the sheet stays one single connected uncut piece.
+- Interior holes on an uncut flat sheet are folded without cutting by pleating the paper into a ribbon and wrapping it around the hole perimeter; complex or multi-hole topologies that require an approximation report a plain-text warning in `report.warnings` (and in `/playground`) instead of silently cutting.
+- Disconnected SVG islands cannot separate on a single uncut sheet; fold mode folds the dominant connected body and reports the omitted islands in `report.warnings` (switch explicitly to `morphMode="cut"` if separate pieces are required).
+
+## Verification frame strips
+
+Before/after visual frame strips (`progress = 0.0 … 1.0`) for `square → apple`, `square → letter A`, `square → donut`, and `apple → letter → square` are stored in `docs/origami-chain/` (`before-uncut-*.png` vs `after-uncut-*.png`).
 
 ## Fidelity setting
 

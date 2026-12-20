@@ -134,8 +134,9 @@ const p02 = Array.from({ length: 21 }, (_, i) => +(i / 10).toFixed(1));
 await page.getByLabel("Keep SVG colours").check();
 await page.waitForTimeout(200);
 
-await captureStrip("apple-to-square", ["Apple", "Square"], p01, 6);
-await captureStrip("square-to-letter", ["Square", "TEXT:A"], p01, 6);
+await captureStrip("square-to-apple", ["Square", "Apple"], p01, 6);
+await captureStrip("square-to-letter-a", ["Square", "TEXT:A"], p01, 6);
+await captureStrip("square-to-donut", ["Square", "Ring"], p01, 6);
 await captureStrip("apple-to-letter-to-square", ["Apple", "TEXT:A", "Square"], p02, 7);
 
 await browser.close();

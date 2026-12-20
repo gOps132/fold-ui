@@ -83,30 +83,15 @@ for (const width of [375, 1280]) {
     await page.waitForTimeout(200);
   };
 
-  for (const [name, svg] of Object.entries(SVG_FIXTURES)) {
-    await textarea.fill(svg);
-    await page.waitForTimeout(300);
-
-    await seekTo(0);
-    if (SHOTS) await preview.screenshot({ path: `${SHOTS}/after-${name}-start.png` });
-
-    await seekTo(0.5);
-    if (SHOTS) await preview.screenshot({ path: `${SHOTS}/after-${name}-mid.png` });
-
-    await seekTo(1);
-    if (SHOTS) await preview.screenshot({ path: `${SHOTS}/after-${name}-end.png` });
-
-    // Compare the live playground canvas alpha silhouette against Chromium's
-    // native SVG rendering of the same fixture (normalized to tight bounding box).
-    const iou = await page.evaluate(async (svgMarkup) => {
+  const measureIoU = async (svgMarkup) =>
+    page.evaluate(async (markup) => {
       const canvas = document.querySelector("section[aria-label=Preview] canvas");
       const cw = canvas.width,
         ch = canvas.height;
       const ctx = canvas.getContext("2d");
       const data = ctx.getImageData(0, 0, cw, ch).data;
 
-      // Render original SVG via native browser <img> onto an offscreen canvas.
-      const blob = new Blob([svgMarkup], { type: "image/svg+xml" });
+      const blob = new Blob([markup], { type: "image/svg+xml" });
       const url = URL.createObjectURL(blob);
       const img = new Image();
       await new Promise((resolve, reject) => {
@@ -122,8 +107,6 @@ for (const width of [375, 1280]) {
       URL.revokeObjectURL(url);
       const refData = rctx.getImageData(0, 0, 256, 256).data;
 
-      // Helper: crop an alpha buffer to its tight non-empty bounding box and
-      // resample onto a normalized 128x128 binary grid preserving aspect ratio.
       const toGrid = (rgba, w, h) => {
         let x0 = w,
           y0 = h,
@@ -168,12 +151,54 @@ for (const width of [375, 1280]) {
         if (gCanvas[i] || gRef[i]) uni++;
       }
       return inter / (uni || 1);
-    }, svg);
+    }, svgMarkup);
 
-    check(iou >= 0.95, `fixture ${name}: rendered silhouette IoU ${iou.toFixed(4)} >= 0.95`);
+  // 1. Default Fold mode (strictly uncut 2-manifold): exact uncut silhouettes on single-piece solids
+  //    plus honest plain-text warnings when approximating multi-island or complex hollow cutouts.
+  for (const name of ["circle", "heart"]) {
+    await textarea.fill(SVG_FIXTURES[name]);
+    await page.waitForTimeout(250);
+    await seekTo(1);
+    const iou = await measureIoU(SVG_FIXTURES[name]);
+    check(iou >= 0.95, `fold mode ${name}: uncut silhouette IoU ${iou.toFixed(4)} >= 0.95`);
+  }
+  await textarea.fill(SVG_FIXTURES.apple);
+  await page.waitForTimeout(250);
+  const appleFoldWarn = await page.locator("[data-slot=svg-warnings]").innerText();
+  check(
+    /separate pieces|without cutting/i.test(appleFoldWarn),
+    "fold mode apple emits honest uncut warning for separate leaf island",
+  );
+  await textarea.fill(SVG_FIXTURES["letter-a"]);
+  await page.waitForTimeout(250);
+  const letterFoldWarn = await page.locator("[data-slot=svg-warnings]").innerText();
+  check(
+    /without cutting|crease ring/i.test(letterFoldWarn),
+    "fold mode letter-a SVG emits honest uncut warning for non-annular hole",
+  );
+
+  // 2. Explicit opt-in Cut mode: exact IoU >= 0.95 across all 6 fixtures including multi-island & holes.
+  await page.getByRole("button", { name: "Cut", exact: true }).click();
+  await page.waitForTimeout(200);
+
+  for (const [name, svg] of Object.entries(SVG_FIXTURES)) {
+    await textarea.fill(svg);
+    await page.waitForTimeout(300);
+
+    await seekTo(0);
+    if (SHOTS) await preview.screenshot({ path: `${SHOTS}/after-${name}-start.png` });
+
+    await seekTo(0.5);
+    if (SHOTS) await preview.screenshot({ path: `${SHOTS}/after-${name}-mid.png` });
+
+    await seekTo(1);
+    if (SHOTS) await preview.screenshot({ path: `${SHOTS}/after-${name}-end.png` });
+
+    const iou = await measureIoU(svg);
+    check(iou >= 0.95, `cut mode fixture ${name}: rendered silhouette IoU ${iou.toFixed(4)} >= 0.95`);
   }
 
-  // Test "Keep SVG colours" toggle on apple fixture.
+  // Test "Keep SVG colours" toggle on apple fixture (Cut mode preserves separate green leaf + red body).
   await textarea.fill(SVG_FIXTURES.apple);
   await page.getByLabel("Keep SVG colours").check();
   await page.waitForTimeout(300);
@@ -192,6 +217,10 @@ for (const width of [375, 1280]) {
     return red > 500 && green > 100;
   });
   check(hasGreenAndRed, "Keep SVG colours renders both red apple body and green leaf");
+
+  // Switch back to default Fold mode for remaining warning checks.
+  await page.getByRole("button", { name: "Fold", exact: true }).click();
+  await page.waitForTimeout(200);
 
   // Test honest warnings for unsupported features.
   await textarea.fill(

@@ -47,8 +47,14 @@ import {
 } from "./mesh";
 import { designed, type Strip } from "./strip";
 import { DEFAULT_FIDELITY, parseSvg, type SvgOptions, type SvgReport } from "./svg";
+import {
+  FoldableSheet,
+  auditUncutSheet,
+  compileUncutTarget,
+  type UncutAudit,
+} from "./uncut";
 
-export type { MorphMode };
+export type { MorphMode, UncutAudit };
 
 /** Canonical paper area shared by all standard start shapes (EM^2 = 10,000). */
 export const STANDARD_AREA = EM * EM;
@@ -59,7 +65,7 @@ export const STANDARD_STRIP_LENGTH = STANDARD_AREA / STANDARD_STRIP_HEIGHT;
 
 /** Plain-language summary of the area normalization rule for docs and UI. */
 export const AREA_NORMALIZATION_RULE =
-  "Every standard start shape has the same canonical paper area (10,000 sq units = 1 em^2: a 100x100 square, a 500x20 letter strip, or a 100x100 diamond). Targets are uniformly scaled toward a balanced 55% footprint clamped inside the sheet's safe inscribed bounds; in fold mode, 100% of the remaining paper area is conserved as folded layers tucked strictly behind visible panels.";
+  "Every standard start shape has the same canonical paper area (10,000 sq units = 1 em^2: a 100x100 square, a 500x20 letter strip, or a 100x100 diamond). Targets are uniformly scaled toward a balanced 55% footprint clamped inside the sheet's safe inscribed bounds; in fold mode, the sheet stays one strictly uncut 2-manifold polygon with 100% of excess paper tucked behind the visible silhouette and holes formed by folding away from the hole region.";
 
 export type BuiltinStandardShape = "square" | "strip" | "diamond";
 export type StandardShapeId = BuiltinStandardShape | (string & {});
@@ -258,6 +264,12 @@ export type CreaseSheet = {
   preserveColors?: boolean;
   /** Optional pure 3D rigid root motion (det = +1, zero scaling) from t=0 to t=1. */
   rootPoseAt?: (t: number) => Pose;
+  /** Strictly uncut 2-manifold foldable sheet (used in fold mode). */
+  uncutSheet?: FoldableSheet;
+  /** Target regions aligned to the physical folded silhouette (for colouring & tests). */
+  effectiveTargetRegions?: PolygonRegion[];
+  /** Number of leading panels belonging to `uncutSheet` (any trailing panels are hidden strip-phase backing). */
+  uncutFaceCount?: number;
 };
 
 export type FoldPhase = {
@@ -3438,6 +3450,127 @@ export type CompileTargetOptions = ResolveOptions & {
 };
 
 /**
+ * Convert a strictly uncut 2-manifold `FoldableSheet` (from `compileUncutTarget`)
+ * into a `CreaseSheet` compatible with `evaluateSheet`, `chainRenderer`, and `auditCreaseSheet`.
+ */
+function compileUncutCreaseSheet(
+  sheetPoly: Point[],
+  targetRegions: PolygonRegion[],
+  options: {
+    nativeStrip?: Strip;
+    preserveColors?: boolean;
+    safeBox?: [number, number, number, number];
+    hiddenBackingArea?: number;
+    warnings?: string[];
+  } = {},
+): CreaseSheet {
+  const res = compileUncutTarget(sheetPoly, targetRegions, {
+    nativeStrip: options.nativeStrip,
+    preserveColors: options.preserveColors,
+    safeBox: options.safeBox,
+  });
+  if (options.warnings) {
+    for (const w of res.warnings) {
+      if (!options.warnings.includes(w)) options.warnings.push(w);
+    }
+  }
+  const sh = res.sheet;
+  const { parent, crease, depth } = sh.getSpanningTree();
+  const maxLayer = sh.faces.reduce((m, f) => Math.max(m, f.layer), -Infinity);
+
+  const panels: CreasePanel[] = sh.faces.map((f, i) => ({
+    poly: f.sheetPoly,
+    parent: parent[i],
+    crease: crease[i],
+    foldAngle: f.history.length ? Math.PI : 0,
+    visible: f.layer === maxLayer,
+    layer: f.layer - maxLayer,
+    depth: depth[i],
+    color: f.color,
+    odd: false,
+  }));
+
+  // For 2-phase strip -> sq80 -> target, conserve the tucked backing area (3,600) strictly
+  // inside the root face (zero visible protrusion, exact rigid pose & 0 hinge gap!).
+  const uncutFaceCount = panels.length;
+  const hiddenBacking = options.hiddenBackingArea ?? 0;
+  if (hiddenBacking > 1e-4 && uncutFaceCount > 0) {
+    const rootIdx = Math.max(0, parent.indexOf(-1));
+    const rootPoly = panels[rootIdx].poly;
+    const rootArea = polyArea(rootPoly);
+    if (rootArea > 1e-4) {
+      const hinge: Joint = [rootPoly[0], rootPoly[1]];
+      let rem = hiddenBacking;
+      let bLayer = -200;
+      const fullCopies = Math.floor(rem / rootArea);
+      for (let c = 0; c < fullCopies; c++) {
+        panels.push({
+          poly: rootPoly.map((p) => [...p] as Point),
+          parent: rootIdx,
+          crease: hinge,
+          foldAngle: 0,
+          visible: false,
+          layer: bLayer--,
+          depth: 1,
+          odd: false,
+        });
+        rem -= rootArea;
+      }
+      if (rem > 1e-6) {
+        // Build an exact sub-polygon inside rootPoly sharing edge `rootPoly[0] -> rootPoly[1]`
+        // by scaling all other vertices toward `rootPoly[0]` by `frac = rem / rootArea`!
+        const frac = rem / rootArea;
+        const p0 = rootPoly[0];
+        const subPoly: Point[] = rootPoly.map((pt, k) =>
+          k === 0
+            ? [p0[0], p0[1]]
+            : k === 1
+              ? [pt[0], pt[1]]
+              : [p0[0] + (pt[0] - p0[0]) * frac, p0[1] + (pt[1] - p0[1]) * frac],
+        );
+        // Exact area scaling around p0 scales area linearly only for triangles; scale uniformly by sqrt(frac) around p0 instead:
+        const s = Math.sqrt(frac);
+        const exactSub: Point[] = rootPoly.map((pt) => [
+          p0[0] + (pt[0] - p0[0]) * s,
+          p0[1] + (pt[1] - p0[1]) * s,
+        ]);
+        const subHinge: Joint = [exactSub[0], exactSub[1]];
+        panels.push({
+          poly: exactSub,
+          parent: rootIdx,
+          crease: subHinge,
+          foldAngle: 0,
+          visible: false,
+          layer: bLayer--,
+          depth: 1,
+          odd: false,
+        });
+        void subPoly;
+      }
+    }
+  }
+
+  const startBounds = bboxOfPoints(sheetPoly);
+  const endBounds = sh.alignedBounds();
+  const visibleArea = Math.min(
+    sh.sheetArea,
+    regionsArea(res.effectiveTargetRegions),
+  );
+
+  return {
+    panels,
+    startBounds,
+    endBounds,
+    totalArea: sh.sheetArea + hiddenBacking,
+    visibleArea,
+    preserveColors: res.preserveColors,
+    uncutSheet: sh,
+    effectiveTargetRegions: res.effectiveTargetRegions,
+    uncutFaceCount,
+  };
+}
+
+/**
  * Compile a fold from `startShape` (at t = 0) to `target` (at t = 1).
  *
  * Guarantees:
@@ -3581,8 +3714,10 @@ export function compileFromStandardStart(
     if (norm.simplified) {
       warnings.push("Simplified complex target outline to stay smooth at 60fps");
     }
-    const phase2 = compileSheetTuckFold(sq80Poly, norm.regions, {
+    const phase2 = compileUncutCreaseSheet(sq80Poly, norm.regions, {
+      nativeStrip: resolved.nativeStrip,
       preserveColors: resolved.preserveColors,
+      safeBox: def.safeBox,
       hiddenBackingArea: STANDARD_AREA - 6400,
       warnings,
     });
@@ -3621,13 +3756,15 @@ export function compileFromStandardStart(
     };
   }
 
-  // 4b. General target (SVG, letter, or another standard shape): exact Recursive Tuck-Fold!
+  // 4b. General target (SVG, letter, or another standard shape): strictly uncut 2-manifold folding!
   const norm = normalizeRegionsToBox(resolved.regions, def.safeBox, maxVerts);
   if (norm.simplified) {
     warnings.push("Simplified complex target outline to stay smooth at 60fps");
   }
-  const sheet = compileSheetTuckFold(def.polygon, norm.regions, {
+  const sheet = compileUncutCreaseSheet(def.polygon, norm.regions, {
+    nativeStrip: resolved.nativeStrip,
     preserveColors: resolved.preserveColors,
+    safeBox: def.safeBox,
     warnings,
   });
   const bounds: [number, number, number, number] = [
@@ -3656,6 +3793,56 @@ export function evaluateSheet(
 ): EvaluatedFrame {
   const clamped = Math.min(1, Math.max(0, t));
   const angleScale = (scene?.angle ?? 180) / 180;
+
+  // Fast, strictly uncut 2-manifold evaluation path (FoldableSheet).
+  if (sheet.uncutSheet) {
+    const sh = sheet.uncutSheet;
+    const { poses, foldAmounts, layers } = sh.evaluatePoses(clamped, angleScale);
+    const faceCount = sheet.uncutFaceCount ?? sh.faces.length;
+    const out: EvaluatedPanel[] = [];
+    let totalArea = 0;
+    let visibleArea = 0;
+
+    for (let i = 0; i < sheet.panels.length; i++) {
+      const p = sheet.panels[i];
+      const pose = i < faceCount ? poses[i] : poses[p.parent >= 0 ? p.parent : 0];
+      const foldAmt = i < faceCount ? foldAmounts[i] : 0;
+      const liveLayer = i < faceCount ? layers[i] : p.layer;
+      const a3 = polyArea3D(p.poly, pose);
+      totalArea += a3;
+      if (p.visible) visibleArea += a3;
+
+      out.push({
+        poly: p.poly,
+        pose,
+        parent: p.parent,
+        crease: p.crease,
+        visible: p.visible,
+        layer: liveLayer,
+        color: p.color,
+        odd: Boolean(p.odd),
+        opacity: 1,
+        isCrease: Math.abs(p.foldAngle) > 1e-3,
+        foldAmount: foldAmt,
+        area3d: a3,
+      });
+    }
+
+    return {
+      panels: out,
+      totalArea,
+      visibleArea,
+      bounds: [
+        Math.min(sheet.startBounds[0], sheet.endBounds[0]),
+        Math.min(sheet.startBounds[1], sheet.endBounds[1]),
+        Math.max(sheet.startBounds[2], sheet.endBounds[2]),
+        Math.max(sheet.startBounds[3], sheet.endBounds[3]),
+      ],
+      preserveColors: Boolean(sheet.preserveColors),
+      colorBlend: smooth((clamped - 0.15) / 0.75),
+    };
+  }
+
   const stagger = Math.min(0.65, Math.max(0, (scene?.panelStagger ?? 0.35) * 0.65));
   const n = sheet.panels.length;
   const poses: Pose[] = new Array(n);
@@ -3811,4 +3998,155 @@ export function worstHingeGap3D(frame: EvaluatedFrame): number {
     }
   }
   return worst;
+}
+
+/**
+ * Strictly audit any fold-mode `CreaseSheet` for the uncut 2-manifold invariant:
+ * - Every interior panel edge is shared by EXACTLY 2 panels (`badInteriorEdges === 0`).
+ * - Every single-panel edge lies on the outer sheet boundary (`badBoundaryEdges === 0`).
+ * - Single connected component (`disconnectedFaces === 0`).
+ * - Area conserved within 1e-6.
+ * - ALL interior edges (including cycles!) maintain 3D gap < 1e-12 at every sampled `t`.
+ */
+export function auditCreaseSheet(
+  sheet: CreaseSheet,
+  outerPoly?: Point[],
+  sampleCount = 20,
+): UncutAudit {
+  if (sheet.uncutSheet) {
+    return auditUncutSheet(sheet.uncutSheet, sampleCount);
+  }
+
+  // Fallback audit for linear strip sheets & identity sheets (checks identical 2-manifold edge rules).
+  const n = sheet.panels.length;
+  const keyOf = (a: Point, b: Point) => {
+    const q = (v: number) => Math.round(v * 200);
+    const ka = `${q(a[0])},${q(a[1])}`;
+    const kb = `${q(b[0])},${q(b[1])}`;
+    return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+  };
+  const edgeMap = new Map<string, { faces: number[]; edge: Joint }>();
+  let totalArea = 0;
+  for (let i = 0; i < n; i++) {
+    const poly = sheet.panels[i].poly;
+    totalArea += polyArea(poly);
+    for (let k = 0; k < poly.length; k++) {
+      const a = poly[k];
+      const b = poly[(k + 1) % poly.length];
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-4) continue;
+      const key = keyOf(a, b);
+      let rec = edgeMap.get(key);
+      if (!rec) {
+        rec = { faces: [], edge: [a, b] };
+        edgeMap.set(key, rec);
+      }
+      rec.faces.push(i);
+    }
+  }
+
+  const boundaryPoly =
+    outerPoly ??
+    [
+      [sheet.startBounds[0], sheet.startBounds[1]],
+      [sheet.startBounds[2], sheet.startBounds[1]],
+      [sheet.startBounds[2], sheet.startBounds[3]],
+      [sheet.startBounds[0], sheet.startBounds[3]],
+    ];
+  const boundarySegs: Joint[] = boundaryPoly.map((pt, i) => [
+    pt,
+    boundaryPoly[(i + 1) % boundaryPoly.length],
+  ]);
+  const ptSegDist = (p: Point, [a, b]: Joint) => {
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1];
+    const l2 = dx * dx + dy * dy;
+    if (l2 < 1e-12) return Math.hypot(p[0] - a[0], p[1] - a[1]);
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
+    return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
+  };
+  const onBoundary = (e: Joint) => {
+    const mid: Point = [(e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2];
+    return boundarySegs.some(
+      (bs) => ptSegDist(e[0], bs) < 1e-2 && ptSegDist(e[1], bs) < 1e-2 && ptSegDist(mid, bs) < 1e-2,
+    );
+  };
+
+  let interiorEdgeCount = 0;
+  let boundaryEdgeCount = 0;
+  let badInteriorEdges = 0;
+  let badBoundaryEdges = 0;
+  const interiorList: { a: number; b: number; edge: Joint }[] = [];
+  const adj: number[][] = Array.from({ length: n }, () => []);
+
+  for (const rec of edgeMap.values()) {
+    if (rec.faces.length === 2) {
+      interiorEdgeCount++;
+      const [a, b] = rec.faces;
+      adj[a].push(b);
+      adj[b].push(a);
+      interiorList.push({ a, b, edge: rec.edge });
+    } else if (rec.faces.length === 1) {
+      boundaryEdgeCount++;
+      if (!onBoundary(rec.edge)) badBoundaryEdges++;
+    } else {
+      badInteriorEdges++;
+    }
+  }
+
+  const seen = new Uint8Array(n);
+  if (n > 0) {
+    seen[0] = 1;
+    const q = [0];
+    for (let qi = 0; qi < q.length; qi++) {
+      for (const nb of adj[q[qi]]) {
+        if (!seen[nb]) {
+          seen[nb] = 1;
+          q.push(nb);
+        }
+      }
+    }
+  }
+  let disconnectedFaces = 0;
+  for (let i = 0; i < n; i++) if (!seen[i]) disconnectedFaces++;
+
+  let worstInteriorGap3D = 0;
+  let maxZ = -Infinity;
+  for (let s = 0; s <= sampleCount; s++) {
+    const frame = evaluateSheet(sheet, s / Math.max(1, sampleCount));
+    for (const h of interiorList) {
+      for (const end of h.edge) {
+        const pa = map(frame.panels[h.a].pose, end);
+        const pb = map(frame.panels[h.b].pose, end);
+        const gap = Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]);
+        if (gap > worstInteriorGap3D) worstInteriorGap3D = gap;
+      }
+    }
+    for (const p of frame.panels) {
+      for (const pt of p.poly) {
+        const [, , z] = map(p.pose, pt);
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+
+  const expectedArea = outerPoly ? polyArea(outerPoly) : sheet.totalArea;
+  const ok =
+    badInteriorEdges === 0 &&
+    badBoundaryEdges === 0 &&
+    disconnectedFaces === 0 &&
+    Math.abs(totalArea - expectedArea) < 1e-6 &&
+    worstInteriorGap3D < 1e-12;
+
+  return {
+    ok,
+    totalArea,
+    sheetArea: expectedArea,
+    interiorEdgeCount,
+    boundaryEdgeCount,
+    badInteriorEdges,
+    badBoundaryEdges,
+    disconnectedFaces,
+    worstInteriorGap3D,
+    maxZ,
+  };
 }
