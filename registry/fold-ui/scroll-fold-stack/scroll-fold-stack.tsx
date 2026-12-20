@@ -2,10 +2,19 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import {
+  angleForLength,
+  clamp01,
+  paper,
+  prefersReducedMotion,
+  shade,
+  subscribeReducedMotion,
+} from "@/registry/fold-ui/lib/fold-ui/paper";
 
 interface FlapRegistration {
   id: string;
-  scrollRange: number;
+  /** Scroll distance in px that folds this flap shut. */
+  range: () => number;
   setProgress: (progress: number) => void;
 }
 
@@ -21,43 +30,42 @@ interface ScrollFoldStackContextValue {
 const ScrollFoldStackContext =
   React.createContext<ScrollFoldStackContextValue | null>(null);
 
-const useIsomorphicLayoutEffect =
-  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
-
 export interface ScrollFoldStackProps
   extends React.HTMLAttributes<HTMLDivElement> {
   /**
-   * Order in which flaps fold as the user scrolls down.
-   * - `bottom-up` (default): last flap folds first, working upward like an accordion/origami header.
-   * - `top-down`: first flap folds first.
+   * Which flap folds first as the user scrolls down.
+   * - `bottom-up` (default): the last flap, working upward.
+   * - `top-down`: the first flap.
    */
   order?: "bottom-up" | "top-down";
-  /** CSS perspective depth in pixels applied to all child flaps. */
+  /** Perspective distance in pixels. Smaller is more dramatic. */
   perspective?: number;
-  /** Default fold angle in degrees at progress = 1. */
-  angle?: number;
-  /** Peak opacity (0-1) of the crease shadow when folded. */
-  creaseOpacity?: number;
-  /** RGB triplet string for crease shadow (e.g. `"0 0 0"`). */
-  creaseColor?: string;
   /**
-   * Optional scroll container ref. Defaults to `window`.
-   * Useful for embedding demos inside a scrollable preview box.
+   * Largest angle a flap may turn, in degrees. The angle is solved so each
+   * flap's projected height shrinks one pixel per pixel scrolled.
    */
+  angle?: number;
+  /** Darkness (0-1) of a flap turned edge-on. */
+  creaseOpacity?: number;
+  /** "r g b" triplet for the shading. Defaults to `--fold-crease`. */
+  creaseColor?: string;
+  /** Scroll container. Defaults to the window. */
   scrollContainerRef?: React.RefObject<HTMLElement | null>;
   /**
-   * When `true`, renders an invisible spacer matching the unfolded height so
-   * fixed/sticky headers never trigger scroll-height feedback jitter.
+   * Make the stack sticky and keep its unfolded height reserved below it,
+   * so content scrolls under the folding header without jumping. Set the
+   * sticky offset with a `top-*` class.
    */
   reserveHeight?: boolean;
-  /** Called on scroll with the overall progress (0..1) across all flaps. */
+  /** Called on scroll with overall progress, 0 (open) to 1 (all folded). */
   onProgressChange?: (overallProgress: number) => void;
   children?: React.ReactNode;
 }
 
 /**
- * Coordinates one or more `<ScrollFoldFlap>` children so they fold sequentially
- * in 3D as the user scrolls.
+ * Folds its `<ScrollFoldFlap>` children shut one after another as the
+ * page or a scroll container scrolls. Folding starts when the stack reaches
+ * the top of the scroller (or its sticky offset), wherever it sits.
  */
 export const ScrollFoldStack = React.forwardRef<
   HTMLDivElement,
@@ -65,182 +73,156 @@ export const ScrollFoldStack = React.forwardRef<
 >(function ScrollFoldStack(
   {
     order = "bottom-up",
-    perspective = 1200,
-    angle = -88,
-    creaseOpacity = 0.28,
-    creaseColor = "0 0 0",
+    perspective = 900,
+    angle = 90,
+    creaseOpacity = 0.42,
+    creaseColor = paper.crease,
     scrollContainerRef,
     reserveHeight = false,
     onProgressChange,
     className,
+    style,
     children,
     ...props
   },
-  forwardedRef
+  forwardedRef,
 ) {
-  const innerRef = React.useRef<HTMLDivElement | null>(null);
-  const flapsRef = React.useRef<FlapRegistration[]>([]);
-  const [spacerHeight, setSpacerHeight] = React.useState<number | null>(null);
-  const [reducedMotion, setReducedMotion] = React.useState(false);
+  const stack = React.useRef<HTMLDivElement | null>(null);
+  const sticky = React.useRef<HTMLDivElement>(null);
+  const spacer = React.useRef<HTMLDivElement>(null);
+  const flaps = React.useRef<FlapRegistration[]>([]);
+  const reducedMotion = React.useSyncExternalStore(
+    subscribeReducedMotion,
+    prefersReducedMotion,
+    () => false,
+  );
 
   const setRefs = React.useCallback(
     (node: HTMLDivElement | null) => {
-      innerRef.current = node;
-      if (typeof forwardedRef === "function") {
-        forwardedRef(node);
-      } else if (forwardedRef) {
-        forwardedRef.current = node;
-      }
+      stack.current = node;
+      if (typeof forwardedRef === "function") forwardedRef(node);
+      else if (forwardedRef) forwardedRef.current = node;
     },
-    [forwardedRef]
+    [forwardedRef],
   );
 
-  React.useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const onChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+  const sync = React.useCallback(() => {
+    // Where the stack would sit unfolded, against where folding begins.
+    const anchor = reserveHeight ? spacer.current : stack.current;
+    if (!anchor) return;
+    const container = scrollContainerRef?.current;
+    const edge = container
+      ? container.getBoundingClientRect().top + container.clientTop
+      : 0;
+    const offset = sticky.current
+      ? parseFloat(getComputedStyle(sticky.current).top) || 0
+      : 0;
+    const scrolled = Math.max(0, edge + offset - anchor.getBoundingClientRect().top);
 
-  const syncScroll = React.useCallback(() => {
-    const container = scrollContainerRef?.current ?? null;
-    const scrollY = container ? container.scrollTop : window.scrollY || 0;
-
-    if (reserveHeight && innerRef.current && scrollY < 4) {
-      const h = Math.ceil(innerRef.current.offsetHeight);
-      if (h > 0) {
-        setSpacerHeight((prev) => (prev === h ? prev : h));
-      }
-    }
-
-    const flaps = flapsRef.current;
-    if (flaps.length === 0) return;
-
-    const ordered = order === "bottom-up" ? [...flaps].reverse() : flaps;
-    let offset = 0;
-    let totalRange = 0;
-
+    const ordered = order === "bottom-up" ? [...flaps.current].reverse() : flaps.current;
+    let start = 0;
     for (const flap of ordered) {
-      const range = Math.max(1, flap.scrollRange);
-      const p = Math.min(1, Math.max(0, (scrollY - offset) / range));
-      flap.setProgress(p);
-      offset += range;
-      totalRange += range;
+      const range = Math.max(1, flap.range());
+      flap.setProgress(clamp01((scrolled - start) / range));
+      start += range;
     }
-
-    if (onProgressChange && totalRange > 0) {
-      onProgressChange(Math.min(1, Math.max(0, scrollY / totalRange)));
-    }
+    if (start > 0) onProgressChange?.(clamp01(scrolled / start));
   }, [order, reserveHeight, scrollContainerRef, onProgressChange]);
 
-  const registerFlap = React.useCallback(
-    (reg: FlapRegistration) => {
-      flapsRef.current = [...flapsRef.current, reg];
-      requestAnimationFrame(syncScroll);
-      return () => {
-        flapsRef.current = flapsRef.current.filter((f) => f.id !== reg.id);
-        requestAnimationFrame(syncScroll);
-      };
-    },
-    [syncScroll]
-  );
+  const syncRef = React.useRef(sync);
+  React.useLayoutEffect(() => {
+    syncRef.current = sync;
+  }, [sync]);
+
+  const registerFlap = React.useCallback((reg: FlapRegistration) => {
+    flaps.current = [...flaps.current, reg];
+    requestAnimationFrame(() => syncRef.current());
+    return () => {
+      flaps.current = flaps.current.filter((f) => f.id !== reg.id);
+      requestAnimationFrame(() => syncRef.current());
+    };
+  }, []);
 
   React.useEffect(() => {
     const target: EventTarget = scrollContainerRef?.current ?? window;
-    let rafId: number | null = null;
-
-    const handleScroll = () => {
-      if (rafId !== null) return;
-      rafId = requestAnimationFrame(() => {
-        rafId = null;
-        syncScroll();
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        sync();
       });
     };
-
-    syncScroll();
-    target.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("resize", handleScroll, { passive: true });
-
+    sync();
+    target.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
     return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-      target.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("resize", handleScroll);
+      cancelAnimationFrame(frame);
+      target.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
     };
-  }, [scrollContainerRef, syncScroll]);
+  }, [scrollContainerRef, sync]);
 
-  const ctxValue = React.useMemo<ScrollFoldStackContextValue>(
-    () => ({
-      registerFlap,
-      perspective,
-      angle,
-      creaseOpacity,
-      creaseColor,
-      reducedMotion,
-    }),
-    [registerFlap, perspective, angle, creaseOpacity, creaseColor, reducedMotion]
-  );
-
-  const { style, ...restProps } = props;
-
-  useIsomorphicLayoutEffect(() => {
-    if (!reserveHeight || !innerRef.current) return;
+  // The spacer holds the unfolded height, measured from the flaps' content
+  // so it never feeds back from the folding itself.
+  React.useLayoutEffect(() => {
+    const node = stack.current;
+    if (!reserveHeight || !node || !spacer.current) return;
     const measure = () => {
-      const container = scrollContainerRef?.current ?? null;
-      const scrollY = container ? container.scrollTop : window.scrollY || 0;
-      if (scrollY < 4 && innerRef.current) {
-        const h = Math.ceil(innerRef.current.offsetHeight);
-        if (h > 0) {
-          setSpacerHeight((prev) => (prev === h ? prev : h));
-        }
-      }
+      const contents = node.querySelectorAll<HTMLElement>(
+        "[data-slot=scroll-fold-flap-content]",
+      );
+      let folded = 0;
+      contents.forEach((c) => {
+        const wrap = c.closest<HTMLElement>("[data-slot=scroll-fold-flap-wrap]");
+        folded += c.offsetHeight - (wrap?.offsetHeight ?? c.offsetHeight);
+      });
+      if (spacer.current) spacer.current.style.height = `${node.offsetHeight + folded}px`;
     };
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(innerRef.current);
-    return () => ro.disconnect();
-  }, [reserveHeight, scrollContainerRef]);
+    const observer = new ResizeObserver(measure);
+    node.querySelectorAll("[data-slot=scroll-fold-flap-content]").forEach((c) => observer.observe(c));
+    return () => observer.disconnect();
+  }, [reserveHeight, children]);
+
+  const ctxValue = React.useMemo<ScrollFoldStackContextValue>(
+    () => ({ registerFlap, perspective, angle, creaseOpacity, creaseColor, reducedMotion }),
+    [registerFlap, perspective, angle, creaseOpacity, creaseColor, reducedMotion],
+  );
+
+  const body = (
+    <div
+      ref={setRefs}
+      data-slot="scroll-fold-stack"
+      className={cn("relative w-full", !reserveHeight && className)}
+      style={{ overflowAnchor: "none", ...(reserveHeight ? {} : style) }}
+      {...props}
+    >
+      {children}
+    </div>
+  );
 
   return (
     <ScrollFoldStackContext.Provider value={ctxValue}>
       {reserveHeight ? (
         <>
           <div
+            ref={sticky}
             data-slot="scroll-fold-sticky"
-            className={cn(
-              "sticky top-0 z-20 h-0 w-full overflow-visible",
-              className
-            )}
+            className={cn("sticky top-0 z-20 h-0 w-full overflow-visible", className)}
             style={{ overflowAnchor: "none", ...style }}
           >
-            <div
-              ref={setRefs}
-              data-slot="scroll-fold-stack"
-              className="relative w-full"
-              {...restProps}
-            >
-              {children}
-            </div>
+            {body}
           </div>
           <div
+            ref={spacer}
             aria-hidden="true"
             data-slot="scroll-fold-spacer"
-            style={{
-              height: spacerHeight !== null ? `${spacerHeight}px` : undefined,
-              overflowAnchor: "none",
-            }}
+            style={{ overflowAnchor: "none" }}
           />
         </>
       ) : (
-        <div
-          ref={setRefs}
-          data-slot="scroll-fold-stack"
-          className={cn("relative w-full", className)}
-          style={{ overflowAnchor: "none", ...style }}
-          {...restProps}
-        >
-          {children}
-        </div>
+        body
       )}
     </ScrollFoldStackContext.Provider>
   );
@@ -248,28 +230,27 @@ export const ScrollFoldStack = React.forwardRef<
 
 export interface ScrollFoldFlapProps
   extends React.HTMLAttributes<HTMLDivElement> {
-  /** Pixels of scroll required to fold this flap from 0 to 1. */
+  /** Scroll distance in px that folds this flap. Defaults to its height, 1:1. */
   scrollRange?: number;
-  /** Optional override for the fold angle in degrees. */
+  /** Largest angle for this flap, in degrees. */
   angle?: number;
-  /** Optional override for crease shadow opacity (0-1). */
+  /** Darkness (0-1) of this flap turned edge-on. */
   creaseOpacity?: number;
-  /** Class applied to the rotating 3D flap surface. */
+  /** Class applied to the hinged surface. */
   flapClassName?: string;
   children?: React.ReactNode;
 }
 
 /**
- * Individual collapsible 3D flap inside a `<ScrollFoldStack>`.
- * Automatically measures its natural height via `ResizeObserver` so it works
- * with arbitrary dynamic content.
+ * One panel of a `<ScrollFoldStack>`, hinged at its top edge. It measures
+ * its own height, so content can change size at any time.
  */
 export const ScrollFoldFlap = React.forwardRef<
   HTMLDivElement,
   ScrollFoldFlapProps
 >(function ScrollFoldFlap(
   {
-    scrollRange = 95,
+    scrollRange,
     angle: angleOverride,
     creaseOpacity: creaseOverride,
     className,
@@ -278,112 +259,74 @@ export const ScrollFoldFlap = React.forwardRef<
     children,
     ...props
   },
-  forwardedRef
+  forwardedRef,
 ) {
   const ctx = React.useContext(ScrollFoldStackContext);
   const id = React.useId();
-  const wrapRef = React.useRef<HTMLDivElement | null>(null);
-  const flapRef = React.useRef<HTMLDivElement | null>(null);
-  const contentRef = React.useRef<HTMLDivElement | null>(null);
-  const creaseRef = React.useRef<HTMLDivElement | null>(null);
-  const naturalHeightRef = React.useRef<number>(0);
-  const progressRef = React.useRef<number>(0);
+  const wrap = React.useRef<HTMLDivElement | null>(null);
+  const flap = React.useRef<HTMLDivElement>(null);
+  const content = React.useRef<HTMLDivElement>(null);
+  const crease = React.useRef<HTMLDivElement>(null);
+  const height = React.useRef(0);
+  const progress = React.useRef(0);
 
-  const angle = angleOverride ?? ctx?.angle ?? -88;
-  const perspective = ctx?.perspective ?? 1200;
-  const creaseOpacity = creaseOverride ?? ctx?.creaseOpacity ?? 0.28;
-  const creaseColor = ctx?.creaseColor ?? "0 0 0";
+  const limit = Math.min(90, Math.abs(angleOverride ?? ctx?.angle ?? 90));
+  const perspective = ctx?.perspective ?? 900;
+  const creaseOpacity = creaseOverride ?? ctx?.creaseOpacity ?? 0.42;
+  const creaseColor = ctx?.creaseColor ?? paper.crease;
   const reducedMotion = ctx?.reducedMotion ?? false;
 
-  const applyProgress = React.useCallback(
+  const apply = React.useCallback(
     (p: number) => {
-      progressRef.current = p;
-      const wrap = wrapRef.current;
-      const flap = flapRef.current;
-      const crease = creaseRef.current;
-      if (!wrap || !flap) return;
-
-      const clamped = Math.min(1, Math.max(0, p));
-      const folded = clamped >= 0.985;
-      wrap.style.setProperty("--fold-progress", clamped.toFixed(4));
-      wrap.dataset.folded = folded ? "true" : "false";
-
-      const natH = naturalHeightRef.current;
-      if (natH > 0) {
-        if (folded) {
-          wrap.style.maxHeight = "0px";
-          wrap.style.overflow = "hidden";
-        } else if (reducedMotion) {
-          wrap.style.maxHeight = `${((1 - clamped) * natH).toFixed(2)}px`;
-          wrap.style.overflow = "hidden";
-        } else {
-          // Match the exact 3D perspective-projected height of the hinged flap
-          // so layout below stays flush without clipping the tilted bottom edge.
-          const rad = (Math.abs(clamped * angle) * Math.PI) / 180;
-          const cosA = Math.max(0, Math.cos(rad));
-          const sinA = Math.sin(rad);
-          const projectedH =
-            perspective > 0
-              ? (natH * cosA * perspective) / (perspective + natH * sinA)
-              : natH * cosA;
-          wrap.style.maxHeight = `${Math.max(0, projectedH).toFixed(2)}px`;
-          wrap.style.overflow = "visible";
-        }
-      }
-
-      wrap.style.pointerEvents = folded ? "none" : "";
-
-      if (reducedMotion) {
-        flap.style.transform = "none";
-      } else {
-        flap.style.transform = `rotateX(${(clamped * angle).toFixed(2)}deg)`;
-      }
-
-      if (crease) {
-        crease.style.opacity = reducedMotion ? "0" : clamped.toFixed(4);
-      }
+      progress.current = p;
+      const box = wrap.current;
+      if (!box || !flap.current) return;
+      const full = height.current;
+      const shown = (1 - p) * full;
+      const folded = p >= 1;
+      const a = reducedMotion ? 0 : Math.min(limit, angleForLength(full, shown, perspective));
+      box.style.setProperty("--fold-progress", p.toFixed(4));
+      box.dataset.folded = String(folded);
+      box.style.height = p > 0 && full > 0 ? `${shown}px` : "";
+      box.style.visibility = folded ? "hidden" : "";
+      flap.current.style.transform = a ? `rotateX(${-a}deg)` : "";
+      flap.current.style.opacity = reducedMotion && p > 0 ? String(1 - p) : "";
+      if (crease.current) crease.current.style.opacity = String(shade(a));
     },
-    [angle, perspective, reducedMotion]
+    [limit, perspective, reducedMotion],
   );
 
-  // Measure natural unfolded height dynamically
-  React.useEffect(() => {
-    const el = contentRef.current;
-    if (!el) return;
-
+  React.useLayoutEffect(() => {
+    const node = content.current;
+    if (!node) return;
     const measure = () => {
-      const h = el.scrollHeight;
-      if (h > 0) {
-        naturalHeightRef.current = h;
-        applyProgress(progressRef.current);
-      }
+      height.current = node.offsetHeight;
+      apply(progress.current);
     };
-
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [applyProgress]);
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [apply]);
 
-  React.useEffect(() => {
-    if (!ctx) return;
-    return ctx.registerFlap({
-      id,
-      scrollRange,
-      setProgress: applyProgress,
-    });
-  }, [ctx, id, scrollRange, applyProgress]);
+  const registerFlap = ctx?.registerFlap;
+  React.useEffect(
+    () =>
+      registerFlap?.({
+        id,
+        range: () => scrollRange ?? height.current,
+        setProgress: apply,
+      }),
+    [registerFlap, id, scrollRange, apply],
+  );
 
   const setWrapRefs = React.useCallback(
     (node: HTMLDivElement | null) => {
-      wrapRef.current = node;
-      if (typeof forwardedRef === "function") {
-        forwardedRef(node);
-      } else if (forwardedRef) {
-        forwardedRef.current = node;
-      }
+      wrap.current = node;
+      if (typeof forwardedRef === "function") forwardedRef(node);
+      else if (forwardedRef) forwardedRef.current = node;
     },
-    [forwardedRef]
+    [forwardedRef],
   );
 
   return (
@@ -392,33 +335,29 @@ export const ScrollFoldFlap = React.forwardRef<
       data-slot="scroll-fold-flap-wrap"
       data-folded="false"
       className={cn("relative w-full", className)}
-      style={{
-        perspective: `${perspective}px`,
-        ...style,
-      }}
+      style={{ perspective: `${perspective}px`, perspectiveOrigin: "50% 0%", ...style }}
       {...props}
     >
       <div
-        ref={flapRef}
+        ref={flap}
         data-slot="scroll-fold-flap"
         className={cn(
-          "relative w-full origin-top [backface-visibility:hidden] [transform-style:preserve-3d] will-change-transform",
-          flapClassName
+          "relative w-full origin-top will-change-transform [backface-visibility:hidden]",
+          flapClassName,
         )}
       >
-        <div ref={contentRef} data-slot="scroll-fold-flap-content">
+        <div ref={content} data-slot="scroll-fold-flap-content">
           {children}
         </div>
-
         {creaseOpacity > 0 && (
           <div
-            ref={creaseRef}
+            ref={crease}
             aria-hidden="true"
             data-slot="scroll-fold-flap-crease"
             className="pointer-events-none absolute inset-0 z-10"
             style={{
               opacity: 0,
-              background: `linear-gradient(to bottom, rgb(${creaseColor} / ${creaseOpacity}) 0%, rgb(${creaseColor} / ${(creaseOpacity * 0.3).toFixed(3)}) 55%, transparent 100%)`,
+              background: `linear-gradient(to bottom, rgb(${creaseColor} / ${creaseOpacity}), rgb(${creaseColor} / ${(creaseOpacity * 0.7).toFixed(3)}))`,
             }}
           />
         )}

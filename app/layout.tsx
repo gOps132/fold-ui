@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Azeret_Mono, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
+import { ThemeScript } from "@/components/landing/theme-switch";
 
+// Variable with the optical-size axis, so display sizes get the tighter display cut.
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  axes: ["opsz"],
 });
 
 const azeretMono = Azeret_Mono({
@@ -15,9 +17,14 @@ const azeretMono = Azeret_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "fold-ui: Physical 3D Folding Primitives for shadcn/ui",
+  title: "fold-ui: folding components for React and shadcn/ui",
   description:
-    "Surface-agnostic 3D hinged React primitives (FoldDrawer, ScrollFoldStack, ViewportUnfold) distributed via a shadcn registry.",
+    "Hinged drawers, scroll-folding headers and sheets that unfold into view, with real perspective and crease shading. Plus an origami text engine that folds any word from paper strips.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f9f5e2",
+  colorScheme: "light",
 };
 
 export default function RootLayout({
@@ -28,10 +35,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-surface="chalk"
-      className={`${bricolage.variable} ${azeretMono.variable} h-full antialiased`}
+      data-theme="221"
+      suppressHydrationWarning
+      className={`${bricolage.variable} ${azeretMono.variable} antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <head>
+        <ThemeScript />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }

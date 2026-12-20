@@ -1,322 +1,340 @@
 @import "tailwindcss";
 
-:root,
-[data-surface="chalk"] {
-  --background: oklch(0.975 0.004 252);
-  --foreground: oklch(0.16 0.015 262);
-  --card: oklch(0.992 0.002 252);
-  --card-foreground: oklch(0.16 0.015 262);
-  --muted: oklch(0.938 0.008 252);
-  --muted-foreground: oklch(0.45 0.016 260);
-  --border: oklch(0.86 0.01 255);
-  --accent: oklch(0.92 0.012 255);
-  --accent-foreground: oklch(0.15 0.016 262);
-  --primary: oklch(0.18 0.018 262);
-  --primary-foreground: oklch(0.985 0.003 252);
-  /* Committed International Klein Cobalt */
-  --signal: oklch(0.43 0.22 264);
-  --signal-foreground: oklch(0.985 0.004 252);
-  --crease-rgb: 14 20 58;
-  --radius: 6px;
-  --stage-pattern: linear-gradient(
-      to right,
-      color-mix(in oklch, var(--foreground) 6%, transparent) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklch, var(--foreground) 6%, transparent) 1px,
-      transparent 1px
-    );
-  --stage-size: 24px 24px;
-  --paper-grain: none;
+@import "./theme.css";
+
+:root {
+  /* Names the registry demos and Fold Synth already use. */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--sheet);
+  --muted: var(--stage);
+  --muted-foreground: var(--ink-2);
+  --border: var(--rule);
+  --signal: var(--accent);
+  --signal-foreground: var(--accent-ink);
+  /* Cut paper: square edges everywhere. Only a folded corner breaks the rectangle. */
+  --radius: 0;
+
+  /* Paper resting on paper: the sheet below shows as a crisp offset edge, never a blur. */
+  --lift: 3px 3px 0 -1px var(--stage), 3px 3px 0 0 var(--rule);
+
+  /* Washi fibre: static noise, darkened by the theme's ink through multiply. */
+  --washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .22' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .35 0 0 0 -1.1 .62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.3'/%3E%3C/svg%3E");
+  --corner: 0.875rem;
+  /* The ground showing between blocks: one width everywhere. */
+  --seam: 6px;
+  --pad: clamp(1.25rem, 3vw, 2.5rem);
+
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --gutter: clamp(1.25rem, 4vw, 3rem);
 }
 
-[data-surface="matcha"] {
-  --background: oklch(0.945 0.018 135);
-  --foreground: oklch(0.18 0.028 155);
-  --card: oklch(0.972 0.013 134);
-  --card-foreground: oklch(0.18 0.028 155);
-  --muted: oklch(0.898 0.024 136);
-  --muted-foreground: oklch(0.42 0.032 150);
-  --border: oklch(0.805 0.028 138);
-  --accent: oklch(0.875 0.028 136);
-  --accent-foreground: oklch(0.16 0.028 155);
-  --primary: oklch(0.2 0.032 155);
-  --primary-foreground: oklch(0.96 0.014 135);
-  --signal: oklch(0.42 0.13 154);
-  --signal-foreground: oklch(0.97 0.012 135);
-  --crease-rgb: 20 42 28;
-  --radius: 3px;
-  --stage-pattern: radial-gradient(
-    color-mix(in oklch, var(--foreground) 14%, transparent) 1px,
-    transparent 1px
-  );
-  --stage-size: 18px 18px;
-  --paper-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-}
-
-[data-surface="carbon"] {
-  --background: oklch(0.14 0.006 250);
-  --foreground: oklch(0.945 0.005 110);
-  --card: oklch(0.178 0.007 250);
-  --card-foreground: oklch(0.945 0.005 110);
-  --muted: oklch(0.215 0.008 250);
-  --muted-foreground: oklch(0.66 0.008 250);
-  --border: oklch(0.285 0.01 250);
-  --accent: oklch(0.24 0.01 250);
-  --accent-foreground: oklch(0.96 0.004 110);
-  --primary: oklch(0.945 0.005 110);
-  --primary-foreground: oklch(0.14 0.006 250);
-  --signal: oklch(0.86 0.19 124);
-  --signal-foreground: oklch(0.15 0.015 124);
-  --crease-rgb: 0 0 0;
-  --radius: 4px;
-  --stage-pattern: radial-gradient(
-    color-mix(in oklch, var(--foreground) 12%, transparent) 1px,
-    transparent 1px
-  );
-  --stage-size: 18px 18px;
-  --paper-grain: none;
-}
-
-[data-surface="cyanotype"] {
-  --background: oklch(0.24 0.072 252);
-  --foreground: oklch(0.96 0.01 235);
-  --card: oklch(0.285 0.076 252);
-  --card-foreground: oklch(0.96 0.01 235);
-  --muted: oklch(0.21 0.065 252);
-  --muted-foreground: oklch(0.78 0.04 240);
-  --border: oklch(0.46 0.072 248);
-  --accent: oklch(0.335 0.08 252);
-  --accent-foreground: oklch(0.98 0.006 235);
-  --primary: oklch(0.96 0.01 235);
-  --primary-foreground: oklch(0.22 0.068 252);
-  --signal: oklch(0.85 0.11 204);
-  --signal-foreground: oklch(0.2 0.06 252);
-  --crease-rgb: 6 16 36;
-  --radius: 0px;
-  --stage-pattern: linear-gradient(
-      to right,
-      color-mix(in oklch, var(--foreground) 11%, transparent) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklch, var(--foreground) 11%, transparent) 1px,
-      transparent 1px
-    );
-  --stage-size: 24px 24px;
-  --paper-grain: none;
+@media (prefers-contrast: more) {
+  :root {
+    --lift: 0 0 0 1px var(--rule-strong);
+    --ink-2: var(--ink);
+    --rule: var(--rule-strong);
+  }
 }
 
 @theme inline {
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-stage: var(--stage);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
   --color-signal: var(--signal);
   --color-signal-foreground: var(--signal-foreground);
-  --font-sans: var(--font-bricolage);
-  --font-mono: var(--font-azeret-mono);
+  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-azeret-mono), ui-monospace, monospace;
+  --shadow-lift: var(--lift);
 }
 
 html {
-  scroll-behavior: smooth;
+  background: var(--paper);
+  background-image: var(--washi);
+  color: var(--ink);
   overflow-x: clip;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  letter-spacing: 0;
+}
+
+/*
+ * Type: tracking tightens and leading closes as size grows.
+ * Three sizes per section: display, title, text. Code is the only mono.
+ */
+.t-display {
+  font-size: clamp(2.5rem, 1.6rem + 4.2vw, 5.25rem);
+  line-height: 0.98;
+  letter-spacing: -0.042em;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+.t-title {
+  font-size: clamp(1.875rem, 1.4rem + 2vw, 2.875rem);
+  line-height: 1.04;
+  letter-spacing: -0.03em;
+  font-weight: 620;
+  text-wrap: balance;
+}
+
+.t-name {
+  font-size: 1.5rem;
+  line-height: 1.15;
+  letter-spacing: -0.018em;
+  font-weight: 620;
+}
+
+.t-lead {
+  font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
+  line-height: 1.45;
+  letter-spacing: -0.006em;
+  text-wrap: pretty;
+}
+
+.t-small {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  letter-spacing: 0.004em;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 80rem;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+:is(a, button, [role="button"], summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Feedback on contact: the press shows on pointer-down, not on release. */
+.press {
+  transition: transform 140ms var(--ease-out), background-color 140ms ease,
+    border-color 140ms ease, color 140ms ease;
+}
+
+.press:active {
+  transform: scale(0.97);
+  transition-duration: 60ms;
+}
+
+@media (pointer: coarse) {
+  :is(.target, button, select, input[type="text"]) {
+    min-height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
+
+  .press,
+  .press:active {
+    transform: none;
+  }
 }
 
-body {
-  background-color: var(--background);
-  background-image: var(--paper-grain);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
-  overflow-x: clip;
-  transition: background-color 220ms var(--ease-out),
-    color 220ms var(--ease-out);
+/* A theme change eases the colours rather than cutting. */
+html,
+.leaf {
+  transition: background-color 240ms ease, color 240ms ease;
 }
 
-.bg-specimen-stage {
-  background-image: var(--stage-pattern);
-  background-size: var(--stage-size);
+@layer components {
+/*
+ * The sheet. As on the cover of Wada's dictionary, the page is one frame
+ * partitioned into flat blocks of different sizes, with thin even gutters
+ * of the ground between them. Blocks are cut square and never float.
+ */
+.frame {
+  display: grid;
+  gap: var(--seam);
 }
 
-/* Emil Kowalski tactile button press: responsive 0.97 scale */
-.pressable {
-  transition: transform 160ms var(--ease-out),
-    background-color 160ms ease,
-    border-color 160ms ease,
-    color 160ms ease;
+.leaf {
+  min-width: 0;
+  background-color: var(--sheet);
+  background-image: var(--washi);
+  color: var(--ink);
+  padding: var(--pad);
 }
 
-.pressable:active {
-  transform: scale(0.97);
+/* In a colour block every text role takes the block's own text colour. */
+.leaf-1 {
+  --on: var(--on-block-1);
+  background-color: var(--block-1);
+}
+
+.leaf-2 {
+  --on: var(--on-block-2);
+  background-color: var(--block-2);
+}
+
+.leaf-3 {
+  --on: var(--on-block-3);
+  background-color: var(--block-3);
+}
+
+:is(.leaf-1, .leaf-2, .leaf-3) {
+  --ink: var(--on);
+  --ink-2: var(--on);
+  --accent: var(--on);
+  --rule: color-mix(in srgb, var(--on) 40%, transparent);
+  color: var(--on);
+}
+}
+
+/*
+ * Paper. A sheet is a square-cut piece of washi lying on the page, edged by
+ * a 1px crease line, with the sheet below it showing as an offset edge.
+ */
+.paper-sheet {
+  position: relative;
+  background-color: var(--sheet);
+  background-image: var(--washi);
+  border: 1px solid var(--rule);
+  box-shadow: var(--lift);
+}
+
+/* A folded corner: the cut is the ground showing through, the flap is the back face. */
+.fold-corner {
+  position: relative;
+}
+
+.fold-corner::before,
+.fold-corner::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--corner);
+  height: var(--corner);
+  transform-origin: 100% 0;
+  transition: transform 320ms var(--ease-out);
+  pointer-events: none;
+}
+
+.fold-corner::before {
+  background: var(--paper);
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+
+.fold-corner::after {
+  background: var(--fold-back);
+  box-shadow: inset 1px -1px 0 rgb(var(--fold-crease) / 0.18);
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+}
+
+.fold-corner:is(:hover, :focus-within)::before,
+.fold-corner:is(:hover, :focus-within)::after {
+  transform: scale(1.6);
+}
+
+/* The primary action: a square of ink. Hover or focus folds its corner back. */
+.paper-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--sheet);
+  font-weight: 560;
+  border: 1px solid var(--ink);
+}
+
+.paper-button::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  background: var(--fold-back);
+  clip-path: polygon(0 0, 0 100%, 100% 100%);
+  transform: scale(0);
+  transform-origin: 100% 0;
+  transition: transform 220ms var(--ease-out);
+}
+
+.paper-button:is(:hover, :focus-visible)::after {
+  transform: scale(1);
+}
+
+/* Where two sheets meet: a valley line with the lit ridge just below it. */
+.crease {
+  border-top: 1px solid var(--rule);
+  box-shadow: inset 0 1px 0 var(--sheet);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pressable:active {
-    transform: none;
+  .fold-corner::before,
+  .fold-corner::after,
+  .paper-button::after {
+    transition: opacity 180ms ease;
+    transform: none !important;
   }
-}
 
-/* Touch-safe hover lift */
-@media (hover: hover) and (pointer: fine) {
-  .hover-lift {
-    transition: transform 180ms var(--ease-out), border-color 180ms ease;
-  }
-  .hover-lift:hover {
-    transform: translateY(-1px);
-  }
-}
-
-/* Machined drafting slider */
-.fold-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 2px;
-  background: var(--border);
-  outline: none;
-  cursor: pointer;
-}
-
-.fold-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 12px;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--card);
-  border: 1.5px solid var(--foreground);
-  transition: transform 140ms var(--ease-out), border-color 140ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .fold-slider::-webkit-slider-thumb:hover {
-    transform: scaleY(1.14);
-    border-color: var(--signal);
-  }
-}
-
-.fold-slider:focus-visible::-webkit-slider-thumb {
-  outline: 2px solid var(--signal);
-  outline-offset: 2px;
-}
-
-.fold-slider::-moz-range-thumb {
-  width: 12px;
-  height: 14px;
-  border-radius: 2px;
-  background: var(--card);
-  border: 1.5px solid var(--foreground);
-  transition: transform 140ms var(--ease-out), border-color 140ms ease;
-}
-
-/* Once-per-load Hero Vertical Origami Fold (two separate panels unfolding top-down) */
-@keyframes hero-fold-down {
-  0% {
-    transform: rotateX(-84deg);
-    opacity: 0.2;
-  }
-  100% {
-    transform: rotateX(0deg);
-    opacity: 1;
-  }
-}
-
-@keyframes hero-fold-crease {
-  0% {
-    opacity: 1;
-  }
-  100% {
+  .paper-button::after {
     opacity: 0;
   }
-}
 
-@keyframes hero-letter-unfold {
-  0% {
-    transform: rotateX(-92deg);
-    opacity: 0;
-  }
-  35% {
-    opacity: 1;
-  }
-  100% {
-    transform: rotateX(0deg);
+  .paper-button:is(:hover, :focus-visible)::after {
     opacity: 1;
   }
 }
 
-.hero-panel-left {
-  transform-origin: top center;
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  animation: hero-fold-down 1050ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
-}
-
-.hero-panel-right {
-  transform-origin: top center;
-  transform-style: preserve-3d;
-  backface-visibility: hidden;
-  animation: hero-fold-down 1050ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
-}
-
-.hero-fold-crease {
-  animation: hero-fold-crease 1050ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
-}
-
-/* Outer non-rotating hit box prevents flicker when hovering a letter */
-.hero-letter-hit {
-  display: inline-block;
-}
-
-.hero-letter-unfold {
-  display: inline-block;
-  transform-origin: top center;
-  animation: hero-letter-unfold 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.hero-letter-glyph {
-  display: inline-block;
-  transform-origin: top center;
-  transform: perspective(480px) rotateX(0deg);
-  transition: transform 280ms var(--ease-out), color 180ms ease;
-  will-change: transform;
-}
-
-.hero-letter-hit:hover .hero-letter-glyph {
-  transform: perspective(480px) rotateX(-76deg);
-  color: var(--signal);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-panel-left,
-  .hero-panel-right,
-  .hero-fold-crease,
-  .hero-letter-unfold {
-    animation: none;
-    transform: none;
+@media (forced-colors: active) {
+  .fold-corner::before,
+  .fold-corner::after,
+  .paper-button::after {
+    display: none;
   }
-  .hero-fold-crease {
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Reduced motion swaps a fold for a short cross-fade. */
+.fade-in {
+  animation: fade-in 180ms ease-out;
+}
+
+@keyframes fade-in {
+  from {
     opacity: 0;
-  }
-  .hero-letter-hit:hover .hero-letter-glyph {
-    transform: none;
   }
 }
