@@ -41,7 +41,10 @@ export function Hero() {
         </p>
       </div>
 
-      <Combination className="leaf leaf-3 lg:col-span-5" />
+      <div className="frame grid-cols-[2fr_3fr] lg:col-span-5">
+        <div className="bolt" aria-hidden="true" />
+        <Combination className="leaf leaf-3" />
+      </div>
 
       <div className="leaf grid gap-4 lg:col-span-12 lg:grid-cols-12 lg:items-center lg:gap-x-[var(--seam)]">
         <Command command={INSTALL_ALL} className="lg:col-span-7" />
