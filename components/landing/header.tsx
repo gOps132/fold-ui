@@ -8,7 +8,6 @@ import { ThemeSwitch } from "./theme-switch";
 export const SECTIONS = [
   { id: "components", label: "Components" },
   { id: "origami-text", label: "Origami text" },
-  { id: "origami-svg", label: "Origami SVG" },
   { id: "install", label: "Install" },
 ] as const;
 

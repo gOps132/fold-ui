@@ -8,7 +8,7 @@ import {
   type Box,
   type Seed,
 } from "./arrange";
-import { flat, hinge, map, type Joint, type Point, type Pose } from "./geometry";
+import { flat, hinge, map, type Point, type Pose } from "./geometry";
 import { analyze } from "./skeleton";
 import { CAP, UNIT, stripFromRoute, type Strip, type StripGlyph } from "./strip";
 
@@ -73,30 +73,11 @@ const center = (poly: Point[]): Point => [
   poly.reduce((s, p) => s + p[0], 0) / poly.length,
   poly.reduce((s, p) => s + p[1], 0) / poly.length,
 ];
-// Along the strip: from the previous crease (edge 0-1) to the next (2-3)
-// for strip quads, or along the longest edge for triangular / general panels.
-const heading = (poly: Point[]): Point => {
-  if (poly.length === 4) {
-    return [
-      poly[2][0] + poly[3][0] - poly[0][0] - poly[1][0],
-      poly[2][1] + poly[3][1] - poly[0][1] - poly[1][1],
-    ];
-  }
-  let best: Point = [1, 0];
-  let bestLen = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i],
-      b = poly[(i + 1) % poly.length];
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1];
-    const len = Math.hypot(dx, dy);
-    if (len > bestLen) {
-      bestLen = len;
-      best = [dx, dy];
-    }
-  }
-  return best;
-};
+// Along the strip: from the previous crease (edge 0-1) to the next (2-3).
+const heading = (poly: Point[]): Point => [
+  poly[2][0] + poly[3][0] - poly[0][0] - poly[1][0],
+  poly[2][1] + poly[3][1] - poly[0][1] - poly[1][1],
+];
 
 /** Where a pose draws a point, with the renderer's oblique depth. */
 export function project(pose: Pose, point: Point): Point {
@@ -106,12 +87,7 @@ export function project(pose: Pose, point: Point): Point {
 
 // Unfold from a horizontal panel near the middle, so the chain is short and
 // the strip turns as little as possible on its way to the baseline.
-function rootOf(strip: Strip) {
-  if (strip.parents) {
-    const idx = strip.parents.indexOf(-1);
-    return idx >= 0 ? idx : 0;
-  }
-  const { panels } = strip;
+function rootOf({ panels }: Strip) {
   const mid = (panels.length - 1) / 2;
   let best = Math.floor(mid),
     score = Infinity;
@@ -127,86 +103,18 @@ function rootOf(strip: Strip) {
   return best;
 }
 
-export type Piece = {
-  poly: Point[];
-  pose: Pose;
-  odd: boolean;
-  panel: number;
-  color?: string;
-  crease?: Joint;
-  tree?: boolean;
-};
-/** Panel poses of one strip or panel tree hinged open from `root`, in draw order. */
+export type Piece = { poly: Point[]; pose: Pose; odd: boolean; panel: number };
+/** Panel poses of one strip hinged open from `root`, in draw order. */
 export function chain(
-  strip: Strip,
+  { panels, creases }: Strip,
   root: number,
   t: number,
   scene: Scene,
 ): Piece[] {
-  const { panels, creases, parents, colors } = strip;
-  if (parents) {
-    const n = panels.length;
-    if (!n) return [];
-    const depth = new Int32Array(n).fill(-1);
-    const children: number[][] = Array.from({ length: n }, () => []);
-    for (let i = 0; i < n; i++) {
-      const p = parents[i];
-      if (p >= 0 && p < n) children[p].push(i);
-    }
-    const queue = [root];
-    depth[root] = 0;
-    for (let q = 0; q < queue.length; q++) {
-      const u = queue[q];
-      for (const v of children[u]) {
-        if (depth[v] < 0) {
-          depth[v] = depth[u] + 1;
-          queue.push(v);
-        }
-      }
-    }
-    let maxDepth = 1;
-    for (let i = 0; i < n; i++) if (depth[i] > maxDepth) maxDepth = depth[i];
-    const poses: Pose[] = new Array(n);
-    poses[root] = flat;
-    const pieces: Piece[] = [
-      {
-        poly: panels[root],
-        pose: flat,
-        odd: false,
-        panel: root,
-        color: colors?.[root],
-        tree: true,
-      },
-    ];
-    // Cascade unfolding smoothly from root out to perimeter while keeping
-    // localT <= 0 at t = 0 and localT >= 1 at t = 1 for every panel.
-    const stagger = 0.6;
-    for (let q = 1; q < queue.length; q++) {
-      const i = queue[q];
-      const p = parents[i];
-      const d = depth[i] - 1;
-      const localT =
-        maxDepth <= 1
-          ? t
-          : (t - (d / (maxDepth - 1)) * stagger) / (1 - stagger);
-      const pose = hinge(poses[p], creases[i], localT, d, scene);
-      poses[i] = pose;
-      pieces.push({
-        poly: panels[i],
-        pose,
-        odd: false,
-        panel: i,
-        color: colors?.[i],
-        crease: creases[i],
-        tree: true,
-      });
-    }
-    return pieces;
-  }
   const n = panels.length,
     steps = Math.max(1, root, n - 1 - root);
   const pieces: Piece[] = [
-    { poly: panels[root], pose: flat, odd: false, panel: root, color: colors?.[root] },
+    { poly: panels[root], pose: flat, odd: false, panel: root },
   ];
   for (const dir of [-1, 1]) {
     let pose = flat;
@@ -219,13 +127,7 @@ export function chain(
         depth,
         scene,
       );
-      pieces.push({
-        poly: panels[i],
-        pose,
-        odd: depth % 2 === 0,
-        panel: i,
-        color: colors?.[i],
-      });
+      pieces.push({ poly: panels[i], pose, odd: depth % 2 === 0, panel: i });
     }
   }
   return pieces;
@@ -328,17 +230,12 @@ function seeds(l: Layout): Seed[] {
   const along = new Map<number, number>();
   let count = 0;
   for (const { i } of order) {
-    const strip = l.glyph.strips[i];
-    const n = strip.panels.length,
+    const n = l.glyph.strips[i].panels.length,
       root = l.placements[i].root;
-    if (strip.parents) {
-      for (let k = 0; k < n; k++) along.set(i * 1e4 + k, count + k);
-    } else {
-      // The chain lists the root, then the panels before it, then those after.
-      const ids = [root, ...Array.from({ length: root }, (_, k) => root - 1 - k)];
-      for (let k = root + 1; k < n; k++) ids.push(k);
-      ids.forEach((panel, k) => along.set(i * 1e4 + k, count + panel));
-    }
+    // The chain lists the root, then the panels before it, then those after.
+    const ids = [root, ...Array.from({ length: root }, (_, k) => root - 1 - k)];
+    for (let k = root + 1; k < n; k++) ids.push(k);
+    ids.forEach((panel, k) => along.set(i * 1e4 + k, count + panel));
     count += n;
   }
   return l.glyph.strips.flatMap((strip, i) => {
@@ -348,16 +245,13 @@ function seeds(l: Layout): Seed[] {
       turn,
       shift: [sx, sy],
     } = l.placements[i];
-    return chain(strip, root, 0, OPEN).map(({ poly, pose, odd, color, crease, tree }, k) => {
+    return chain(strip, root, 0, OPEN).map(({ poly, pose, odd }, k) => {
       const c = center(poly);
       const [x, y] = turned(project(pose, c), [px, py], turn);
       return {
         poly,
         odd,
-        along: along.get(i * 1e4 + k) ?? k,
-        color,
-        crease,
-        tree,
+        along: along.get(i * 1e4 + k)!,
         strip: {
           center: [x + sx, y + sy] as Point,
           turn,
@@ -467,20 +361,17 @@ function hingedPlan(l: Layout, scene: Scene): Hinged {
     };
   });
   const a = arrange(seeds, l.glyph.width, scene);
-  const strips = l.glyph.strips.map((strip, i): StripStart => {
+  const strips = l.glyph.strips.map((_, i): StripStart => {
     const { pivot, turn, shift } = l.placements[i];
     const [x0, y0, x1, y1] = flatBoxes[i];
     const start = a.panels[i].start;
-    // Panel trees (Origami SVG) never apply 2D scaling — only 3D hinge
-    // rotations, perspective and rigid 2D rotation/translation.
-    const scale = strip.parents ? 1 : start.scale;
-    const c = Math.cos(start.turn) * scale,
-      m = Math.sin(start.turn) * scale;
+    const c = Math.cos(start.turn) * start.scale,
+      m = Math.sin(start.turn) * start.scale;
     const dx = pivot[0] + shift[0] - (x0 + x1) / 2,
       dy = pivot[1] + shift[1] - (y0 + y1) / 2;
     return {
       turn: turn + start.turn,
-      scale,
+      scale: start.scale,
       to: [start.center[0] + c * dx - m * dy, start.center[1] + m * dx + c * dy],
       delay: a.panels[i].delay,
       bend: BEND[scene.start],

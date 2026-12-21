@@ -49,12 +49,6 @@ const params = {
     enum: ["strip", "sheet"],
     description: "Folding method",
   },
-  morphMode: {
-    type: "string",
-    enum: ["fold", "cut"],
-    description:
-      "How shapes transition: fold conserves paper area using only creases and 3D rotations; cut allows cutting panels along edges",
-  },
   shading: num(0, 1, "Crease shading"),
   light: num(0, 360, "Light direction (degrees)"),
   ambient: num(0, 1, "Ambient light"),
@@ -166,7 +160,6 @@ export function validate(input: unknown): input is Scene {
 const plain: Scene = {
   text: "FOLD",
   mode: "strip",
-  morphMode: "fold",
   paper: "#171b24",
   back: "#8290aa",
   shading: 0,
@@ -292,14 +285,11 @@ export type Clock = {
   request(callback: (time: number) => void): number;
   cancel(id: number): void;
 };
-export type MorphMode = Scene["morphMode"];
 export type EngineOptions = {
   /** Frame clock in milliseconds. Defaults to requestAnimationFrame. */
   clock?: Clock;
   /** Defaults to the prefers-reduced-motion media query. */
   reducedMotion?: () => boolean;
-  /** Override the scene's morph mode ("fold" conserves paper, "cut" allows edge cuts). */
-  morphMode?: MorphMode;
 };
 
 export { stepSpring, rubberband, project };
@@ -316,7 +306,6 @@ const frameClock = (): Clock | undefined =>
 
 export class OrigamiEngine {
   readonly glyphs: string[];
-  readonly morphMode: MorphMode;
   private readonly config: Scene;
   private readonly offsets: number[];
   private readonly clock?: Clock;
@@ -333,7 +322,6 @@ export class OrigamiEngine {
   constructor(scene: Scene, options: EngineOptions = {}) {
     if (!validate(scene)) throw new TypeError("Invalid origami scene");
     this.config = structuredClone(scene);
-    this.morphMode = options.morphMode ?? this.config.morphMode;
     this.glyphs = Array.from(
       new Intl.Segmenter().segment(scene.text),
       (s) => s.segment,
@@ -357,7 +345,6 @@ export class OrigamiEngine {
             envelope: plain.envelope,
             panelOrder: plain.panelOrder,
             panelStagger: plain.panelStagger,
-            morphMode: plain.morphMode,
             ...(input as object),
           }
         : input;

@@ -1,5 +1,5 @@
 import type { Scene } from "./engine";
-import type { Joint, Pose, Point } from "./geometry";
+import type { Pose, Point } from "./geometry";
 
 /**
  * Where each panel starts, when it moves and how far it may stray.
@@ -23,9 +23,6 @@ export type Seed = {
   along: number;
   /** Where the panel sits when the strip is laid flat on the baseline. */
   strip: Start;
-  color?: string;
-  crease?: Joint;
-  tree?: boolean;
 };
 export type Box = [number, number, number, number];
 type Panel = {
@@ -39,9 +36,6 @@ type Panel = {
   startRight: number;
   endRight: number;
   solid: boolean;
-  color?: string;
-  crease?: Joint;
-  tree?: boolean;
 };
 export type Arrangement = {
   panels: Panel[];
@@ -57,9 +51,6 @@ export type Placed = {
   pose: Pose;
   odd: boolean;
   matrix: [number, number, number, number, number, number];
-  color?: string;
-  crease?: Joint;
-  tree?: boolean;
 };
 
 /** Size of the folded pile's square and of the blob's disc (layout units). */
@@ -89,30 +80,11 @@ const centroid = (poly: Point[]): Point => [
   poly.reduce((s, p) => s + p[0], 0) / poly.length,
   poly.reduce((s, p) => s + p[1], 0) / poly.length,
 ];
-// Along the panel: from its first crease (edge 0-1) to its next (edge 2-3)
-// for strip quads, or along the longest edge for triangular / general panels.
-const along = (poly: Point[]): Point => {
-  if (poly.length === 4) {
-    return [
-      poly[2][0] + poly[3][0] - poly[0][0] - poly[1][0],
-      poly[2][1] + poly[3][1] - poly[0][1] - poly[1][1],
-    ];
-  }
-  let best: Point = [1, 0];
-  let bestLen = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const a = poly[i],
-      b = poly[(i + 1) % poly.length];
-    const dx = b[0] - a[0],
-      dy = b[1] - a[1];
-    const len = Math.hypot(dx, dy);
-    if (len > bestLen) {
-      bestLen = len;
-      best = [dx, dy];
-    }
-  }
-  return best;
-};
+// Along the panel: from its first crease (edge 0-1) to its next (edge 2-3).
+const along = (poly: Point[]): Point => [
+  poly[2][0] + poly[3][0] - poly[0][0] - poly[1][0],
+  poly[2][1] + poly[3][1] - poly[0][1] - poly[1][1],
+];
 const smooth = (x: number) => {
   const f = Math.min(1, Math.max(0, x));
   return f * f * (3 - 2 * f);
@@ -302,11 +274,7 @@ export function arrange(seeds: Seed[], width: number, c: Config): Arrangement {
   const starts: Start[] =
     c.start === "strip"
       ? base.map((p) => p.strip)
-      : specs().map((spec, i) => ({
-          ...spec,
-          scale: base[i].tree ? 1 : spec.scale,
-          rot: rest(base[i]).rot,
-        }));
+      : specs().map((spec, i) => ({ ...spec, rot: rest(base[i]).rot }));
 
   // Keep the start inside the glyph's own cell on the left.
   const left = Math.min(
@@ -336,9 +304,6 @@ export function arrange(seeds: Seed[], width: number, c: Config): Arrangement {
       startRight: Math.max(...out.map((q) => q[0])),
       endRight: Math.max(...p.poly.map((q) => q[0])),
       solid: p.solid,
-      color: p.color,
-      crease: p.crease,
-      tree: p.tree,
     };
   });
   const box = (pts: Point[]): Box => [
@@ -457,14 +422,6 @@ export function frame(
           ? mid(ey0, ey1) - mid(y0, y1)
           : Math.max(0, ey0 - y0) - Math.max(0, y1 - ey1);
     }
-    return {
-      poly: p.poly,
-      pose,
-      odd: p.odd,
-      matrix,
-      color: p.color,
-      crease: p.crease,
-      tree: p.tree,
-    };
+    return { poly: p.poly, pose, odd: p.odd, matrix };
   });
 }

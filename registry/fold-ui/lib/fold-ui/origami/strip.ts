@@ -28,29 +28,13 @@ SOFTWARE.
 import type { Joint, Point } from "./geometry";
 
 /**
- * A strip folded flat into a glyph, in glyph space (y down).
- *
- * - Linear strips (letters): `panels[i]` and `panels[i + 1]` meet at `creases[i]`,
- *   so folding `panels[i + 1]` by 180° about `creases[i]` puts it back in line
- *   with `panels[i]`.
- * - Panel trees (Origami SVG): when `parents` is present, `parents[i]` is the
- *   parent panel index (`-1` for root) and `creases[i]` is the exact shared
- *   hinge edge connecting `panels[i]` to `panels[parents[i]]`.
+ * A strip folded flat into a glyph, in glyph space (y down). `panels[i]` and
+ * `panels[i + 1]` meet at `creases[i]`, so folding `panels[i + 1]` by 180°
+ * about `creases[i]` puts it back in line with `panels[i]`.
  */
-export type Strip = {
-  panels: Point[][];
-  creases: Joint[];
-  parents?: number[];
-  colors?: (string | undefined)[];
-};
+export type Strip = { panels: Point[][]; creases: Joint[] };
 /** One or more strips plus the glyph's advance width. */
-export type StripGlyph = {
-  strips: Strip[];
-  width: number;
-  height: number;
-  /** When true, per-panel `colors` override `scene.paper` on the front face. */
-  preserveColors?: boolean;
-};
+export type StripGlyph = { strips: Strip[]; width: number; height: number };
 
 // One strip is 2 units wide; capitals are 5 strips tall.
 export const UNIT = 2;

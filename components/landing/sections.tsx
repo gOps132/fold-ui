@@ -4,7 +4,6 @@ import { Code, Command } from "./copy";
 import { DrawerDemo, StackDemo, UnfoldDemo } from "./demos";
 import { INSTALL_ALL } from "./hero";
 import { OrigamiPlayground } from "./origami-playground";
-import { SvgPlayground } from "./svg-playground";
 
 const REGISTRY = "https://fold-ui.cedrake.dev/r";
 const REPO = "https://github.com/gOps132/fold-ui";
@@ -95,14 +94,6 @@ const ORIGAMI = `import { OrigamiText } from "@/components/ui/origami-text"
   text="Hello"
   preset="soft"
   scene={{ order: "center-out" }}
-/>`;
-
-const SVG = `import { OrigamiSvg } from "@/components/ui/origami-svg"
-
-<OrigamiSvg
-  svg={iconMarkup}
-  label="Settings"
-  onReport={(r) => r.fallback && console.warn(r.fallback)}
 />`;
 
 const USAGE = `import { FoldDrawer }
@@ -257,32 +248,6 @@ export function OrigamiText() {
   );
 }
 
-export function OrigamiSvgSection() {
-  return (
-    <Sheet>
-      <section id="origami-svg" aria-labelledby="origami-svg-title" className="frame scroll-mt-20 lg:grid-cols-12">
-        <SectionHead id="origami-svg-title" title="Origami SVG" lead={2} titleAt="centre" leadAt="bottom-right">
-          <p>
-            The same paper, folded into any SVG. Paths, curves and shapes with holes are traced to strips that lie flat
-            and straight before they fold. Paste your own.
-          </p>
-        </SectionHead>
-        <div className="leaf grid content-start gap-4 lg:col-span-5">
-          <Code code={SVG} file="icon.tsx" />
-          <Command command={`npx shadcn@latest add ${REGISTRY}/origami-svg.json`} />
-          <p className="t-small max-w-[46ch] text-ink-2">
-            Bad input never throws. Large files are simplified, and anything with nothing to fold becomes a folded
-            square; <code className="font-mono text-[0.8125rem]">onReport</code> says which.
-          </p>
-        </div>
-        <div className="leaf lg:col-span-7">
-          <SvgPlayground />
-        </div>
-      </section>
-    </Sheet>
-  );
-}
-
 export function Install() {
   return (
     <Sheet>
@@ -298,7 +263,7 @@ export function Install() {
         </div>
         <div className="leaf grid min-w-0 content-start gap-3 lg:col-span-7">
           <h3 className="font-medium">One at a time</h3>
-          {["fold-drawer", "scroll-fold-stack", "viewport-unfold", "origami-text", "origami-svg"].map((name) => (
+          {["fold-drawer", "scroll-fold-stack", "viewport-unfold", "origami-text"].map((name) => (
             <Command key={name} command={`npx shadcn@latest add ${REGISTRY}/${name}.json`} />
           ))}
         </div>

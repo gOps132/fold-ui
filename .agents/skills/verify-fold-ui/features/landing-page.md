@@ -5,12 +5,12 @@ The home page at `/`: hero, section navigation, sections present, the sheet-unfo
 ## Sub-features
 
 - Hero title reads "Components for React and shadcn/ui that" (the `fold` word is screen-reader text folded into the same heading).
-- Section nav (`nav[aria-label="Sections"]`) lists Components, Origami text, Origami SVG, Install.
-- Sections `#top`, `#components`, `#origami-text`, `#origami-svg`, `#install` exist once each; component articles `#fold-drawer`, `#scroll-fold-stack`, `#viewport-unfold` exist.
+- Section nav (`nav[aria-label="Sections"]`) lists Components, Origami text, Install.
+- Sections `#top`, `#components`, `#origami-text`, `#install` exist once each; component articles `#fold-drawer`, `#scroll-fold-stack`, `#viewport-unfold` exist.
 - Clicking a section link sets `aria-current="true"` on that link.
 - Sheets that are on screen after the Origami text jump are flat (computed transform `none` or identity).
 - At 375px, no horizontal overflow.
-- Mobile "Menu" button opens the `nav[aria-label="Menu"]` drawer: the nav is visible and has 6 links. Escape closes it: the nav is hidden and `aria-expanded` returns to `false`.
+- Mobile "Menu" button opens the `nav[aria-label="Menu"]` drawer: the nav is visible and has 5 links. Escape closes it: the nav is hidden and `aria-expanded` returns to `false`.
 - No console errors or page errors on desktop or mobile.
 - Screenshots: `landing-page-hero.png`, `landing-page-components-in-view.png`, `landing-page-origami-text-in-view.png`, `landing-page-menu-open.png`.
 
