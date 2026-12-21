@@ -1,0 +1,420 @@
+// User journeys for fold-ui, one per feature slug (see ../features/README.md).
+// Each journey gets the harness `h` from drive.mjs: h.open, h.check, h.shot,
+// h.waitFor, h.palettes. Journeys only use what a visitor can reach: links,
+// buttons, labels, visible text, keyboard, and what the canvas looks like.
+
+// Hash a canvas's pixels. A fold is still moving while the hash changes.
+async function canvasHash(page, selector) {
+  return page.evaluate((sel) => {
+    const els = [...document.querySelectorAll(sel)].filter((e) => e instanceof HTMLCanvasElement);
+    if (!els.length) return null;
+    let h = 0;
+    let len = 0;
+    for (const el of els) {
+      const url = el.toDataURL();
+      len += url.length;
+      for (let i = 0; i < url.length; i += 5) h = (Math.imul(h, 31) + url.charCodeAt(i)) | 0;
+    }
+    return `${h}:${len}`;
+  }, selector);
+}
+
+// Sample the canvas until it has changed at least once and then holds still
+// for `stable` samples in a row. Returns { moved, settled, last }.
+async function settleCanvas(page, selector, { timeout = 12000, interval = 200, stable = 4 } = {}) {
+  const end = Date.now() + timeout;
+  const seen = [];
+  while (Date.now() < end) {
+    seen.push(await canvasHash(page, selector));
+    await page.waitForTimeout(interval);
+    const tail = seen.slice(-stable);
+    if (tail.length === stable && tail.every((v) => v === tail[0] && v !== null)) break;
+  }
+  const first = seen[0];
+  const last = seen.at(-1);
+  const moved = seen.some((v) => v !== first);
+  const settled = seen.length >= stable && seen.slice(-stable).every((v) => v === last && v !== null);
+  return { moved, settled, last };
+}
+
+// True when every ViewportUnfold sheet on screen is flat (none or identity) and
+// at least one is on screen. Returns the count, or null while still unfolding.
+async function onScreenSheetsFlat(page) {
+  return page.evaluate(() => {
+    const sheets = [...document.querySelectorAll('[data-slot="viewport-unfold-sheet"]')];
+    const onScreen = sheets.filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > 0 && r.top < innerHeight && r.height > 0;
+    });
+    const flat = (el) => {
+      const t = getComputedStyle(el).transform;
+      return t === "none" || t === "matrix(1, 0, 0, 1, 0, 0)";
+    };
+    return onScreen.length > 0 && onScreen.every(flat) ? onScreen.length : null;
+  });
+}
+
+const noErrors = (h, name, errors) =>
+  h.check(`${name}: no console or page errors`, errors.length === 0, errors.join(" / "));
+
+export const FEATURES = [
+  {
+    slug: "landing-page",
+    title: "Landing page: hero, nav, sections, sheet unfold",
+    async run(h) {
+      // Desktop: content, nav, sections, and the sheet laying out as it scrolls in.
+      const { page, errors } = await h.open("/", { width: 1280 });
+      await page.locator("#hero-title").waitFor();
+      const title = await page.locator("#hero-title").textContent();
+      h.check("hero title renders", title.includes("Components for React and shadcn/ui that"), title);
+
+      const navLabels = await page.locator('nav[aria-label="Sections"] a').allInnerTexts();
+      h.check("section nav has Components, Origami text, Origami SVG, Install",
+        ["Components", "Origami text", "Origami SVG", "Install"].every((l) => navLabels.some((n) => n.trim() === l)),
+        navLabels.join(", "));
+
+      for (const id of ["top", "components", "origami-text", "origami-svg", "install"]) {
+        h.check(`section #${id} is on the page`, (await page.locator(`#${id}`).count()) === 1);
+      }
+      for (const slug of ["fold-drawer", "scroll-fold-stack", "viewport-unfold"]) {
+        h.check(`component article #${slug} renders`, (await page.locator(`#${slug}`).count()) === 1);
+      }
+
+      await h.shot(page, "hero");
+
+      await page.locator('nav[aria-label="Sections"] a', { hasText: "Components" }).first().click();
+      const current = await h.waitFor(() =>
+        page.locator('nav[aria-label="Sections"] a[aria-current="true"]').allInnerTexts().then((t) => t.join("|")), { timeout: 4000 });
+      h.check("nav marks the current section with aria-current", /Components/.test(current ?? ""), current);
+
+      await h.shot(page, "components-in-view");
+
+      // Sections wrapped in ViewportUnfold lay flat as they come on screen.
+      await page.locator('nav[aria-label="Sections"] a', { hasText: "Origami text" }).first().click();
+      const flat = await h.waitFor(() => onScreenSheetsFlat(page), { timeout: 8000 });
+      h.check("sheets on screen after the Origami text jump end flat", Boolean(flat), `on-screen flat count ${flat}`);
+      await h.shot(page, "origami-text-in-view");
+      noErrors(h, "landing page desktop", errors);
+
+      // Mobile: no horizontal overflow and the Menu drawer opens and closes.
+      const mobile = await h.open("/", { width: 375, height: 812 });
+      const m = mobile.page;
+      await m.locator("#hero-title").waitFor();
+      const overflow = await m.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      h.check("375px: no horizontal overflow", overflow <= 0, `overflow ${overflow}px`);
+      const menu = m.getByRole("button", { name: "Menu", exact: true });
+      await menu.click();
+      // The Menu nav stays in the DOM when closed (FoldDrawer), so count() proves
+      // nothing: check that the nav is visible and then hidden again.
+      const menuNav = m.locator('nav[aria-label="Menu"]');
+      const menuShown = await h.waitFor(() => menuNav.isVisible(), { timeout: 4000 });
+      const menuLinks = await menuNav.locator("a").count();
+      h.check("Menu opens to a visible nav with 6 links", Boolean(menuShown) && menuLinks === 6, `visible ${menuShown}, links ${menuLinks}`);
+      await h.shot(m, "menu-open");
+      await m.keyboard.press("Escape");
+      h.check("Escape closes the Menu drawer (nav hidden, aria-expanded=false)",
+        await h.waitFor(async () => (await menu.getAttribute("aria-expanded")) === "false" && !(await menuNav.isVisible()), { timeout: 4000 }));
+      noErrors(h, "landing page mobile", mobile.errors);
+    },
+  },
+
+  {
+    slug: "theme-switch",
+    title: "Colour palette switch changes the ground and persists",
+    async run(h) {
+      const { page, errors } = await h.open("/", { width: 1280 });
+      const trigger = page.locator('button[aria-label^="Colours:"]').first();
+      await trigger.waitFor();
+      const before = await page.evaluate(() => document.documentElement.dataset.theme);
+      const groundBefore = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+
+      await trigger.click();
+      const menu = page.locator('[role="menu"][aria-label="Colour palettes"]');
+      h.check("trigger opens the Colour palettes menu", await h.waitFor(async () => menu.isVisible(), { timeout: 3000 }));
+      h.check("trigger reports aria-expanded=true", (await trigger.getAttribute("aria-expanded")) === "true");
+
+      const items = menu.locator('[role="menuitemradio"]');
+      const count = await items.count();
+      h.check(`menu lists every palette in lib/themes.ts (${h.palettes})`, count === h.palettes, `menu has ${count}`);
+      await h.shot(page, "menu-open");
+
+      // Pick a palette other than the current one.
+      let target = -1;
+      for (let i = 0; i < count; i++) {
+        if ((await items.nth(i).getAttribute("aria-checked")) !== "true") { target = i; break; }
+      }
+      await items.nth(target).click();
+      const after = await h.waitFor(async () => {
+        const t = await page.evaluate(() => document.documentElement.dataset.theme);
+        return t !== before ? t : null;
+      }, { timeout: 3000 });
+      h.check("choosing a palette changes data-theme on <html>", Boolean(after) && after !== before, `${before} -> ${after}`);
+
+      const groundAfter = await h.waitFor(async () => {
+        const g = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+        return g !== groundBefore ? g : null;
+      }, { timeout: 3000 });
+      h.check("the page ground (html background) changes colour", Boolean(groundAfter), `${groundBefore} -> ${groundAfter}`);
+      const stored = await page.evaluate(() => localStorage.getItem("fold-ui:theme"));
+      h.check("choice is written to localStorage under fold-ui:theme", stored === after, `stored ${stored}`);
+      await h.shot(page, "after-switch");
+
+      await page.keyboard.press("Escape");
+      const focusBack = await h.waitFor(async () =>
+        page.evaluate(() => document.activeElement?.getAttribute("aria-label")?.startsWith("Colours:") ?? false), { timeout: 3000 });
+      h.check("Escape closes the menu and returns focus to the trigger", Boolean(focusBack));
+      h.check("the palette menu is hidden after Escape", await h.waitFor(async () => !(await menu.isVisible()), { timeout: 4000 }));
+
+      // Reload: the ThemeScript restores the choice before paint.
+      await page.reload({ waitUntil: "networkidle" });
+      const restored = await page.evaluate(() => document.documentElement.dataset.theme);
+      h.check("palette survives a reload", restored === after, `after reload ${restored}`);
+      noErrors(h, "theme switch", errors);
+    },
+  },
+
+  {
+    slug: "component-demos",
+    title: "Component demos: FoldDrawer, ScrollFoldStack, ViewportUnfold",
+    async run(h) {
+      const { page, errors } = await h.open("/", { width: 1280 });
+
+      // FoldDrawer: the Details button opens and folds the spec sheet.
+      const details = page.locator("#fold-drawer button", { hasText: /^(Details|Hide details)$/ }).first();
+      await details.scrollIntoViewIfNeeded();
+      h.check("FoldDrawer demo starts closed", (await details.getAttribute("aria-expanded")) === "false");
+      // The panel is the <dl> inside FoldDrawer's own root. FoldDrawer keeps its
+      // closed content in the DOM (visibility:hidden and inert), so the check
+      // reads the panel's visibility, not the enclosing #fold-drawer article,
+      // which is always visible.
+      const drawer = page.locator('#fold-drawer [data-slot="fold-drawer"]').first();
+      const panel = drawer.locator("dl");
+      const spec = panel.getByText("100 gsm, cream", { exact: true });
+      h.check("FoldDrawer panel is hidden while closed",
+        !(await panel.isVisible()) && (await drawer.getAttribute("data-state")) === "closed");
+      await details.click();
+      h.check("FoldDrawer opens: button says Hide details, aria-expanded true",
+        await h.waitFor(async () => (await details.textContent())?.trim() === "Hide details" && (await details.getAttribute("aria-expanded")) === "true", { timeout: 4000 }));
+      h.check("FoldDrawer panel is visible once open (data-state=open, aria-hidden=false, spec line shown)",
+        await h.waitFor(async () =>
+          (await panel.isVisible()) &&
+          (await spec.isVisible()) &&
+          (await drawer.getAttribute("data-state")) === "open" &&
+          (await drawer.getAttribute("aria-hidden")) === "false", { timeout: 4000 }));
+      await h.shot(page, "drawer-open");
+      await details.click();
+      h.check("FoldDrawer folds closed again: panel hidden, data-state=closed, aria-expanded=false",
+        await h.waitFor(async () =>
+          (await details.getAttribute("aria-expanded")) === "false" &&
+          (await drawer.getAttribute("data-state")) === "closed" &&
+          !(await panel.isVisible()), { timeout: 6000 }));
+
+      // ScrollFoldStack: the Inbox filter changes the list.
+      const scroller = page.locator('[data-slot="stack-demo-scroller"]').first();
+      await scroller.scrollIntoViewIfNeeded();
+      h.check("ScrollFoldStack inbox demo renders", (await scroller.count()) === 1);
+      const filter = page.locator('#scroll-fold-stack [role="group"][aria-label="Filter"]').first();
+      const count = async () => page.locator('#scroll-fold-stack ul[aria-label="Messages"] > li').count();
+      const all = await count();
+      await filter.getByRole("button", { name: "Unread", exact: true }).click();
+      const unread = await h.waitFor(async () => {
+        const n = await count();
+        return n !== all ? n : null;
+      }, { timeout: 3000 });
+      h.check("Unread filter changes the message list", unread !== null && unread !== all, `All ${all}, Unread ${unread}`);
+      await h.shot(page, "stack-unread");
+      await filter.getByRole("button", { name: "All", exact: true }).click();
+      h.check("All filter restores the full list", await h.waitFor(async () => (await count()) === all, { timeout: 3000 }));
+
+      // ScrollFoldStack: flaps end folded once scrolled through.
+      const wraps = page.locator('#scroll-fold-stack [data-slot="scroll-fold-flap-wrap"]');
+      const wrapCount = await wraps.count();
+      h.check("ScrollFoldStack has flaps to fold", wrapCount > 0, `found ${wrapCount}`);
+      if (wrapCount) {
+        await wraps.first().scrollIntoViewIfNeeded();
+        for (let i = 0; i < 12; i++) {
+          await page.mouse.wheel(0, 400);
+          await page.waitForTimeout(120);
+        }
+        const folded = await h.waitFor(async () => {
+          const states = await wraps.evaluateAll((els) => els.map((e) => e.dataset.folded));
+          return states.filter((s) => s === "true").length >= 1 ? states : null;
+        }, { timeout: 6000 });
+        h.check("scrolling the stack folds at least one flap (data-folded=true)", Boolean(folded), folded ? folded.join(",") : "none folded");
+      }
+
+      // ViewportUnfold: the receipt content is reachable and the Components sheet lays flat.
+      const receipt = page.locator("#viewport-unfold", { hasText: "Paper & Co." }).first();
+      await receipt.scrollIntoViewIfNeeded();
+      h.check("UnfoldDemo receipt shows the order details", await h.waitFor(async () =>
+        (await page.locator("#viewport-unfold").innerText()).includes("Order 2041") &&
+        (await page.locator("#viewport-unfold").innerText()).includes("$74.00"), { timeout: 4000 }));
+      const sheet = page.locator('#viewport-unfold [data-slot="viewport-unfold-sheet"]').first();
+      const flat = await h.waitFor(async () => (await sheet.count()) > 0 ? (await sheet.evaluate((el) => {
+        const t = getComputedStyle(el).transform;
+        return t === "none" || t === "matrix(1, 0, 0, 1, 0, 0)";
+      })) : null, { timeout: 8000 });
+      h.check("ViewportUnfold sheet ends flat in view", flat === true);
+      await h.shot(page, "unfold-in-view");
+      noErrors(h, "component demos", errors);
+    },
+  },
+
+  {
+    slug: "origami-text",
+    title: "Origami text: hero word, text input, examples, /origami-engine",
+    async run(h) {
+      const { page, errors } = await h.open("/", { width: 1280 });
+
+      // The hero word folds itself as a demo: its button goes aria-pressed=true.
+      const heroWord = page.locator('[aria-label="Fold the word"]').first();
+      await heroWord.scrollIntoViewIfNeeded();
+      const pressed = await h.waitFor(async () => (await heroWord.getAttribute("aria-pressed")) === "true", { timeout: 15000 });
+      h.check("hero word self-demo reaches the folded state (aria-pressed=true)", pressed);
+      await h.shot(page, "hero-folded");
+
+      // Text section. Scrolling it in runs an intro fold; wait for it to finish
+      // before clicking, or the click reverses the intro mid-flight.
+      const section = page.locator("#origami-text");
+      await section.scrollIntoViewIfNeeded();
+      const canvas = "#origami-text canvas";
+      const intro = await settleCanvas(page, canvas, { timeout: 15000 });
+      h.check("the section's intro fold settles", intro.settled, `moved=${intro.moved} settled=${intro.settled}`);
+
+      const input = section.getByLabel("Your text");
+      await input.fill("Hello");
+      h.check("text input accepts typed text", (await input.inputValue()) === "Hello");
+      await h.shot(page, "text-typed");
+
+      const toggleBtn = section.getByRole("button", { name: /^(Fold|Unfold)$/ }).first();
+      h.check("text section has a Fold/Unfold toggle", (await toggleBtn.count()) === 1);
+      const start = (await toggleBtn.textContent())?.trim();
+      const target = start === "Fold" ? "Unfold" : "Fold";
+
+      // First click: the canvas moves, reaches an end state, and the label flips.
+      const watchA = settleCanvas(page, canvas);
+      await toggleBtn.click();
+      const a = await watchA;
+      h.check(`${start} animates the canvas and it reaches an end state`, a.moved && a.settled, `moved=${a.moved} settled=${a.settled}`);
+      const afterA = (await toggleBtn.textContent())?.trim();
+      h.check(`after ${start}, the toggle reads ${target}`, afterA === target, `label ${afterA}`);
+      await h.shot(page, "text-first-state");
+
+      // Second click: the same thing back the other way.
+      const watchB = settleCanvas(page, canvas);
+      await toggleBtn.click();
+      const b = await watchB;
+      h.check(`${target} animates the canvas back to an end state`, b.moved && b.settled, `moved=${b.moved} settled=${b.settled}`);
+      const afterB = (await toggleBtn.textContent())?.trim();
+      h.check(`after ${target}, the toggle reads ${start}`, afterB === start, `label ${afterB}`);
+      await h.shot(page, "text-second-state");
+
+      // An example chip replaces the text.
+      const examples = section.locator('[aria-label="Examples"] button');
+      const ex = examples.filter({ hasText: "折り紙" }).first();
+      if ((await ex.count()) === 1) {
+        await ex.click();
+        h.check("an example chip sets the input text", (await input.inputValue()) === "折り紙", await input.inputValue());
+      } else {
+        h.check("Examples list offers 折り紙", false, `count ${await ex.count()}`);
+      }
+      noErrors(h, "origami text (landing)", errors);
+
+      // The engine page: its own input, strip and crease styles, progress, copy.
+      const eng = await h.open("/origami-engine", { width: 1280 });
+      const ep = eng.page;
+      const engInput = ep.getByLabel("Text", { exact: true });
+      await engInput.fill("Origami");
+      h.check("engine input accepts text", (await engInput.inputValue()) === "Origami");
+      const creaseBtn = ep.getByRole("button", { name: "Crease map", exact: true });
+      await creaseBtn.click();
+      h.check("Crease map style is selected (aria-pressed=true)", (await creaseBtn.getAttribute("aria-pressed")) === "true");
+      await ep.getByRole("button", { name: "Play", exact: true }).click();
+      const progress = ep.getByLabel("Progress", { exact: true });
+      const done = await h.waitFor(async () => (await progress.inputValue()) === "1" || Number(await progress.inputValue()) >= 0.999, { timeout: 8000 });
+      h.check("Play carries the engine progress to 100%", Boolean(done), `progress ${await progress.inputValue()}`);
+      await h.shot(ep, "engine-played");
+      h.check("engine offers Copy config JSON", (await ep.getByRole("button", { name: "Copy config JSON" }).count()) === 1);
+      noErrors(h, "origami engine page", eng.errors);
+    },
+  },
+
+  {
+    slug: "origami-svg",
+    title: "Origami SVG: samples, markup input, fallback message, toggle",
+    async run(h) {
+      const { page, errors } = await h.open("/", { width: 1280 });
+      const section = page.locator("#origami-svg");
+      await section.scrollIntoViewIfNeeded();
+      const live = section.locator('p[aria-live="polite"]').first();
+
+      const ring = section.getByRole("button", { name: "Ring", exact: true });
+      await ring.click();
+      h.check("Ring sample is selected (aria-pressed=true)", await h.waitFor(async () => (await ring.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
+      const described = await h.waitFor(async () => {
+        const t = (await live.textContent()) ?? "";
+        return /shape/.test(t) && /point/.test(t) && /strip/.test(t) ? t : null;
+      }, { timeout: 4000 });
+      h.check("description reports shapes, points and strips", Boolean(described), described ?? (await live.textContent()));
+
+      const label = await section.locator("canvas[role=img]").first().getAttribute("aria-label");
+      h.check("the SVG canvas is labelled with the sample", /Ring/.test(label ?? ""), label);
+      await h.shot(page, "ring-folded");
+
+      const toggle = section.locator('[data-slot="origami-svg-toggle"]').first();
+      const beforeToggle = await canvasHash(page, "#origami-svg canvas");
+      const watching = settleCanvas(page, "#origami-svg canvas");
+      await toggle.click();
+      const moved = await watching;
+      h.check("toggle animates the SVG and it settles", moved.moved && moved.settled, `moved=${moved.moved} settled=${moved.settled}`);
+      h.check("toggle changes the canvas picture", moved.last !== beforeToggle);
+      await h.shot(page, "ring-toggled");
+
+      const markup = section.getByLabel("SVG markup");
+      await markup.fill("this is not svg");
+      const fallback = await h.waitFor(async () => {
+        const t = (await live.textContent()) ?? "";
+        return /so it folds a plain square instead\./.test(t) ? t : null;
+      }, { timeout: 4000 });
+      h.check("invalid markup falls back to a plain square with the message", Boolean(fallback), fallback ?? (await live.textContent()));
+      await h.shot(page, "invalid-fallback");
+      noErrors(h, "origami svg", errors);
+    },
+  },
+
+  {
+    slug: "playground",
+    title: "Playground: preview, progress, shapes, generated config and React",
+    async run(h) {
+      const { page, errors } = await h.open("/playground", { width: 1280 });
+      const preview = page.locator('section[aria-label="Preview"]');
+      await preview.waitFor();
+      h.check("preview canvas renders", (await preview.locator("canvas[role=img]").count()) === 1);
+      const svgSource = page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true });
+      await svgSource.click();
+      h.check("Source switches to SVG (aria-pressed=true)", await h.waitFor(async () => (await svgSource.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
+      h.check("Shapes list is present in SVG source mode", (await page.locator('[aria-label="Shapes"]').count()) >= 1);
+      await page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "Text", exact: true }).click();
+
+      await preview.getByRole("button", { name: "Play", exact: true }).click();
+      const progress = page.locator('input[type="range"]').first();
+      const out0 = () => page.locator("output").first().textContent();
+      const done = await h.waitFor(async () => (await out0())?.trim() === "100%", { timeout: 8000 });
+      h.check("Play carries progress to 100%", Boolean(done), `progress ${await progress.inputValue()}`);
+      const out = (await out0())?.trim();
+      h.check("the progress output reads 100%", out === "100%", out);
+      await h.shot(page, "played");
+      const settled = await settleCanvas(page, 'section[aria-label="Preview"] canvas');
+      h.check("preview canvas holds still at the end state", settled.settled, `settled=${settled.settled}`);
+
+      const config = page.locator('[aria-label="Config"]').first();
+      const react = page.locator('[aria-label="React"]').first();
+      h.check("Config output section is present", (await config.count()) === 1);
+      h.check("React output section contains an <OrigamiText or <OrigamiSvg snippet",
+        /<Origami(Text|Svg)/.test((await react.textContent()) ?? ""));
+      h.check("the palette control is present on the playground", (await page.locator('button[aria-label^="Colours:"]').count()) >= 1);
+      await h.shot(page, "outputs");
+      noErrors(h, "playground", errors);
+    },
+  },
+];
