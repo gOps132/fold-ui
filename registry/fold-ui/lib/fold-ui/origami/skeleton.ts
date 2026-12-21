@@ -506,3 +506,77 @@ export function analyze(alpha: Uint8Array, w: number, h: number): Analysis {
     },
   };
 }
+
+export type SkeletonStats = {
+  /** Skeleton nodes with degree 1 (stroke ends). */
+  ends: number;
+  /** Skeleton nodes with degree 3 or more (branch points and crossings). */
+  junctions: number;
+  /** Independent cycles of the skeleton graph (first Betti number). */
+  cycles: number;
+  /** Skeleton length in pixels. */
+  length: number;
+  /** Local stroke width 2 * r at every skeleton pixel, in pixels. */
+  widths: number[];
+};
+
+/**
+ * Analysis only: skeleton graph and radius profile of one binary mask. Spurs
+ * shorter than three quarters of the median stroke width are pruned, as in
+ * `analyze`. Does not change the routing code above.
+ */
+export function skeletonStats(mask: Uint8Array, w: number, h: number): SkeletonStats {
+  const skel = thin(mask, w, h);
+  const dist = distance(mask, w, h);
+  const widths: number[] = [];
+  for (let i = 0; i < skel.length; i++) if (skel[i]) widths.push(2 * dist[i]);
+  const empty = { ends: 0, junctions: 0, cycles: 0, length: 0, widths };
+  if (!widths.length) return empty;
+  const { nodes, edges } = strokeGraph(skel, w, h);
+  if (!edges.length) return { ...empty, length: widths.length };
+  const spur = Math.max(2, median(widths) * 0.75);
+  const degree = (list: typeof edges) => {
+    const d = new Array(nodes.length).fill(0);
+    for (const e of list) {
+      d[e.a]++;
+      d[e.b]++;
+    }
+    return d;
+  };
+  // Prune short end spurs until stable.
+  let kept = edges;
+  for (let changed = true; changed && kept.length > 1; ) {
+    const d = degree(kept);
+    const next = kept.filter((e) => e.length >= spur || (d[e.a] !== 1 && d[e.b] !== 1));
+    changed = next.length > 0 && next.length !== kept.length;
+    if (changed) kept = next;
+  }
+  const euclid = (e: (typeof edges)[number]) =>
+    e.path.reduce((t, q, i) => (i ? t + Math.hypot(q[0] - e.path[i - 1][0], q[1] - e.path[i - 1][1]) : 0), 0);
+  // Contract short edges between two branch nodes: thinning splits one crossing into several nodes.
+  const root = nodes.map((_, i) => i);
+  const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
+  const d0 = degree(kept);
+  const reach = median(widths);
+  for (const e of kept)
+    if ((d0[e.a] >= 3 || d0[e.b] >= 3) && euclid(e) < reach) root[find(e.a)] = find(e.b);
+  const real = kept.filter((e) => find(e.a) !== find(e.b) || euclid(e) >= reach);
+  const d = new Array(nodes.length).fill(0);
+  for (const e of real) {
+    d[find(e.a)]++;
+    d[find(e.b)]++;
+  }
+  const live = [...new Set(real.flatMap((e) => [find(e.a), find(e.b)]))];
+  // Components over the contracted graph.
+  const comp = new Map(live.map((i) => [i, i]));
+  const cf = (i: number): number => (comp.get(i) === i ? i : (comp.set(i, cf(comp.get(i)!)), comp.get(i)!));
+  for (const e of real) comp.set(cf(find(e.a)), cf(find(e.b)));
+  const comps = new Set(live.map(cf)).size;
+  return {
+    ends: live.filter((i) => d[i] === 1).length,
+    junctions: live.filter((i) => d[i] >= 3).length,
+    cycles: real.length - live.length + comps,
+    length: kept.reduce((t, e) => t + euclid(e), 0),
+    widths,
+  };
+}
