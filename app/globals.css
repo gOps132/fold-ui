@@ -1,8 +1,12 @@
 @import "tailwindcss";
 
 @import "./theme.css";
+@import "./textiles.css";
 
 :root {
+  /* Preserve paper ink when the palette drawer opens inside a coloured leaf. */
+  --paper-ink: var(--ink);
+  --paper-accent: var(--accent);
   /* Names the registry demos already use. */
   --background: var(--paper);
   --foreground: var(--ink);
@@ -212,10 +216,35 @@ html,
 }
 }
 
-/*
- * Paper. A sheet is a square-cut piece of washi lying on the page, edged by
- * a 1px crease line, with the sheet below it showing as an offset edge.
- */
+.playground-header {
+  /* Only the trigger row belongs to the navigation band. The second grid
+     row unfolds in flow, above the preview rather than across it. */
+  background: linear-gradient(var(--nav), var(--nav)) top / 100% 3.5rem no-repeat;
+}
+
+.playground-header button[aria-haspopup="menu"] {
+  justify-self: end;
+  min-height: 3rem;
+}
+
+.playground-header [data-slot="fold-drawer"] {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+}
+
+.playground-header [role="menu"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+.palette-paper {
+  --ink: var(--paper-ink);
+  --accent: var(--paper-accent);
+  position: relative;
+  background-color: var(--sheet);
+  border: 1px solid var(--rule);
+}
+
+/* Paper sheets have a second offset edge; the palette has a single seam. */
 .paper-sheet {
   position: relative;
   background-color: var(--sheet);

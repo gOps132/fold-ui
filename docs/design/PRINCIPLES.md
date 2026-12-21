@@ -4,13 +4,13 @@ The baseline for every surface on the fold-ui site and every component in the re
 
 ## 1. Paper
 
-The site is made of one material: washi, an opaque, fibrous paper.
+The folding surfaces are washi, an opaque, fibrous paper, set against woven cloth.
 
 - **Two faces.** Every sheet that folds has a face and a back, `--fold-face` and `--fold-back`. A fold always shows the back. Nothing is two-sided on one face.
 - **Real creases.** A crease is a 1px line in `--rule`, the paper's own shadow. Where two sheets meet, the valley line sits above a lit ridge (`.crease`). Fold shading comes from the angle of the paper, `1 − cos θ`, never from a painted gradient.
 - **Cut edges.** `border-radius` is 0 everywhere: buttons, cards, inputs, code blocks, focus rings, demos. The only break in a rectangle is a folded corner (`.fold-corner`), and that shows the back face.
 - **Contained, not floating.** Blocks partition one frame (see 2). Inside a demo, a sheet that sits on another shows the sheet below as a crisp offset edge (`--lift`). No soft drop shadows.
-- **Honest texture.** One static fibre texture (`--washi`), faint enough that text never sits on noise you can see. It does not move.
+- **Honest texture.** Static fibre texture (`--washi`) on paper, low-contrast weave under text and full-strength dyes on unlettered cloth.
 - **Never:** glass, backdrop blur, glow, gradients, gradient text, metallic sheen, or shadows with blur used as decoration.
 
 ## 2. One sheet, partitioned (the cover of Wada's dictionary)
@@ -18,13 +18,13 @@ The site is made of one material: washi, an opaque, fibrous paper.
 The reference is the Seigensha cover of *A Dictionary of Color Combinations*: a kraft ground, one contained rectangle split into flat colour blocks of different sizes, thin even gutters of the ground between them, the title inside a block in the ground colour and the small text in another block.
 
 - **One frame.** `main` is a single `.frame`. Every section, the hero included, is a set of blocks (`.leaf`) that partition the same 12 columns. Nothing floats on the ground and nothing sits outside a block except the header and the frame's own margin.
-- **One gutter.** Blocks are separated by `--seam` (6px) of the ground, everywhere: between blocks in a row, between rows, between sections. Square corners.
-- **Different sizes, one container.** The hero is a tall title block, the widest block for the folding word, two small blocks for the lead and the combination, and a full-width block for the install command. Each section opens with a title block (5 columns, in colour) beside a lead block (7 columns, paper), then its working blocks.
+- **One gutter.** Blocks are separated by `--seam` (4px on the landing page) of the ground, everywhere: between blocks in a row, between rows, between sections. Square corners.
+- **Different sizes, one container.** The hero is a tall title block, the widest block for the folding word, two small blocks for the lead and the combination, and a full-width block for the install command. Each section opens with a title block (4 columns, in colour), a one-column textile and a lead block (7 columns, paper), then its working blocks.
 - **Colour blocks and paper blocks.** A colour block (`.leaf-1`, `.leaf-2`, `.leaf-3`) is a flat book colour carrying headings and lead text. Working content (demos, code, controls) sits in paper blocks (`.leaf`, `--sheet`; demos on `--stage`), because code and controls need the calmest ground.
 
 ## 3. Ma (間): the space is part of the work
 
-Empty space is placed, not left over. It lives inside blocks (`--pad`, 20 to 40px), not between them: the gutters stay thin so the page reads as one sheet. Spacing inside a group is tighter than between groups.
+Empty space is placed, not left over. It lives inside blocks (`--pad`, 16 to 28px on the landing page), not between them: the gutters stay thin so the page reads as one sheet. Spacing inside a group is tighter than between groups.
 
 ## 4. Kanso (簡素): only what is needed
 
@@ -42,30 +42,16 @@ Blocks pair unevenly on the 12-column grid: 5 and 7, 7 and 5, 4 and 3. Title blo
 
 No auto-playing loops, no parallax, no attention-seeking motion. A theme change eases the blocks and ink over 240 ms. Sound plays only when someone presses a pad.
 
-## 8. Colour: one Wada combination at a time
+## 8. Colour: one Wada-inspired palette at a time
 
 Every colour comes from Sanzo Wada's *A Dictionary of Color Combinations*, Vol. 1 (first published in the 1930s, republished by Seigensha in 2010). The values are from Matt DesLauriers' dataset ([dictionary-of-colour-combinations](https://github.com/mattdesl/dictionary-of-colour-combinations), MIT), which builds on Dain M. Blodorn Kim's transcription. Only what the site uses is vendored, in `lib/wada/combinations.json`.
 
-- **The ground never changes.** Every theme is printed on Ivory Buff `#ebd3a2`, a warm kraft from the book, with the same static fibre texture. The ground is what unifies the site. `--sheet` and `--stage` are lighter cuts of the same paper, mixed toward white in OKLCH, for code and demos.
-- **One combination for the whole page.** Wada pairs two or three colours, so a view uses at most three book colours plus the ground and ink. Sections change which colour leads and how much area it takes, never the combination. The switch in the header swaps the whole site at once and remembers the choice.
-- **Roles.** `--block-1` to `--block-3` are the combination's colours, exact book values, the leading one first. A two-colour combination's third block is the paper stage. `--fold-face` and `--fold-back` are two of the same colours, so folds belong to the page. Ink is the combination's own black when it has one, otherwise a sumi mixed from the ground's hue. The accent (links, focus) is one book colour of the combination.
-- **Flat fills.** Blocks are flat book colour with the fibre texture over them. No gradients, ever.
+- **Two plates, one palette.** Choose five or six colours from two plates. The first plate number remains the storage key. The switch shows every dye and the palette name. These are site palettes, not numbered reproductions of individual plates.
+- **Ground and navigation.** Print `--nav-dye` at 25% over `--paper` to make `--nav`. Both source colours come from the selected plates. `--sheet` and `--stage` are lighter cuts of that ground for code and demos.
+- **Roles.** Use exact book colours for the three blocks and two fold faces. Use `--stitch` for woven accents. Reserve full-strength prints for unlettered swatches; only use contrast-checked shades behind text.
+- **Legibility.** Body ink reaches 7:1 on paper and navigation. Secondary text and text on colour blocks must pass 4.5:1. Adjust lightness when needed. Test both the base fill and the printed thread.
 
-Text must pass WCAG AA on every ground it sits on; body ink reaches 7:1 at least and aims for 12:1. Text in a colour block is the ground colour when it passes 4.5:1, as on the cover; otherwise ink; otherwise a colour derived from the ground. The leading block always carries ground-coloured text. When a book colour fails as text it stays a surface and a text colour is **derived** from it: same hue, lightness moved until it passes.
-
-Curated so each one works as a whole site (red and black first, the tones the site started with). The first is the default.
-
-| No. | Blocks, leading first | Ink (min ratio) | Accent text | Text on blocks 1 · 2 · 3 (ratio) | Faces |
-| --- | --- | --- | --- | --- | --- |
-| 221 Carmine and black | Black `#111314`, Carmine Red `#a62c37`, Neutral Gray `#b6bfc1` | `#111314` 12.75 | `#a62c37` 4.73 | #ebd3a2 12.75 · #ebd3a2 4.73 · #111314 9.95 | `#111314` / `#a62c37` |
-| 117 Carmine | Carmine `#cc1236`, Black `#111314` | `#111314` 12.75 | `#b71832` 4.51 derived | #f8f0df 5.00 · #ebd3a2 12.75 | `#111314` / `#cc1236` |
-| 177 Burnt lake | Pale Burnt Lake `#802626`, Buffy Citrine `#96874d`, Grayish Lavender - A `#b5b1d8` | `#261e0e` 11.28 | `#802626` 6.46 | #ebd3a2 6.46 · #261e0e 4.61 · #261e0e 8.04 | `#802626` / `#96874d` |
-| 219 Dusky green | Dusky Green `#004f46`, Jasper Red `#eb5324`, Chromium Green `#719470` | `#261e0e` 11.28 | `#004f46` 6.51 | #ebd3a2 6.51 · #261e0e 4.55 · #261e0e 4.84 | `#004f46` / `#eb5324` |
-| 212 Pompeian | Pompeian Red `#ab2439`, Orange Citrine `#986f2d`, Salvia Blue `#97acc8` | `#261e0e` 11.28 | `#ab2439` 4.72 | #ebd3a2 4.72 · #080400 4.52 · #261e0e 7.10 | `#ab2439` / `#986f2d` |
-
-Ratios are the lowest across `--paper`, `--sheet` and `--stage`. `tests/themes.test.mjs` checks every one, that each theme is a whole book combination of two or three colours, that the ground, blocks and faces are exact book values, and that `app/theme.css` matches the generator. To add a theme, add the combination to the JSON, a row to `THEMES` in `lib/themes.ts`, and run `pnpm themes`.
-
-Dropped: No. 52, 104, 190 and 228. Each had a pale colour that could only serve as the ground, which the fixed ground now does, leaving one or two colours too few to partition a page.
+`lib/themes.ts` lists each palette and its sources. Run `pnpm themes` to generate `app/theme.css` and print contrast ratios. `tests/themes.test.mjs` checks the colours against the source plates and the generated stylesheet.
 
 ## 9. Motion
 

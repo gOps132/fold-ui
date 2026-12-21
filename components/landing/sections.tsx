@@ -71,14 +71,19 @@ const DRAWER = `const [open, setOpen] = useState(false)
   <SpecList />
 </FoldDrawer>`;
 
-const STACK = `<section className="overflow-clip">
-  <ScrollFoldStack reserveHeight className="top-12">
+const STACK = `const scroller = useRef(null)
+
+<div ref={scroller} tabIndex={0} className="h-96 overflow-y-auto">
+  <ScrollFoldStack
+    reserveHeight
+    scrollContainerRef={scroller}
+    className="top-0"
+  >
     <ScrollFoldFlap><Promo /></ScrollFoldFlap>
     <ScrollFoldFlap><Title /></ScrollFoldFlap>
-    <ScrollFoldFlap><Filters /></ScrollFoldFlap>
   </ScrollFoldStack>
   <MessageList />
-</section>`;
+</div>`;
 
 const UNFOLD = `<ViewportUnfold angle={76}>
   <Receipt />
@@ -142,7 +147,7 @@ function SectionHead({
 }) {
   return (
     <>
-      <div className={cn("leaf flex min-h-40 lg:col-span-5 lg:min-h-[13rem]", ANCHOR[titleAt], `leaf-${lead}`)}>
+      <div className={cn("leaf flex min-h-24 lg:col-span-4 lg:min-h-32", ANCHOR[titleAt], `leaf-${lead}`)}>
         <h2
           id={id}
           className={cn(
@@ -154,6 +159,7 @@ function SectionHead({
           {title}
         </h2>
       </div>
+      <div aria-hidden="true" className="bolt max-lg:hidden" />
       <div className={cn("leaf flex lg:col-span-7", ANCHOR[leadAt])}>
         <div className="t-lead max-w-[46ch] text-ink-2">{children}</div>
       </div>

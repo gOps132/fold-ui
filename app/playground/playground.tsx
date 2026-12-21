@@ -354,12 +354,12 @@ export function Playground() {
 
   return (
     <>
-      <header className="border-b border-rule bg-paper">
-        <div className="wrap flex min-h-12 items-center justify-between gap-4">
-          <Link href="/" className="target -ml-1 flex min-h-12 items-center px-1 font-semibold tracking-[-0.02em]">
+      <header className="playground-header">
+        <div className="wrap grid grid-cols-[auto_1fr] items-center">
+          <Link href="/" className="target -ml-1 flex h-14 items-center px-1 font-semibold tracking-[-0.02em]">
             fold-ui
           </Link>
-          <ThemeSwitch className="min-w-0 justify-end" />
+          <ThemeSwitch inline className="contents" />
         </div>
       </header>
 
@@ -370,8 +370,8 @@ export function Playground() {
           </div>
           <div className="leaf flex items-end lg:col-span-7">
             <p className="t-lead max-w-[44ch]">
-              Fold text, paste any SVG, or chain letters and shapes together from one standard sheet. Printed in one
-              Wada combination.
+              Fold text, paste any SVG, or chain letters and shapes together from one standard sheet. Choose a palette
+              to change both faces of the paper.
             </p>
           </div>
         </div>
@@ -437,9 +437,9 @@ export function Playground() {
           </section>
 
           <Group className="leaf-2 lg:col-span-5 lg:col-start-8" title="Printed in">
-            <ThemeSwitch className="min-w-0" />
+            <ThemeSwitch inline className="min-w-0" />
             <p className="t-small">
-              Wada No. {printed.id}. Its two colours are the faces of the paper; the ground stays Ivory Buff.
+              {printed.name}, Wada No. {printed.id}. The palette sets the ground and both faces of the paper.
             </p>
           </Group>
 
