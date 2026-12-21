@@ -67,18 +67,19 @@ export function projectedPanels(frame) {
     .map((p) => p.poly.map((pt) => map(p.pose, pt)));
 }
 
-export function foldedFinalPose(svg, label = "svg") {
+export function foldedFinalPose(svg, label = "svg", { stretch = false, t = 1 } = {}) {
   const prog = compileFromStandardStart(svgTarget(svg, {}, label), {
     startShape: "square",
     morphMode: "fold",
+    stretch,
   });
-  const frame = evaluateProgram(prog, 1, presets.crisp);
+  const frame = evaluateProgram(prog, t, presets.crisp);
   return { prog, frame };
 }
 
 /** Run every oracle check that is measurable headless; returns numbers, asserts nothing. */
-export function runOracle(svg, label = "svg") {
-  const { prog, frame } = foldedFinalPose(svg, label);
+export function runOracle(svg, label = "svg", options = {}) {
+  const { prog, frame } = foldedFinalPose(svg, label, options);
   const polys = projectedPanels(frame);
   const box = bboxOf(polys);
   const { counts, scale } = layerCounts(polys, box);

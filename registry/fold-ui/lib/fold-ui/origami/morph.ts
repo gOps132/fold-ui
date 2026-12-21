@@ -270,6 +270,11 @@ export type CreaseSheet = {
   effectiveTargetRegions?: PolygonRegion[];
   /** Number of leading panels belonging to `uncutSheet` (any trailing panels are hidden strip-phase backing). */
   uncutFaceCount?: number;
+  /**
+   * NON-PHYSICAL uniform growth. The whole sheet is scaled about `center` by a factor that
+   * rises linearly from 1 (t = 0) to `factor` (t = 1). Folds stay pure 3D crease rotations.
+   */
+  stretch?: { factor: number; center: Point };
 };
 
 export type FoldPhase = {
@@ -3447,7 +3452,29 @@ function pointInRing([px, py]: Point, ring: Point[]): boolean {
 export type CompileTargetOptions = ResolveOptions & {
   startShape?: StandardShapeId;
   morphMode?: MorphMode;
+  /** Non-physical: let the sheet inflate uniformly so the final silhouette reaches the target at full size. */
+  stretch?: boolean;
 };
+
+/** Largest growth stretch will ever apply (a guard against degenerate scale readings). */
+export const MAX_STRETCH = 4;
+
+/** Growth needed for the solver's silhouette to reach the normalised target at full size. */
+function stretchFor(
+  target: PolygonRegion[],
+  effective: PolygonRegion[] | undefined,
+): { factor: number; center: Point } | undefined {
+  if (!effective?.length || !target.length) return undefined;
+  const [tx0, ty0, tx1, ty1] = regionsBounds(target);
+  const [ex0, ey0, ex1, ey1] = regionsBounds(effective);
+  const have = Math.max(ex1 - ex0, ey1 - ey0);
+  const want = Math.max(tx1 - tx0, ty1 - ty0);
+  if (!(have > 1e-6) || !(want > have * 1.01)) return undefined;
+  return {
+    factor: Math.min(MAX_STRETCH, want / have),
+    center: [(ex0 + ex1) / 2, (ey0 + ey1) / 2],
+  };
+}
 
 /**
  * Convert a strictly uncut 2-manifold `FoldableSheet` (from `compileUncutTarget`)
@@ -3788,6 +3815,17 @@ export function compileFromStandardStart(
     safeBox: def.safeBox,
     warnings,
   });
+  if (options.stretch) {
+    const grow = stretchFor(norm.regions, sheet.effectiveTargetRegions);
+    if (grow) {
+      sheet.stretch = grow;
+      const [cx, cy] = grow.center;
+      const f = grow.factor;
+      const [a, b, c, d] = sheet.endBounds;
+      sheet.endBounds = [cx + (a - cx) * f, cy + (b - cy) * f, cx + (c - cx) * f, cy + (d - cy) * f];
+      warnings.push("Stretch is on: the sheet grows uniformly while folding (non-physical)");
+    }
+  }
   const bounds: [number, number, number, number] = [
     Math.min(sheet.startBounds[0], sheet.endBounds[0]),
     Math.min(sheet.startBounds[1], sheet.endBounds[1]),
@@ -3807,6 +3845,15 @@ export function compileFromStandardStart(
 
 // ---- Pure 3D Kinematic Evaluation (Hinge Gaps < 1e-12, No 2D Scaling) ------
 
+/**
+ * Scale a posed panel about `center` by `g`: the poly is scaled in its own frame and the pose
+ * translation is re-aimed so the world position is `center + g * (world - center)`.
+ */
+function growPose(pose: Pose, g: number, center: Point): Pose {
+  const [r0, r1, r2, t] = pose;
+  return [r0, r1, r2, [center[0] + g * (t[0] - center[0]), center[1] + g * (t[1] - center[1]), g * t[2]]];
+}
+
 export function evaluateSheet(
   sheet: CreaseSheet,
   t: number,
@@ -3823,19 +3870,20 @@ export function evaluateSheet(
     const out: EvaluatedPanel[] = [];
     let totalArea = 0;
     let visibleArea = 0;
+    const growth = sheet.stretch ? 1 + (sheet.stretch.factor - 1) * clamped : 1;
 
     for (let i = 0; i < sheet.panels.length; i++) {
       const p = sheet.panels[i];
       const pose = i < faceCount ? poses[i] : poses[p.parent >= 0 ? p.parent : 0];
       const foldAmt = i < faceCount ? foldAmounts[i] : 0;
       const liveLayer = i < faceCount ? layers[i] : p.layer;
-      const a3 = polyArea3D(p.poly, pose);
+      const a3 = polyArea3D(p.poly, pose) * growth * growth;
       totalArea += a3;
       if (p.visible) visibleArea += a3;
 
       out.push({
-        poly: p.poly,
-        pose,
+        poly: growth === 1 ? p.poly : p.poly.map(([x, y]) => [x * growth, y * growth] as Point),
+        pose: growth === 1 ? pose : growPose(pose, growth, sheet.stretch!.center),
         parent: p.parent,
         crease: p.crease,
         visible: p.visible,

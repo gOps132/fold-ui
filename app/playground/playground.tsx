@@ -173,6 +173,7 @@ export function Playground() {
   const [preserveColors, setPreserveColors] = React.useState<boolean>(false);
   const [startShape, setStartShape] = React.useState<StandardShapeId>("square");
   const [morphMode, setMorphMode] = React.useState<MorphMode>("fold");
+  const [stretch, setStretch] = React.useState<boolean>(false);
   const [chainTargets, setChainTargets] = React.useState<OrigamiTarget[]>(DEFAULT_CHAIN);
   const [newLetter, setNewLetter] = React.useState<string>("F");
   const [newSvg, setNewSvg] = React.useState<string>("");
@@ -214,11 +215,12 @@ export function Playground() {
         ? compileChain(effectiveTargets, {
             startShape,
             morphMode,
+            stretch: stretch && morphMode === "fold",
             fidelity: { tolerance: svgOptions.tolerance, maxPanels: svgOptions.maxPanels },
             preserveColors,
           })
         : null,
-    [effectiveTargets, startShape, morphMode, svgOptions.tolerance, svgOptions.maxPanels, preserveColors],
+    [effectiveTargets, startShape, morphMode, stretch, svgOptions.tolerance, svgOptions.maxPanels, preserveColors],
   );
 
   const scene = React.useMemo<Scene>(
@@ -524,6 +526,14 @@ export function Playground() {
                     ? "Fold mode conserves paper area (10,000 sq units) using only 3D crease rotations; extra layers tuck behind visible panels."
                     : "Cut mode allows cutting panels along shared edges for direct morphs between silhouettes."}
                 </p>
+                {morphMode === "fold" ? (
+                  <div data-slot="stretch" className="grid gap-1.5">
+                    <Toggle label="Stretch paper (non-physical)" checked={stretch} onChange={setStretch} />
+                    <p className="t-small text-ink-2">
+                      The sheet grows uniformly while it folds so the result reaches the target size. Real paper cannot do this; folds stay 3D crease rotations with no cuts. Off keeps the area-conserving fold.
+                    </p>
+                  </div>
+                ) : null}
               </div>
             ) : null}
 

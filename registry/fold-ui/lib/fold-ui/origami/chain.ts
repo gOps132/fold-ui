@@ -59,6 +59,8 @@ export type ChainOptions = ResolveOptions & {
   startShape?: StandardShapeId;
   /** "fold" (default, paper area conserved) or "cut" (allowed to cut along edges). */
   morphMode?: MorphMode;
+  /** Non-physical uniform growth in fold mode so each silhouette reaches full size (default off). */
+  stretch?: boolean;
 };
 
 export type ChainStepReport = {
