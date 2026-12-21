@@ -38,3 +38,10 @@ test("the React snippet names the combination and uses the registry component", 
   assert.ok(shape.includes(JSON.stringify(svg)));
   assert.ok(!shape.includes('"text"'));
 });
+
+test("the React snippet names the printed cloth on text, and never on a shape", () => {
+  assert.ok(reactSnippet({ scene, theme, texture: "shippo" }).includes('texture="shippo"'));
+  assert.ok(reactSnippet({ scene, theme, texture: false }).includes("texture={false}"));
+  assert.ok(!reactSnippet({ scene, theme }).includes("texture"));
+  assert.ok(!reactSnippet({ scene, theme, svg, texture: "shippo" }).includes("texture"));
+});

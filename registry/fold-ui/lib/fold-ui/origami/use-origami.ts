@@ -3,6 +3,7 @@
 import * as React from "react";
 import { OrigamiEngine, type Scene } from "./engine";
 import { renderer } from "./canvas";
+import { isTextile, printed, type Textile } from "./textile";
 import { prefersReducedMotion, themePaper } from "../paper";
 
 /**
@@ -11,14 +12,37 @@ import { prefersReducedMotion, themePaper } from "../paper";
  * Progress 1 is the folded word, 0 the flat strip. With `themed`, the two
  * paper faces come from the `--fold-face` and `--fold-back` tokens. With
  * `demo`, the word unfolds and folds once after the intro, to show it can be
- * moved; any touch cancels it, and reduced motion skips it. With `intro`
+ * moved; any touch cancels it, and reduced motion skips it. `texture` prints
+ * a cloth across the unfolded sheet: `true` takes the theme's
+ * (`--fold-textile`), a name picks one, `false` (the default here) leaves the paper plain. The
+ * dyes are deepened where needed to stay AA against the block behind the
+ * word. The cloth is drawn once per palette and only re-placed as it folds,
+ * so it adds no motion of its own. With `intro`
  * false the word is already formed on first paint, with no flat start.
  */
-export function useOrigami(input: Scene, { themed = false, demo = false, intro: introduce = true } = {}) {
+export function useOrigami(
+  input: Scene,
+  {
+    themed = false,
+    demo = false,
+    intro: introduce = true,
+    texture = false,
+    fill,
+  }: {
+    themed?: boolean;
+    demo?: boolean;
+    intro?: boolean;
+    texture?: boolean | Textile;
+    fill?: number;
+  } = {},
+) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const theme = React.useSyncExternalStore(
     subscribeTheme,
-    () => (themed ? document.documentElement.dataset.theme ?? "" : ""),
+    () =>
+      themed
+        ? `${document.documentElement.dataset.theme ?? ""}|${matchMedia("(prefers-color-scheme: dark)").matches}`
+        : "",
     () => "",
   );
   const engine = React.useRef<OrigamiEngine | null>(null);
@@ -26,18 +50,28 @@ export function useOrigami(input: Scene, { themed = false, demo = false, intro: 
   const demoed = React.useRef(false);
   const touched = React.useRef(false);
   const [formed, setFormed] = React.useState(true);
+  // Bumped once a block's colour has finished changing, to read its ground.
+  const [settled, settle] = React.useState(0);
 
   React.useEffect(() => {
     const el = canvas.current;
     if (!el) return;
     const previous = engine.current?.progress;
     let scene = input;
-    if (themed) {
-      const { face, back } = themePaper(el);
-      scene = { ...input, paper: face, back };
+    let print = null;
+    const look = themePaper(el);
+    if (themed) scene = { ...input, paper: look.face, back: look.back };
+    const kind = texture === true ? look.textile : texture;
+    if (texture && isTextile(kind) && look.ground) {
+      print = printed(kind, scene.paper, scene.back, look.ground);
+      scene = { ...scene, paper: print.face.base, back: print.back.base };
     }
+    // Blocks fade between palettes; read the ground again once that is over.
+    const reread = window.setTimeout(() => {
+      if (themePaper(el).ground !== look.ground) settle((n) => n + 1);
+    }, 300);
     const e = new OrigamiEngine(scene);
-    const draw = renderer(el, e.glyphs, scene);
+    const draw = renderer(el, e.glyphs, scene, print, fill);
     let shown = true;
     e.onFrame = (values, progress, fade) => {
       draw(values, progress, fade);
@@ -118,6 +152,7 @@ export function useOrigami(input: Scene, { themed = false, demo = false, intro: 
 
     return () => {
       cancelled = true;
+      clearTimeout(reread);
       timers.forEach(clearTimeout);
       el.removeEventListener("pointerdown", touch);
       unbind();
@@ -125,7 +160,7 @@ export function useOrigami(input: Scene, { themed = false, demo = false, intro: 
       resize.disconnect();
       e.pause();
     };
-  }, [input, themed, theme, demo, introduce]);
+  }, [input, themed, theme, demo, introduce, texture, fill, settled]);
 
   const toggle = React.useCallback(() => {
     const e = engine.current;
@@ -140,9 +175,14 @@ export function useOrigami(input: Scene, { themed = false, demo = false, intro: 
   return { canvas, formed, toggle };
 }
 
-/** Repaint themed paper when the page's `data-theme` changes. */
+/** Repaint themed paper when the page's `data-theme` or colour scheme changes. */
 function subscribeTheme(change: () => void) {
   const observer = new MutationObserver(change);
   observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
-  return () => observer.disconnect();
+  const scheme = matchMedia("(prefers-color-scheme: dark)");
+  scheme.addEventListener("change", change);
+  return () => {
+    observer.disconnect();
+    scheme.removeEventListener("change", change);
+  };
 }

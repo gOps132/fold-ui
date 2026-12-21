@@ -44,6 +44,7 @@
   --thread-3: #8b9395;
   --fold-face: #111314;
   --fold-back: #a62c37;
+  --fold-textile: shippo;
   --fold-crease: 17 19 20;
   --fibre: rgb(17 19 20 / 0.07);
 }
@@ -74,6 +75,7 @@
   --thread-3: #4aa0a4;
   --fold-face: #111314;
   --fold-back: #cc1236;
+  --fold-textile: flower;
   --fold-crease: 61 1 9;
   --fibre: rgb(61 1 9 / 0.07);
 }
@@ -104,6 +106,7 @@
   --thread-3: #8a86ab;
   --fold-face: #802626;
   --fold-back: #96874d;
+  --fold-textile: sashiko;
   --fold-crease: 61 1 5;
   --fibre: rgb(61 1 5 / 0.07);
 }
@@ -134,6 +137,7 @@
   --thread-3: #9bc09a;
   --fold-face: #004f46;
   --fold-back: #eb5324;
+  --fold-textile: yagasuri;
   --fold-crease: 1 35 30;
   --fibre: rgb(1 35 30 / 0.07);
 }
@@ -164,6 +168,7 @@
   --thread-3: #c3d9f6;
   --fold-face: #ab2439;
   --fold-back: #986f2d;
+  --fold-textile: waves;
   --fold-crease: 61 1 11;
   --fibre: rgb(61 1 11 / 0.07);
 }
@@ -194,6 +199,7 @@
   --thread-3: #4ebdc3;
   --fold-face: #051230;
   --fold-back: #f68c50;
+  --fold-textile: kasuri;
   --fold-crease: 5 18 48;
   --fibre: rgb(5 18 48 / 0.07);
 }
@@ -224,6 +230,7 @@
   --thread-3: #8a86ab;
   --fold-face: #501345;
   --fold-back: #a36aa5;
+  --fold-textile: tie;
   --fold-crease: 54 1 46;
   --fibre: rgb(54 1 46 / 0.07);
 }
@@ -257,6 +264,7 @@
     --thread-3: #8b9395;
     --fold-face: #111314;
     --fold-back: #a62c37;
+    --fold-textile: shippo;
     --fold-crease: 17 19 20;
     --fibre: rgb(241 234 220 / 0.04);
   }
@@ -287,6 +295,7 @@
     --thread-3: #4aa0a4;
     --fold-face: #111314;
     --fold-back: #cc1236;
+    --fold-textile: flower;
     --fold-crease: 204 18 54;
     --fibre: rgb(247 232 223 / 0.04);
   }
@@ -317,6 +326,7 @@
     --thread-3: #8a86ab;
     --fold-face: #802626;
     --fold-back: #96874d;
+    --fold-textile: sashiko;
     --fold-crease: 128 38 38;
     --fibre: rgb(239 235 221 / 0.04);
   }
@@ -347,6 +357,7 @@
     --thread-3: #9bc09a;
     --fold-face: #004f46;
     --fold-back: #eb5324;
+    --fold-textile: yagasuri;
     --fold-crease: 0 79 70;
     --fibre: rgb(223 240 232 / 0.04);
   }
@@ -377,6 +388,7 @@
     --thread-3: #6d819c;
     --fold-face: #ab2439;
     --fold-back: #986f2d;
+    --fold-textile: waves;
     --fold-crease: 171 36 57;
     --fibre: rgb(221 239 245 / 0.04);
   }
@@ -407,6 +419,7 @@
     --thread-3: #4ebdc3;
     --fold-face: #051230;
     --fold-back: #f68c50;
+    --fold-textile: kasuri;
     --fold-crease: 5 18 48;
     --fibre: rgb(221 240 240 / 0.04);
   }
@@ -437,6 +450,7 @@
     --thread-3: #8a86ab;
     --fold-face: #501345;
     --fold-back: #a36aa5;
+    --fold-textile: tie;
     --fold-crease: 80 19 69;
     --fibre: rgb(223 240 232 / 0.04);
   }

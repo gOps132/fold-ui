@@ -15,6 +15,8 @@ export type Theme = {
   accent: string;
   face: string;
   back: string;
+  /** The cloth printed on the origami paper; one per palette. */
+  textile: "shippo" | "sashiko" | "kasuri" | "yagasuri" | "waves" | "flower" | "tie";
 };
 
 export const THEMES: Theme[] = [
@@ -22,43 +24,43 @@ export const THEMES: Theme[] = [
     id: "221", companion: "178", name: "Lacquer",
     blocks: ["Black", "Carmine Red", "Neutral Gray"],
     ground: "Ivory Buff", nav: "Light Glaucous Blue", thread: "Green Blue",
-    accent: "Green Blue", face: "Black", back: "Carmine Red",
+    accent: "Green Blue", face: "Black", back: "Carmine Red", textile: "shippo",
   },
   {
     id: "117", companion: "176", name: "Camellia",
     blocks: ["Carmine", "Black", "Calamine BLue"],
     ground: "Seashell Pink", nav: "Hermosa Pink", thread: "Carmine",
-    accent: "Hermosa Pink", face: "Black", back: "Carmine",
+    accent: "Hermosa Pink", face: "Black", back: "Carmine", textile: "flower",
   },
   {
     id: "177", companion: "169", name: "Autumn mist",
     blocks: ["Pale Burnt Lake", "Buffy Citrine", "Grayish Lavender - A"],
     ground: "Pale Lemon Yellow", nav: "Corinthian Pink", thread: "Warm Gray",
-    accent: "Corinthian Pink", face: "Pale Burnt Lake", back: "Buffy Citrine",
+    accent: "Corinthian Pink", face: "Pale Burnt Lake", back: "Buffy Citrine", textile: "sashiko",
   },
   {
     id: "219", companion: "150", name: "Tea garden",
     blocks: ["Dusky Green", "Jasper Red", "Chromium Green"],
     ground: "Glaucous Green", nav: "Seashell Pink", thread: "Citron Yellow",
-    accent: "Citron Yellow", face: "Dusky Green", back: "Jasper Red",
+    accent: "Citron Yellow", face: "Dusky Green", back: "Jasper Red", textile: "yagasuri",
   },
   {
     id: "212", companion: "72", name: "Porcelain",
     blocks: ["Pompeian Red", "Orange Citrine", "Salvia Blue"],
     ground: "Pale King's Blue", nav: "Sulpher Yellow", thread: "Orange Citrine",
-    accent: "Pale King's Blue", face: "Pompeian Red", back: "Orange Citrine",
+    accent: "Pale King's Blue", face: "Pompeian Red", back: "Orange Citrine", textile: "waves",
   },
   {
     id: "211", companion: "330", name: "Tidal pool",
     blocks: ["Deep Indigo", "Apricot Orange", "Green Blue"],
     ground: "Nile Blue", nav: "Olive Buff", thread: "Olive Yellow",
-    accent: "Olive Yellow", face: "Deep Indigo", back: "Apricot Orange",
+    accent: "Olive Yellow", face: "Deep Indigo", back: "Apricot Orange", textile: "kasuri",
   },
   {
     id: "307", companion: "317", name: "Wisteria",
     blocks: ["Cotinga Purple", "Aconite Violet", "Grayish Lavender - A"],
     ground: "Turquoise Green", nav: "Light Pinkish Cinnamon", thread: "Lemon Yellow",
-    accent: "Carmine", face: "Cotinga Purple", back: "Aconite Violet",
+    accent: "Carmine", face: "Cotinga Purple", back: "Aconite Violet", textile: "tie",
   },
 ];
 
@@ -266,6 +268,7 @@ export function tokens(theme: Theme, scheme: Scheme = "light"): { tokens: Tokens
       ...blocks,
       "--fold-face": colour(theme.face),
       "--fold-back": colour(theme.back),
+      "--fold-textile": theme.textile,
       "--fold-crease": crease,
       "--fibre": dark ? `rgb(${rgb(ink).map((c) => Math.round(c * 255)).join(" ")} / 0.04)` : `rgb(${crease} / 0.07)`,
     },

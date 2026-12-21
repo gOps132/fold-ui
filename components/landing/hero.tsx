@@ -30,6 +30,7 @@ export function Hero() {
           label="Fold the word"
           caption={null}
           demo
+          fill={0.96}
           intro={false}
           className="flex flex-1"
           canvasClassName="block h-full min-h-[clamp(9rem,26vw,19rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"

@@ -516,3 +516,71 @@ export const place = ([a, b, c, d, e, f]: Matrix, [x, y]: Point): Point => [
   a * x + c * y + e,
   b * x + d * y + f,
 ];
+
+/**
+ * Texture space: the sheet of paper with every strip unfolded flat and laid
+ * end to end, which is how progress 0 looks. A pattern fixed to these
+ * coordinates is one continuous cloth across every letter and crease, and
+ * rides its panel wherever the fold carries it.
+ */
+type Open = Map<number, Matrix>;
+const unfoldings = new WeakMap<Layout, Open>();
+/** The affine map from a panel's own coordinates to the sheet. */
+function opened(l: Layout, strip: number, panel: number): Matrix {
+  let known = unfoldings.get(l);
+  if (!known) unfoldings.set(l, (known = new Map()));
+  const key = strip * 1e4 + panel;
+  const cached = known.get(key);
+  if (cached) return cached;
+  const { root, pivot, turn, shift } = l.placements[strip];
+  const pose = chain(l.glyph.strips[strip], root, 0, OPEN).find((p) => p.panel === panel)!.pose;
+  const to = (p: Point): Point => {
+    const [x, y] = turned(project(pose, p), pivot, turn);
+    return [x + shift[0], y + shift[1]];
+  };
+  const [ox, oy] = to([0, 0]),
+    [ux, uy] = to([1, 0]),
+    [vx, vy] = to([0, 1]);
+  const m: Matrix = [ux - ox, uy - oy, vx - ox, vy - oy, ox, oy];
+  known.set(key, m);
+  return m;
+}
+
+/** Where a point of a panel lies on the unfolded sheet. */
+export const sheetPoint = (l: Layout, strip: number, panel: number, point: Point): Point =>
+  place(opened(l, strip, panel), point);
+
+/** Solve the affine map that takes three points to three others. */
+function through(from: Point[], to: Point[]): Matrix | null {
+  const [[x0, y0], [x1, y1], [x2, y2]] = from;
+  const det = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+  if (!(Math.abs(det) > 1e-9)) return null;
+  const solve = (a0: number, a1: number, a2: number): [number, number, number] => {
+    const p = ((a1 - a0) * (y2 - y0) - (a2 - a0) * (y1 - y0)) / det;
+    const q = ((a2 - a0) * (x1 - x0) - (a1 - a0) * (x2 - x0)) / det;
+    return [p, q, a0 - p * x0 - q * y0];
+  };
+  const [a, c, e] = solve(to[0][0], to[1][0], to[2][0]);
+  const [b, d, f] = solve(to[0][1], to[1][1], to[2][1]);
+  return [a, b, c, d, e, f];
+}
+
+/**
+ * The transform that draws sheet space where this panel is on screen, from
+ * where its first, second and fourth corners were drawn. Null when those
+ * corners lie on one line, so there is nothing to print on. `origin` is where
+ * this layout's sheet begins within a longer one (a line of separate letters).
+ */
+export function textureTransform(
+  l: Layout,
+  piece: Placed,
+  screen: Point[],
+  origin = 0,
+): Matrix | null {
+  const { poly, strip, panel } = piece;
+  const sheet = [poly[0], poly[1], poly[3]].map((p): Point => {
+    const [x, y] = sheetPoint(l, strip, panel, p);
+    return [x + origin, y];
+  });
+  return through(sheet, screen);
+}

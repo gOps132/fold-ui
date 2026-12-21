@@ -152,6 +152,75 @@ for (const theme of THEMES) {
   }
 }
 
+// ---- The hero word: fills its block, and its pixels stay legible --------------
+// Reads the canvas itself: the painted letters' box against the block that holds
+// them, and every opaque pixel against the block's own colour.
+const WORD = `
+  const canvas = document.querySelector("#top canvas");
+  const block = canvas.closest(".leaf");
+  const rect = block.getBoundingClientRect();
+  const inner = canvas.getBoundingClientRect();
+  const { width: w, height: h } = canvas;
+  const px = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  const lum = (r, g, b) => {
+    const f = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const one = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  one.fillStyle = getComputedStyle(block).backgroundColor;
+  one.fillRect(0, 0, 1, 1);
+  const bg = one.getImageData(0, 0, 1, 1).data;
+  const ground = lum(bg[0], bg[1], bg[2]);
+  const ratios = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (px[i + 3] < 250) continue;
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    const l = lum(px[i], px[i + 1], px[i + 2]);
+    ratios.push((Math.max(l, ground) + 0.05) / (Math.min(l, ground) + 0.05));
+  }
+  ratios.sort((a, b) => a - b);
+  const dpr = w / inner.width;
+  return {
+    block: rect.width,
+    word: (x1 - x0 + 1) / dpr,
+    left: (x0 / dpr + inner.left) - rect.left,
+    right: rect.right - (x1 / dpr + inner.left),
+    top: (y0 / dpr + inner.top) - rect.top,
+    bottom: rect.bottom - (y1 / dpr + inner.top),
+    median: ratios[Math.floor(ratios.length / 2)] ?? 0,
+    low: ratios[Math.floor(ratios.length * 0.1)] ?? 0,
+    count: ratios.length,
+  };`;
+
+for (const width of [1280, 375]) {
+  const { page, context } = await open(width, { reduced: true });
+  await page.waitForTimeout(1200);
+  const m = await page.evaluate(`(() => {${WORD}})()`);
+  const fill = m.word / m.block;
+  check(fill >= 0.85 && fill <= 0.9, `${width}px: FOLD fills ${(fill * 100).toFixed(0)}% of its block`);
+  check(m.left >= 0 && m.right >= 0 && m.top >= 0 && m.bottom >= 0, `${width}px: FOLD stays inside its block (${[m.left, m.right, m.top, m.bottom].map(Math.round)})`);
+  await context.close();
+}
+
+for (const theme of THEMES) {
+  for (const scheme of ["light", "dark"]) {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      reducedMotion: "reduce",
+      colorScheme: scheme,
+    });
+    await context.addInitScript(([key, id]) => localStorage.setItem(key, id), ["fold-ui:theme", String(theme.id)]);
+    const page = await context.newPage();
+    await page.goto(BASE, { waitUntil: "networkidle" });
+    await page.waitForTimeout(1200);
+    const m = await page.evaluate(`(() => {${WORD}})()`);
+    check(m.count > 500 && m.median >= 4.5, `${theme.name} ${scheme}: FOLD letters read at ${m.median.toFixed(2)}:1 (darkest tenth ${m.low.toFixed(2)}:1)`);
+    await context.close();
+  }
+}
+
 // ---- A folding face is rotated in 3D, never scaled in 2D -------------------
 const SAMPLE = `
 (selector, run) => new Promise((resolve) => {

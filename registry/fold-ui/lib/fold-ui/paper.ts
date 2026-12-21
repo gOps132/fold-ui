@@ -23,13 +23,32 @@ export const paper = {
 /** The theme's paper colours as hex, for canvas drawing. */
 export function themePaper(element?: Element | null) {
   const target = element ?? globalThis.document?.documentElement;
-  if (!target) return { face: paper.face, back: paper.back };
+  if (!target) return { face: paper.face, back: paper.back, textile: "", ground: "" };
   const style = getComputedStyle(target);
   const hex = (name: string, fallback: string) => {
     const value = style.getPropertyValue(name).trim();
     return /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
   };
-  return { face: hex("--fold-face", paper.face), back: hex("--fold-back", paper.back) };
+  return {
+    face: hex("--fold-face", paper.face),
+    back: hex("--fold-back", paper.back),
+    /** The theme's cloth (`--fold-textile`), or empty when it names none. */
+    textile: style.getPropertyValue("--fold-textile").trim(),
+    /** The colour the word is read against: the nearest painted ancestor. */
+    ground: groundOf(target),
+  };
+}
+
+/** Hex of the first opaque background at or above `element`; empty if none. */
+export function groundOf(element: Element) {
+  for (let el: Element | null = element; el; el = el.parentElement) {
+    const m = getComputedStyle(el).backgroundColor.match(/^rgba?\(([^)]+)\)$/);
+    if (!m) continue;
+    const [r, g, b, a = 1] = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+    if (a < 1) continue;
+    return "#" + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+  }
+  return "";
 }
 
 export type SpringConfig = {

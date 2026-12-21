@@ -10,12 +10,18 @@ import {
   place,
   plan,
   planWord,
+  sheetPoint,
+  textureTransform,
   traceMask,
   type Layout,
 } from "./layout";
 import { designed, type StripGlyph } from "./strip";
+import { cloth, type Printed } from "./textile";
+export type { Printed } from "./textile";
 type Context = CanvasRenderingContext2D;
 type Glyph = {
+  /** Width of the glyph's strips laid flat: its share of the unfolded sheet. */
+  open: number;
   /** Advance at progress `t`; strips laid out flat are wider than folded. */
   width: (t: number | number[]) => number;
   top: number;
@@ -110,7 +116,7 @@ function layout(chars: string[]) {
   return l;
 }
 
-function folded(chars: string[], s: Scene): Glyph {
+function folded(chars: string[], s: Scene, printed: Printed | null, origin: number): Glyph {
   const l = layout(chars);
   const seed = random(s.seed);
   const texture = surface(240, 240);
@@ -131,8 +137,39 @@ function folded(chars: string[], s: Scene): Glyph {
     const back = pose[2][2] < 0 !== odd;
     const n = parseInt((back ? s.back : s.paper).slice(1), 16);
     const amount = light(s, pose);
-    ctx.fillStyle = `rgb(${[16, 8, 0].map((shift) => ((n >> shift) & 255) + amount * 135).join(",")})`;
-    ctx.fill();
+    // One cloth runs through the whole word in unfolded-sheet space, so it
+    // is continuous across creases and turns with each panel. Loose panels
+    // have no shared sheet and stay plain.
+    const sheetMap = printed && s.connection !== "loose" ? textureTransform(l, piece, [shape[0], shape[1], shape[3]], origin) : null;
+    if (printed && sheetMap) {
+      const dye = back ? printed.back : printed.face;
+      const sheet = poly.map((pt): Point => {
+        const [x, y] = sheetPoint(l, piece.strip, piece.panel, pt);
+        return [x + origin, y];
+      });
+      const x0 = Math.min(...sheet.map((q) => q[0])),
+        y0 = Math.min(...sheet.map((q) => q[1]));
+      ctx.save();
+      ctx.clip();
+      ctx.transform(...sheetMap);
+      ctx.fillStyle = cloth(ctx, printed.kind, dye.base, dye.ink);
+      ctx.fillRect(
+        x0 - 1,
+        y0 - 1,
+        Math.max(...sheet.map((q) => q[0])) - x0 + 2,
+        Math.max(...sheet.map((q) => q[1])) - y0 + 2,
+      );
+      ctx.restore();
+      // Shade over the print, in the same amounts the plain paper takes.
+      const d = parseInt(dye.base.slice(1), 16);
+      const mean = ((d >> 16) & 255) / 3 + ((d >> 8) & 255) / 3 + (d & 255) / 3;
+      const shade = amount > 0 ? [255, amount * 135 / (255 - mean)] : [0, (-amount * 135) / Math.max(1, mean)];
+      ctx.fillStyle = `rgba(${shade[0]},${shade[0]},${shade[0]},${Math.min(1, shade[1])})`;
+      ctx.fill();
+    } else {
+      ctx.fillStyle = `rgb(${[16, 8, 0].map((shift) => ((n >> shift) & 255) + amount * 135).join(",")})`;
+      ctx.fill();
+    }
     ctx.save();
     ctx.clip();
     if (s.lines) {
@@ -148,6 +185,7 @@ function folded(chars: string[], s: Scene): Glyph {
     ctx.restore();
   }
   return {
+    open: l.open,
     width: (t) => advance(l, t, s),
     top: Math.min(0, ...ys),
     bottom: Math.max(EM, ...ys),
@@ -183,7 +221,7 @@ function sheet(letter: string, s: Scene): Glyph {
   for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[i * 4 + 3];
   const bands = route(alpha, 620, 480, s.stripWidth * 2.2);
   if (!bands.length)
-    return { width: () => metrics.width / 2.2, top: 0, bottom: EM, draw() {} };
+    return { open: metrics.width / 2.2, width: () => metrics.width / 2.2, top: 0, bottom: EM, draw() {} };
   const x0 = Math.min(...bands.map((b) => b.x)),
     x1 = Math.max(...bands.map((b) => b.x + b.w));
   const y0 = bands[0].y,
@@ -265,6 +303,7 @@ function sheet(letter: string, s: Scene): Glyph {
   shade.fillRect(0, 0, width, height);
   const amount = (p: Pose) => Math.min(0.8, Math.max(0, 0.12 - light(s, p)));
   return {
+    open: width * scale,
     width: () => width * scale,
     top: Math.min(0, (y0 - 350) * scale + 99),
     bottom: Math.max(EM, (y1 - 350) * scale + 99),
@@ -335,6 +374,8 @@ export function renderer(
   canvas: HTMLCanvasElement,
   glyphs: string[],
   s: Scene,
+  printed: Printed | null = null,
+  fill?: number,
 ) {
   const ctx = canvas.getContext("2d")!;
   const cache = new Map<string, Glyph>();
@@ -354,16 +395,20 @@ export function renderer(
       last.letters.push(letter);
     else groups.push({ from: i, letters: [letter] });
   });
+  // Separate letters are cut from one sheet, laid end to end, so the cloth
+  // carries on from each letter into the next.
+  let origin = 0;
   const items = groups.map(({ from, letters }) => {
-    const key = letters.join("\u0000");
+    const key = `${letters.join("\u0000")}\u0001${origin}`;
     let item = cache.get(key);
     if (!item) {
       item =
         s.mode === "strip" || shapes.has(letters[0])
-          ? folded(letters, s)
+          ? folded(letters, s, printed, origin)
           : sheet(letters[0], s);
       cache.set(key, item);
     }
+    origin += item.open + GAP;
     return { glyph: item, from, count: letters.length };
   });
   const top = Math.min(0, ...items.map((g) => g.glyph.top)),
@@ -379,8 +424,12 @@ export function renderer(
       count > 1 ? values.slice(from, from + count) : values[from];
     const widths = items.map((g) => g.glyph.width(at(g)));
     const total = widths.reduce((sum, w) => sum + w + GAP, -GAP);
+    // `fill` is the share of the canvas the word may take on its tighter
+    // side; without it the word keeps a fixed margin of paper units.
     const fit = (w: number) =>
-      Math.min(canvas.width / (w + 48), canvas.height / (bottom - top + 75));
+      fill
+        ? Math.min((canvas.width * fill) / w, (canvas.height * fill) / (bottom - top))
+        : Math.min(canvas.width / (w + 48), canvas.height / (bottom - top + 75));
     const scale = Math.max(fit(total), fit(formed) * 0.7);
     ctx.resetTransform();
     ctx.translate(canvas.width / 2, canvas.height / 2);

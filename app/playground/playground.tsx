@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ThemeSwitch } from "@/components/landing/theme-switch";
 import { OrigamiEngine, descriptor, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import { defineShape, renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
+import { printed as print } from "@/registry/fold-ui/lib/fold-ui/origami/textile";
+import { groundOf } from "@/registry/fold-ui/lib/fold-ui/paper";
 import { foldSvg, type SvgReport } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import { configJSON, reactSnippet } from "@/lib/playground-export";
@@ -55,7 +57,7 @@ function usePrinted() {
   const theme = THEMES.find((t) => t.id === attr) ?? THEMES[0];
   return React.useMemo(() => {
     const hex = (name: string) => bookColours(theme.id).find((c) => c.name === name)!.hex;
-    return { id: theme.id, name: theme.name, face: hex(theme.face), back: hex(theme.back) };
+    return { id: theme.id, name: theme.name, textile: theme.textile, face: hex(theme.face), back: hex(theme.back) };
   }, [theme]);
 }
 
@@ -78,6 +80,7 @@ export function Playground() {
   const [markup, setMarkup] = React.useState<string>(SAMPLES[0].svg);
   const svg = React.useDeferredValue(markup);
   const printed = usePrinted();
+  const [texture, setTexture] = React.useState(true);
 
   // Folding an SVG registers one shape; its key stands in for the text.
   const folded = React.useMemo(() => (source === "svg" ? foldSvg(svg) : null), [source, svg]);
@@ -104,8 +107,13 @@ export function Playground() {
   React.useEffect(() => {
     const el = canvas.current!;
     const previous = engine.current?.progress;
-    const e = new OrigamiEngine(scene);
-    const draw = renderer(el, e.glyphs, scene);
+    // Print the palette's cloth on both faces, deepening any dye that would
+    // fall below AA against the stage behind the paper.
+    const ground = groundOf(el);
+    const cloth = texture && ground ? print(printed.textile, scene.paper, scene.back, ground) : null;
+    const shown = cloth ? { ...scene, paper: cloth.face.base, back: cloth.back.base } : scene;
+    const e = new OrigamiEngine(shown);
+    const draw = renderer(el, e.glyphs, shown, cloth);
     e.onFrame = (values, progress, fade) => {
       draw(values, progress, fade);
       const shown = Math.min(1, Math.max(0, progress));
@@ -139,7 +147,7 @@ export function Playground() {
       resize.disconnect();
       e.pause();
     };
-  }, [scene]);
+  }, [scene, texture, printed]);
 
   const label = shape ? "Your SVG, folded from paper strips" : `The text ${settings.text}, folded from paper strips`;
 
@@ -331,6 +339,7 @@ export function Playground() {
           <div className="grid gap-1">
             <Toggle label="Crease lines" checked={settings.lines} onChange={(lines) => set({ lines })} />
             <Toggle label="Crease map" checked={settings.overlay} onChange={(overlay) => set({ overlay })} />
+            <Toggle label={`Print the ${printed.textile} cloth`} checked={texture} onChange={setTexture} />
           </div>
           <Range label="Fold angle" unit="°" value={settings.angle} min={90} max={180} step={1} onChange={(angle) => set({ angle })} />
           <Range label="Shading" value={settings.shading} min={0} max={1} step={0.01} onChange={(shading) => set({ shading })} />
@@ -348,8 +357,8 @@ export function Playground() {
         </div>
 
         <div className="frame lg:grid-cols-12">
-        <Output id="config" title="Config" text={configJSON({ scene, theme: printed, svg: shape ? svg : undefined })} />
-        <Output id="react" title="React" text={reactSnippet({ scene, theme: printed, svg: shape ? svg : undefined })} />
+        <Output id="config" title="Config" text={configJSON({ scene, theme: printed, texture: texture ? printed.textile : false, svg: shape ? svg : undefined })} />
+        <Output id="react" title="React" text={reactSnippet({ scene, theme: printed, texture: texture ? printed.textile : false, svg: shape ? svg : undefined })} />
         </div>
       </main>
     </>

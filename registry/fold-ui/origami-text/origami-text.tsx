@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import { type Textile } from "@/registry/fold-ui/lib/fold-ui/origami/textile";
 import { useOrigami } from "@/registry/fold-ui/lib/fold-ui/origami/use-origami";
 
 export type OrigamiTextProps = Omit<React.ComponentProps<"figure">, "children"> & {
@@ -15,6 +16,19 @@ export type OrigamiTextProps = Omit<React.ComponentProps<"figure">, "children"> 
   scene?: Partial<Omit<Scene, "text">>;
   /** Take the paper faces from `--fold-face` and `--fold-back`. On by default. */
   themed?: boolean;
+  /**
+   * Print a woven or dyed cloth across the whole word, as one sheet that
+   * stays continuous over every crease: `true` (default) uses the theme's
+   * (`--fold-textile`), a name picks one (`shippo`, `sashiko`, `kasuri`,
+   * `yagasuri`, `waves`, `flower`, `tie`), `false` keeps the paper plain.
+   * Colours follow the theme and stay AA against the block behind the word.
+   */
+  texture?: boolean | Textile;
+  /**
+   * Share (0 to 1) of the canvas the formed word may fill on its tighter
+   * side. Unset keeps a fixed margin of paper around the word.
+   */
+  fill?: number;
   /**
    * Shown beside the fold toggle. Pass `null` to drop the caption row; the
    * canvas itself then becomes the toggle (a focusable button, Enter or
@@ -40,6 +54,8 @@ export function OrigamiText({
   preset = "crisp",
   scene,
   themed = true,
+  texture = true,
+  fill,
   caption,
   demo = false,
   intro = true,
@@ -54,7 +70,7 @@ export function OrigamiText({
     () => ({ ...presets[preset], ...JSON.parse(sceneKey), text: text || " " }),
     [preset, text, sceneKey],
   );
-  const { canvas, formed, toggle } = useOrigami(value, { themed, demo, intro });
+  const { canvas, formed, toggle } = useOrigami(value, { themed, demo, intro, texture, fill });
   const bare = caption === null;
   return (
     <figure data-slot="origami-text" className={className} {...props}>
