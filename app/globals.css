@@ -213,6 +213,12 @@ html,
   padding: var(--pad);
 }
 
+/* The block the folded word is printed on: one pale (or deep) stock per palette,
+   by day and night, chosen so the dyes keep their own hues at AA. */
+.leaf-word {
+  background-color: var(--fold-ground);
+}
+
 /* In a colour block every text role takes the block's own text colour. */
 .leaf-1 {
   --on: var(--on-block-1);

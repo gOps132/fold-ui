@@ -47,22 +47,61 @@ export function contrast(a: string, b: string) {
 
 /** Enough contrast for the cloth to stay readable once folds shade it. */
 const LEGIBLE = 5;
+/** The two faces differ at least this much, so a folded-over flap still shows. */
+const SPLIT = 2;
+
+const lin = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const gam = (v: number) => (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055);
+
+/** A colour as OKLab lightness and chroma/hue, so lightness can move alone. */
+function lab(hex: string): [number, number, number] {
+  const [r, g, b] = channels(hex).map((v) => lin(v / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * q,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * q,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * q,
+  ];
+}
+function fromLab(L: number, a: number, b: number) {
+  // Lower chroma until the colour fits sRGB; hue is kept.
+  for (let k = 1; k > 0; k -= 0.05) {
+    const l = (L + 0.3963377774 * a * k + 0.2158037573 * b * k) ** 3;
+    const m = (L - 0.1055613458 * a * k - 0.0638541728 * b * k) ** 3;
+    const q = (L - 0.0894841775 * a * k - 1.291485548 * b * k) ** 3;
+    const rgb = [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * q,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * q,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * q,
+    ];
+    if (rgb.every((v) => v >= -1e-4 && v <= 1 + 1e-4)) return toHex(rgb.map((v) => gam(Math.max(0, v)) * 255));
+  }
+  const g = gam(Math.max(0, L ** 3)) * 255;
+  return toHex([g, g, g]);
+}
+
+/** Move only the lightness of `colour` (hue kept) until `done` holds. */
+function lighten(colour: string, direction: 1 | -1, done: (c: string) => boolean) {
+  if (done(colour)) return colour;
+  const [L, a, b] = lab(colour);
+  for (let step = 1; step <= 200; step++) {
+    const next = fromLab(Math.min(1, Math.max(0, L + (direction * step) / 200)), a, b);
+    if (done(next)) return next;
+  }
+  return direction > 0 ? "#ffffff" : "#000000";
+}
 /** Darker or lighter than the ground, whichever the ground leaves room for. */
-const away = (ground: string) => (luminance(ground) > 0.3 ? "#000000" : "#ffffff");
+const away = (ground: string): 1 | -1 => (luminance(ground) > 0.3 ? -1 : 1);
 
 /**
  * The paper colour to print, kept at AA against the ground behind the word:
- * if the dye is too close to the ground it is deepened (or lightened on a
- * dark ground) just far enough, and otherwise left alone.
+ * if the dye is too close to the ground its lightness (and only that, so the
+ * hue stays the palette's) is moved just far enough, otherwise it is left alone.
  */
 export function legible(base: string, ground: string) {
-  if (contrast(base, ground) >= LEGIBLE) return base;
-  const target = away(ground);
-  for (let f = 0.02; f < 1; f += 0.02) {
-    const shifted = mix(base, target, f);
-    if (contrast(shifted, ground) >= LEGIBLE) return shifted;
-  }
-  return target;
+  return lighten(base, away(ground), (c) => contrast(c, ground) >= LEGIBLE);
 }
 
 /**
@@ -76,8 +115,8 @@ export function patternInk(base: string, ground: string) {
     if (contrast(ink, ground) >= LEGIBLE - 0.2 && contrast(ink, base) >= 1.12) return ink;
   }
   // No room to quiet it toward the ground (the dye is already near the
-  // limit): push it the other way instead.
-  return mix(base, away(ground), 0.3);
+  // limit): push its lightness the other way instead, keeping the hue.
+  return lighten(base, away(ground), (c) => contrast(c, base) >= 1.3);
 }
 
 /** A cloth printed on the paper: its pattern colour on each face's own dye. */
@@ -89,15 +128,23 @@ export type Printed = {
 
 /**
  * Print `kind` on both faces for a word that sits on `ground`. Dyes too close
- * to the ground are deepened first, so `face.base` and `back.base` are the
- * colours to draw (and to put in the scene) rather than the ones passed in.
+ * to the ground are moved in lightness first, and then the face and back are
+ * parted if they read alike, so `face.base` and `back.base` are the colours to
+ * draw (and to put in the scene) rather than the ones passed in.
  */
 export function printed(kind: Textile, face: string, back: string, ground: string): Printed {
-  const dye = (colour: string) => {
-    const base = legible(colour, ground);
-    return { base, ink: patternInk(base, ground) };
-  };
-  return { kind, face: dye(face), back: dye(back) };
+  let front = legible(face, ground);
+  let rear = legible(back, ground);
+  if (contrast(front, rear) < SPLIT) {
+    // Part them by moving the one already further from the ground further
+    // still; that only ever raises its contrast with the ground.
+    const nearer = Math.abs(luminance(front) - luminance(ground)) > Math.abs(luminance(rear) - luminance(ground));
+    const move = (c: string, other: string) => lighten(c, away(ground), (x) => contrast(x, other) >= SPLIT);
+    if (nearer) front = move(front, rear);
+    else rear = move(rear, front);
+  }
+  const dye = (base: string) => ({ base, ink: patternInk(base, ground) });
+  return { kind, face: dye(front), back: dye(rear) };
 }
 
 type Context = CanvasRenderingContext2D;

@@ -11,8 +11,8 @@ import {
   sheetPoint,
   textureTransform,
 } from "../registry/fold-ui/lib/fold-ui/origami/layout";
-import { THEMES, tokens, themeCss } from "../lib/themes.ts";
-import { TEXTILES, contrast, legible, patternInk } from "../registry/fold-ui/lib/fold-ui/origami/textile";
+import { THEMES, tokens, themeCss, oklch } from "../lib/themes.ts";
+import { TEXTILES, contrast, legible, patternInk, printed } from "../registry/fold-ui/lib/fold-ui/origami/textile";
 import { designed } from "../registry/fold-ui/lib/fold-ui/origami/strip";
 
 const scene = { ...presets.crisp };
@@ -59,7 +59,7 @@ for (const mode of [undefined, "dark"]) {
   test(`${mode ?? "light"}: every palette's letters and pattern stay AA against the block they sit on`, () => {
     for (const theme of THEMES) {
       const t = tokens(theme, mode).tokens;
-      const ground = t["--sheet"];
+      const ground = t["--fold-ground"];
       for (const role of ["--fold-face", "--fold-back"]) {
         const base = legible(t[role], ground);
         const ink = patternInk(base, ground);
@@ -82,4 +82,33 @@ test("each palette prints its own textile, in light and dark", () => {
   const css = themeCss();
   for (const theme of THEMES)
     assert.ok(css.includes(`--fold-textile: ${theme.textile};`), `${theme.name} emits its textile`);
+});
+
+const hueGap = (a, b) => {
+  const d = Math.abs(oklch(a)[2] - oklch(b)[2]) % 360;
+  return Math.min(d, 360 - d);
+};
+
+for (const mode of [undefined, "dark"]) {
+  test(`${mode ?? "light"}: the word keeps each palette's hues, and its two faces differ`, () => {
+    for (const theme of THEMES) {
+      const t = tokens(theme, mode).tokens;
+      const out = printed(theme.textile, t["--fold-face"], t["--fold-back"], t["--fold-ground"]);
+      for (const [role, side] of [["--fold-face", out.face], ["--fold-back", out.back]]) {
+        const [, chroma] = oklch(t[role]);
+        const [, got] = oklch(side.base);
+        if (chroma > 0.05) {
+          assert.ok(hueGap(t[role], side.base) < 8, `${theme.name} ${role}: hue moved ${hueGap(t[role], side.base).toFixed(1)}deg`);
+          assert.ok(got > chroma * 0.5, `${theme.name} ${role}: went grey (${got.toFixed(3)} of ${chroma.toFixed(3)})`);
+        }
+        assert.ok(contrast(side.base, t["--fold-ground"]) >= 4.5, `${theme.name} ${role}: AA`);
+      }
+      assert.ok(contrast(out.face.base, out.back.base) >= 2, `${theme.name}: faces ${contrast(out.face.base, out.back.base).toFixed(2)}`);
+    }
+  });
+}
+
+test("the ground behind the word is the same by day and night, so dark mode keeps the dyes", () => {
+  for (const theme of THEMES)
+    assert.equal(tokens(theme).tokens["--fold-ground"], tokens(theme, "dark").tokens["--fold-ground"], theme.name);
 });

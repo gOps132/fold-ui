@@ -23,7 +23,7 @@ export function Hero() {
         </h1>
       </div>
 
-      <div className="leaf flex lg:col-span-6">
+      <div className="leaf leaf-word flex lg:col-span-6">
         <OrigamiText
           text="FOLD"
           scene={SCENE}

@@ -177,6 +177,24 @@ const contrastAll = (colour: string, grounds: string[]) => Math.min(...grounds.m
 export type Scheme = "light" | "dark";
 
 /**
+ * The block the origami word is printed on, the same in day and night: the
+ * book colour (or a pale or deep cut of its ground) that asks the least of the
+ * two paper dyes to read at 5:1, so their hues stay the palette's own.
+ */
+export function foldGround(theme: Theme) {
+  const dyes = [theme.face, theme.back].map((name) => book(theme, name).hex);
+  const [, gc, hue] = oklch(book(theme, theme.ground).hex);
+  const candidates = [
+    ...bookColours(theme.id).map((c) => c.hex),
+    hex([0.97, Math.min(gc, 0.03), hue]),
+    hex([0.13, Math.min(gc, 0.03), hue]),
+  ];
+  const cost = (ground: string) =>
+    dyes.reduce((sum, dye) => sum + Math.abs(oklch(derive(dye, [ground], 5))[0] - oklch(dye)[0]), 0);
+  return candidates.reduce((best, next) => (cost(next) < cost(best) ? next : best));
+}
+
+/**
  * The same palette on its day stock (the book's ground) or its night stock: the
  * ground's hue, printed dark. Colour blocks and folds are the same dyes in both.
  */
@@ -269,6 +287,7 @@ export function tokens(theme: Theme, scheme: Scheme = "light"): { tokens: Tokens
       "--fold-face": colour(theme.face),
       "--fold-back": colour(theme.back),
       "--fold-textile": theme.textile,
+      "--fold-ground": foldGround(theme),
       "--fold-crease": crease,
       "--fibre": dark ? `rgb(${rgb(ink).map((c) => Math.round(c * 255)).join(" ")} / 0.04)` : `rgb(${crease} / 0.07)`,
     },
