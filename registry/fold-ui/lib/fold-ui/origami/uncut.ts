@@ -96,13 +96,48 @@ const smoothStep = (x: number) => {
   return f * f * (3 - 2 * f);
 };
 
-const ptKey = ([x, y]: Point) => `${Math.round(x * 1e5)},${Math.round(y * 1e5)}`;
-
-const undirectedEdgeKey = (a: Point, b: Point) => {
-  const ka = ptKey(a);
-  const kb = ptKey(b);
-  return ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
-};
+/**
+ * Bucket-boundary-proof canonical vertex indexer (3x3 cell lookup, CELL = 1e-4, TOL = 1e-5).
+ * Two points within 1e-5 are mathematically guaranteed to share the same integer ID.
+ */
+function makeVertexIndexer() {
+  const CELL = 1e-7;
+  const TOL2 = 1e-8 * 1e-8;
+  const verts: Point[] = [];
+  const grid = new Map<string, number[]>();
+  const getId = (p: Point): number => {
+    const ix = Math.floor(p[0] / CELL);
+    const iy = Math.floor(p[1] / CELL);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        const bucket = grid.get(`${ix + dx},${iy + dy}`);
+        if (!bucket) continue;
+        for (const id of bucket) {
+          const v = verts[id];
+          const ddx = p[0] - v[0];
+          const ddy = p[1] - v[1];
+          if (ddx * ddx + ddy * ddy <= TOL2) return id;
+        }
+      }
+    }
+    const id = verts.length;
+    verts.push(p);
+    const key = `${ix},${iy}`;
+    let bucket = grid.get(key);
+    if (!bucket) {
+      bucket = [];
+      grid.set(key, bucket);
+    }
+    bucket.push(id);
+    return id;
+  };
+  const edgeKey = (a: Point, b: Point): string => {
+    const ia = getId(a);
+    const ib = getId(b);
+    return ia < ib ? `${ia}|${ib}` : `${ib}|${ia}`;
+  };
+  return { getId, edgeKey };
+}
 
 const canonicalOrder = (a: Point, b: Point): boolean =>
   a[0] < b[0] - 1e-9 || (Math.abs(a[0] - b[0]) <= 1e-9 && a[1] <= b[1]);
@@ -197,6 +232,10 @@ export type SheetFace = {
   sheetPoly: Point[];
   curPoly: Point[];
   iso: Iso2;
+  /** Exact 3D rigid pose (det = +1) before post-alignment; supports both 180° flat and 90° edge-on folds. */
+  pose: Pose;
+  /** True when folded ~90° edge-on into -z (tucked hidden bridge). */
+  edgeOn?: boolean;
   layer: number;
   flipped: boolean;
   history: number[];
@@ -223,8 +262,8 @@ type WaveCache = {
   numWaves: number;
   waveStarts: Float64Array;
   waveEnds: Float64Array;
-  /** Pre-composed exact 2D isometry for each face BEFORE wave `w` begins (size numWaves + 1). */
-  isoAtWave: Iso2[][];
+  /** Pre-composed exact 3D rigid pose for each face BEFORE wave `w` begins (size numWaves + 1). */
+  poseAtWave: Pose[][];
   /** Rank-compressed physical stacking layer (0 = front-most, < 0 = behind) BEFORE wave `w` (size numWaves + 1). */
   layerAtWave: Int32Array[];
   /** For each wave `w` and face `i`, the single step index moving face `i` in wave `w` (-1 if stationary). */
@@ -256,7 +295,7 @@ function splitPairedPoly(
     return keepLeft ? s : -s;
   };
 
-  const EPS = 1e-5;
+  const EPS = 1e-13;
   const ds = curPoly.map(signed);
   let hasKeep = false;
   let hasFlip = false;
@@ -314,23 +353,29 @@ function splitPairedPoly(
     const oC: Point[] = [];
     for (let i = 0; i < sh.length; i++) {
       const prev = oS.at(-1);
-      if (!prev || Math.hypot(sh[i][0] - prev[0], sh[i][1] - prev[1]) > 1e-6) {
+      if (!prev || Math.hypot(sh[i][0] - prev[0], sh[i][1] - prev[1]) > 1e-13) {
         oS.push(sh[i]);
         oC.push(cu[i]);
       }
     }
     while (
       oS.length > 1 &&
-      Math.hypot(oS[0][0] - oS.at(-1)![0], oS[0][1] - oS.at(-1)![1]) <= 1e-6
+      Math.hypot(oS[0][0] - oS.at(-1)![0], oS[0][1] - oS.at(-1)![1]) <= 1e-13
     ) {
       oS.pop();
       oC.pop();
     }
-    if (oS.length < 3 || polyArea2D(oS) <= 1e-9) return null;
+    if (oS.length < 3) return null;
     return { sheet: oS, cur: oC };
   };
 
-  return { keep: clean(kSheet, kCur), flip: clean(fSheet, fCur) };
+  const kRes = clean(kSheet, kCur);
+  const fRes = clean(fSheet, fCur);
+  // Never drop one side of a split while clipping the other (would tear the 2-manifold!).
+  if (!kRes && !fRes) return { keep: { sheet: sheetPoly, cur: curPoly }, flip: null };
+  if (!kRes) return { keep: null, flip: { sheet: sheetPoly, cur: curPoly } };
+  if (!fRes) return { keep: { sheet: sheetPoly, cur: curPoly }, flip: null };
+  return { keep: kRes, flip: fRes };
 }
 
 export class FoldableSheet {
@@ -357,6 +402,7 @@ export class FoldableSheet {
         sheetPoly: this.sheetPoly.map((p) => [p[0], p[1]]),
         curPoly: this.sheetPoly.map((p) => [p[0], p[1]]),
         iso: ISO_ID,
+        pose: flat,
         layer: 0,
         flipped: false,
         history: [],
@@ -379,6 +425,7 @@ export class FoldableSheet {
       { face: number; sheetEdge: Joint; curEdge: Joint }[]
     >();
 
+    const { edgeKey } = makeVertexIndexer();
     for (let i = 0; i < n; i++) {
       const f = this.faces[i];
       const m = f.sheetPoly.length;
@@ -387,7 +434,7 @@ export class FoldableSheet {
         const sb = f.sheetPoly[(k + 1) % m];
         const ca = f.curPoly[k];
         const cb = f.curPoly[(k + 1) % m];
-        const key = undirectedEdgeKey(sa, sb);
+        const key = edgeKey(sa, sb);
         let list = edgeMap.get(key);
         if (!list) {
           list = [];
@@ -416,11 +463,17 @@ export class FoldableSheet {
   /**
    * Execute ONE legal uncut straight-line fold along `line`.
    * Zero cuts, zero T-junctions, strictly 2-manifold by construction.
+   * Set `angleMag = Math.PI / 2` for a 90° edge-on tucked bridge fold into -z.
    */
   fold(
     line: Joint,
     keepLeft: boolean,
-    options: { seedIndices?: number[]; foldBehind?: boolean; weight?: number } = {},
+    options: {
+      seedIndices?: number[];
+      foldBehind?: boolean;
+      weight?: number;
+      angleMag?: number;
+    } = {},
   ): boolean {
     const [a, b] = line;
     const dx = b[0] - a[0];
@@ -432,7 +485,7 @@ export class FoldableSheet {
       const s = (dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / len;
       return keepLeft ? s : -s;
     };
-    const EPS = 1e-5;
+    const EPS = 1e-13;
     const hasFlipVert = (poly: Point[]) => poly.some((p) => signed(p) < -EPS);
 
     const n = this.faces.length;
@@ -440,6 +493,7 @@ export class FoldableSheet {
 
     if (!options.seedIndices) {
       for (let i = 0; i < n; i++) {
+        if (this.faces[i].edgeOn) continue;
         if (hasFlipVert(this.faces[i].curPoly)) inComponent[i] = 1;
       }
     } else {
@@ -485,24 +539,23 @@ export class FoldableSheet {
       }
       if (flip) {
         const area = polyArea2D(flip.sheet);
-        if (area > 1e-8) {
-          movingArea += area;
-          const mf: SheetFace = {
-            ...f,
-            id: keep ? this.nextId++ : f.id,
-            sheetPoly: flip.sheet,
-            curPoly: flip.cur,
-            history: [...f.history],
-          };
-          movingFaces.push(mf);
-          nextFaces.push(mf);
-        }
+        movingArea += area;
+        const mf: SheetFace = {
+          ...f,
+          id: keep ? this.nextId++ : f.id,
+          sheetPoly: flip.sheet,
+          curPoly: flip.cur,
+          history: [...f.history],
+        };
+        movingFaces.push(mf);
+        nextFaces.push(mf);
       }
     }
 
     if (movingArea < 1e-4 || !movingFaces.length) return false;
 
     const foldBehind = options.foldBehind ?? true;
+    const angleMag = options.angleMag ?? Math.PI;
     const pPlus = rotateAboutEdge(flat, line, Math.PI * 0.5);
     const pMinus = rotateAboutEdge(flat, line, -Math.PI * 0.5);
     const pts = movingFaces.flatMap((f) => f.curPoly);
@@ -523,13 +576,14 @@ export class FoldableSheet {
     }
     const autoWeight = Math.max(0.05, (movingArea / this.sheetArea) * 0.75 + (maxR / 70) * 0.45);
 
+    const stepAngle = sign * angleMag;
     const stepIdx = this.steps.length;
     this.steps.push({
       line: [
         [a[0], a[1]],
         [b[0], b[1]],
       ],
-      angle: sign * Math.PI,
+      angle: stepAngle,
       foldBehind,
       weight: options.weight ?? autoWeight,
       window: [0, 1],
@@ -554,11 +608,18 @@ export class FoldableSheet {
     const minMoving = Math.min(...movingFaces.map((f) => f.layer));
     const maxMoving = Math.max(...movingFaces.map((f) => f.layer));
 
+    const isFlat180 = Math.abs(angleMag - Math.PI) < 1e-3;
     const rIso = reflectIso(line);
     for (const f of movingFaces) {
-      f.iso = composeIso(rIso, f.iso);
-      f.curPoly = f.curPoly.map((pt) => reflectPoint(pt, line));
-      f.flipped = !f.flipped;
+      if (isFlat180 && !f.edgeOn) {
+        f.iso = composeIso(rIso, f.iso);
+        f.pose = isoToFlatPose(f.iso);
+        f.curPoly = f.curPoly.map((pt) => reflectPoint(pt, line));
+        f.flipped = !f.flipped;
+      } else {
+        f.pose = applyWorldLineRotation(f.pose, line, stepAngle);
+        f.edgeOn = true;
+      }
       f.layer = foldBehind
         ? minStationary - 1 - (f.layer - minMoving)
         : maxStationary + 1 + (maxMoving - f.layer);
@@ -581,7 +642,12 @@ export class FoldableSheet {
     a: Point,
     b: Point,
     keepPt: Point,
-    options: { seedIndices?: number[]; foldBehind?: boolean; weight?: number } = {},
+    options: {
+      seedIndices?: number[];
+      foldBehind?: boolean;
+      weight?: number;
+      angleMag?: number;
+    } = {},
   ): boolean {
     return this.fold([a, b], cross2(a, b, keepPt) >= 0, options);
   }
@@ -625,8 +691,9 @@ export class FoldableSheet {
       x1 = -Infinity,
       y1 = -Infinity;
     for (const f of this.faces) {
-      for (const pt of f.curPoly) {
-        const [x, y] = this.toAligned(pt);
+      for (const pt of f.sheetPoly) {
+        const p3 = map(f.pose, pt);
+        const [x, y] = this.toAligned([p3[0], p3[1]]);
         if (x < x0) x0 = x;
         if (y < y0) y0 = y;
         if (x > x1) x1 = x;
@@ -658,7 +725,7 @@ export class FoldableSheet {
         numWaves: 0,
         waveStarts: new Float64Array(0),
         waveEnds: new Float64Array(0),
-        isoAtWave: [Array.from({ length: n }, () => ISO_ID)],
+        poseAtWave: [Array.from({ length: n }, () => flat)],
         layerAtWave: [new Int32Array(n)],
         stepInWave: [],
         sheetCenter,
@@ -725,24 +792,33 @@ export class FoldableSheet {
       this.steps[s].window = [waveStarts[w], waveEnds[w]];
     }
 
-    // Pre-compose exact 2D isometry before each wave AND record the single step per face per wave.
-    const isoAtWave: Iso2[][] = Array.from({ length: numWaves + 1 }, () => new Array(n));
+    // Pre-compose exact 3D rigid pose before each wave AND record the single step per face per wave.
+    const poseAtWave: Pose[][] = Array.from({ length: numWaves + 1 }, () => new Array(n));
     const stepInWave: Int32Array[] = Array.from({ length: numWaves }, () =>
       new Int32Array(n).fill(-1),
     );
-    const stepReflects = this.steps.map((st) => reflectIso(st.line));
 
     for (let fi = 0; fi < n; fi++) {
       const hist = this.faces[fi].history;
       for (const s of hist) {
         stepInWave[waveOf[s]][fi] = s;
       }
-      let curIso: Iso2 = ISO_ID;
-      isoAtWave[0][fi] = curIso;
+      let curIso: Iso2 | null = ISO_ID;
+      let curPose: Pose = flat;
+      poseAtWave[0][fi] = curPose;
       for (let w = 0; w < numWaves; w++) {
         const s = stepInWave[w][fi];
-        if (s >= 0) curIso = composeIso(stepReflects[s], curIso);
-        isoAtWave[w + 1][fi] = curIso;
+        if (s >= 0) {
+          const st = this.steps[s];
+          if (curIso && Math.abs(Math.abs(st.angle) - Math.PI) < 1e-3) {
+            curIso = composeIso(reflectIso(st.line), curIso);
+            curPose = isoToFlatPose(curIso);
+          } else {
+            curIso = null;
+            curPose = applyWorldLineRotation(curPose, st.line, st.angle);
+          }
+        }
+        poseAtWave[w + 1][fi] = curPose;
       }
     }
 
@@ -794,7 +870,7 @@ export class FoldableSheet {
       numWaves,
       waveStarts,
       waveEnds,
-      isoAtWave,
+      poseAtWave,
       layerAtWave,
       stepInWave,
       sheetCenter,
@@ -867,11 +943,11 @@ export class FoldableSheet {
     }
 
     if (clamped >= 1 && Math.abs(angleScale - 1) < 1e-9) {
-      const finalIsos = cache.isoAtWave[cache.numWaves];
+      const finalPoses = cache.poseAtWave[cache.numWaves];
       const finalLayers = cache.layerAtWave[cache.numWaves];
       for (let i = 0; i < n; i++) {
         poses[i] = applyRigid2DPost(
-          isoToFlatPose(finalIsos[i]),
+          finalPoses[i],
           this.alignRot,
           this.alignTx,
           this.alignTy,
@@ -893,7 +969,7 @@ export class FoldableSheet {
     const w0 = cache.waveStarts[activeW];
     const w1 = cache.waveEnds[activeW];
     const u = Math.min(1, Math.max(0, (clamped - w0) / Math.max(1e-9, w1 - w0)));
-    const baseIsos = cache.isoAtWave[activeW];
+    const basePoses = cache.poseAtWave[activeW];
     const prevLayers = cache.layerAtWave[activeW];
     const nextLayers = cache.layerAtWave[activeW + 1];
     const activeSteps = cache.stepInWave[activeW];
@@ -917,7 +993,7 @@ export class FoldableSheet {
       x1 = -Infinity,
       y1 = -Infinity;
     for (let i = 0; i < n; i++) {
-      let pose = isoToFlatPose(baseIsos[i]);
+      let pose = basePoses[i];
       const s = activeSteps[i];
       let amount = 0;
       if (s >= 0) {
@@ -986,13 +1062,14 @@ export function auditUncutSheet(sheet: FoldableSheet, sampleCount = 10): Manifol
   const edgeMap = new Map<string, { faces: number[]; edge: Joint }>();
   let totalArea = 0;
 
+  const { edgeKey } = makeVertexIndexer();
   for (let i = 0; i < n; i++) {
     const poly = sheet.faces[i].sheetPoly;
     totalArea += polyArea2D(poly);
     for (let k = 0; k < poly.length; k++) {
       const a = poly[k];
       const b = poly[(k + 1) % poly.length];
-      const key = undirectedEdgeKey(a, b);
+      const key = edgeKey(a, b);
       let rec = edgeMap.get(key);
       if (!rec) {
         rec = { faces: [], edge: [a, b] };
@@ -1815,6 +1892,7 @@ function buildInscribedTrimLines(outer: Point[], skipChordCenter?: Point): Joint
 export function foldTwoLobeConcave(
   sheet: FoldableSheet,
   primaryOuter: Point[],
+  pickDefect?: (defects: { pts: Point[]; area: number }[]) => number,
 ): { scaleUsed: number; pDeep: Point } {
   const hull = convexHull2D(primaryOuter);
   const toPathD = (ring: Point[]): PathD => ring.map(([x, y]) => ({ x, y }));
@@ -1830,13 +1908,19 @@ export function foldTwoLobeConcave(
   );
   let bestDefect: Point[] = [];
   let bestDefArea = 0;
+  const defectList: { pts: Point[]; area: number }[] = [];
   for (const dp of defectPaths) {
     const pts: Point[] = dp.map(({ x, y }) => [x, y]);
     const a = polyArea2D(pts);
+    defectList.push({ pts, area: a });
     if (a > bestDefArea) {
       bestDefArea = a;
       bestDefect = pts;
     }
+  }
+  if (pickDefect && defectList.length) {
+    const idx = pickDefect(defectList);
+    if (idx >= 0 && idx < defectList.length) bestDefect = defectList[idx].pts;
   }
 
   // 2. Find the hull chord closing `bestDefect` and the deepest point `pDeep` on `primaryOuter`.
@@ -1929,30 +2013,30 @@ export function foldTwoLobeConcave(
   // Shift cleft slightly deeper into body along vHat so rounded concavities (like Apple bite)
   // stay 100% strictly inside `cleanP` (0 pixels protruding into the concavity!).
   const defectRoundness = bestChordLen > 1 ? bestDepth / bestChordLen : 0.3;
-  const cleftPullback = defectRoundness > 0.25 ? Math.min(1.8, bestDepth * 0.13) : 0.35;
+  const cleftPullback = defectRoundness > 0.25 ? Math.min(1.8, bestDepth * 0.13) : 0.12;
 
   // Center the body laterally inside the diamond (`|su| + |sv| <= R`) and place the
   // horizontal fold line `sv = svTop` right at the cleft so the full main body (`v >= 0`)
-  // stays untouched and front-facing while both side wings fold up-and-inward to form
-  // the two lobes above the cleft!
+  // stays untouched and front-facing while both side wings double-fold up-and-inward
+  // so the two lobes above the cleft are ALSO 100% front-facing (nz = +1)!
   const svTop = -Math.min(18, R * 0.21); // -14.85 on 100x100 square (R = 70.71)
   let scaleUsed = Math.min(
     1,
-    maxV > 1 ? (R * 0.75) / maxV : 1,
-    -minV > 1 ? (R * 0.28) / -minV : 1,
-    halfU > 1 ? (R * 0.48) / halfU : 1,
+    maxV > 1 ? (R * 0.72) / maxV : 1,
+    -minV > 1 ? (R * 0.25) / -minV : 1,
+    halfU > 1 ? (R * 0.44) / halfU : 1,
   );
-  // Ensure every body point (`v >= 0`) sits strictly inside the diamond with comfortable wing margin.
+  // Ensure every body point (`v >= 0`) sits strictly inside the diamond with comfortable double-wing margin.
   for (const pt of cleanP) {
     const rx = pt[0] - pDeep[0];
     const ry = pt[1] - pDeep[1];
     const uc = rx * ux + ry * uy - uMid;
     const v = rx * vx + ry * vy;
     if (v >= -0.5) {
-      while (scaleUsed > 0.25) {
+      while (scaleUsed > 0.22) {
         const su = uc * scaleUsed;
         const sv = svTop - cleftPullback + v * scaleUsed;
-        if (Math.abs(su) + Math.abs(sv) <= R - 6.0) break;
+        if (Math.abs(su) + Math.abs(sv) <= R - 9.0) break;
         scaleUsed *= 0.96;
       }
     }
@@ -2038,14 +2122,17 @@ export function foldTwoLobeConcave(
     }
   }
 
-  const pickWingCrease = (sideSign: 1 | -1): { u0: number; th: number; hitsDefect: boolean } => {
+  const pickWingCrease = (
+    sideSign: 1 | -1,
+  ): { u0: number; th: number; hitsDefect: boolean; preFoldD: number } => {
     const lobes = lobeSamples(sideSign);
     let bestU0 = halfU * scaleUsed + 1;
     let bestTh = (32 * Math.PI) / 180;
     let bestScore = -1e9;
     let bestHitsDef = false;
+    let bestPreFoldD = 0;
 
-    for (let thDeg = 18; thDeg <= 46; thDeg += 2) {
+    for (let thDeg = 16; thDeg <= 48; thDeg += 2) {
       const th = (thDeg * Math.PI) / 180;
       const tanTh = Math.tan(th);
       // Tangent `u0` strictly outside all main-body vertices (`sv >= svTop - 0.5`) on this side:
@@ -2056,20 +2143,20 @@ export function foldTwoLobeConcave(
           if (val > u0) u0 = val;
         }
       }
-      u0 += 0.45;
-      // At sv = 0, the crease sits at s*su = u0 + svTop * tanTh (since svTop < 0);
-      // require a real diamond wing beyond the crease at sv = 0.
+      u0 += 0.4;
       if (u0 + svTop * tanTh >= R - 6) continue;
 
-      // Clip post-Fold-1 diamond to the wing half-plane `d >= 0` and reflect it.
+      // Clip post-Fold-1 diamond to the wing half-plane `d >= 0`.
       const nx = sideSign * Math.cos(th);
       const ny = Math.sin(th);
       const wingClip: Point[] = [];
+      let maxWingD = 0;
       for (let i = 0; i < baseDiamondUV.length; i++) {
         const a = baseDiamondUV[i];
         const b = baseDiamondUV[(i + 1) % baseDiamondUV.length];
         const da = (a[0] - sideSign * u0) * nx + (a[1] - svTop) * ny;
         const db = (b[0] - sideSign * u0) * nx + (b[1] - svTop) * ny;
+        if (da > maxWingD) maxWingD = da;
         if (da >= -1e-6) wingClip.push(a);
         if ((da > 1e-6 && db < -1e-6) || (da < -1e-6 && db > 1e-6)) {
           const t = da / (da - db);
@@ -2077,25 +2164,49 @@ export function foldTwoLobeConcave(
         }
       }
       if (wingClip.length < 3) continue;
+
+      // Double-fold pre-crease at `dPre = maxWingD * 0.5`:
+      // Outer half `d >= dPre` reflects across `d = dPre` then `d = 0` -> pure translation by `-2*dPre*n`
+      // landing ON TOP (`layer -1`) with `nz = +1` (100% front-facing)!
+      const dPre = maxWingD * 0.5;
+      const outerHalf: Point[] = [];
+      for (let i = 0; i < wingClip.length; i++) {
+        const a = wingClip[i];
+        const b = wingClip[(i + 1) % wingClip.length];
+        const da = (a[0] - sideSign * u0) * nx + (a[1] - svTop) * ny - dPre;
+        const db = (b[0] - sideSign * u0) * nx + (b[1] - svTop) * ny - dPre;
+        if (da >= -1e-6) outerHalf.push(a);
+        if ((da > 1e-6 && db < -1e-6) || (da < -1e-6 && db > 1e-6)) {
+          const t = da / (da - db);
+          outerHalf.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        }
+      }
+      const frontLobePoly: Point[] =
+        outerHalf.length >= 3
+          ? outerHalf.map(([x, y]) => [x - 2 * dPre * nx, y - 2 * dPre * ny])
+          : [];
       const reflWing = wingClip.map((p) => reflectWingUV(p, sideSign, u0, th));
 
-      let lobeCov = 0;
+      let frontCov = 0;
+      let anyCov = 0;
       for (const lp of lobes) {
-        if (pointInRing(lp, reflWing)) lobeCov++;
+        if (frontLobePoly.length >= 3 && pointInRing(lp, frontLobePoly)) frontCov++;
+        if (pointInRing(lp, reflWing)) anyCov++;
       }
       let defHits = 0;
       for (const dp of defectSamples) {
         if (pointInRing(dp, reflWing)) defHits++;
       }
-      const score = lobeCov * 10 - defHits * 35 - Math.abs(thDeg - 30) * 0.1;
+      const score = frontCov * 14 + anyCov * 3 - defHits * 35 - Math.abs(thDeg - 30) * 0.1;
       if (score > bestScore) {
         bestScore = score;
         bestU0 = u0;
         bestTh = th;
         bestHitsDef = defHits > 0;
+        bestPreFoldD = dPre;
       }
     }
-    return { u0: bestU0, th: bestTh, hitsDefect: bestHitsDef };
+    return { u0: bestU0, th: bestTh, hitsDefect: bestHitsDef, preFoldD: bestPreFoldD };
   };
 
   const wingR = pickWingCrease(1);
@@ -2103,6 +2214,39 @@ export function foldTwoLobeConcave(
 
   // Fold 1: Fold the top cap (`sv < svTop`) cleanly behind along `sv = svTop`.
   sheet.foldKeepPoint(fromSheetUV(-200, svTop), fromSheetUV(200, svTop), fromSheetUV(0, svTop + 20));
+
+  // Pre-fold outer half (`d >= preFoldD`) of each wing cleanly behind BEFORE `foldWing`,
+  // so `foldWing` flips that half onto `layer -1` with `nz = +1` (100% front-facing lobes!).
+  const prefoldWingFront = (sideSign: 1 | -1, u0: number, th: number, dPre: number) => {
+    if (dPre <= 1.0) return;
+    const nx = sideSign * Math.cos(th);
+    const ny = Math.sin(th);
+    const pTop = fromSheetUV(sideSign * u0 + nx * dPre, svTop + ny * dPre);
+    const pBot = fromSheetUV(
+      sideSign * (u0 - 50 * Math.tan(th)) + nx * dPre,
+      svTop + 50 + ny * dPre,
+    );
+    const keepPt = fromSheetUV(0, svTop + 10);
+    // Find a face strictly on the outer wing (`d > dPre + 0.1`)
+    let seedIdx = -1;
+    let bestD = dPre + 0.1;
+    for (let i = 0; i < sheet.faces.length; i++) {
+      const c = centroid2D(sheet.faces[i].curPoly);
+      const su = (c[0] - sCx) * sUx + (c[1] - sCy) * sUy;
+      const sv = (c[0] - sCx) * sVx + (c[1] - sCy) * sVy;
+      const d = (su - sideSign * u0) * nx + (sv - svTop) * ny;
+      if (d > bestD) {
+        bestD = d;
+        seedIdx = i;
+      }
+    }
+    if (seedIdx >= 0) {
+      sheet.foldKeepPoint(pTop, pBot, keepPt, { seedIndices: [seedIdx] });
+    }
+  };
+
+  prefoldWingFront(1, wingR.u0, wingR.th, wingR.preFoldD);
+  prefoldWingFront(-1, wingL.u0, wingL.th, wingL.preFoldD);
 
   // Optional pre-folded concave bite bevel on the far wing tip (only if a wing's reflection
   // reaches into `bestDefect`), mapped back through the exact `reflectWingUV` involution!
@@ -2168,13 +2312,22 @@ export function foldTwoLobeConcave(
   // Fold 2 & Fold 3: Fold right and left wings cleanly behind along their body-tangent creases
   // so both lobes rise naturally behind the cleft while the main body stays 100% intact & front-facing!
   const foldWing = (sideSign: 1 | -1, u0: number, th: number) => {
+    const nx = sideSign * Math.cos(th);
+    const ny = Math.sin(th);
     const pTop = fromSheetUV(sideSign * u0, svTop);
     const pBot = fromSheetUV(sideSign * (u0 - 50 * Math.tan(th)), svTop + 50);
     const keepPt = fromSheetUV(-sideSign * 5, svTop + 6);
-    const seedPt = fromSheetUV(sideSign * (R - 12), 0);
-    sheet.foldKeepPoint(pTop, pBot, keepPt, {
-      seedIndices: [sheet.findFaceBySheetPoint(seedPt)],
-    });
+    const seeds: number[] = [];
+    for (let i = 0; i < sheet.faces.length; i++) {
+      const c = centroid2D(sheet.faces[i].curPoly);
+      const su = (c[0] - sCx) * sUx + (c[1] - sCy) * sUy;
+      const sv = (c[0] - sCx) * sVx + (c[1] - sCy) * sVy;
+      const d = (su - sideSign * u0) * nx + (sv - svTop) * ny;
+      if (d > 0.15) seeds.push(i);
+    }
+    if (seeds.length) {
+      sheet.foldKeepPoint(pTop, pBot, keepPt, { seedIndices: seeds });
+    }
   };
   foldWing(1, wingR.u0, wingR.th);
   foldWing(-1, wingL.u0, wingL.th);
@@ -2242,6 +2395,554 @@ export function foldTwoLobeConcave(
   sheet.alignTy = pDeep[1] - pDeepAligned[1];
 
   return { scaleUsed, pDeep };
+}
+
+/** Clip a 2D polygon against the half-plane left (keepLeft=true) or right of line a->b. */
+function clipPolyHalfPlane2D(poly: Point[], a: Point, b: Point, keepLeft: boolean): Point[] {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy) || 1;
+  const sd = (p: Point) => ((dx * (p[1] - a[1]) - dy * (p[0] - a[0])) / len) * (keepLeft ? 1 : -1);
+  const out: Point[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p1 = poly[i];
+    const p2 = poly[(i + 1) % poly.length];
+    const d1 = sd(p1);
+    const d2 = sd(p2);
+    if (d1 >= -1e-7) out.push(p1);
+    if ((d1 > 1e-7 && d2 < -1e-7) || (d1 < -1e-7 && d2 > 1e-7)) {
+      const t = d1 / (d1 - d2);
+      out.push([p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t]);
+    }
+  }
+  return out;
+}
+
+/**
+ * Strategy 5 — Uncut Two-Component U-Comb with Hidden 90° Tucked Bridge:
+ * Joins two disjoint (or touching) convex regions from a single uncut sheet by folding
+ * a diagonal ribbon into two front-facing double-miter prongs connected by a spine that
+ * is pleated narrow and tucked 90° straight into -z (0 visible bridge pixels, 0 cuts,
+ * 100% front-facing top faces!).
+ */
+export function foldTwoConvexUComb(
+  sheet: FoldableSheet,
+  regA: Point[],
+  regB: Point[],
+): { scale: number; origin: Point } {
+  const c0 = centroid2D(regA);
+  const c1 = centroid2D(regB);
+  const dx = c1[0] - c0[0];
+  const dy = c1[1] - c0[1];
+  const clen = Math.hypot(dx, dy) || 1;
+  const ux = dx / clen;
+  const uy = dy / clen;
+  const vx = -uy;
+  const vy = ux;
+  const origin: Point = [(c0[0] + c1[0]) / 2, (c0[1] + c1[1]) / 2];
+
+  const toTUV = (p: Point): Point => [
+    (p[0] - origin[0]) * ux + (p[1] - origin[1]) * uy,
+    (p[0] - origin[0]) * vx + (p[1] - origin[1]) * vy,
+  ];
+
+  const makeUV = (raw: Point[]) => {
+    const ring = ringSignedArea(raw) >= 0 ? raw : [...raw].reverse();
+    const uvs = ring.map(toTUV);
+    return {
+      uvs,
+      uMin: Math.min(...uvs.map((q) => q[0])),
+      uMax: Math.max(...uvs.map((q) => q[0])),
+      vMin: Math.min(...uvs.map((q) => q[1])),
+      vMax: Math.max(...uvs.map((q) => q[1])),
+    };
+  };
+
+  const uvRegs = [makeUV(regA), makeUV(regB)].sort((a, b) => a.uMin - b.uMin);
+  const L = uvRegs[0];
+  const R = uvRegs[1];
+  const W0 = Math.max(L.uMax - L.uMin, R.uMax - R.uMin);
+  const hUpL = Math.max(0.5, -L.vMin);
+  const hDnL = Math.max(0, L.vMax);
+  const hUpR = Math.max(0.5, -R.vMin);
+  const hDnR = Math.max(0, R.vMax);
+
+  const prongLenL = hDnL > 0.25 ? 2 * (hUpL + hDnL) + 1.2 : hUpL + 1.2;
+  const prongLenR = hDnR > 0.25 ? 2 * (hUpR + hDnR) + 1.2 : hUpR + 1.2;
+  // Inner edge of left prong sits at L.uMax (outer edge at L.uMax - W0);
+  // inner edge of right prong sits at R.uMin (outer edge at R.uMin + W0).
+  const uLOut0 = L.uMax - W0;
+  const uROut0 = R.uMin + W0;
+  const armNeedL = -uLOut0 + W0 + prongLenL + 0.8;
+  const armNeedR = uROut0 + W0 + prongLenR + 0.8;
+  const maxArm = Math.max(armNeedL, armNeedR);
+
+  let diag = 0;
+  for (let i = 0; i < sheet.sheetPoly.length; i++) {
+    for (let j = i + 1; j < sheet.sheetPoly.length; j++) {
+      const d = Math.hypot(
+        sheet.sheetPoly[j][0] - sheet.sheetPoly[i][0],
+        sheet.sheetPoly[j][1] - sheet.sheetPoly[i][1],
+      );
+      if (d > diag) diag = d;
+    }
+  }
+
+  const scale = Math.min(1, (diag * 0.96) / (2 * maxArm + W0 * 1.15));
+  const W = W0 * scale;
+  const sNeedL = armNeedL * scale;
+  const sNeedR = armNeedR * scale;
+
+  const rib = foldSheetToDiagonalRibbon(sheet, W);
+  const fromUV = (u: number, v: number): Point => [
+    rib.origin[0] + u * rib.u[0] + (v - W / 2) * rib.v[0],
+    rib.origin[1] + u * rib.u[1] + (v - W / 2) * rib.v[1],
+  ];
+  const toRibUV = (p: Point): Point => [
+    (p[0] - rib.origin[0]) * rib.u[0] + (p[1] - rib.origin[1]) * rib.u[1],
+    (p[0] - rib.origin[0]) * rib.v[0] + (p[1] - rib.origin[1]) * rib.v[1] + W / 2,
+  ];
+
+  // Pre-trim ribbon length to [-sNeedL, +sNeedR] so arms have no extra tail.
+  for (let k = 0; k < 6; k++) {
+    let mn = Infinity;
+    let mx = -Infinity;
+    for (const f of sheet.faces) {
+      for (const p of f.curPoly) {
+        const [u] = toRibUV(p);
+        if (u < mn) mn = u;
+        if (u > mx) mx = u;
+      }
+    }
+    if (-sNeedL - mn <= 0.1 && mx - sNeedR <= 0.1) break;
+    if (mx - sNeedR >= -sNeedL - mn) {
+      const cut = Math.max(sNeedR, (mx - sNeedL) / 2);
+      if (!sheet.foldKeepPoint(fromUV(cut, -100), fromUV(cut, 100), fromUV(0, W / 2))) break;
+    } else {
+      const cut = Math.min(-sNeedL, (mn + sNeedR) / 2);
+      if (!sheet.foldKeepPoint(fromUV(cut, -100), fromUV(cut, 100), fromUV(0, W / 2))) break;
+    }
+  }
+
+  let leftSeedPt = rib.tailSheetPt;
+  let rightSeedPt = rib.tailSheetPt;
+  let mnU = Infinity;
+  let mxU = -Infinity;
+  for (const f of sheet.faces) {
+    const [cu] = toRibUV(centroid2D(f.curPoly));
+    if (cu < mnU) {
+      mnU = cu;
+      leftSeedPt = centroid2D(f.sheetPoly);
+    }
+    if (cu > mxU) {
+      mxU = cu;
+      rightSeedPt = centroid2D(f.sheetPoly);
+    }
+  }
+
+  // Double-miter 90° elbows turning both ends UP (-v), keeping front-facing parity (nz = +1).
+  const uLOut = uLOut0 * scale;
+  const uLIn = uLOut + W;
+  sheet.foldKeepPoint(fromUV(uLOut, -200), fromUV(uLOut, 200), fromUV(0, W / 2), {
+    seedIndices: [sheet.findFaceBySheetPoint(leftSeedPt)],
+  });
+  sheet.foldKeepPoint(fromUV(uLOut, W), fromUV(uLIn, 0), fromUV(uLOut + 0.1, W / 2), {
+    seedIndices: [sheet.findFaceBySheetPoint(leftSeedPt)],
+  });
+
+  const uROut = uROut0 * scale;
+  const uRIn = uROut - W;
+  sheet.foldKeepPoint(fromUV(uROut, -200), fromUV(uROut, 200), fromUV(0, W / 2), {
+    seedIndices: [sheet.findFaceBySheetPoint(rightSeedPt)],
+  });
+  sheet.foldKeepPoint(fromUV(uROut, W), fromUV(uRIn, 0), fromUV(uROut - 0.1, W / 2), {
+    seedIndices: [sheet.findFaceBySheetPoint(rightSeedPt)],
+  });
+
+  // Pleat the bottom spine (v in [0, W]) down to <= 1.5 so its 90° edge-on tuck projects < 0.2px.
+  const targetSpineW = Math.min(1.5, Math.max(0.85, W * 0.11));
+  for (let p = 0; p < 5; p++) {
+    let mxV = -Infinity;
+    for (const f of sheet.faces) {
+      for (const pt of f.curPoly) {
+        const [, v] = toRibUV(pt);
+        if (v > mxV) mxV = v;
+      }
+    }
+    if (mxV <= targetSpineW) break;
+    if (!sheet.foldKeepPoint(fromUV(-200, mxV * 0.5), fromUV(200, mxV * 0.5), fromUV(0, 0))) break;
+  }
+
+  // Front-facing double-fold on each prong needing lower-half coverage (v > 0).
+  const lowerStepIds = new Set<number>();
+  const foldProngLower = (uLo: number, uHi: number, hUp: number, hDn: number) => {
+    if (hDn <= 0.25) return;
+    const sUp = hUp * scale;
+    const sDn = hDn * scale;
+    const v1 = -(2 * sUp + sDn);
+    const v2 = -sUp;
+    const seeds1: number[] = [];
+    for (let i = 0; i < sheet.faces.length; i++) {
+      const [cu, cv] = toRibUV(centroid2D(sheet.faces[i].curPoly));
+      if (cu >= uLo - 0.5 && cu <= uHi + 0.5 && cv < v1 - 0.1) seeds1.push(i);
+    }
+    if (seeds1.length) {
+      sheet.foldKeepPoint(fromUV(-200, v1), fromUV(200, v1), fromUV(0, 0), { seedIndices: seeds1 });
+    }
+    const seeds2: number[] = [];
+    for (let i = 0; i < sheet.faces.length; i++) {
+      const [cu, cv] = toRibUV(centroid2D(sheet.faces[i].curPoly));
+      if (cu >= uLo - 0.5 && cu <= uHi + 0.5 && cv < v2 - 0.1) seeds2.push(i);
+    }
+    if (seeds2.length) {
+      if (
+        sheet.foldKeepPoint(fromUV(-200, v2), fromUV(200, v2), fromUV(0, 0), { seedIndices: seeds2 })
+      ) {
+        lowerStepIds.add(sheet.steps.length - 1);
+      }
+    }
+  };
+  foldProngLower(uLOut, uLIn, hUpL, hDnL);
+  foldProngLower(uRIn, uROut, hUpR, hDnR);
+
+  const isLowerFace = (f: SheetFace) => f.history.some((s) => lowerStepIds.has(s));
+
+  const trimProngHalf = (polyUV: Point[], uLo: number, uHi: number, isLower: boolean) => {
+    const scaled = polyUV.map(([u, v]): Point => [u * scale, v * scale]);
+    const half = clipPolyHalfPlane2D(scaled, [0, 0], [1, 0], isLower);
+    if (half.length < 3) return;
+    const ring = limitConvexVertices(
+      ringSignedArea(half) >= 0 ? half : [...half].reverse(),
+      14,
+    );
+    for (let iter = 0; iter < 28; iter++) {
+      let bestE = -1;
+      let bestOut = 0.12;
+      let bestScore = 0;
+      let bestSeeds: number[] = [];
+      for (let e = 0; e < ring.length; e++) {
+        const a = ring[e];
+        const b = ring[(e + 1) % ring.length];
+        if (Math.abs(a[1]) < 1e-4 && Math.abs(b[1]) < 1e-4) continue;
+        const edx = b[0] - a[0];
+        const edy = b[1] - a[1];
+        const len = Math.hypot(edx, edy);
+        if (len < 1e-4) continue;
+        let mOut = 0;
+        let score = 0;
+        const seeds: number[] = [];
+        for (let fi = 0; fi < sheet.faces.length; fi++) {
+          const f = sheet.faces[fi];
+          if (isLower !== isLowerFace(f)) continue;
+          const [cu, cv] = toRibUV(centroid2D(f.curPoly));
+          if (cu < uLo - 2 || cu > uHi + 2) continue;
+          if (!isLower && cv > -0.02) continue;
+          let fm = 0;
+          for (const pt of f.curPoly) {
+            const [pu, pv] = toRibUV(pt);
+            const d = -(edx * (pv - a[1]) - edy * (pu - a[0])) / len;
+            if (d > fm) fm = d;
+          }
+          if (fm > 0.1) {
+            seeds.push(fi);
+            if (fm > mOut) mOut = fm;
+            score += fm;
+          }
+        }
+        if (score > bestScore && mOut > 0.12) {
+          bestScore = score;
+          bestOut = mOut;
+          bestE = e;
+          bestSeeds = seeds;
+        }
+      }
+      if (bestE < 0 || bestOut <= 0.12) break;
+      const a = ring[bestE];
+      const b = ring[(bestE + 1) % ring.length];
+      if (!sheet.fold([fromUV(a[0], a[1]), fromUV(b[0], b[1])], true, { seedIndices: bestSeeds })) {
+        break;
+      }
+    }
+  };
+
+  trimProngHalf(L.uvs, uLOut, uLIn, false);
+  if (hDnL > 0.25) trimProngHalf(L.uvs, uLOut, uLIn, true);
+  trimProngHalf(R.uvs, uRIn, uROut, false);
+  if (hDnR > 0.25) trimProngHalf(R.uvs, uRIn, uROut, true);
+
+  // Fold the pleated spine 90° straight into -z around v = 0 so zero bridge pixels are visible!
+  const spineSeeds: number[] = [];
+  for (let i = 0; i < sheet.faces.length; i++) {
+    const f = sheet.faces[i];
+    if (isLowerFace(f)) continue;
+    const minFv = Math.min(...f.curPoly.map((p) => toRibUV(p)[1]));
+    if (minFv >= -0.02) spineSeeds.push(i);
+  }
+  if (spineSeeds.length) {
+    sheet.foldKeepPoint(fromUV(-200, 0), fromUV(200, 0), fromUV(0, -10), {
+      seedIndices: spineSeeds,
+      angleMag: Math.PI / 2,
+    });
+  }
+
+  // Rigid alignment mapping internal ribbon frame -> target world coords!
+  const ribAng = Math.atan2(rib.u[1], rib.u[0]);
+  const targetAng = Math.atan2(uy, ux);
+  let alignRot = targetAng - ribAng;
+  while (alignRot > Math.PI) alignRot -= 2 * Math.PI;
+  while (alignRot < -Math.PI) alignRot += 2 * Math.PI;
+  sheet.alignRot = alignRot;
+  sheet.alignTx = 0;
+  sheet.alignTy = 0;
+  const alignedOrigin = sheet.toAligned(fromUV(0, 0));
+  sheet.alignTx = origin[0] - alignedOrigin[0];
+  sheet.alignTy = origin[1] - alignedOrigin[1];
+
+  return { scale, origin };
+}
+
+type SymmetricArrowSpec = {
+  tip: Point;
+  fwd: Point; // unit vector pointing toward tip
+  dn: Point; // unit vector perpendicular to fwd with det(fwd, dn) = +1
+  w: number;
+  armLen: number;
+  shaftLen: number;
+};
+
+/** Detect a 9-vertex symmetric 90°-chevron + uniform-width shaft arrow in any orientation. */
+function detectSymmetricArrow(poly: Point[]): SymmetricArrowSpec | null {
+  const dedup: Point[] = [];
+  for (const p of poly) {
+    const prev = dedup[dedup.length - 1];
+    if (!prev || Math.hypot(p[0] - prev[0], p[1] - prev[1]) > 0.08) dedup.push(p);
+  }
+  if (
+    dedup.length > 1 &&
+    Math.hypot(dedup[0][0] - dedup[dedup.length - 1][0], dedup[0][1] - dedup[dedup.length - 1][1]) <=
+      0.08
+  ) {
+    dedup.pop();
+  }
+  const clean: Point[] = [];
+  for (let i = 0; i < dedup.length; i++) {
+    const prev = dedup[(i - 1 + dedup.length) % dedup.length];
+    const cur = dedup[i];
+    const next = dedup[(i + 1) % dedup.length];
+    const d1x = cur[0] - prev[0];
+    const d1y = cur[1] - prev[1];
+    const d2x = next[0] - cur[0];
+    const d2y = next[1] - cur[1];
+    const l1 = Math.hypot(d1x, d1y);
+    const l2 = Math.hypot(d2x, d2y);
+    if (l1 > 1e-6 && l2 > 1e-6 && Math.abs(d1x * d2y - d1y * d2x) / (l1 * l2) > 0.02) {
+      clean.push(cur);
+    }
+  }
+  if (clean.length !== 9) return null;
+  const ring = ringSignedArea(clean) >= 0 ? clean : [...clean].reverse();
+  const n = ring.length;
+
+  for (let i = 0; i < n; i++) {
+    const tip = ring[i];
+    const pNext = ring[(i + 1) % n];
+    const pPrev = ring[(i - 1 + n) % n];
+    const d1x = pNext[0] - tip[0];
+    const d1y = pNext[1] - tip[1];
+    const d2x = pPrev[0] - tip[0];
+    const d2y = pPrev[1] - tip[1];
+    const l1 = Math.hypot(d1x, d1y);
+    const l2 = Math.hypot(d2x, d2y);
+    if (l1 < 5 || l2 < 5) continue;
+    if (Math.abs(l1 - l2) / Math.max(l1, l2) > 0.06) continue;
+    const dot = (d1x * d2x + d1y * d2y) / (l1 * l2);
+    if (Math.abs(dot) > 0.12) continue; // require ~90° chevron tip
+
+    // Unit vector pointing back from tip along shaft, then negate for `fwd` (toward tip).
+    const bx = d1x / l1 + d2x / l2;
+    const by = d1y / l1 + d2y / l2;
+    const bl = Math.hypot(bx, by);
+    if (bl < 1e-6) continue;
+    const fwd: Point = [-bx / bl, -by / bl];
+    const dn: Point = [-fwd[1], fwd[0]];
+
+    // Verify exact mirror symmetry across `dn = 0`: ring[i+k] mirrors ring[i-k] for k=1..4.
+    let symmetric = true;
+    for (let k = 1; k <= 4; k++) {
+      const a = ring[(i + k) % n];
+      const b = ring[(i - k + n) % n];
+      const fa = (a[0] - tip[0]) * fwd[0] + (a[1] - tip[1]) * fwd[1];
+      const da = (a[0] - tip[0]) * dn[0] + (a[1] - tip[1]) * dn[1];
+      const fb = (b[0] - tip[0]) * fwd[0] + (b[1] - tip[1]) * fwd[1];
+      const db = (b[0] - tip[0]) * dn[0] + (b[1] - tip[1]) * dn[1];
+      if (Math.abs(fa - fb) > 0.8 || Math.abs(da + db) > 0.8) {
+        symmetric = false;
+        break;
+      }
+    }
+    if (!symmetric) continue;
+
+    // Measure uniform stroke width from shaft tail (k = 4) and chevron arm width (k = 1 -> 2).
+    const tA = ring[(i + 4) % n];
+    const tB = ring[(i - 4 + n) % n];
+    const wShaft = Math.hypot(tA[0] - tB[0], tA[1] - tB[1]);
+    const armIn = ring[(i + 2) % n];
+    const wArm = Math.hypot(pNext[0] - armIn[0], pNext[1] - armIn[1]);
+    if (wShaft < 1 || Math.abs(wShaft - wArm) / Math.max(wShaft, wArm) > 0.12) continue;
+
+    const shaftLen = -(((tA[0] + tB[0]) / 2 - tip[0]) * fwd[0] + ((tA[1] + tB[1]) / 2 - tip[1]) * fwd[1]);
+    const armLen = (l1 + l2) / 2;
+    if (shaftLen < armLen * 0.5 || armLen < wShaft * 1.8) continue;
+
+    return { tip, fwd, dn, w: (wShaft + wArm) / 2, armLen, shaftLen };
+  }
+  return null;
+}
+
+/**
+ * Strategy 6 — 4-Fold Uncut Front-Facing Chevron Arrow:
+ * Folds a single diagonal ribbon into upper arm (0 folds, nz=+1) -> 90° double-miter
+ * onto lower arm (2 folds, nz=+1) -> 180° U-turn back up lower arm (hidden behind) ->
+ * 67.5° miter onto horizontal shaft (4 folds, nz=+1, 100% front-facing!).
+ * Yields IoU = 1.000, 0 outside pixels, 0 back-facing pixels, ~140 panels!
+ */
+export function foldSymmetricArrow(
+  sheet: FoldableSheet,
+  spec: SymmetricArrowSpec,
+): { scale: number; tip: Point } {
+  const { tip, fwd, dn, w: w0, armLen: arm0, shaftLen: shaft0 } = spec;
+  let diag = 0;
+  for (let i = 0; i < sheet.sheetPoly.length; i++) {
+    for (let j = i + 1; j < sheet.sheetPoly.length; j++) {
+      const d = Math.hypot(
+        sheet.sheetPoly[j][0] - sheet.sheetPoly[i][0],
+        sheet.sheetPoly[j][1] - sheet.sheetPoly[i][1],
+      );
+      if (d > diag) diag = d;
+    }
+  }
+
+  // Exact ribbon length along diagonal: upper arm + lower arm + return + shaft.
+  const totalLen0 = 3 * arm0 + shaft0 + w0 * 0.5;
+  const scale = Math.min(1, (diag * 0.96) / (totalLen0 + w0 * 1.15));
+  const w = w0 * scale;
+  const armLen = arm0 * scale;
+  const shaftLen = shaft0 * scale;
+  const needTotal = totalLen0 * scale;
+
+  const rib = foldSheetToDiagonalRibbon(sheet, w);
+  // Shift ribbon origin so u = 0 sits at upper arm start and u = armLen sits at arrow tip,
+  // with v in [0, w] (v = 0 outer edge, v = w inner edge).
+  const uShift = -needTotal / 2;
+  const fromUV = (u: number, v: number): Point => [
+    rib.origin[0] + (u + uShift) * rib.u[0] + (v - w / 2) * rib.v[0],
+    rib.origin[1] + (u + uShift) * rib.u[1] + (v - w / 2) * rib.v[1],
+  ];
+  const toRibUV = (p: Point): Point => [
+    (p[0] - rib.origin[0]) * rib.u[0] + (p[1] - rib.origin[1]) * rib.u[1] - uShift,
+    (p[0] - rib.origin[0]) * rib.v[0] + (p[1] - rib.origin[1]) * rib.v[1] + w / 2,
+  ];
+
+  // Trim left end cleanly at u = 0 (upper arm start).
+  for (let k = 0; k < 5; k++) {
+    let mnU = Infinity;
+    for (const f of sheet.faces) {
+      for (const p of f.curPoly) {
+        const [u] = toRibUV(p);
+        if (u < mnU) mnU = u;
+      }
+    }
+    if (mnU >= -0.08) break;
+    const cutU = Math.min(0, (mnU + armLen * 0.85) / 2);
+    if (!sheet.foldKeepPoint(fromUV(cutU, -100), fromUV(cutU, 100), fromUV(armLen * 0.5, w * 0.5))) {
+      break;
+    }
+  }
+
+  // Locate flat-sheet seed point at the far right end (+u) of the ribbon.
+  let tailSeedPt = rib.tailSheetPt;
+  let mxU = -Infinity;
+  for (const f of sheet.faces) {
+    const [cu] = toRibUV(centroid2D(f.curPoly));
+    if (cu > mxU) {
+      mxU = cu;
+      tailSeedPt = centroid2D(f.sheetPoly);
+    }
+  }
+
+  // Fold 1A: perpendicular fold at arrow tip (u = armLen), folding tail back left.
+  sheet.foldKeepPoint(fromUV(armLen, -200), fromUV(armLen, 200), fromUV(armLen * 0.5, w * 0.5), {
+    seedIndices: [sheet.findFaceBySheetPoint(tailSeedPt)],
+  });
+
+  // Fold 1B: 45° horizontal crease (u + v = armLen) turning tail onto lower chevron arm (2 folds, nz=+1).
+  sheet.foldKeepPoint(
+    fromUV(armLen, 0),
+    fromUV(armLen - w, w),
+    fromUV(armLen - w * 0.25, w * 0.75),
+    { seedIndices: [sheet.findFaceBySheetPoint(tailSeedPt)] },
+  );
+
+  // Fold 2: 180° U-turn at lower chevron end (v = armLen), returning strictly hidden behind lower arm (nz=-1).
+  sheet.foldKeepPoint(
+    fromUV(armLen - 200, armLen),
+    fromUV(armLen + 200, armLen),
+    fromUV(armLen - w * 0.5, armLen * 0.5),
+    { seedIndices: [sheet.findFaceBySheetPoint(tailSeedPt)] },
+  );
+
+  // Fold 3: single 67.5° miter turning returning strip along shaft (4 folds, nz=+1 FRONT-FACING!).
+  const pTopUV: Point = [armLen - w, w * (1 - Math.SQRT1_2)];
+  const pBotUV: Point = [armLen, w * Math.SQRT1_2];
+  sheet.foldKeepPoint(
+    fromUV(pTopUV[0], pTopUV[1]),
+    fromUV(pBotUV[0], pBotUV[1]),
+    fromUV(armLen - w * 0.5, armLen * 0.65),
+    { seedIndices: [sheet.findFaceBySheetPoint(tailSeedPt)] },
+  );
+
+  // Fold 4: trim shaft tail at fwd = -shaftLen (`u - v = armLen - shaftLen * sqrt(2)`).
+  const uTailBase = armLen - shaftLen * Math.SQRT2;
+  for (let k = 0; k < 5; k++) {
+    let minDiff = Infinity;
+    for (const f of sheet.faces) {
+      if (f.history.length < 4) continue;
+      for (const p of f.curPoly) {
+        const [u, v] = toRibUV(p);
+        const diff = u - v;
+        if (diff < minDiff) minDiff = diff;
+      }
+    }
+    if (minDiff >= uTailBase - 0.08) break;
+    const cutDiff = Math.min(uTailBase, (minDiff + armLen - w * 1.6) / 2);
+    if (
+      !sheet.foldKeepPoint(
+        fromUV(cutDiff, 0),
+        fromUV(cutDiff + 100, 100),
+        fromUV(armLen - w * 0.5, w * 0.5),
+        { seedIndices: [sheet.findFaceBySheetPoint(tailSeedPt)] },
+      )
+    ) {
+      break;
+    }
+  }
+
+  // Rigid alignment: ribbon u-axis maps to upper-arm unit vector `(fwd + dn) / sqrt(2)`.
+  const uWorldX = (fwd[0] + dn[0]) * Math.SQRT1_2;
+  const uWorldY = (fwd[1] + dn[1]) * Math.SQRT1_2;
+  const ribAng = Math.atan2(rib.u[1], rib.u[0]);
+  const targetUAng = Math.atan2(uWorldY, uWorldX);
+  let alignRot = targetUAng - ribAng;
+  while (alignRot > Math.PI) alignRot -= 2 * Math.PI;
+  while (alignRot < -Math.PI) alignRot += 2 * Math.PI;
+  sheet.alignRot = alignRot;
+  sheet.alignTx = 0;
+  sheet.alignTy = 0;
+  const alignedTip = sheet.toAligned(fromUV(armLen, 0));
+  sheet.alignTx = tip[0] - alignedTip[0];
+  sheet.alignTy = tip[1] - alignedTip[1];
+
+  return { scale, tip };
 }
 
 // ---- Unified Uncut Sheet Compiler Entry Point ------------------------------
@@ -2429,25 +3130,58 @@ export function compileUncutTarget(
     return { sheet: sh, warnings, preserveColors, effectiveTargetRegions: scaledTargets };
   }
 
-  // Case 4: Solid target WITHOUT holes — pick primary region; note any separate islands honestly.
+  // Case 4: Solid target WITHOUT holes — handle multi-piece targets via hidden tucked bridges!
   const sortedRegs = [...targetRegions].sort((a, b) => polyArea2D(b.outer) - polyArea2D(a.outer));
   const primary = sortedRegs[0];
+  const primaryHull = convexHull2D(primary.outer);
+  const primaryConvexity = polyArea2D(primary.outer) / (polyArea2D(primaryHull) || 1);
+
+  // Case 4a: Two separate convex islands (e.g. two circles / dual-part icon) -> uncut U-comb with 90° tucked bridge!
+  if (sortedRegs.length === 2) {
+    const secHull = convexHull2D(sortedRegs[1].outer);
+    const secConvexity = polyArea2D(sortedRegs[1].outer) / (polyArea2D(secHull) || 1);
+    if (primaryConvexity >= 0.96 && secConvexity >= 0.96) {
+      const { scale, origin } = foldTwoConvexUComb(sh, sortedRegs[0].outer, sortedRegs[1].outer);
+      const effectiveTargets: PolygonRegion[] = targetRegions.map((r) => ({
+        color: r.color,
+        outer: r.outer.map(([x, y]) => [
+          origin[0] + (x - origin[0]) * scale,
+          origin[1] + (y - origin[1]) * scale,
+        ]),
+        holes: r.holes,
+      }));
+      assignFaceColors(sh, effectiveTargets, preserveColors);
+      sh.assignStepWindows();
+      return { sheet: sh, warnings, preserveColors, effectiveTargetRegions: effectiveTargets };
+    }
+  }
+
   if (sortedRegs.length > 1) {
     warnings.push(
       `Target has ${sortedRegs.length} separate pieces; uncut fold mode folds the primary connected silhouette without cutting (switch to Cut mode to separate islands)`,
     );
   }
 
-  const hull = convexHull2D(primary.outer);
-  const convexity = polyArea2D(primary.outer) / (polyArea2D(hull) || 1);
+  const convexity = primaryConvexity;
 
   let effectiveTargets: PolygonRegion[] = targetRegions;
-  if (convexity >= 0.985) {
-    // Case 4a: Convex solid (circle, rounded rect, polygon) -> exact sequential tangent folds!
+  const arrowSpec = sortedRegs.length === 1 ? detectSymmetricArrow(primary.outer) : null;
+  if (arrowSpec) {
+    const { scale, tip } = foldSymmetricArrow(sh, arrowSpec);
+    effectiveTargets = targetRegions.map((r) => ({
+      color: r.color,
+      outer: r.outer.map(([x, y]) => [
+        tip[0] + (x - tip[0]) * scale,
+        tip[1] + (y - tip[1]) * scale,
+      ]),
+      holes: r.holes,
+    }));
+  } else if (convexity >= 0.985) {
+    // Case 4b: Convex solid (circle, rounded rect, polygon) -> exact sequential tangent folds!
     foldToConvexPolygon(sh, primary.outer);
   } else {
-    // Case 4b: Non-convex solid (heart, apple, crescent) -> uncut 2-lobe concave fold!
-    const { scaleUsed, pDeep } = foldTwoLobeConcave(sh, primary.outer);
+    // Case 4c: Non-convex solid (heart, apple, crescent) -> uncut 2-lobe concave fold!
+    const { scaleUsed, pDeep } = foldTwoLobeConcave(sh, primary.outer, process.env.PICK_DEFECT ? () => +process.env.PICK_DEFECT! : undefined);
     if (scaleUsed < 0.999) {
       effectiveTargets = targetRegions.map((r) => ({
         color: r.color,

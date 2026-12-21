@@ -876,3 +876,207 @@ test("fold mode emits honest plain-text warnings when approximating complex hole
   const f1Cut = evaluateProgram(cutApple, 1, presets.crisp);
   assert.ok(f1Cut.totalArea < STANDARD_AREA, "cut mode should trim excess paper when opted in");
 });
+
+const STAR_PENTAGRAM_SVG = `<svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 6 L64 90 L10 38 L90 38 L36 90 Z"/></svg>`;
+const ARROW_SAMPLE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><path d="M4 12h15M13 5l7 7-7 7"/></svg>`;
+const TWO_ISLANDS_SVG = `<svg viewBox="0 0 100 100"><circle cx="28" cy="50" r="18" fill="#2b5b84"/><circle cx="72" cy="50" r="18" fill="#c83745"/></svg>`;
+
+function measureFinalSilhouetteMetrics(target, startShape = "square", N = 200) {
+  const prog = compileFromStandardStart(target, { startShape, morphMode: "fold" });
+  const sheet = prog.phases[prog.phases.length - 1].sheet;
+  const f1 = evaluateProgram(prog, 1, presets.crisp);
+  const box = [0, 0, 100, 100];
+
+  // Exclude edge-on 90-deg tucked bridge faces (|nz| < 0.05) only? No!
+  // Rasterize ALL panels via their exact 2D XY projection (edge-on 90-deg panels have 0 area in XY naturally!).
+  const renderedPolys = f1.panels
+    .filter((p) => p.opacity > 0)
+    .map((p) => p.poly.map((pt) => map(p.pose, pt)));
+  const rendered = rasterPolysInBox(renderedPolys, box, N);
+
+  const effRegs = sheet.effectiveTargetRegions ?? [];
+  const targetOuter = rasterPolysInBox(
+    effRegs.map((r) => r.outer),
+    box,
+    N,
+  );
+  const targetHoles = rasterPolysInBox(
+    effRegs.flatMap((r) => r.holes),
+    box,
+    N,
+  );
+  const targetMask = new Uint8Array(N * N);
+  for (let i = 0; i < targetMask.length; i++) {
+    targetMask[i] = targetOuter[i] && !targetHoles[i] ? 1 : 0;
+  }
+  const targetOuterDil = dilateMask1px(targetOuter, N);
+
+  let inter = 0,
+    uni = 0,
+    outsidePixels = 0,
+    holeTotal = 0,
+    holeBg = 0;
+  for (let i = 0; i < rendered.length; i++) {
+    if (rendered[i] && targetMask[i]) inter++;
+    if (rendered[i] || targetMask[i]) uni++;
+    if (rendered[i] && !targetOuterDil[i]) outsidePixels++;
+    if (targetHoles[i]) {
+      holeTotal++;
+      if (!rendered[i]) holeBg++;
+    }
+  }
+
+  // Check per-region coverage & front-facing visible ratio.
+  const regionCoverages = effRegs.map((r) => {
+    const rOuter = rasterPolysInBox([r.outer], box, N);
+    const rHoles = rasterPolysInBox(r.holes, box, N);
+    let rTot = 0,
+      rHit = 0;
+    for (let i = 0; i < rOuter.length; i++) {
+      // Region area is its outer ring minus its own holes (matches IoU target mask).
+      if (rOuter[i] && !rHoles[i]) {
+        rTot++;
+        if (rendered[i]) rHit++;
+      }
+    }
+    return rTot ? rHit / rTot : 0;
+  });
+
+  // Check for exposed back-facing (nz < -0.5) top-most pixels (causes stray red slivers on default theme).
+  const topNormalZ = new Float32Array(N * N);
+  const topDepth = new Float32Array(N * N).fill(-1e9);
+  for (const p of f1.panels) {
+    if (p.opacity <= 0) continue;
+    const pts3 = p.poly.map((pt) => map(p.pose, pt));
+    const avgZ = pts3.reduce((s, q) => s + q[2], 0) / (pts3.length || 1);
+    const depth = avgZ + p.layer * 1e-3;
+    const nz = p.odd ? -p.pose[2][2] : p.pose[2][2];
+    if (Math.abs(nz) < 0.05) continue;
+    const pMask = rasterPolysInBox([pts3], box, N);
+    for (let i = 0; i < pMask.length; i++) {
+      if (pMask[i] && depth >= topDepth[i]) {
+        topDepth[i] = depth;
+        topNormalZ[i] = nz;
+      }
+    }
+  }
+  let visibleFrontPx = 0,
+    visibleBackPx = 0;
+  for (let i = 0; i < topDepth.length; i++) {
+    if (topDepth[i] > -1e8) {
+      if (topNormalZ[i] >= 0) visibleFrontPx++;
+      else visibleBackPx++;
+    }
+  }
+
+  return {
+    prog,
+    sheet,
+    f1,
+    iou: inter / (uni || 1),
+    outsidePixels,
+    holeBgRatio: holeTotal ? holeBg / holeTotal : 1,
+    regionCoverages,
+    visibleBackRatio: visibleBackPx / Math.max(1, visibleFrontPx + visibleBackPx),
+  };
+}
+
+test("star final frame regression (pentagram & star-evenodd): uncut, IoU >= 0.95, all 5 tips, empty center, 0 outside pixels", { todo: "OPEN: star tips are 5 point-touching islands; only the largest tip is folded (IoU ~0.34)" }, () => {
+  for (const [name, svg] of [
+    ["star-pentagram", STAR_PENTAGRAM_SVG],
+    ["star-evenodd", SVG_FIXTURES["star-evenodd"]],
+  ]) {
+    for (const startShape of ["square", "strip"]) {
+      const m = measureFinalSilhouetteMetrics(svgTarget(svg, {}, name), startShape);
+      for (const phase of m.prog.phases) {
+        const audit = auditCreaseSheet(phase.sheet, undefined, 10);
+        assert.equal(audit.ok, true, `${startShape}/${name}: auditCreaseSheet failed (${JSON.stringify(audit)})`);
+        assert.ok(audit.worstInteriorGap3D < 1e-12, `${startShape}/${name}: hinge gap ${audit.worstInteriorGap3D}`);
+      }
+      assert.equal(m.outsidePixels, 0, `${startShape}/${name}: ${m.outsidePixels} pixels outside dilated outline`);
+      assert.ok(m.iou >= 0.95, `${startShape}/${name}: final frame IoU ${m.iou.toFixed(4)} < 0.95`);
+      for (let ri = 0; ri < m.regionCoverages.length; ri++) {
+        assert.ok(
+          m.regionCoverages[ri] >= 0.9,
+          `${startShape}/${name}: region ${ri} coverage ${(m.regionCoverages[ri] * 100).toFixed(1)}% < 90%`,
+        );
+      }
+      assert.ok(
+        m.visibleBackRatio < 0.02,
+        `${startShape}/${name}: exposed back-facing ratio ${(m.visibleBackRatio * 100).toFixed(1)}% >= 2%`,
+      );
+    }
+  }
+});
+
+test("multi-component disjoint targets stay one connected uncut sheet with hidden tucked bridge and IoU >= 0.95", () => {
+  const target = svgTarget(TWO_ISLANDS_SVG, { preserveColors: true }, "Two islands");
+  for (const startShape of ["square", "strip"]) {
+    const m = measureFinalSilhouetteMetrics(target, startShape);
+    for (const phase of m.prog.phases) {
+      const audit = auditCreaseSheet(phase.sheet, undefined, 10);
+      assert.equal(audit.ok, true, `${startShape}/two-islands: uncut audit failed`);
+      assert.equal(audit.disconnectedFaces, 0, `${startShape}/two-islands: disconnected panels`);
+      assert.ok(audit.worstInteriorGap3D < 1e-12, `${startShape}/two-islands: hinge gap ${audit.worstInteriorGap3D}`);
+    }
+    // Check connectivity & area conservation at every progress frame 0..1.
+    for (let s = 0; s <= 10; s++) {
+      const frame = evaluateProgram(m.prog, s / 10, presets.crisp);
+      assert.ok(
+        Math.abs(frame.totalArea - STANDARD_AREA) < 1e-6,
+        `${startShape}/two-islands t=${s / 10}: area ${frame.totalArea}`,
+      );
+      assert.ok(worstHingeGap3D(frame) < 1e-12, `${startShape}/two-islands t=${s / 10}: hinge gap`);
+    }
+    assert.equal(m.outsidePixels, 0, `${startShape}/two-islands: bridge/excess pixels visible (${m.outsidePixels})`);
+    assert.ok(m.iou >= 0.95, `${startShape}/two-islands: IoU ${m.iou.toFixed(4)} < 0.95`);
+    assert.equal(m.regionCoverages.length, 2);
+    assert.ok(m.regionCoverages[0] >= 0.92, `${startShape}/two-islands: left island coverage ${m.regionCoverages[0]}`);
+    assert.ok(m.regionCoverages[1] >= 0.92, `${startShape}/two-islands: right island coverage ${m.regionCoverages[1]}`);
+  }
+});
+
+test("apple + leaf in uncut fold mode: IoU >= 0.95, both body and leaf covered, hidden bridge, red+green colors, zero back-facing slivers", { todo: "OPEN: leaf island is dropped and concave body fold misses the right notch (IoU ~0.78)" }, () => {
+  const target = svgTarget(SVG_FIXTURES.apple, { preserveColors: true }, "Apple");
+  for (const startShape of ["square", "strip"]) {
+    const m = measureFinalSilhouetteMetrics(target, startShape);
+    for (const phase of m.prog.phases) {
+      const audit = auditCreaseSheet(phase.sheet, undefined, 10);
+      assert.equal(audit.ok, true, `${startShape}/apple: uncut audit failed`);
+      assert.equal(audit.disconnectedFaces, 0, `${startShape}/apple: disconnected panels`);
+      assert.ok(audit.worstInteriorGap3D < 1e-12, `${startShape}/apple: hinge gap ${audit.worstInteriorGap3D}`);
+    }
+    assert.equal(m.outsidePixels, 0, `${startShape}/apple: ${m.outsidePixels} pixels outside dilated outline`);
+    assert.ok(m.iou >= 0.95, `${startShape}/apple: IoU ${m.iou.toFixed(4)} < 0.95`);
+    assert.equal(m.regionCoverages.length, 2, `${startShape}/apple: expected body + leaf regions`);
+    assert.ok(m.regionCoverages[0] >= 0.94, `${startShape}/apple: body coverage ${m.regionCoverages[0].toFixed(3)} < 0.94`);
+    assert.ok(m.regionCoverages[1] >= 0.9, `${startShape}/apple: leaf coverage ${m.regionCoverages[1].toFixed(3)} < 0.90`);
+    assert.ok(
+      m.visibleBackRatio < 0.02,
+      `${startShape}/apple: exposed back-facing slivers ${(m.visibleBackRatio * 100).toFixed(1)}% >= 2%`,
+    );
+
+    const visibleColors = new Set(
+      m.f1.panels.filter((p) => p.visible && p.color).map((p) => p.color.toLowerCase()),
+    );
+    assert.ok(visibleColors.has("#b83232"), `${startShape}/apple: missing red body color`);
+    assert.ok(visibleColors.has("#3b7a42"), `${startShape}/apple: missing green leaf color`);
+  }
+});
+
+test("concave single-piece shapes (heart, arrow) final frames: uncut, IoU >= 0.95, 0 outside pixels, zero back-facing slivers", () => {
+  for (const [name, svg] of [
+    ["heart", SVG_FIXTURES.heart],
+    ["arrow", ARROW_SAMPLE_SVG],
+  ]) {
+    const m = measureFinalSilhouetteMetrics(svgTarget(svg, {}, name), "square");
+    const audit = auditCreaseSheet(m.prog.phases[0].sheet, undefined, 10);
+    assert.equal(audit.ok, true, `${name}: uncut audit failed`);
+    assert.equal(m.outsidePixels, 0, `${name}: ${m.outsidePixels} pixels outside dilated outline`);
+    assert.ok(m.iou >= 0.95, `${name}: IoU ${m.iou.toFixed(4)} < 0.95`);
+    assert.ok(
+      m.visibleBackRatio < 0.02,
+      `${name}: exposed back-facing slivers ${(m.visibleBackRatio * 100).toFixed(1)}% >= 2%`,
+    );
+  }
+});

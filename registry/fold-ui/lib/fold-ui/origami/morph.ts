@@ -3478,17 +3478,38 @@ function compileUncutCreaseSheet(
   const { parent, crease, depth } = sh.getSpanningTree();
   const maxLayer = sh.faces.reduce((m, f) => Math.max(m, f.layer), -Infinity);
 
-  const panels: CreasePanel[] = sh.faces.map((f, i) => ({
-    poly: f.sheetPoly,
-    parent: parent[i],
-    crease: crease[i],
-    foldAngle: f.history.length ? Math.PI : 0,
-    visible: f.layer === maxLayer,
-    layer: f.layer - maxLayer,
-    depth: depth[i],
-    color: f.color,
-    odd: false,
-  }));
+  const panels: CreasePanel[] = sh.faces.map((f, i) => {
+    let isVisible = false;
+    if (!f.edgeOn) {
+      if (f.layer === maxLayer) {
+        isVisible = true;
+      } else if (f.pose[2][2] > 0.5) {
+        // Front-facing face on a lower layer that is unoccluded at its centroid (e.g. double-folded lobe).
+        const c = centroidOf(f.curPoly);
+        let occluded = false;
+        for (let j = 0; j < sh.faces.length; j++) {
+          const o = sh.faces[j];
+          if (o.edgeOn || o.layer <= f.layer) continue;
+          if (pointInRing(c, o.curPoly)) {
+            occluded = true;
+            break;
+          }
+        }
+        isVisible = !occluded;
+      }
+    }
+    return {
+      poly: f.sheetPoly,
+      parent: parent[i],
+      crease: crease[i],
+      foldAngle: f.history.length ? Math.abs(sh.steps[f.history[f.history.length - 1]].angle) : 0,
+      visible: isVisible,
+      layer: f.layer - maxLayer,
+      depth: depth[i],
+      color: f.edgeOn ? undefined : f.color,
+      odd: false,
+    };
+  });
 
   // For 2-phase strip -> sq80 -> target, conserve the tucked backing area (3,600) strictly
   // inside the root face (zero visible protrusion, exact rigid pose & 0 hinge gap!).

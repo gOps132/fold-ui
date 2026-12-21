@@ -742,8 +742,10 @@ export function chainRenderer(
       ctx.fillStyle = fill;
       ctx.fill();
 
-      // Anti-crack seam stroke on front-facing panels and flat sheet panels (t ≈ 0).
-      if ((panel.visible || panel.layer === 0 || panel.foldAmount < 0.05) && seamWidth > 0) {
+      // Anti-crack seam stroke on front-facing panels and flat sheet panels (t ≈ 0);
+      // never stroke 90° edge-on tucked bridge panels (|nz| < 0.05).
+      const edgeOn = Math.abs(panel.pose[2][2]) < 0.05;
+      if (!edgeOn && (panel.visible || panel.layer === 0 || panel.foldAmount < 0.05) && seamWidth > 0) {
         ctx.strokeStyle = fill;
         ctx.lineWidth = seamWidth;
         ctx.lineJoin = "round";
