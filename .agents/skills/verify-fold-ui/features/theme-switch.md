@@ -1,0 +1,33 @@
+# theme-switch
+
+The colour palette control in the header. It changes the page ground and remembers the choice.
+
+## Sub-features
+
+- The trigger (`button[aria-label^="Colours:"]`) opens a `role="menu"` labelled "Colour palettes", and `aria-expanded` becomes `true`.
+- The menu lists one `menuitemradio` per palette in `lib/themes.ts`. The count is read from that file at run time, so adding a palette is picked up automatically.
+- Choosing a palette other than the current one changes `data-theme` on `<html>`.
+- The page ground changes colour: the computed `background-color` of `<html>` differs from before (it is `var(--paper)`).
+- The choice is stored in `localStorage` under `fold-ui:theme`, and matches the new `data-theme`.
+- Escape closes the menu and moves focus back to the trigger.
+- After a reload, the same palette is applied (ThemeScript restores it before paint).
+- No console or page errors.
+- Screenshots: `theme-switch-menu-open.png`, `theme-switch-after-switch.png`.
+
+## How to get to it (user POV)
+
+On `/`, click the colour swatches with the palette name (for example "Lacquer") in the header. A menu of palettes opens. Pick one: the page ground changes. Reload to see that it stayed.
+
+## Driving it with Playwright
+
+- `page.locator('button[aria-label^="Colours:"]').first()` for the trigger.
+- `page.locator('[role="menu"][aria-label="Colour palettes"]')` and `[role="menuitemradio"]` for items. The journey picks the first item whose `aria-checked` is not `"true"`.
+- `document.documentElement.dataset.theme` for the current palette.
+- The ground: `getComputedStyle(document.documentElement).backgroundColor`. The change is polled because the colour transitions over 0.24 s.
+- `localStorage.getItem("fold-ui:theme")`.
+
+## Gotchas
+
+- Palette colour values are in `app/theme.css` (one `:root[data-theme="ID"]` block each). Palette ids are in `lib/themes.ts`. These two files must agree; the journey checks the count against `lib/themes.ts` only.
+- The journey always picks a palette other than the current one, so the ground check compares two different colours.
+- `/playground` also has a palette control, but this feature only covers `/`.

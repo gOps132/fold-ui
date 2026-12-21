@@ -15,3 +15,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Verification
+
+Before you claim a UI change works, run the fold-ui verification skill. It builds the app, starts it on a free port, drives the landing page, the origami engine and the component demos like a visitor, and writes screenshots and a report:
+
+- Skill: `.agents/skills/verify-fold-ui/SKILL.md` (feature docs in `.agents/skills/verify-fold-ui/features/`)
+- Entry script: `.agents/skills/verify-fold-ui/scripts/verify.sh run`
+
+Evidence lands in `.verification/fold-ui/<run-id>/` (git-ignored). Read its `report.md` and look at the screenshots before you say the change works.
