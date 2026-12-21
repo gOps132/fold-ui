@@ -36,7 +36,12 @@ export function OrigamiPlayground() {
     () => ({ ...presets[look], ...feels[feel], order, text: word }),
     [look, feel, order, word],
   );
-  const { canvas, formed, toggle } = useOrigami(scene, { themed: true });
+  // Flat and crease-map are diagnostic looks: they stay plain paper by design.
+  const { canvas, formed, toggle } = useOrigami(scene, {
+    themed: true,
+    texture: look === "crisp" || look === "soft",
+    fill: 0.9,
+  });
   const id = React.useId();
 
   return (
@@ -46,7 +51,7 @@ export function OrigamiPlayground() {
           ref={canvas}
           role="img"
           aria-label={`The text ${word}, folded from paper strips`}
-          className="block h-[clamp(11rem,30vw,20rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
+          className="leaf-word block h-[clamp(11rem,30vw,20rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
         />
       </div>
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">

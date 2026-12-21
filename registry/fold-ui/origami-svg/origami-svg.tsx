@@ -3,6 +3,7 @@
 import * as React from "react";
 import { defineShape } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
 import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import { type Textile } from "@/registry/fold-ui/lib/fold-ui/origami/textile";
 import { foldSvg, type SvgReport } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 import { useOrigami } from "@/registry/fold-ui/lib/fold-ui/origami/use-origami";
 
@@ -14,6 +15,10 @@ export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> &
   preset?: keyof typeof presets;
   scene?: Partial<Omit<Scene, "text" | "mode">>;
   themed?: boolean;
+  /** Print the theme's cloth across the drawing as one sheet (default), a named textile, or `false` for plain paper. */
+  texture?: boolean | Textile;
+  /** Share (0 to 1) of the canvas the folded drawing may fill on its tighter side. */
+  fill?: number;
   caption?: React.ReactNode;
   canvasClassName?: string;
   toggleClassName?: string;
@@ -32,6 +37,8 @@ export function OrigamiSvg({
   preset = "crisp",
   scene,
   themed = true,
+  texture = true,
+  fill,
   caption,
   className,
   canvasClassName,
@@ -52,7 +59,7 @@ export function OrigamiSvg({
     () => ({ ...presets[preset], ...JSON.parse(sceneKey), mode: "strip", text: key }),
     [preset, key, sceneKey],
   );
-  const { canvas, formed, toggle } = useOrigami(value, { themed });
+  const { canvas, formed, toggle } = useOrigami(value, { themed, texture, fill });
   return (
     <figure data-slot="origami-svg" className={className} {...props}>
       <canvas

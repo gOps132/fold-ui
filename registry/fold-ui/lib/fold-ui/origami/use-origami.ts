@@ -26,7 +26,7 @@ export function useOrigami(
     themed = false,
     demo = false,
     intro: introduce = true,
-    texture = false,
+    texture = themed,
     fill,
   }: {
     themed?: boolean;
@@ -80,9 +80,11 @@ export function useOrigami(
     };
 
     const size = () => {
-      const { width, height } = el.getBoundingClientRect();
-      const w = Math.round(width * devicePixelRatio);
-      const h = Math.round(height * devicePixelRatio);
+      // Layout size, not getBoundingClientRect: inside a 3D-rotated block (an
+      // unfolding section) the latter is the foreshortened size, and nothing
+      // re-measures once the block lies flat.
+      const w = Math.round(el.clientWidth * devicePixelRatio);
+      const h = Math.round(el.clientHeight * devicePixelRatio);
       if (el.width !== w || el.height !== h) {
         el.width = w;
         el.height = h;

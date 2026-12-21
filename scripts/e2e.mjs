@@ -152,6 +152,38 @@ for (const theme of THEMES) {
   }
 }
 
+// ---- Section canvases are sized right on first paint --------------------------
+// They sit in blocks that unfold in 3D; the bitmap must match the layout size
+// at once, with no need to pick another word or reload.
+for (const width of [375, 768, 1280]) {
+  const context = await browser.newContext({ viewport: { width, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(BASE, { waitUntil: "networkidle" });
+  const sized = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("#origami-text canvas, #origami-svg canvas")].map((c) => [
+        c.width,
+        c.height,
+        Math.round(c.clientWidth * devicePixelRatio),
+        Math.round(c.clientHeight * devicePixelRatio),
+      ]),
+    );
+  for (const id of ["#origami-text", "#origami-svg"]) {
+    await page.locator(`${id} canvas`).first().scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1500);
+  }
+  const first = await sized();
+  await page.locator("#origami-text input[maxlength]").fill("Fold");
+  await page.waitForTimeout(1500);
+  const later = await sized();
+  check(
+    first.length === 2 && first.every(([w, h, cw, ch]) => w === cw && h === ch),
+    `${width}px: origami canvases match their layout size on first paint`,
+  );
+  check(JSON.stringify(first) === JSON.stringify(later), `${width}px: size on first paint equals size after another word`);
+  await context.close();
+}
+
 // ---- The hero word: fills its block, and its pixels stay legible --------------
 // Reads the canvas itself: the painted letters' box against the block that holds
 // them, and every opaque pixel against the block's own colour.
