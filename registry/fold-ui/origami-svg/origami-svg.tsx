@@ -143,14 +143,19 @@ export function OrigamiSvg({
       if (next !== shown) setFormed((shown = next));
     };
 
-    const resize = new ResizeObserver(() => {
-      const { width, height } = el.getBoundingClientRect();
-      const w = Math.round(width * devicePixelRatio);
-      const h = Math.round(height * devicePixelRatio);
+    const fit = () => {
+      // Layout size, not the bounding box: an unfolding parent rotates the box.
+      const w = Math.round(el.clientWidth * devicePixelRatio);
+      const h = Math.round(el.clientHeight * devicePixelRatio);
+      if (!w || !h) return;
       if (el.width !== w || el.height !== h) {
         el.width = w;
         el.height = h;
       }
+    };
+    fit();
+    const resize = new ResizeObserver(() => {
+      fit();
       if (!e.animating) e.setProgress(e.progress);
     });
     resize.observe(el);

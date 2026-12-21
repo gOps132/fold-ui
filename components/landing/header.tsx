@@ -12,8 +12,14 @@ export const SECTIONS = [
   { id: "install", label: "Install" },
 ] as const;
 
-/** Sticky header that marks the section you are reading. */
-export function Header() {
+/**
+ * Sticky header that marks the section you are reading. On another route
+ * (`page="playground"`) the section links lead back to the landing page and
+ * that route's own link is marked current.
+ */
+export function Header({ page = "home" }: { page?: "home" | "playground" }) {
+  const home = page === "home";
+  const to = (id: string) => (home ? `#${id}` : `/#${id}`);
   const [current, setCurrent] = React.useState<string | null>(null);
   const [scrolled, setScrolled] = React.useState(false);
   const [menu, setMenu] = React.useState(false);
@@ -35,6 +41,12 @@ export function Header() {
 
   React.useEffect(() => {
     const seen = new Map<string, boolean>();
+    if (!home) {
+      const onScroll = () => setScrolled(window.scrollY > 8);
+      onScroll();
+      window.addEventListener("scroll", onScroll, { passive: true });
+      return () => window.removeEventListener("scroll", onScroll);
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) seen.set(entry.target.id, entry.isIntersecting);
@@ -54,7 +66,7 @@ export function Header() {
       observer.disconnect();
       window.removeEventListener("scroll", onScroll);
     };
-  }, []);
+  }, [home]);
 
   // Escape closes the menu from anywhere inside it and returns focus to its button.
   React.useEffect(() => {
@@ -86,7 +98,7 @@ export function Header() {
       )}
     >
       <div className="wrap relative flex items-center gap-x-4 lg:gap-x-8">
-        <a href="#top" className="target -ml-1 flex min-h-12 items-center gap-2 px-1 font-semibold tracking-[-0.02em]">
+        <a href={to("top")} className="target -ml-1 flex min-h-12 items-center gap-2 px-1 font-semibold tracking-[-0.02em]">
           <Mark />
           fold-ui
         </a>
@@ -95,7 +107,7 @@ export function Header() {
             {SECTIONS.map(({ id, label }) => (
               <li key={id}>
                 <a
-                  href={`#${id}`}
+                  href={to(id)}
                   aria-current={current === id ? "true" : undefined}
                   className={cn(link, "lg:px-2.5 aria-[current]:bg-stage aria-[current]:text-ink")}
                 >
@@ -106,7 +118,11 @@ export function Header() {
           </ul>
         </nav>
         <ThemeSwitch className="ml-auto lg:relative" />
-        <a href="/playground" className="target flex min-h-12 items-center t-small text-ink-2 hover:text-ink max-lg:hidden">
+        <a
+          href="/playground"
+          aria-current={page === "playground" ? "page" : undefined}
+          className="target flex min-h-12 items-center t-small text-ink-2 hover:text-ink aria-[current]:font-semibold aria-[current]:text-ink max-lg:hidden"
+        >
           Playground
         </a>
         <a
@@ -137,8 +153,8 @@ export function Header() {
               {[...SECTIONS, { id: "", label: "Playground" }, { id: "", label: "GitHub" }].map(({ id, label }) => (
                 <li key={label}>
                   <a
-                    href={id ? `#${id}` : label === "GitHub" ? "https://github.com/gOps132/fold-ui" : "/playground"}
-                    aria-current={current === id && id ? "true" : undefined}
+                    href={id ? to(id) : label === "GitHub" ? "https://github.com/gOps132/fold-ui" : "/playground"}
+                    aria-current={label === "Playground" ? (page === "playground" ? "page" : undefined) : current === id && id ? "true" : undefined}
                     onClick={() => setMenu(false)}
                     className="target flex min-h-11 items-center border-b border-rule/70 py-2 text-ink last:border-0 aria-[current]:font-semibold"
                   >

@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { ThemeSwitch } from "@/components/landing/theme-switch";
+import { Header } from "@/components/landing/header";
+import { Footer } from "@/components/landing/sections";
 import {
   OrigamiEngine,
   descriptor,
@@ -278,7 +278,7 @@ export function Playground() {
     const cloth = texture && ground ? print(printed.textile, scene.paper, scene.back, ground) : null;
     const shown = cloth ? { ...scene, paper: cloth.face.base, back: cloth.back.base } : scene;
     const e = new OrigamiEngine(shown);
-    const draw = renderer(el, e.glyphs, shown, cloth);
+    const draw = renderer(el, e.glyphs, shown, cloth, 0.9);
     e.onFrame = (values, progress, fade) => {
       draw(values, progress, fade);
       const shown = Math.min(1, Math.max(0, progress));
@@ -360,34 +360,35 @@ export function Playground() {
 
   return (
     <>
-      <header className="playground-header">
-        <div className="wrap grid grid-cols-[auto_1fr] items-center">
-          <Link href="/" className="target -ml-1 flex h-14 items-center px-1 font-semibold tracking-[-0.02em]">
-            fold-ui
-          </Link>
-          <ThemeSwitch inline className="contents" />
-        </div>
-      </header>
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:bg-ink focus:px-3 focus:py-2 focus:text-paper"
+      >
+        Skip to content
+      </a>
+      <Header page="playground" />
 
-      <main className="wrap frame py-[var(--seam)]">
-        <div className="frame lg:grid-cols-12">
+      <main id="main" className="wrap frame">
+        <section id="top" aria-labelledby="playground-title" className="frame lg:grid-cols-12">
           <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-5 lg:min-h-[12rem]">
-            <h1 className="t-title">Playground</h1>
+            <h1 id="playground-title" className="t-display">
+              Playground
+            </h1>
           </div>
           <div className="leaf flex items-end lg:col-span-7">
-            <p className="t-text max-w-[44ch]">
-              Fold text, paste any SVG, or chain letters and shapes together from one standard sheet. Choose a palette
-              to change both faces of the paper.
+            <p className="t-text max-w-[46ch] text-ink-2">
+              Fold text, paste any SVG, or chain letters and shapes together from one standard sheet. The palette in the
+              header sets the ground, the nav and both faces of the paper.
             </p>
           </div>
-        </div>
+        </section>
 
         <div className="frame lg:grid-cols-12">
           <section
             aria-label="Preview"
-            className="leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 lg:row-span-6 lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto_auto] lg:self-start"
+            className="frame sticky top-[calc(var(--header-h,3rem)+var(--seam))] z-10 lg:col-span-7 lg:row-span-6 lg:h-[min(40rem,calc(100svh-var(--header-h,3rem)-2*var(--seam)))] lg:grid-rows-[1fr_auto] lg:self-start"
           >
-            <div className="relative h-[clamp(9rem,26svh,20rem)] lg:h-auto lg:min-h-48">
+            <div className="leaf leaf-word relative h-[clamp(9rem,26svh,20rem)] lg:h-auto lg:min-h-48">
               <canvas
                 ref={canvas}
                 role="img"
@@ -395,59 +396,54 @@ export function Playground() {
                 className="absolute inset-0 block size-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
               />
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <Action onClick={handlePlay}>Play</Action>
-              <Action onClick={handleReverse}>Reverse</Action>
-              <label className="flex min-w-40 flex-1 items-center gap-3 t-small text-ink-2">
-                Progress
-                <input
-                  ref={scrub}
-                  type="range"
-                  min={0}
-                  max={maxProgress}
-                  step={0.002}
-                  defaultValue={0}
-                  onInput={(event) => handleSeek(+event.currentTarget.value)}
-                  className="min-h-6 w-full min-w-0 flex-1 accent-[var(--accent)]"
-                />
-                <output ref={percent} className="min-w-12 text-right tabular-nums text-ink">
-                  {isChainMode ? `0.00 / ${maxProgress}` : "0%"}
-                </output>
-              </label>
-            </div>
-            {isChainMode ? (
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chain stops">
-                {chainTargets.map((t, i) => {
-                  const active = Math.round(activeProgress) === i;
-                  return (
-                    <button
-                      key={`${targetLabel(t, i)}-${i}`}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => handleStepTo(i)}
-                      className="press target min-h-8 border border-rule px-2.5 t-small hover:border-rule-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
-                    >
-                      {i}. {targetLabel(t, i)}
-                    </button>
-                  );
-                })}
+            <div className="leaf grid gap-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <Action onClick={handlePlay}>Play</Action>
+                <Action onClick={handleReverse}>Reverse</Action>
+                <label className="flex min-w-40 flex-1 items-center gap-3 t-small text-ink-2">
+                  Progress
+                  <input
+                    ref={scrub}
+                    type="range"
+                    min={0}
+                    max={maxProgress}
+                    step={0.002}
+                    defaultValue={0}
+                    onInput={(event) => handleSeek(+event.currentTarget.value)}
+                    className="min-h-6 w-full min-w-0 flex-1 accent-[var(--accent)]"
+                  />
+                  <output ref={percent} className="min-w-12 text-right tabular-nums text-ink">
+                    {isChainMode ? `0.00 / ${maxProgress}` : "0%"}
+                  </output>
+                </label>
               </div>
-            ) : (
-              <div className="h-0" aria-hidden="true" />
-            )}
-            <p className="t-small text-ink-2">
-              {isChainMode
-                ? "Drag sideways to scrub through the chain, flick to advance, or click any stop."
-                : "Drag the paper sideways, or flick it. A tap toggles."}
-            </p>
+              {isChainMode ? (
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chain stops">
+                  {chainTargets.map((t, i) => {
+                    const active = Math.round(activeProgress) === i;
+                    return (
+                      <button
+                        key={`${targetLabel(t, i)}-${i}`}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => handleStepTo(i)}
+                        className="press target min-h-8 border border-rule px-2.5 t-small hover:border-rule-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                      >
+                        {i}. {targetLabel(t, i)}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="h-0" aria-hidden="true" />
+              )}
+              <p className="t-small text-ink-2">
+                {isChainMode
+                  ? "Drag sideways to scrub through the chain, flick to advance, or click any stop."
+                  : "Drag the paper sideways, or flick it. A tap toggles."}
+              </p>
+            </div>
           </section>
-
-          <Group className="leaf-2 lg:col-span-5 lg:col-start-8" title="Printed in">
-            <ThemeSwitch inline className="min-w-0" />
-            <p className="t-small">
-              {printed.name}, Wada No. {printed.id}. The palette sets the ground and both faces of the paper.
-            </p>
-          </Group>
 
           <Group className="lg:col-span-5 lg:col-start-8" title="Presets">
             <ul className="flex flex-wrap gap-2">
@@ -864,6 +860,7 @@ export function Playground() {
           />
         </div>
       </main>
+      <Footer />
     </>
   );
 }

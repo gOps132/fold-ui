@@ -482,7 +482,13 @@ for (const width of [375, 768, 1280]) {
       check(aligned, `${path} ${width}px: palette labels align after five or six chips`);
       const overlaps = await drawer.evaluate((el) => {
         const box = el.getBoundingClientRect();
+        // Sticky UI layered beneath the drawer (the playground preview) is covered by design.
+        let layer = el;
+        while (layer && !(Number.parseInt(getComputedStyle(layer).zIndex, 10) > 0)) layer = layer.parentElement;
+        const drawerZ = layer ? Number.parseInt(getComputedStyle(layer).zIndex, 10) : 0;
         return Array.from(document.querySelectorAll(".sticky")).some((sticky) => {
+          const z = Number.parseInt(getComputedStyle(sticky).zIndex, 10) || 0;
+          if (z < drawerZ && !sticky.contains(el)) return false;
           const rect = sticky.getBoundingClientRect();
           return box.left < rect.right && rect.left < box.right && box.top < rect.bottom && rect.top < box.bottom;
         });
