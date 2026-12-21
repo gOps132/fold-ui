@@ -131,14 +131,34 @@
       "name": "origami-svg",
       "type": "registry:ui",
       "title": "Origami SVG",
-      "description": "Any SVG folded from strips of paper: paths, curves and compound shapes with holes. Never throws on bad input.",
+      "description": "Any SVG folded from a standard start sheet (square, letter strip, diamond) via hinged paper panels. Supports fold (area-conserving) and cut modes, curves, strokes, transforms, <use>, and compound holes. Never throws on bad input.",
+      "dependencies": [
+        "clipper2-ts",
+        "earcut"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/origami-svg/origami-svg.tsx",
           "type": "registry:ui"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/chain.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/morph.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/uncut.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/svg.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/mesh.ts",
           "type": "registry:lib"
         },
         {
@@ -187,10 +207,89 @@
       }
     },
     {
+      "name": "origami-chain",
+      "type": "registry:ui",
+      "title": "Origami Chain",
+      "description": "Morphs paper through an ordered chain of letters, SVGs, and standard shapes (square sheet, letter strip, diamond) over progress 0..n-1. Supports area-conserving fold mode and edge-cut mode.",
+      "dependencies": [
+        "clipper2-ts",
+        "earcut"
+      ],
+      "files": [
+        {
+          "path": "registry/fold-ui/origami-chain/origami-chain.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/chain.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/morph.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/uncut.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/svg.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/mesh.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/arrange.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/engine.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/canvas.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/geometry.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/layout.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/skeleton.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/strip.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#111314",
+          "fold-back": "#a62c37",
+          "fold-crease": "17 19 20"
+        }
+      }
+    },
+    {
       "name": "fold-ui",
       "type": "registry:ui",
       "title": "fold-ui",
-      "description": "Everything: FoldDrawer, ScrollFoldStack, ViewportUnfold, OrigamiText, OrigamiSvg and the shared paper and origami libs.",
+      "description": "Everything: FoldDrawer, ScrollFoldStack, ViewportUnfold, OrigamiText, OrigamiSvg, OrigamiChain and the shared paper and origami libs.",
+      "dependencies": [
+        "clipper2-ts",
+        "earcut"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-drawer/fold-drawer.tsx",
@@ -213,7 +312,27 @@
           "type": "registry:ui"
         },
         {
+          "path": "registry/fold-ui/origami-chain/origami-chain.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/chain.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/morph.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/uncut.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/svg.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/mesh.ts",
           "type": "registry:lib"
         },
         {
