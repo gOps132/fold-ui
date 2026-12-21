@@ -23,35 +23,37 @@ export function Hero() {
         </h1>
       </div>
 
-      <div className="leaf flex flex-col justify-center lg:col-span-6">
+      <div className="leaf flex lg:col-span-6">
         <OrigamiText
           text="FOLD"
           scene={SCENE}
           label="Fold the word"
           caption={null}
           demo
-          canvasClassName="block h-[clamp(9rem,26vw,19rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
+          intro={false}
+          className="flex flex-1"
+          canvasClassName="block h-full min-h-[clamp(9rem,26vw,19rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
         />
       </div>
 
-      <div className="leaf leaf-2 flex items-start lg:col-span-7">
-        <p className="t-lead max-w-[44ch]">
+      <div className="leaf leaf-2 order-2 flex items-start lg:order-none lg:col-span-7">
+        <p className="t-text max-w-[44ch]">
           Drawers that hinge open, headers that fold away as you scroll, and sheets that unfold into view,
           built on CSS 3D transforms with shaded creases.
         </p>
       </div>
 
-      <div className="frame grid-cols-[2fr_3fr] lg:col-span-5">
+      <div className="frame order-2 grid-cols-[2fr_3fr] lg:order-none lg:col-span-5">
         <div className="bolt" aria-hidden="true" />
         <Combination className="leaf leaf-3" />
       </div>
 
-      <div className="leaf grid gap-4 lg:col-span-12 lg:grid-cols-12 lg:items-center lg:gap-x-[var(--seam)]">
-        <Command command={INSTALL_ALL} className="lg:col-span-7" />
-        <p className="t-small text-ink-2 lg:col-span-5 lg:pl-6">
+      <div className="leaf leaf-1 order-1 grid gap-4 lg:order-none lg:col-span-12 lg:grid-cols-12 lg:items-center lg:gap-x-[var(--seam)]">
+        <Command command={INSTALL_ALL} onBlock className="lg:col-span-7" />
+        <p className="t-small lg:col-span-5 lg:pl-6">
           Installs every component and the origami engine into{" "}
-          <code className="font-mono text-[0.8125rem]">components/ui</code>.{" "}
-          <a href="#components" className="font-medium text-ink underline underline-offset-4">
+          <code className="font-mono t-code">components/ui</code>.{" "}
+          <a href="#components" className="inline-flex min-h-6 items-center font-medium text-ink underline underline-offset-4">
             See them working
           </a>
         </p>

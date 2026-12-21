@@ -122,7 +122,7 @@ function Choice<T extends string>({
               name={name}
               checked={value === key}
               onChange={() => onChange(key)}
-              className="accent-[var(--accent)]"
+              className="size-6 shrink-0 accent-[var(--accent)]"
             />
             {text}
           </label>

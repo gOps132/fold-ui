@@ -65,7 +65,7 @@ From Apple's *Designing Fluid Interfaces*:
 6. Project momentum to choose the resting state.
 7. Leave the way you came; open from the trigger.
 8. Resist at the edges with a rubber band instead of a hard stop.
-9. `transform` and `opacity` only. Reduced motion turns every fold into a 180 ms cross-fade.
+9. `transform` and `opacity` only. Reduced motion turns every fold into a 180 ms cross-fade, decided by one `useReducedMotion` hook. No 2D scale anywhere: press and corner states hinge in 3D.
 
 And Apple's eight principles, used as the names we reason with: purpose, agency, responsibility, familiarity, flexibility, simplicity (not minimalism), craft, and delight as the result of the other seven.
 

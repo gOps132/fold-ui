@@ -28,6 +28,7 @@
  */
 import {
   FADE_MS,
+  prefersReducedMotion,
   project,
   rubberband,
   stepSpring,
@@ -328,10 +329,7 @@ export class OrigamiEngine {
     );
     this.offsets = delays(scene, this.glyphs.length);
     this.clock = options.clock ?? frameClock();
-    this.reduced =
-      options.reducedMotion ??
-      (() =>
-        !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    this.reduced = options.reducedMotion ?? prefersReducedMotion;
   }
   /** Accepts scenes saved before the spring and start keys existed. */
   static fromJSON(input: unknown, options?: EngineOptions) {

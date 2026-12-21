@@ -61,6 +61,97 @@ for (const width of [375, 768, 1280]) {
   await context.close();
 }
 
+// ---- Pixel-sampled contrast: every palette, light and dark -------------------
+// Reads rendered pixels, not tokens: for each text element the most common colour in
+// its box is the ground and the colour farthest from it is the ink.
+const SAMPLE_CONTRAST = `
+async (png) => {
+  const img = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.src = png; });
+  const canvas = document.createElement("canvas");
+  canvas.width = img.width; canvas.height = img.height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  const lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+  const dpr = devicePixelRatio;
+  const out = [];
+  const seen = new Set();
+  const selector = "h1,h2,h3,p,li,label,legend,button,a,code,dt,dd,summary,span,small";
+  for (const el of document.querySelectorAll(selector)) {
+    const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 2);
+    if (!own) continue;
+    const style = getComputedStyle(el);
+    if (style.visibility === "hidden" || +style.opacity === 0) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 8 || r.height < 8 || r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) continue;
+    // Only the topmost painted box: something laid over it would be sampled instead.
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!hit || !(el.contains(hit) || hit.contains(el))) continue;
+    // A turned or clipped box would sample something else; only flat, painted text counts.
+    if (el.closest("[aria-hidden=true],canvas,svg")) continue;
+    if (getComputedStyle(el).transform !== "none" || (el.parentElement && getComputedStyle(el.parentElement).transform !== "none")) continue;
+    const x = Math.round(r.left * dpr), y = Math.round(r.top * dpr);
+    const w = Math.min(Math.round(r.width * dpr), img.width - x), h = Math.min(Math.round(r.height * dpr), img.height - y);
+    if (w < 8 || h < 8) continue;
+    const data = ctx.getImageData(x, y, w, h).data;
+    const counts = new Map();
+    for (let i = 0; i < data.length; i += 4) {
+      const k = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+      counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    const [bgKey] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+    // A box over a pattern or gradient has no single ground to measure against.
+    if (counts.get(bgKey) < data.length / 4 * 0.55) continue;
+    const bg = [bgKey >> 16, (bgKey >> 8) & 255, bgKey & 255];
+    let ink = bg, best = 1;
+    for (const k of counts.keys()) {
+      const c = [k >> 16, (k >> 8) & 255, k & 255];
+      const v = ratio(c, bg);
+      if (v > best) { best = v; ink = c; }
+    }
+    // Text with no ink at all (an empty box over a picture) has nothing to read.
+    if (best < 1.2) continue;
+    const key = el.tagName + (el.textContent ?? "").trim().slice(0, 24);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ label: key, ratio: best, bg, ink });
+  }
+  return out;
+}`;
+
+for (const theme of THEMES) {
+  for (const scheme of ["light", "dark"]) {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      reducedMotion: "reduce",
+      colorScheme: scheme,
+    });
+    await context.addInitScript(([key, id]) => localStorage.setItem(key, id), ["fold-ui:theme", String(theme.id)]);
+    const page = await context.newPage();
+    await page.goto(BASE, { waitUntil: "networkidle" });
+    await page.waitForTimeout(500);
+    const worst = { ratio: 99, label: "" };
+    let count = 0;
+    for (const target of ["#top", "#components", "#fold-drawer", "#scroll-fold-stack", "#install"]) {
+      const section = page.locator(target).first();
+      if (!(await section.count())) continue;
+      await section.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(250);
+      const png = "data:image/png;base64," + (await page.screenshot()).toString("base64");
+      const rows = await page.evaluate(`(${SAMPLE_CONTRAST})(${JSON.stringify(png)})`);
+      for (const row of rows) {
+        count++;
+        if (row.ratio < worst.ratio) Object.assign(worst, { ratio: row.ratio, label: row.label });
+        // Antialiasing keeps thin strokes a shade off the true ink, so allow a small margin.
+        if (row.ratio < 4.2) check(false, `${theme.name} ${scheme}: "${row.label}" reads at ${row.ratio.toFixed(2)}:1`);
+      }
+    }
+    check(count > 20, `${theme.name} ${scheme}: sampled ${count} text boxes, lowest ${worst.ratio.toFixed(2)}:1 ("${worst.label}")`);
+    await context.close();
+  }
+}
+
 // ---- A folding face is rotated in 3D, never scaled in 2D -------------------
 const SAMPLE = `
 (selector, run) => new Promise((resolve) => {
@@ -262,15 +353,14 @@ for (const [width, height] of [[320, 568], [375, 667], [1280, 720]]) {
   await context.close();
 }
 
-// The playground has a second, in-flow switch inside the Printed in panel.
-// Exercise both it and the header: a drawer positioned against the page can
+// Exercise the header switch on both pages: a drawer positioned against the page can
 // otherwise land several panels below its trigger on a long document.
 for (const width of [375, 768, 1280]) {
   const { page, context, errors } = await open(width, { reduced: true });
   for (const path of ["/", "/playground"]) {
     if (path !== "/") await page.goto(new URL(path, BASE).href, { waitUntil: "networkidle" });
     const triggers = page.getByRole("button", { name: /^Colours:/ });
-    check((await triggers.count()) === (path === "/" ? 1 : 2), `${path}: palette triggers present`);
+    check((await triggers.count()) === 1, `${path}: palette triggers present`);
     for (const trigger of await triggers.all()) {
       await trigger.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await trigger.click();

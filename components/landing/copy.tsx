@@ -8,10 +8,13 @@ export function CopyButton({
   text,
   label = "Copy",
   className,
+  onBlock = false,
 }: {
   text: string;
   label?: string;
   className?: string;
+  /** On a colour block: take the block's text colour and tint, not the paper's. */
+  onBlock?: boolean;
 }) {
   const [state, setState] = React.useState<"idle" | "copied" | "failed">("idle");
   const timer = React.useRef<number>(undefined);
@@ -34,7 +37,10 @@ export function CopyButton({
       type="button"
       onClick={copy}
       className={cn(
-        "press target inline-flex min-h-8 shrink-0 items-center px-2.5 t-small font-medium text-ink-2 hover:bg-paper hover:text-ink",
+        "press target inline-flex min-h-8 shrink-0 items-center px-2.5 t-small font-medium",
+        onBlock
+          ? "text-ink hover:bg-[color-mix(in_srgb,var(--ink)_20%,transparent)]"
+          : "text-ink-2 hover:bg-paper hover:text-ink",
         className,
       )}
     >
@@ -46,18 +52,30 @@ export function CopyButton({
 }
 
 /** A shell command that wraps instead of scrolling, so the whole URL stays visible. */
-export function Command({ command, className }: { command: string; className?: string }) {
+export function Command({
+  command,
+  className,
+  onBlock = false,
+}: {
+  command: string;
+  className?: string;
+  onBlock?: boolean;
+}) {
   return (
     <div
       className={cn(
-        "flex min-w-0 items-start gap-2 border border-rule bg-stage py-1 pl-3.5 pr-1",
+        "flex min-w-0 items-start gap-2 border py-1 pl-3.5 pr-1",
+        onBlock ? "border-ink" : "border-rule bg-stage",
         className,
       )}
     >
-      <code className="min-w-0 flex-1 py-1.5 font-mono text-[0.8125rem] leading-[1.6] text-ink break-words">
+      <code className={cn(
+          "min-w-0 flex-1 py-1.5 font-mono leading-[1.6] text-ink break-words",
+          onBlock ? "text-base" : "t-code",
+        )}>
         {command}
       </code>
-      <CopyButton text={command} />
+      <CopyButton text={command} onBlock={onBlock} />
     </div>
   );
 }
@@ -111,7 +129,7 @@ export function Code({
       <pre
         tabIndex={0}
         aria-label={`${file} source`}
-        className="overflow-x-auto px-3.5 py-3 font-mono text-[0.8125rem] leading-[1.7] text-ink"
+        className="overflow-x-auto px-3.5 py-3 font-mono t-code leading-[1.7] text-ink"
       >
         <code>
           {code.split("\n").map((line, i) => (

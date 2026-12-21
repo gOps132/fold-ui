@@ -3,7 +3,7 @@
 import * as React from "react";
 import { OrigamiEngine, type Scene } from "./engine";
 import { renderer } from "./canvas";
-import { themePaper } from "../paper";
+import { prefersReducedMotion, themePaper } from "../paper";
 
 /**
  * Wire the origami engine to a canvas: pointer drags and flicks, DPR-sharp
@@ -11,9 +11,10 @@ import { themePaper } from "../paper";
  * Progress 1 is the folded word, 0 the flat strip. With `themed`, the two
  * paper faces come from the `--fold-face` and `--fold-back` tokens. With
  * `demo`, the word unfolds and folds once after the intro, to show it can be
- * moved; any touch cancels it, and reduced motion skips it.
+ * moved; any touch cancels it, and reduced motion skips it. With `intro`
+ * false the word is already formed on first paint, with no flat start.
  */
-export function useOrigami(input: Scene, { themed = false, demo = false } = {}) {
+export function useOrigami(input: Scene, { themed = false, demo = false, intro: introduce = true } = {}) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const theme = React.useSyncExternalStore(
     subscribeTheme,
@@ -68,7 +69,7 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
         requestAnimationFrame(tick);
       });
     const rehearse = async () => {
-      if (!demo || demoed.current || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+      if (!demo || demoed.current || prefersReducedMotion()) return;
       demoed.current = true;
       await rest();
       await wait(900);
@@ -81,7 +82,11 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
     };
 
     let intro: IntersectionObserver | undefined;
-    if (introduced.current) {
+    if (!introduce && !introduced.current) {
+      introduced.current = true;
+      e.seek(1);
+      void rehearse();
+    } else if (introduced.current) {
       e.seek(previous ?? 1);
     } else {
       e.seek(0);
@@ -120,7 +125,7 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
       resize.disconnect();
       e.pause();
     };
-  }, [input, themed, theme, demo]);
+  }, [input, themed, theme, demo, introduce]);
 
   const toggle = React.useCallback(() => {
     const e = engine.current;

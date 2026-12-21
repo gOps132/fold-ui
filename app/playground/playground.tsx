@@ -160,7 +160,7 @@ export function Playground() {
           <h1 className="t-title">Playground</h1>
         </div>
         <div className="leaf flex items-end lg:col-span-7">
-          <p className="t-lead max-w-[44ch]">
+          <p className="t-text max-w-[44ch]">
             Type a word or paste an SVG, shape the paper, copy the code. Choose a palette to change both faces of the paper.
           </p>
         </div>
@@ -202,13 +202,6 @@ export function Playground() {
           </div>
           <p className="t-small text-ink-2">Drag the paper sideways, or flick it. A tap toggles.</p>
         </section>
-
-        <Group className="leaf-2 lg:col-span-5 lg:col-start-8" title="Printed in">
-          <ThemeSwitch inline className="min-w-0" />
-          <p className="t-small">
-            {printed.name}. The palette sets the ground and both faces of the paper.
-          </p>
-        </Group>
 
         <Group className="lg:col-span-5 lg:col-start-8" title="Presets">
           <ul className="flex flex-wrap gap-2">
@@ -259,7 +252,7 @@ export function Playground() {
                   autoComplete="off"
                   placeholder="Paste an <svg> here"
                   onChange={(event) => setMarkup(event.target.value)}
-                  className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 font-mono text-[0.8125rem] leading-relaxed text-ink"
+                  className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 font-mono t-code leading-relaxed text-ink"
                 />
               </Field>
               <p aria-live="polite" className="t-small text-ink-2">
@@ -486,12 +479,12 @@ function Range({
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
-    <label className="target flex min-h-9 cursor-pointer items-center gap-3 t-small">
+    <label className="target flex min-h-9 w-full cursor-pointer items-center gap-3 t-small">
       <input
         type="checkbox"
         checked={checked}
         onChange={(event) => onChange(event.currentTarget.checked)}
-        className="size-5 accent-[var(--accent)]"
+        className="size-6 shrink-0 accent-[var(--accent)]"
       />
       {label}
     </label>
@@ -523,7 +516,7 @@ function Output({ id, title, text }: { id: string; title: string; text: string }
       <p role="status" className="t-small min-h-[1.45em] text-ink-2">
         {state === "copied" ? "Copied." : state === "failed" ? "Clipboard unavailable. Select the text and copy it." : ""}
       </p>
-      <pre tabIndex={0} className="max-h-96 min-w-0 overflow-auto bg-stage p-4 font-mono text-[0.8125rem] leading-6">
+      <pre tabIndex={0} className="max-h-96 min-w-0 overflow-auto bg-stage p-4 font-mono t-code leading-6">
         <code>{text}</code>
       </pre>
     </section>

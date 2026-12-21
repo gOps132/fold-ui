@@ -37,16 +37,20 @@ html:root[data-textile="c"] {
   background: var(--warp);
 }
 
+/* One loud cut per viewport: the hero's bolt carries the full dyes. Later cuts
+   are the same cloth printed on the paper, at a third of the strength. */
 #components .bolt, #origami-svg .bolt {
   --cloth: var(--tie);
   --cut: 85px;
-  --warp: var(--block-3);
-  --weft: var(--block-1);
+  --warp: color-mix(in srgb, var(--block-3) 38%, var(--sheet));
+  --weft: color-mix(in srgb, var(--block-1) 45%, var(--sheet));
+  --band: color-mix(in srgb, var(--block-1) 45%, var(--sheet));
 }
 
 #origami-text .bolt, #install .bolt {
-  --warp: var(--block-2);
-  --band: var(--block-1);
+  --warp: color-mix(in srgb, var(--block-2) 38%, var(--sheet));
+  --weft: color-mix(in srgb, var(--block-3) 45%, var(--sheet));
+  --band: color-mix(in srgb, var(--block-1) 45%, var(--sheet));
   --cut: 115px;
 }
 

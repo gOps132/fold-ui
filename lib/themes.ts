@@ -22,43 +22,43 @@ export const THEMES: Theme[] = [
     id: "221", companion: "178", name: "Lacquer",
     blocks: ["Black", "Carmine Red", "Neutral Gray"],
     ground: "Ivory Buff", nav: "Light Glaucous Blue", thread: "Green Blue",
-    accent: "Carmine Red", face: "Black", back: "Carmine Red",
+    accent: "Green Blue", face: "Black", back: "Carmine Red",
   },
   {
     id: "117", companion: "176", name: "Camellia",
     blocks: ["Carmine", "Black", "Calamine BLue"],
     ground: "Seashell Pink", nav: "Hermosa Pink", thread: "Carmine",
-    accent: "Carmine", face: "Black", back: "Carmine",
+    accent: "Hermosa Pink", face: "Black", back: "Carmine",
   },
   {
     id: "177", companion: "169", name: "Autumn mist",
     blocks: ["Pale Burnt Lake", "Buffy Citrine", "Grayish Lavender - A"],
     ground: "Pale Lemon Yellow", nav: "Corinthian Pink", thread: "Warm Gray",
-    accent: "Pale Burnt Lake", face: "Pale Burnt Lake", back: "Buffy Citrine",
+    accent: "Corinthian Pink", face: "Pale Burnt Lake", back: "Buffy Citrine",
   },
   {
     id: "219", companion: "150", name: "Tea garden",
     blocks: ["Dusky Green", "Jasper Red", "Chromium Green"],
     ground: "Glaucous Green", nav: "Seashell Pink", thread: "Citron Yellow",
-    accent: "Dusky Green", face: "Dusky Green", back: "Jasper Red",
+    accent: "Citron Yellow", face: "Dusky Green", back: "Jasper Red",
   },
   {
     id: "212", companion: "72", name: "Porcelain",
     blocks: ["Pompeian Red", "Orange Citrine", "Salvia Blue"],
     ground: "Pale King's Blue", nav: "Sulpher Yellow", thread: "Orange Citrine",
-    accent: "Pompeian Red", face: "Pompeian Red", back: "Orange Citrine",
+    accent: "Pale King's Blue", face: "Pompeian Red", back: "Orange Citrine",
   },
   {
     id: "211", companion: "330", name: "Tidal pool",
     blocks: ["Deep Indigo", "Apricot Orange", "Green Blue"],
     ground: "Nile Blue", nav: "Olive Buff", thread: "Olive Yellow",
-    accent: "Green Blue", face: "Deep Indigo", back: "Apricot Orange",
+    accent: "Olive Yellow", face: "Deep Indigo", back: "Apricot Orange",
   },
   {
     id: "307", companion: "317", name: "Wisteria",
     blocks: ["Cotinga Purple", "Aconite Violet", "Grayish Lavender - A"],
     ground: "Turquoise Green", nav: "Light Pinkish Cinnamon", thread: "Lemon Yellow",
-    accent: "Cotinga Purple", face: "Cotinga Purple", back: "Aconite Violet",
+    accent: "Carmine", face: "Cotinga Purple", back: "Aconite Violet",
   },
 ];
 
@@ -75,7 +75,7 @@ function book(theme: Theme, name: string) {
 export function bookColours(id: Combination) {
   const theme = THEMES.find((t) => t.id === id);
   if (!theme) throw new Error(`Unknown palette ${id}`);
-  const names = new Set([...theme.blocks, theme.ground, theme.nav, theme.thread]);
+  const names = new Set([...theme.blocks, theme.ground, theme.nav, theme.thread, theme.accent]);
   return Array.from(names, (name) => book(theme, name));
 }
 
@@ -172,20 +172,28 @@ export const UI = 3;
 
 const contrastAll = (colour: string, grounds: string[]) => Math.min(...grounds.map((g) => contrast(colour, g)));
 
-export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
-  const colour = (name: string) => book(theme, name).hex;
-  const ground = colour(theme.ground);
-  const navDye = colour(theme.nav);
-  // Print the navigation dye lightly on the same stock as the page.
-  const dye = rgb(navDye);
-  const nav = hexOf(rgb(ground).map((channel, i) => channel * 0.75 + dye[i] * 0.25));
-  const [gl, gc, hue] = oklch(ground);
-  const white = hex([0.99, 0.004, hue]);
+export type Scheme = "light" | "dark";
 
-  // One ground, two lighter cuts of the same paper for code and demos.
+/**
+ * The same palette on its day stock (the book's ground) or its night stock: the
+ * ground's hue, printed dark. Colour blocks and folds are the same dyes in both.
+ */
+export function tokens(theme: Theme, scheme: Scheme = "light"): { tokens: Tokens; report: Report } {
+  const dark = scheme === "dark";
+  const colour = (name: string) => book(theme, name).hex;
+  const bookGround = colour(theme.ground);
+  const navDye = colour(theme.nav);
+  const [gl, gc, hue] = oklch(bookGround);
+  const white = hex([0.99, 0.004, hue]);
+  // Print the navigation dye lightly on the same stock as the page.
+  const ground = dark ? hex([0.2, Math.min(gc, 0.035), hue]) : bookGround;
+  const dye = rgb(navDye);
+  const nav = hexOf(rgb(ground).map((channel, i) => channel * (dark ? 0.88 : 0.75) + dye[i] * (dark ? 0.12 : 0.25)));
+
+  // One ground, two other cuts of the same paper for code and demos.
   const paper = ground;
-  const stage = mix(ground, white, 0.6);
-  const sheet = mix(ground, white, 0.3);
+  const stage = dark ? hex([0.15, Math.min(gc, 0.03), hue]) : mix(ground, white, 0.6);
+  const sheet = dark ? hex([0.25, Math.min(gc, 0.035), hue]) : mix(ground, white, 0.3);
   const grounds = [paper, sheet, stage, nav];
 
   const report: Report = [];
@@ -201,19 +209,19 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
   const fills = theme.blocks.map(colour);
   // Shade the lead dye for ink. Cap lightness so secondary text has headroom.
   const [l, c, h] = oklch(fills[0]);
-  const inkSource = hex([Math.min(l, 0.23), c, h]);
+  const inkSource = dark ? hex([0.94, Math.min(gc, 0.02), hue]) : hex([Math.min(l, 0.23), c, h]);
   const ink = check("--ink", inkSource, BODY, fills[0]);
   const ink2Mix = mix(ink, paper, 0.72);
   const ink2 = check("--ink-2", ink2Mix, TEXT, ink2Mix);
   const accentBook = colour(theme.accent);
-  const accent = check("--accent", accentBook, TEXT, accentBook);
-  const accentInk = contrast(sheet, accent) >= TEXT ? sheet : ink;
+  const accent = check("--accent", accentBook, TEXT, accentBook, grounds, dark ? 5 : TEXT);
+  const accentInk = [sheet, paper, stage, ink].find((c) => contrast(c, accent) >= TEXT) ?? ink;
   check("--accent-ink", accentInk, TEXT, accentInk, [accent]);
   const codeMix = mix(accent, ink, 0.55);
   const codeString = check("--code-string", codeMix, TEXT, codeMix);
   // A crease is the paper's own shadow: the ground, darker.
-  const rule = hex([gl * 0.8, gc, hue]);
-  const strongMix = mix(fills[0], ink, 0.5);
+  const rule = dark ? hex([0.36, Math.min(gc, 0.03), hue]) : hex([gl * 0.8, gc, hue]);
+  const strongMix = dark ? mix(ink, paper, 0.7) : mix(fills[0], ink, 0.5);
   const ruleStrong = check("--rule-strong", strongMix, UI, strongMix);
 
   // Each block carries text in the ground colour, as on the book's cover, when it can;
@@ -236,7 +244,8 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
     check(`--on-thread-${i + 1}`, on, TEXT, on, [thread]);
   });
 
-  const crease = rgb(ink).map((c) => Math.round(c * 255)).join(" ");
+  // Shading is printed in the dark dye on either stock.
+  const crease = rgb(dark ? fills[0] : ink).map((c) => Math.round(c * 255)).join(" ");
 
   return {
     report,
@@ -258,7 +267,7 @@ export function tokens(theme: Theme): { tokens: Tokens; report: Report } {
       "--fold-face": colour(theme.face),
       "--fold-back": colour(theme.back),
       "--fold-crease": crease,
-      "--fibre": `rgb(${crease} / 0.07)`,
+      "--fibre": dark ? `rgb(${rgb(ink).map((c) => Math.round(c * 255)).join(" ")} / 0.04)` : `rgb(${crease} / 0.07)`,
     },
   };
 }
@@ -283,12 +292,21 @@ export function themeCss() {
  * (MIT, Matt DesLauriers).
 ${list}
  *
- * <html data-theme="ID"> picks the palette for the whole page.
+ * <html data-theme="ID"> picks the palette for the whole page; the device's
+ * colour scheme picks day or night stock.
  */
 
 `;
-  const [first, ...rest] = THEMES;
-  css += rule(`:root,\n:root[data-theme="${first.id}"]`, tokens(first).tokens);
-  for (const theme of rest) css += "\n" + rule(`:root[data-theme="${theme.id}"]`, tokens(theme).tokens);
+  const [first] = THEMES;
+  const selector = (theme: Theme) => (theme === first ? `:root,\n:root[data-theme="${theme.id}"]` : `:root[data-theme="${theme.id}"]`);
+  for (const theme of THEMES) {
+    css += (theme === first ? "" : "\n") + rule(selector(theme), { "color-scheme": "light", ...tokens(theme).tokens });
+  }
+  css += "\n/* Night stock: the same dyes on a dark ground, when the device asks for it. */\n@media (prefers-color-scheme: dark) {\n";
+  css += THEMES.map((theme) =>
+    rule(selector(theme), { "color-scheme": "dark", ...tokens(theme, "dark").tokens })
+      .split("\n").map((line) => (line ? "  " + line : line)).join("\n"),
+  ).join("\n");
+  css += "}\n";
   return css;
 }

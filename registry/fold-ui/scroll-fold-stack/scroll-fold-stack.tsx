@@ -6,9 +6,8 @@ import {
   angleForLength,
   clamp01,
   paper,
-  prefersReducedMotion,
+  useReducedMotion,
   shade,
-  subscribeReducedMotion,
 } from "@/registry/fold-ui/lib/fold-ui/paper";
 
 interface FlapRegistration {
@@ -91,11 +90,7 @@ export const ScrollFoldStack = React.forwardRef<
   const sticky = React.useRef<HTMLDivElement>(null);
   const spacer = React.useRef<HTMLDivElement>(null);
   const flaps = React.useRef<FlapRegistration[]>([]);
-  const reducedMotion = React.useSyncExternalStore(
-    subscribeReducedMotion,
-    prefersReducedMotion,
-    () => false,
-  );
+  const reducedMotion = useReducedMotion();
 
   const setRefs = React.useCallback(
     (node: HTMLDivElement | null) => {

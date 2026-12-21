@@ -79,7 +79,7 @@ export function SvgPlayground() {
           spellCheck={false}
           autoComplete="off"
           onChange={(event) => setSource(event.target.value)}
-          className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 font-mono text-[0.8125rem] leading-relaxed text-ink"
+          className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 font-mono t-code leading-relaxed text-ink"
         />
         <p aria-live="polite" className="t-small text-ink-2">
           {describe(report)}

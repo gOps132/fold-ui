@@ -210,7 +210,7 @@ export function Combination({ className }: { className?: string }) {
     <div className={`flex min-h-28 flex-col items-end justify-end gap-1 text-right ${className ?? ""}`}>
       <p className="t-small">Printed in</p>
       <div>
-        <p className="t-lead font-medium">{palette.name}</p>
+        <p className="t-text font-medium">{palette.name}</p>
         <p className="t-small mt-1">Wada {palette.id} + {palette.companion}</p>
       </div>
     </div>

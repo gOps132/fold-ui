@@ -30,6 +30,10 @@
   --pad: clamp(1.25rem, 3vw, 2.5rem);
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  /* An Apple-style spring (damping ratio 0.88, about 0.4s to settle) as a CSS easing.
+     A transition that is reversed mid-flight continues from the live value. */
+  --spring: linear(0, 0.084, 0.257, 0.442, 0.606, 0.735, 0.831, 0.898, 0.942, 0.97, 0.987, 0.996, 1.001, 1.002, 1.003, 1.003, 1.002, 1.002, 1.001, 1.001, 1.001, 1, 1, 1, 1);
+  --spring-duration: 600ms;
   --gutter: clamp(1.25rem, 4vw, 3rem);
 }
 
@@ -83,43 +87,60 @@ body {
 }
 
 /*
- * Type: tracking tightens and leading closes as size grows.
- * Three sizes per section: display, title, text. Code is the only mono.
+ * Type: five roles (display, title, text, small, code), one leading each.
+ * Tracking is one curve in em: -0.04 at 79px, -0.03 at 46, -0.018 at 24,
+ * 0 at 17, +0.004 at 13/14. Each role reads its stop from the curve.
  */
+:root {
+  --track-display: -0.04em;
+  --track-title: -0.03em;
+  --track-text: 0em;
+  --track-small: 0.004em;
+  --lead-display: 0.98;
+  --lead-title: 1.06;
+  --lead-text: 1.5;
+  --lead-small: 1.45;
+}
+
+body {
+  letter-spacing: var(--track-text);
+  line-height: var(--lead-text);
+}
+
 .t-display {
-  font-size: clamp(2.5rem, 1.6rem + 4.2vw, 5.25rem);
-  line-height: 0.98;
-  letter-spacing: -0.042em;
+  font-size: clamp(2.5rem, 1.6rem + 4.2vw, 4.9rem);
+  line-height: var(--lead-display);
+  letter-spacing: var(--track-display);
   font-weight: 650;
   text-wrap: balance;
 }
 
 .t-title {
-  font-size: clamp(1.875rem, 1.4rem + 2vw, 2.875rem);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
+  font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2.875rem);
+  line-height: var(--lead-title);
+  letter-spacing: var(--track-title);
   font-weight: 620;
   text-wrap: balance;
 }
 
-.t-name {
-  font-size: 1.5rem;
-  line-height: 1.15;
-  letter-spacing: -0.018em;
-  font-weight: 620;
-}
-
-.t-lead {
-  font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
-  line-height: 1.45;
-  letter-spacing: -0.006em;
+.t-text {
+  font-size: 1.0625rem;
+  line-height: var(--lead-text);
+  letter-spacing: var(--track-text);
   text-wrap: pretty;
 }
 
 .t-small {
   font-size: 0.875rem;
-  line-height: 1.45;
-  letter-spacing: 0.004em;
+  line-height: var(--lead-small);
+  letter-spacing: var(--track-small);
+}
+
+.t-code {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  letter-spacing: var(--track-small);
 }
 
 p {
@@ -140,13 +161,14 @@ p {
 
 /* Feedback on contact: the press shows on pointer-down, not on release. */
 .press {
-  transition: transform 140ms var(--ease-out), background-color 140ms ease,
+  transform-origin: 50% 100%;
+  transition: transform var(--spring-duration) var(--spring), background-color 140ms ease,
     border-color 140ms ease, color 140ms ease;
 }
 
+/* Pressed: the element tips back on its lower edge, a hinge, never a 2D scale. */
 .press:active {
-  transform: scale(0.97);
-  transition-duration: 60ms;
+  transform: perspective(40rem) rotateX(7deg);
 }
 
 @media (pointer: coarse) {
@@ -267,7 +289,7 @@ html,
   width: var(--corner);
   height: var(--corner);
   transform-origin: 100% 0;
-  transition: transform 320ms var(--ease-out);
+  transition: transform var(--spring-duration) var(--spring);
   pointer-events: none;
 }
 
@@ -284,7 +306,7 @@ html,
 
 .fold-corner:is(:hover, :focus-within)::before,
 .fold-corner:is(:hover, :focus-within)::after {
-  transform: scale(1.6);
+  transform: perspective(14rem) rotateY(-62deg);
 }
 
 /* The primary action: a square of ink. Hover or focus folds its corner back. */
@@ -309,13 +331,13 @@ html,
   height: 0.625rem;
   background: var(--fold-back);
   clip-path: polygon(0 0, 0 100%, 100% 100%);
-  transform: scale(0);
+  transform: perspective(14rem) rotateY(90deg);
   transform-origin: 100% 0;
-  transition: transform 220ms var(--ease-out);
+  transition: transform var(--spring-duration) var(--spring);
 }
 
 .paper-button:is(:hover, :focus-visible)::after {
-  transform: scale(1);
+  transform: perspective(14rem) rotateY(0deg);
 }
 
 /* Where two sheets meet: a valley line with the lit ridge just below it. */

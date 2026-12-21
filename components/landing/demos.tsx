@@ -137,7 +137,7 @@ export function StackDemo() {
             </ScrollFoldFlap>
             <ScrollFoldFlap flapClassName="bg-sheet border-b border-rule">
               <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-                <h4 className="min-w-0 truncate pl-1 t-name">
+                <h4 className="min-w-0 truncate pl-1 t-text font-semibold">
                   Inbox <span className="t-small font-normal text-ink-2">{MAIL.filter((m) => m.unread).length} unread</span>
                 </h4>
                 <div className="flex shrink-0 gap-1" role="group" aria-label="Filter">
@@ -147,7 +147,7 @@ export function StackDemo() {
                       type="button"
                       aria-pressed={unreadOnly === only}
                       onClick={() => setUnreadOnly(only)}
-                      className="press min-h-8 border border-rule px-2.5 t-small aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                      className="press target min-h-8 border border-rule px-2.5 t-small aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
                     >
                       {only ? "Unread" : "All"}
                     </button>

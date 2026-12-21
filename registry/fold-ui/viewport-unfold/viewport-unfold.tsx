@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { paper, shade } from "@/registry/fold-ui/lib/fold-ui/paper";
+import { paper, shade, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/paper";
 
 export interface ViewportUnfoldProps
   extends React.HTMLAttributes<HTMLDivElement> {
@@ -74,8 +74,9 @@ export const ViewportUnfold = React.forwardRef<
     [forwardedRef]
   );
 
+  const reduced = useReducedMotion();
+
   React.useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let rafId: number | null = null;
 
     const update = () => {
@@ -100,7 +101,7 @@ export const ViewportUnfold = React.forwardRef<
 
       const outOfView = rect.top >= viewportBottom;
 
-      if (mq.matches) {
+      if (reduced) {
         const fold = outOfView ? 1 : 0;
         wrap.style.setProperty("--fold-viewport", String(fold));
         // Cross-fade in place of the fold.
@@ -142,15 +143,13 @@ export const ViewportUnfold = React.forwardRef<
     const target: EventTarget = scrollContainerRef?.current ?? window;
     target.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule, { passive: true });
-    mq.addEventListener("change", schedule);
 
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
       target.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
-      mq.removeEventListener("change", schedule);
     };
-  }, [angle, origin, spanRatio, scrollContainerRef, onFoldChange]);
+  }, [angle, origin, spanRatio, scrollContainerRef, onFoldChange, reduced]);
 
   const gradientDir = origin === "top" ? "to bottom" : "to top";
 
@@ -170,7 +169,8 @@ export const ViewportUnfold = React.forwardRef<
         ref={sheetRef}
         data-slot="viewport-unfold-sheet"
         className={cn(
-          "relative w-full overflow-hidden will-change-transform [backface-visibility:hidden] motion-reduce:!transform-none motion-reduce:transition-opacity motion-reduce:duration-200",
+          "relative w-full overflow-hidden will-change-transform [backface-visibility:hidden]",
+          reduced && "transition-opacity duration-200",
           sheetClassName
         )}
         style={{
@@ -179,12 +179,12 @@ export const ViewportUnfold = React.forwardRef<
       >
         {children}
 
-        {creaseOpacity > 0 && (
+        {creaseOpacity > 0 && !reduced && (
           <div
             ref={creaseRef}
             aria-hidden="true"
             data-slot="viewport-unfold-crease"
-            className="pointer-events-none absolute inset-0 z-10 motion-reduce:hidden"
+            className="pointer-events-none absolute inset-0 z-10"
             style={{
               opacity: 0,
               background: `linear-gradient(${gradientDir}, rgb(${creaseColor} / ${creaseOpacity}), rgb(${creaseColor} / ${(creaseOpacity * 0.7).toFixed(3)}))`,

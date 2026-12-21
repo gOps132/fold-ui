@@ -7,7 +7,7 @@ import {
   angleForLength,
   createSpring,
   paper,
-  prefersReducedMotion,
+  useReducedMotion,
   settle,
   shade,
   type SpringConfig,
@@ -110,6 +110,9 @@ export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
     const motion = React.useRef<SpringValue | null>(null);
     // Server and first paint use the initial state; the spring owns it after.
     const [initial] = React.useState(isOpen);
+    const reducedMotion = useReducedMotion();
+    const reducedRef = React.useRef(reducedMotion);
+    reducedRef.current = reducedMotion;
     const rest = React.useRef(onOpenChange);
     rest.current = onOpenChange;
 
@@ -127,7 +130,7 @@ export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
         const box = root.current;
         if (!box || !flap.current) return;
         const full = size.current;
-        const reduced = prefersReducedMotion();
+        const reduced = reducedRef.current;
         const shown = Math.max(0, Math.min(1, p)) * full;
         const a = reduced ? 0 : Math.min(limit, angleForLength(full, shown, perspective));
         const open = p >= 1 - 1e-4;
@@ -169,11 +172,11 @@ export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
         ...(duration ? { response: duration / 1000 } : {}),
         ...spring,
       };
-      if (prefersReducedMotion()) {
+      if (reducedMotion) {
         // A short cross-fade in place of the fold.
         value.to(isOpen ? 1 : 0, { damping: 1, response: FADE_MS / 1000 });
       } else value.to(isOpen ? 1 : 0, config);
-    }, [isOpen, draw, duration, spring]);
+    }, [isOpen, draw, duration, spring, reducedMotion]);
 
     React.useEffect(() => () => motion.current?.stop(), []);
 

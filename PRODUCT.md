@@ -37,4 +37,4 @@ The full baseline (material, the partitioned-sheet composition from the cover of
 
 ## Accessibility & Inclusion
 
-WCAG 2.2 AA, checked with axe. Every drag has a keyboard or button equivalent. With `prefers-reduced-motion`, motion becomes short cross-fades. `prefers-contrast: more` gets darker text and firmer borders. Targets are at least 24 px, and 44 px on touch.
+WCAG 2.2 AA, checked with axe. Every drag has a keyboard or button equivalent. With `prefers-reduced-motion`, motion becomes short cross-fades, read through one `useReducedMotion` hook. Every palette has a light and a dark ground (`color-scheme`, `prefers-color-scheme`), both held to AA. `prefers-contrast: more` gets darker text and firmer borders. Targets are at least 24 px, and 44 px on touch.

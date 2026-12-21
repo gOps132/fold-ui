@@ -33,7 +33,7 @@ function Component({
   return (
     <article id={id} aria-labelledby={`${id}-title`} className="frame scroll-mt-24 lg:col-span-12 lg:grid-cols-12">
       <div className={cn("leaf", flip ? "lg:col-span-5 lg:col-start-8 lg:row-start-1" : "lg:col-span-5")}>
-        <h3 id={`${id}-title`} className="t-name">
+        <h3 id={`${id}-title`} className="t-text font-semibold">
           {name}
         </h3>
         <p className="mt-3 max-w-[40ch] text-ink-2">{summary}</p>
@@ -41,7 +41,7 @@ function Component({
           {props.map(([prop, description]) => (
             <div key={prop} className="grid gap-0.5 sm:grid-cols-[9rem_1fr] sm:gap-4">
               <dt>
-                <code className="font-mono text-[0.8125rem]">{prop}</code>
+                <code className="font-mono t-code">{prop}</code>
               </dt>
               <dd className="text-ink-2">{description}</dd>
             </div>
@@ -161,7 +161,7 @@ function SectionHead({
       </div>
       <div aria-hidden="true" className="bolt max-lg:hidden" />
       <div className={cn("leaf flex lg:col-span-7", ANCHOR[leadAt])}>
-        <div className="t-lead max-w-[46ch] text-ink-2">{children}</div>
+        <div className="t-text max-w-[46ch] text-ink-2">{children}</div>
       </div>
     </>
   );
@@ -248,7 +248,7 @@ export function OrigamiText() {
           <Command command={`npx shadcn@latest add ${REGISTRY}/origami-text.json`} />
           <p className="t-small max-w-[46ch] text-ink-2">
             The engine underneath is plain TypeScript in{" "}
-            <code className="font-mono text-[0.8125rem]">lib/fold-ui/origami</code>, with no dependencies. Latin letters
+            <code className="font-mono t-code">lib/fold-ui/origami</code>, with no dependencies. Latin letters
             use Erik Demaine&apos;s strip-folding font, MIT licensed; other scripts are traced from the system font.
           </p>
         </div>
@@ -272,7 +272,7 @@ export function OrigamiSvgSection() {
           <Command command={`npx shadcn@latest add ${REGISTRY}/origami-svg.json`} />
           <p className="t-small max-w-[46ch] text-ink-2">
             Bad input never throws. Large files are simplified, and anything with nothing to fold becomes a folded
-            square; <code className="font-mono text-[0.8125rem]">onReport</code> says which.
+            square; <code className="font-mono t-code">onReport</code> says which.
           </p>
         </div>
         <div className="leaf lg:col-span-7">
@@ -314,24 +314,24 @@ export function Footer() {
         <p>fold-ui is MIT licensed.</p>
         <ul className="flex flex-wrap gap-x-6 gap-y-2">
           <li>
-            <a href={REPO} className="target inline-flex items-center hover:text-ink">
+            <a href={REPO} className="target inline-flex min-h-6 items-center hover:text-ink">
               Source on GitHub
             </a>
           </li>
           <li>
-            <a href={`${REGISTRY}/fold-ui.json`} className="target inline-flex items-center hover:text-ink">
+            <a href={`${REGISTRY}/fold-ui.json`} className="target inline-flex min-h-6 items-center hover:text-ink">
               Registry JSON
             </a>
           </li>
           <li>
-            <a href="https://github.com/edemaine/font-strip" className="target inline-flex items-center hover:text-ink">
+            <a href="https://github.com/edemaine/font-strip" className="target inline-flex min-h-6 items-center hover:text-ink">
               Strip-folding font by Erik Demaine
             </a>
           </li>
           <li>
             <a
               href="https://github.com/mattdesl/dictionary-of-colour-combinations"
-              className="target inline-flex items-center hover:text-ink"
+              className="target inline-flex min-h-6 items-center hover:text-ink"
             >
               Colours from Sanzo Wada&apos;s Dictionary of Color Combinations
             </a>

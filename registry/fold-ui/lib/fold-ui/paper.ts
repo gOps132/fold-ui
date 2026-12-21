@@ -1,3 +1,5 @@
+import * as React from "react";
+
 /**
  * The material every fold-ui piece shares: paper colours, the crease
  * shadow, how a hinged panel foreshortens, and the spring that moves it.
@@ -149,6 +151,13 @@ export function subscribeReducedMotion(change: () => void) {
   const query = globalThis.matchMedia?.(REDUCE);
   query?.addEventListener("change", change);
   return () => query?.removeEventListener("change", change);
+}
+/**
+ * The one reduced-motion switch. Every component reads it here; none queries
+ * the media itself. False on the server and on first paint.
+ */
+export function useReducedMotion() {
+  return React.useSyncExternalStore(subscribeReducedMotion, prefersReducedMotion, () => false);
 }
 /** Reduced motion replaces a fold with a cross-fade this long. */
 export const FADE_MS = 180;

@@ -23,6 +23,8 @@ export type OrigamiTextProps = Omit<React.ComponentProps<"figure">, "children"> 
   caption?: React.ReactNode;
   /** Unfold and fold once after the intro, to show the word can be moved. */
   demo?: boolean;
+  /** Fold in from a flat strip on first view. Pass `false` to start already formed. Default true. */
+  intro?: boolean;
   canvasClassName?: string;
   toggleClassName?: string;
 };
@@ -40,6 +42,7 @@ export function OrigamiText({
   themed = true,
   caption,
   demo = false,
+  intro = true,
   className,
   canvasClassName,
   toggleClassName,
@@ -51,7 +54,7 @@ export function OrigamiText({
     () => ({ ...presets[preset], ...JSON.parse(sceneKey), text: text || " " }),
     [preset, text, sceneKey],
   );
-  const { canvas, formed, toggle } = useOrigami(value, { themed, demo });
+  const { canvas, formed, toggle } = useOrigami(value, { themed, demo, intro });
   const bare = caption === null;
   return (
     <figure data-slot="origami-text" className={className} {...props}>
