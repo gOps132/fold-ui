@@ -37,7 +37,7 @@ html:root[data-textile="c"] {
   background: var(--warp);
 }
 
-#components .bolt, #origami-svg .bolt {
+#components .bolt {
   --cloth: var(--tie);
   --cut: 85px;
   --warp: var(--block-3);
@@ -50,7 +50,6 @@ html:root[data-textile="c"] {
   --cut: 115px;
 }
 
-#origami-svg .bolt { --cloth: var(--yagasuri); --cut: 43px; }
 #install .bolt { --cloth: var(--shippo); --cut: 62px; }
 
 @media (prefers-contrast: no-preference) and (forced-colors: none) {
@@ -129,10 +128,8 @@ html:root[data-textile="c"] {
     #top > &:nth-child(2) { --motif: var(--sashiko); --density: 0.055; }
     #top > &.leaf-2 { --motif: var(--loom); --density: 0.32; }
     #top > &:last-child { --motif: var(--kasuri); }
-    #origami-svg > &:last-child { --motif: var(--sashiko); }
     #origami-text > &:last-child { --motif: var(--waves); }
     #origami-text > &.leaf-1 { --motif: var(--sashiko); --scale: 38px auto; }
-    #origami-svg > &.leaf-2 { --motif: var(--shippo); }
     #install > &.leaf-1 { --motif: var(--yagasuri); --scale: 57px auto; }
     #install > &:last-child { --motif: var(--waves); }
 

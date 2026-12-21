@@ -36,7 +36,7 @@ Surfaces are plain at rest and show their depth in the hand: a corner folds back
 
 ## 6. Fukinsei (不均整): balance without symmetry
 
-Blocks pair unevenly on the 12-column grid: 5 and 7, 7 and 5, 4 and 3. Title blocks sit left with their lead to the right, so the eye travels. Which colour leads changes from section to section (hero and origami text lead with the first colour, components and SVG with the second, install with the first again), so the page has rhythm without a second combination. Edges still line up to the grid; asymmetry is in the weights, not in sloppy alignment.
+Blocks pair unevenly on the 12-column grid: 5 and 7, 7 and 5, 4 and 3. Title blocks sit left with their lead to the right, so the eye travels. Which colour leads changes from section to section (hero and origami text lead with the first colour, components with the second, install with the first again), so the page has rhythm without a second combination. Edges still line up to the grid; asymmetry is in the weights, not in sloppy alignment.
 
 ## 7. Seijaku (静寂): calm
 
