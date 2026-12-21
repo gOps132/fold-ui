@@ -9,7 +9,7 @@ The colour palette control in the header. It changes the page ground and remembe
 - Choosing a palette other than the current one changes `data-theme` on `<html>`.
 - The page ground changes colour: the computed `background-color` of `<html>` differs from before (it is `var(--paper)`).
 - The choice is stored in `localStorage` under `fold-ui:theme`, and matches the new `data-theme`.
-- Escape closes the menu and moves focus back to the trigger.
+- Escape closes the menu, moves focus back to the trigger, and the menu is hidden.
 - After a reload, the same palette is applied (ThemeScript restores it before paint).
 - No console or page errors.
 - Screenshots: `theme-switch-menu-open.png`, `theme-switch-after-switch.png`.

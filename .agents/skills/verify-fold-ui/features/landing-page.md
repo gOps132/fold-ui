@@ -10,7 +10,7 @@ The home page at `/`: hero, section navigation, sections present, the sheet-unfo
 - Clicking a section link sets `aria-current="true"` on that link.
 - Sheets that are on screen after the Origami text jump are flat (computed transform `none` or identity).
 - At 375px, no horizontal overflow.
-- Mobile "Menu" button opens the `nav[aria-label="Menu"]` drawer with 6 links; Escape closes it and `aria-expanded` returns to `false`.
+- Mobile "Menu" button opens the `nav[aria-label="Menu"]` drawer: the nav is visible and has 6 links. Escape closes it: the nav is hidden and `aria-expanded` returns to `false`.
 - No console errors or page errors on desktop or mobile.
 - Screenshots: `landing-page-hero.png`, `landing-page-components-in-view.png`, `landing-page-origami-text-in-view.png`, `landing-page-menu-open.png`.
 
@@ -23,7 +23,7 @@ Open `/`. The top of the page shows the hero. Click a link in the header nav to 
 - `page.locator("#hero-title").textContent()` for the title.
 - `nav[aria-label="Sections"] a` with `hasText` to click a link; then wait for `a[aria-current="true"]`.
 - Sheets are siblings of the sections, not ancestors (`#components` is not inside any `[data-slot="viewport-unfold-sheet"]`). The flatness check looks at every sheet whose box meets the viewport and waits for all of them to be flat: `onScreenSheetsFlat` in `journeys.mjs`.
-- Mobile: `getByRole("button", { name: "Menu", exact: true })`, then `nav[aria-label="Menu"]`.
+- Mobile: `getByRole("button", { name: "Menu", exact: true })`, then `nav[aria-label="Menu"]`. Check visibility with `isVisible()`, not `count()`: the nav stays in the DOM when closed.
 - Overflow: `document.documentElement.scrollWidth - innerWidth` must be ≤ 0.
 
 ## Gotchas

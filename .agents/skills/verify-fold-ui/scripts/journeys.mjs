@@ -104,11 +104,16 @@ export const FEATURES = [
       h.check("375px: no horizontal overflow", overflow <= 0, `overflow ${overflow}px`);
       const menu = m.getByRole("button", { name: "Menu", exact: true });
       await menu.click();
+      // The Menu nav stays in the DOM when closed (FoldDrawer), so count() proves
+      // nothing: check that the nav is visible and then hidden again.
       const menuNav = m.locator('nav[aria-label="Menu"]');
-      h.check("Menu opens to a nav with 6 links", (await h.waitFor(async () => (await menuNav.count()) === 1, { timeout: 4000 })) && (await menuNav.locator("a").count()) === 6);
+      const menuShown = await h.waitFor(() => menuNav.isVisible(), { timeout: 4000 });
+      const menuLinks = await menuNav.locator("a").count();
+      h.check("Menu opens to a visible nav with 6 links", Boolean(menuShown) && menuLinks === 6, `visible ${menuShown}, links ${menuLinks}`);
       await h.shot(m, "menu-open");
       await m.keyboard.press("Escape");
-      h.check("Escape closes the Menu drawer", await h.waitFor(async () => (await menu.getAttribute("aria-expanded")) === "false", { timeout: 4000 }));
+      h.check("Escape closes the Menu drawer (nav hidden, aria-expanded=false)",
+        await h.waitFor(async () => (await menu.getAttribute("aria-expanded")) === "false" && !(await menuNav.isVisible()), { timeout: 4000 }));
       noErrors(h, "landing page mobile", mobile.errors);
     },
   },
@@ -158,6 +163,7 @@ export const FEATURES = [
       const focusBack = await h.waitFor(async () =>
         page.evaluate(() => document.activeElement?.getAttribute("aria-label")?.startsWith("Colours:") ?? false), { timeout: 3000 });
       h.check("Escape closes the menu and returns focus to the trigger", Boolean(focusBack));
+      h.check("the palette menu is hidden after Escape", await h.waitFor(async () => !(await menu.isVisible()), { timeout: 4000 }));
 
       // Reload: the ThemeScript restores the choice before paint.
       await page.reload({ waitUntil: "networkidle" });
@@ -177,14 +183,31 @@ export const FEATURES = [
       const details = page.locator("#fold-drawer button", { hasText: /^(Details|Hide details)$/ }).first();
       await details.scrollIntoViewIfNeeded();
       h.check("FoldDrawer demo starts closed", (await details.getAttribute("aria-expanded")) === "false");
+      // The panel is the <dl> inside FoldDrawer's own root. FoldDrawer keeps its
+      // closed content in the DOM (visibility:hidden and inert), so the check
+      // reads the panel's visibility, not the enclosing #fold-drawer article,
+      // which is always visible.
+      const drawer = page.locator('#fold-drawer [data-slot="fold-drawer"]').first();
+      const panel = drawer.locator("dl");
+      const spec = panel.getByText("100 gsm, cream", { exact: true });
+      h.check("FoldDrawer panel is hidden while closed",
+        !(await panel.isVisible()) && (await drawer.getAttribute("data-state")) === "closed");
       await details.click();
       h.check("FoldDrawer opens: button says Hide details, aria-expanded true",
         await h.waitFor(async () => (await details.textContent())?.trim() === "Hide details" && (await details.getAttribute("aria-expanded")) === "true", { timeout: 4000 }));
-      const spec = page.locator("#fold-drawer", { hasText: "100 gsm, cream" });
-      h.check("FoldDrawer content is visible once open", await h.waitFor(() => spec.first().isVisible(), { timeout: 4000 }));
+      h.check("FoldDrawer panel is visible once open (data-state=open, aria-hidden=false, spec line shown)",
+        await h.waitFor(async () =>
+          (await panel.isVisible()) &&
+          (await spec.isVisible()) &&
+          (await drawer.getAttribute("data-state")) === "open" &&
+          (await drawer.getAttribute("aria-hidden")) === "false", { timeout: 4000 }));
       await h.shot(page, "drawer-open");
       await details.click();
-      h.check("FoldDrawer folds closed again", await h.waitFor(async () => (await details.getAttribute("aria-expanded")) === "false", { timeout: 4000 }));
+      h.check("FoldDrawer folds closed again: panel hidden, data-state=closed, aria-expanded=false",
+        await h.waitFor(async () =>
+          (await details.getAttribute("aria-expanded")) === "false" &&
+          (await drawer.getAttribute("data-state")) === "closed" &&
+          !(await panel.isVisible()), { timeout: 6000 }));
 
       // ScrollFoldStack: the Inbox filter changes the list.
       const scroller = page.locator('[data-slot="stack-demo-scroller"]').first();

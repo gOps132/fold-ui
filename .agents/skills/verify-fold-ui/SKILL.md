@@ -31,7 +31,7 @@ Options:
 
 - `--feature <slug>` (repeatable): run only the named feature. Slugs are in `features/README.md`.
 - `--no-build`: reuse the existing `.next`. Only safe when `.next` came from the current checkout.
-- `--port <n>`: use a fixed port. Only do this if you know nothing else is listening there.
+- `--port <n>`: use a fixed port. The run fails before building if anything already listens on that port, so a foreign server can never stand in for fold-ui.
 
 ## Doctor
 
@@ -91,6 +91,8 @@ If a run was killed hard (`kill -9` on the script itself), the trap cannot run. 
 ```sh
 .agents/skills/verify-fold-ui/scripts/verify.sh cleanup "${TMPDIR:-/tmp}/verify-fold-ui-<run-id>"
 ```
+
+`cleanup` only removes a `verify-fold-ui-<run-id>` directory directly under `${TMPDIR:-/tmp}`. It refuses any other path, including symlinks, so a mistyped argument cannot delete anything else.
 
 ## Helpers
 
