@@ -3,11 +3,33 @@
 import * as React from "react";
 import Link from "next/link";
 import { ThemeSwitch } from "@/components/landing/theme-switch";
-import { OrigamiEngine, descriptor, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
-import { defineShape, renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
+import {
+  OrigamiEngine,
+  descriptor,
+  type MorphMode,
+  type Scene,
+} from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import {
+  OrigamiChainEngine,
+  chainRenderer,
+  compileChain,
+} from "@/registry/fold-ui/lib/fold-ui/origami/chain";
+import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
 import { printed as print } from "@/registry/fold-ui/lib/fold-ui/origami/textile";
 import { groundOf } from "@/registry/fold-ui/lib/fold-ui/paper";
-import { foldSvg, type SvgReport } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
+import {
+  AREA_NORMALIZATION_RULE,
+  listStandardShapes,
+  standardTarget,
+  svgTarget,
+  textTarget,
+  type OrigamiTarget,
+  type StandardShapeId,
+} from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import {
+  DEFAULT_FIDELITY,
+  type SvgOptions,
+} from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import { configJSON, reactSnippet } from "@/lib/playground-export";
 import { DEFAULT, PRESETS } from "./presets";
@@ -26,6 +48,10 @@ const LABELS: Record<string, string> = {
   "left-to-right": "Left to right",
   "center-out": "Center out",
   "random-seeded": "Random",
+  fold: "Fold (conserve paper)",
+  cut: "Cut (edge cuts)",
+  square: "Square sheet",
+  diamond: "Diamond sheet",
 };
 
 // Original shapes only: the fold-ui mark and plain geometry.
@@ -39,7 +65,27 @@ const SAMPLES = [
     name: "Arrow",
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><path d="M4 12h15M13 5l7 7-7 7"/></svg>`,
   },
+  {
+    name: "Apple",
+    svg: `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 28 C41 21 27 22 19 32 C10 43 11 63 20 77 C27 88 36 93 44 91 C47 90 48 89 50 89 C52 89 53 90 56 91 C64 93 74 88 81 76 C84 71 86 67 87 63 C78 60 73 53 73 45 C73 37 78 31 85 28 C78 21 63 20 50 28 Z"/><path fill="#3b7a42" d="M52 24 C52 14 59 7 70 6 C71 16 63 24 52 24 Z"/></svg>`,
+  },
+  {
+    name: "Heart",
+    svg: `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 88 C22 68 8 52 8 34 C8 20 19 10 32 10 C40 10 46 14 50 21 C54 14 60 10 68 10 C81 10 92 20 92 34 C92 52 78 68 50 88 Z"/></svg>`,
+  },
+  {
+    name: "Star",
+    svg: `<svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 6 L64 90 L10 38 L90 38 L36 90 Z"/></svg>`,
+  },
 ] as const;
+
+const DEFAULT_CHAIN: OrigamiTarget[] = [
+  standardTarget("square", "Square"),
+  svgTarget(SAMPLES[3].svg, undefined, "Apple"),
+  textTarget("A", "Letter A"),
+  svgTarget(SAMPLES[4].svg, undefined, "Heart"),
+  standardTarget("strip", "Strip"),
+];
 
 function subscribe(change: () => void) {
   const observer = new MutationObserver(change);
@@ -57,58 +103,177 @@ function usePrinted() {
   const theme = THEMES.find((t) => t.id === attr) ?? THEMES[0];
   return React.useMemo(() => {
     const hex = (name: string) => bookColours(theme.id).find((c) => c.name === name)!.hex;
-    return { id: theme.id, name: theme.name, textile: theme.textile, face: hex(theme.face), back: hex(theme.back) };
+    return { id: theme.id, name: theme.name, face: hex(theme.face), back: hex(theme.back), textile: theme.textile };
   }, [theme]);
 }
 
-function describe(report: SvgReport | undefined) {
+function describeChain(
+  report: ReturnType<typeof compileChain>["report"] | undefined,
+  singleSvg: boolean,
+) {
   if (!report) return "";
-  if (report.fallback) return `${report.fallback}, so it folds a plain square instead.`;
-  const parts = [
-    `${report.shapes} ${report.shapes === 1 ? "shape" : "shapes"}`,
-    `${report.points} points`,
-    report.holes ? `${report.holes} ${report.holes === 1 ? "hole" : "holes"}` : "",
-    `${report.strips} ${report.strips === 1 ? "strip" : "strips"}`,
-  ].filter(Boolean);
-  return `${parts.join(", ")}.${report.warnings.length ? ` ${report.warnings[0]}.` : ""}`;
+  const step = report.steps[0];
+  if (!step) return "";
+  if (singleSvg) {
+    const pct = Math.round((step.visibleAreaTo / report.standardArea) * 100);
+    return report.morphMode === "fold"
+      ? `${step.panels} panels, ${pct}% visible silhouette (${100 - pct}% folded behind).`
+      : `${step.panels} panels (cut mode).`;
+  }
+  return `${report.targets} stops, ${report.steps.length} ${report.steps.length === 1 ? "step" : "steps"}.`;
+}
+
+function targetLabel(t: OrigamiTarget, index: number) {
+  if (t.label) return t.label;
+  if (t.type === "text") return `Letter ${t.text}`;
+  if (t.type === "standard") return LABELS[t.shape] ?? t.shape;
+  return `SVG ${index + 1}`;
 }
 
 export function Playground() {
   const [settings, setSettings] = React.useState<Scene>(DEFAULT);
   const set = (changes: Partial<Scene>) => setSettings((s) => ({ ...s, ...changes }));
-  const [source, setSource] = React.useState<"text" | "svg">("text");
+  const [source, setSource] = React.useState<"text" | "svg" | "chain">("text");
   const [markup, setMarkup] = React.useState<string>(SAMPLES[0].svg);
-  const svg = React.useDeferredValue(markup);
-  const printed = usePrinted();
+  const [tolerancePct, setTolerancePct] = React.useState<number>(DEFAULT_FIDELITY.tolerance * 100);
+  const [maxPanels, setMaxPanels] = React.useState<number>(DEFAULT_FIDELITY.maxPanels);
+  const [preserveColors, setPreserveColors] = React.useState<boolean>(false);
+  const [startShape, setStartShape] = React.useState<StandardShapeId>("square");
+  const [morphMode, setMorphMode] = React.useState<MorphMode>("fold");
+  const [chainTargets, setChainTargets] = React.useState<OrigamiTarget[]>(DEFAULT_CHAIN);
+  const [newLetter, setNewLetter] = React.useState<string>("F");
+  const [newSvg, setNewSvg] = React.useState<string>("");
+  const [activeProgress, setActiveProgress] = React.useState<number>(0);
   const [texture, setTexture] = React.useState(true);
 
-  // Folding an SVG registers one shape; its key stands in for the text.
-  const folded = React.useMemo(() => (source === "svg" ? foldSvg(svg) : null), [source, svg]);
-  const key = React.useMemo(() => (folded ? defineShape(folded.glyph) : null), [folded]);
+  const svg = React.useDeferredValue(markup);
+  const printed = usePrinted();
+  const standardShapes = React.useMemo(() => listStandardShapes(), []);
+  const standardShapeIds = React.useMemo(() => standardShapes.map((s) => s.id), [standardShapes]);
+  const standardShapeNames = React.useMemo(
+    () => Object.fromEntries(standardShapes.map((s) => [s.id, s.label])),
+    [standardShapes],
+  );
+
+  const svgOptions = React.useMemo<SvgOptions>(
+    () => ({
+      tolerance: Math.round(tolerancePct * 100) / 10_000,
+      maxPanels,
+      preserveColors,
+    }),
+    [tolerancePct, maxPanels, preserveColors],
+  );
+
+  // Both SVG mode and Chain mode run on the unified standard-shape chain engine!
+  const effectiveTargets = React.useMemo<OrigamiTarget[] | null>(() => {
+    if (source === "text") return null;
+    if (source === "svg") {
+      return [
+        standardTarget(startShape),
+        svgTarget(svg, svgOptions, "SVG"),
+      ];
+    }
+    return chainTargets;
+  }, [source, startShape, svg, svgOptions, chainTargets]);
+
+  const compiledChain = React.useMemo(
+    () =>
+      effectiveTargets
+        ? compileChain(effectiveTargets, {
+            startShape,
+            morphMode,
+            fidelity: { tolerance: svgOptions.tolerance, maxPanels: svgOptions.maxPanels },
+            preserveColors,
+          })
+        : null,
+    [effectiveTargets, startShape, morphMode, svgOptions.tolerance, svgOptions.maxPanels, preserveColors],
+  );
+
   const scene = React.useMemo<Scene>(
     () => ({
       ...settings,
+      morphMode,
       paper: printed.face,
       back: printed.back,
-      ...(key ? { text: key, mode: "strip" as const } : {}),
+      ...(source !== "text" ? { mode: "strip" as const } : {}),
     }),
-    [settings, printed, key],
+    [settings, morphMode, printed, source],
   );
 
   const canvas = React.useRef<HTMLCanvasElement>(null);
-  const engine = React.useRef<OrigamiEngine | null>(null);
+  const textEngine = React.useRef<OrigamiEngine | null>(null);
+  const chainEngine = React.useRef<OrigamiChainEngine | null>(null);
   const scrub = React.useRef<HTMLInputElement>(null);
   const percent = React.useRef<HTMLOutputElement>(null);
-  // The first unfold plays once; later rebuilds keep the paper where it is.
   const introduced = React.useRef(false);
+
+  const isChainMode = source === "chain";
+  const isSvgMode = source === "svg";
+  const usesMorphEngine = source !== "text";
+  const maxProgress = usesMorphEngine ? Math.max(1, compiledChain?.maxProgress ?? 1) : 1;
   const sheet = scene.mode === "sheet";
-  const shape = source === "svg";
 
   React.useEffect(() => {
     const el = canvas.current!;
-    const previous = engine.current?.progress;
-    // Print the palette's cloth on both faces, deepening any dye that would
-    // fall below AA against the stage behind the paper.
+
+    if (compiledChain) {
+      textEngine.current = null;
+      const prev = chainEngine.current?.progress;
+      const e = new OrigamiChainEngine(compiledChain.maxProgress, {
+        damping: scene.damping,
+        response: scene.response,
+      });
+      const draw = chainRenderer(el, compiledChain, scene);
+      e.onFrame = (progress, fade) => {
+        draw(progress, fade);
+        const clamped = Math.min(compiledChain.maxProgress, Math.max(0, progress));
+        if (clamped >= 1) introduced.current = true;
+        if (scrub.current) scrub.current.value = String(clamped);
+        if (percent.current) {
+          percent.current.value =
+            compiledChain.maxProgress > 1
+              ? `${clamped.toFixed(2)} / ${compiledChain.maxProgress}`
+              : `${Math.round(clamped * 100)}%`;
+        }
+        setActiveProgress(clamped);
+      };
+      const resize = new ResizeObserver(() => {
+        const { width, height } = el.getBoundingClientRect();
+        const w = Math.round(width * devicePixelRatio),
+          h = Math.round(height * devicePixelRatio);
+        if (el.width !== w || el.height !== h) {
+          el.width = w;
+          el.height = h;
+        }
+        if (!e.animating) e.setProgress(e.progress);
+      });
+      resize.observe(el);
+      const unbind = e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
+      chainEngine.current = e;
+      const touch = () => (introduced.current = true);
+      el.addEventListener("pointerdown", touch);
+      const initial =
+        prev !== undefined
+          ? Math.min(compiledChain.maxProgress, Math.max(0, prev))
+          : isSvgMode
+            ? 1
+            : 0;
+      if (introduced.current) e.seek(initial);
+      else {
+        e.seek(0);
+        e.play();
+      }
+      return () => {
+        el.removeEventListener("pointerdown", touch);
+        unbind();
+        resize.disconnect();
+        e.pause();
+      };
+    }
+
+    // Classic text mode (unchanged OrigamiEngine).
+    chainEngine.current = null;
+    const previous = textEngine.current?.progress;
     const ground = groundOf(el);
     const cloth = texture && ground ? print(printed.textile, scene.paper, scene.back, ground) : null;
     const shown = cloth ? { ...scene, paper: cloth.face.base, back: cloth.back.base } : scene;
@@ -120,6 +285,7 @@ export function Playground() {
       if (shown === 1) introduced.current = true;
       if (scrub.current) scrub.current.value = String(shown);
       if (percent.current) percent.current.value = `${Math.round(shown * 100)}%`;
+      setActiveProgress(shown);
     };
     const resize = new ResizeObserver(() => {
       const { width, height } = el.getBoundingClientRect();
@@ -133,7 +299,7 @@ export function Playground() {
     });
     resize.observe(el);
     const unbind = e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
-    engine.current = e;
+    textEngine.current = e;
     const touch = () => (introduced.current = true);
     el.addEventListener("pointerdown", touch);
     if (introduced.current) e.seek(previous ?? 1);
@@ -147,9 +313,50 @@ export function Playground() {
       resize.disconnect();
       e.pause();
     };
-  }, [scene, texture, printed]);
+  }, [scene, compiledChain, isSvgMode, texture, printed]);
 
-  const label = shape ? "Your SVG, folded from paper strips" : `The text ${settings.text}, folded from paper strips`;
+  const handlePlay = () => {
+    if (usesMorphEngine) chainEngine.current?.play();
+    else textEngine.current?.play();
+  };
+  const handleReverse = () => {
+    if (usesMorphEngine) chainEngine.current?.reverse();
+    else textEngine.current?.reverse();
+  };
+  const handleSeek = (val: number) => {
+    if (usesMorphEngine) chainEngine.current?.seek(val);
+    else textEngine.current?.seek(val);
+  };
+  const handleStepTo = (idx: number) => {
+    chainEngine.current?.stepTo(idx);
+  };
+
+  const addTarget = (t: OrigamiTarget) => {
+    setChainTargets((prev) => [...prev, t]);
+  };
+  const removeTarget = (index: number) => {
+    setChainTargets((prev) => (prev.length <= 2 ? prev : prev.filter((_, i) => i !== index)));
+  };
+  const moveTarget = (index: number, dir: -1 | 1) => {
+    setChainTargets((prev) => {
+      const next = index + dir;
+      if (next < 0 || next >= prev.length) return prev;
+      const copy = [...prev];
+      [copy[index], copy[next]] = [copy[next], copy[index]];
+      return copy;
+    });
+  };
+
+  const mergedWarnings = React.useMemo(
+    () => compiledChain?.report.warnings ?? [],
+    [compiledChain],
+  );
+
+  const label = isChainMode
+    ? `Origami chain: ${chainTargets.map((t, i) => targetLabel(t, i)).join(" to ")}`
+    : isSvgMode
+      ? "Your SVG, folded from a standard paper sheet"
+      : `The text ${settings.text}, folded from paper strips`;
 
   return (
     <>
@@ -164,201 +371,497 @@ export function Playground() {
 
       <main className="wrap frame py-[var(--seam)]">
         <div className="frame lg:grid-cols-12">
-        <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-5 lg:min-h-[12rem]">
-          <h1 className="t-title">Playground</h1>
-        </div>
-        <div className="leaf flex items-end lg:col-span-7">
-          <p className="t-text max-w-[44ch]">
-            Type a word or paste an SVG, shape the paper, copy the code. Choose a palette to change both faces of the paper.
-          </p>
-        </div>
+          <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-5 lg:min-h-[12rem]">
+            <h1 className="t-title">Playground</h1>
+          </div>
+          <div className="leaf flex items-end lg:col-span-7">
+            <p className="t-text max-w-[44ch]">
+              Fold text, paste any SVG, or chain letters and shapes together from one standard sheet. Choose a palette
+              to change both faces of the paper.
+            </p>
+          </div>
         </div>
 
-        {/* Sticky is bounded by its parent, so the stage and its controls live in their own frame and release before the export blocks. */}
         <div className="frame lg:grid-cols-12">
-        <section
-          aria-label="Preview"
-          className="leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 lg:row-span-6 lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto] lg:self-start"
-        >
-          <div className="relative h-[clamp(9rem,26svh,20rem)] lg:h-auto lg:min-h-48">
-            <canvas
-              ref={canvas}
-              role="img"
-              aria-label={label}
-              className="absolute inset-0 block size-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <Action onClick={() => engine.current?.play()}>Play</Action>
-            <Action onClick={() => engine.current?.reverse()}>Reverse</Action>
-            <label className="flex min-w-40 flex-1 items-center gap-3 t-small text-ink-2">
-              Progress
-              <input
-                ref={scrub}
-                type="range"
-                min={0}
-                max={1}
-                step={0.001}
-                defaultValue={0}
-                onInput={(event) => engine.current?.seek(+event.currentTarget.value)}
-                className="min-h-6 w-full min-w-0 flex-1 accent-[var(--accent)]"
+          <section
+            aria-label="Preview"
+            className="leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 lg:row-span-6 lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto_auto] lg:self-start"
+          >
+            <div className="relative h-[clamp(9rem,26svh,20rem)] lg:h-auto lg:min-h-48">
+              <canvas
+                ref={canvas}
+                role="img"
+                aria-label={label}
+                className="absolute inset-0 block size-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
               />
-              <output ref={percent} className="w-10 text-right tabular-nums text-ink">
-                0%
-              </output>
-            </label>
-          </div>
-          <p className="t-small text-ink-2">Drag the paper sideways, or flick it. A tap toggles.</p>
-        </section>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Action onClick={handlePlay}>Play</Action>
+              <Action onClick={handleReverse}>Reverse</Action>
+              <label className="flex min-w-40 flex-1 items-center gap-3 t-small text-ink-2">
+                Progress
+                <input
+                  ref={scrub}
+                  type="range"
+                  min={0}
+                  max={maxProgress}
+                  step={0.002}
+                  defaultValue={0}
+                  onInput={(event) => handleSeek(+event.currentTarget.value)}
+                  className="min-h-6 w-full min-w-0 flex-1 accent-[var(--accent)]"
+                />
+                <output ref={percent} className="min-w-12 text-right tabular-nums text-ink">
+                  {isChainMode ? `0.00 / ${maxProgress}` : "0%"}
+                </output>
+              </label>
+            </div>
+            {isChainMode ? (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chain stops">
+                {chainTargets.map((t, i) => {
+                  const active = Math.round(activeProgress) === i;
+                  return (
+                    <button
+                      key={`${targetLabel(t, i)}-${i}`}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => handleStepTo(i)}
+                      className="press target min-h-8 border border-rule px-2.5 t-small hover:border-rule-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                    >
+                      {i}. {targetLabel(t, i)}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="h-0" aria-hidden="true" />
+            )}
+            <p className="t-small text-ink-2">
+              {isChainMode
+                ? "Drag sideways to scrub through the chain, flick to advance, or click any stop."
+                : "Drag the paper sideways, or flick it. A tap toggles."}
+            </p>
+          </section>
 
-        <Group className="lg:col-span-5 lg:col-start-8" title="Presets">
-          <ul className="flex flex-wrap gap-2">
-            {PRESETS.map(({ name, scene: preset }) => (
-              <li key={name}>
-                <button
-                  type="button"
-                  onClick={() => set({ ...preset, text: settings.text })}
-                  className="press target min-h-9 border border-rule px-3.5 t-small hover:border-rule-strong"
-                >
-                  {name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Group>
+          <Group className="leaf-2 lg:col-span-5 lg:col-start-8" title="Printed in">
+            <ThemeSwitch inline className="min-w-0" />
+            <p className="t-small">
+              {printed.name}, Wada No. {printed.id}. The palette sets the ground and both faces of the paper.
+            </p>
+          </Group>
 
-        <Group className="lg:col-span-5 lg:col-start-8" title="Source">
-          <Choice
-            label="Fold"
-            options={["text", "svg"] as const}
-            names={{ text: "Text", svg: "SVG" }}
-            value={source}
-            onChange={setSource}
-          />
-          {shape ? (
-            <div className="grid gap-3">
-              <ul aria-label="Shapes" className="flex flex-wrap gap-2">
-                {SAMPLES.map((sample) => (
-                  <li key={sample.name}>
+          <Group className="lg:col-span-5 lg:col-start-8" title="Presets">
+            <ul className="flex flex-wrap gap-2">
+              {PRESETS.map(({ name, scene: preset }) => (
+                <li key={name}>
+                  <button
+                    type="button"
+                    onClick={() => set({ ...preset, text: settings.text })}
+                    className="press target min-h-9 border border-rule px-3.5 t-small hover:border-rule-strong"
+                  >
+                    {name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Group>
+
+          <Group className="lg:col-span-5 lg:col-start-8" title="Source">
+            <Choice
+              label="Fold"
+              options={["text", "svg", "chain"] as const}
+              names={{ text: "Text", svg: "SVG", chain: "Chain" }}
+              value={source}
+              onChange={setSource}
+            />
+
+            {usesMorphEngine ? (
+              <div className="grid gap-4 border-t border-rule pt-3">
+                <Choice
+                  label="Standard start sheet"
+                  options={standardShapeIds}
+                  names={standardShapeNames}
+                  value={startShape}
+                  onChange={setStartShape}
+                />
+                <Choice
+                  label="Morph mode"
+                  options={["fold", "cut"] as const}
+                  names={{ fold: "Fold", cut: "Cut" }}
+                  value={morphMode}
+                  onChange={setMorphMode}
+                />
+                <p className="t-small text-ink-2">
+                  {morphMode === "fold"
+                    ? "Fold mode conserves paper area (10,000 sq units) using only 3D crease rotations; extra layers tuck behind visible panels."
+                    : "Cut mode allows cutting panels along shared edges for direct morphs between silhouettes."}
+                </p>
+              </div>
+            ) : null}
+
+            {isSvgMode ? (
+              <div className="grid gap-3 border-t border-rule pt-3">
+                <ul aria-label="Shapes" className="flex flex-wrap gap-2">
+                  {SAMPLES.map((sample) => (
+                    <li key={sample.name}>
+                      <button
+                        type="button"
+                        aria-pressed={markup === sample.svg}
+                        onClick={() => setMarkup(sample.svg)}
+                        className="press target min-h-9 border border-rule px-3 t-small hover:border-rule-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                      >
+                        {sample.name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <Field label="SVG markup" htmlFor="svg">
+                  <textarea
+                    id="svg"
+                    value={markup}
+                    rows={5}
+                    spellCheck={false}
+                    autoComplete="off"
+                    placeholder="Paste an <svg> here"
+                    onChange={(event) => setMarkup(event.target.value)}
+                    className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 t-code text-ink"
+                  />
+                </Field>
+                <div aria-live="polite" className="grid gap-1.5 t-small text-ink-2">
+                  <p>{describeChain(compiledChain?.report, true)}</p>
+                  {mergedWarnings.length ? (
+                    <ul data-slot="svg-warnings" className="grid gap-1 border-l-2 border-rule-strong pl-3 text-ink">
+                      {mergedWarnings.map((warning) => (
+                        <li key={warning}>{warning}.</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+                <div className="grid gap-3 border-t border-rule pt-3">
+                  <Toggle label="Keep SVG colours" checked={preserveColors} onChange={setPreserveColors} />
+                  <Range
+                    label="Curve tolerance"
+                    unit="%"
+                    value={tolerancePct}
+                    min={0.05}
+                    max={2}
+                    step={0.05}
+                    onChange={setTolerancePct}
+                  />
+                  <Range
+                    label="Panel budget"
+                    value={maxPanels}
+                    min={24}
+                    max={400}
+                    step={4}
+                    onChange={setMaxPanels}
+                  />
+                </div>
+              </div>
+            ) : isChainMode ? (
+              <div className="grid gap-4 border-t border-rule pt-3">
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="t-small text-ink-2">
+                      Targets ({chainTargets.length} stops, progress 0..{Math.max(0, chainTargets.length - 1)})
+                    </span>
                     <button
                       type="button"
-                      aria-pressed={markup === sample.svg}
-                      onClick={() => setMarkup(sample.svg)}
-                      className="press target min-h-9 border border-rule px-3 t-small hover:border-rule-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
+                      onClick={() => setChainTargets(DEFAULT_CHAIN)}
+                      className="press target min-h-8 border border-rule px-2.5 t-small hover:border-rule-strong"
                     >
-                      {sample.name}
+                      Reset chain
                     </button>
-                  </li>
-                ))}
-              </ul>
-              <Field label="SVG markup" htmlFor="svg">
-                <textarea
-                  id="svg"
-                  value={markup}
-                  rows={5}
+                  </div>
+                  <ol data-slot="chain-list" className="grid gap-1.5">
+                    {chainTargets.map((t, i) => (
+                      <li
+                        key={`${targetLabel(t, i)}-${i}`}
+                        className="flex items-center justify-between gap-2 border border-rule bg-paper px-2.5 py-1.5 t-small"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleStepTo(i)}
+                          className="min-h-8 flex-1 text-left font-medium text-ink"
+                        >
+                          {i}. {targetLabel(t, i)}
+                          <span className="ml-2 text-ink-2">({t.type})</span>
+                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={`Move ${targetLabel(t, i)} up`}
+                            disabled={i === 0}
+                            onClick={() => moveTarget(i, -1)}
+                            className="press target min-h-8 min-w-8 border border-rule px-2 disabled:opacity-40"
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Move ${targetLabel(t, i)} down`}
+                            disabled={i === chainTargets.length - 1}
+                            onClick={() => moveTarget(i, 1)}
+                            className="press target min-h-8 min-w-8 border border-rule px-2 disabled:opacity-40"
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${targetLabel(t, i)}`}
+                            disabled={chainTargets.length <= 2}
+                            onClick={() => removeTarget(i)}
+                            className="press target min-h-8 min-w-8 border border-rule px-2 disabled:opacity-40"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                <div className="grid gap-2 border-t border-rule pt-3">
+                  <span className="t-small text-ink-2">Add shape to chain</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => addTarget(standardTarget("square", "Square"))}
+                      className="press target min-h-9 border border-rule px-2.5 t-small hover:border-rule-strong"
+                    >
+                      + Square
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addTarget(standardTarget("strip", "Strip"))}
+                      className="press target min-h-9 border border-rule px-2.5 t-small hover:border-rule-strong"
+                    >
+                      + Strip
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => addTarget(standardTarget("diamond", "Diamond"))}
+                      className="press target min-h-9 border border-rule px-2.5 t-small hover:border-rule-strong"
+                    >
+                      + Diamond
+                    </button>
+                    {SAMPLES.map((sample) => (
+                      <button
+                        key={sample.name}
+                        type="button"
+                        onClick={() => addTarget(svgTarget(sample.svg, undefined, sample.name))}
+                        className="press target min-h-9 border border-rule px-2.5 t-small hover:border-rule-strong"
+                      >
+                        + {sample.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid gap-2">
+                  <label htmlFor="chain-letter" className="t-small text-ink-2">
+                    Add letter or word
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="chain-letter"
+                      type="text"
+                      value={newLetter}
+                      maxLength={8}
+                      spellCheck={false}
+                      autoComplete="off"
+                      onChange={(e) => setNewLetter(e.target.value)}
+                      className="min-h-10 min-w-0 flex-1 border border-rule-strong bg-paper px-3 text-ink"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const clean = newLetter.trim();
+                        if (clean) addTarget(textTarget(clean, `Letter ${clean}`));
+                      }}
+                      className="press target min-h-10 border border-rule-strong bg-ink px-3.5 t-small font-medium text-paper"
+                    >
+                      Add text
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid gap-2">
+                  <label htmlFor="chain-svg" className="t-small text-ink-2">
+                    Add custom SVG
+                  </label>
+                  <textarea
+                    id="chain-svg"
+                    value={newSvg}
+                    rows={3}
+                    spellCheck={false}
+                    autoComplete="off"
+                    placeholder="Paste <svg> markup to append to the chain"
+                    onChange={(e) => setNewSvg(e.target.value)}
+                    className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 t-code text-ink"
+                  />
+                  <button
+                    type="button"
+                    disabled={!newSvg.trim()}
+                    onClick={() => {
+                      const trimmed = newSvg.trim();
+                      if (!trimmed) return;
+                      addTarget(svgTarget(trimmed, undefined, `Custom SVG ${chainTargets.length + 1}`));
+                      setNewSvg("");
+                    }}
+                    className="press target min-h-9 justify-self-start border border-rule-strong px-3.5 t-small hover:border-ink disabled:opacity-40"
+                  >
+                    Add SVG to chain
+                  </button>
+                </div>
+
+                <div className="grid gap-2 border-t border-rule pt-3">
+                  <Toggle label="Keep SVG colours" checked={preserveColors} onChange={setPreserveColors} />
+                  <p className="t-small text-ink-2">{AREA_NORMALIZATION_RULE}</p>
+                  {mergedWarnings.length ? (
+                    <ul data-slot="svg-warnings" className="grid gap-1 border-l-2 border-rule-strong pl-3 t-small text-ink">
+                      {mergedWarnings.map((warning) => (
+                        <li key={warning}>{warning}.</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <Field label="Text" htmlFor="text">
+                <input
+                  id="text"
+                  type="text"
+                  value={settings.text}
+                  maxLength={MAX}
                   spellCheck={false}
                   autoComplete="off"
-                  placeholder="Paste an <svg> here"
-                  onChange={(event) => setMarkup(event.target.value)}
-                  className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 font-mono t-code leading-relaxed text-ink"
+                  onChange={(event) => set({ text: event.target.value || " " })}
+                  className="min-h-11 w-full border border-rule-strong bg-paper px-3 text-ink"
                 />
               </Field>
-              <p aria-live="polite" className="t-small text-ink-2">
-                {describe(folded?.report)}
-              </p>
-            </div>
-          ) : (
-            <Field label="Text" htmlFor="text">
-              <input
-                id="text"
-                type="text"
-                value={settings.text}
-                maxLength={MAX}
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(event) => set({ text: event.target.value || " " })}
-                className="min-h-11 w-full border border-rule-strong bg-paper px-3 text-ink"
+            )}
+          </Group>
+
+          <Group
+            className="lg:col-span-5 lg:col-start-8"
+            title="Start"
+            note={
+              usesMorphEngine
+                ? "Standard start sheet and morph mode are set under Source; panel stagger applies to crease unfolding."
+                : sheet
+                  ? "Connection, start shape and order apply to strips."
+                  : undefined
+            }
+          >
+            <fieldset disabled={(sheet && !usesMorphEngine) || usesMorphEngine} className="grid gap-5 disabled:opacity-50">
+              <Choice
+                label="Connection"
+                options={descriptor.params.connection.enum}
+                value={settings.connection}
+                onChange={(connection) => set({ connection })}
               />
-            </Field>
-          )}
-        </Group>
-
-        <Group
-          className="lg:col-span-5 lg:col-start-8"
-          title="Start"
-          note={sheet && !shape ? "Connection, start shape and order apply to strips." : undefined}
-        >
-          <fieldset disabled={sheet && !shape} className="grid gap-5 disabled:opacity-50">
-            <Choice
-              label="Connection"
-              options={descriptor.params.connection.enum}
-              value={settings.connection}
-              onChange={(connection) => set({ connection })}
+              <p className="t-small text-ink-2">
+                {settings.connection === "loose"
+                  ? "Panels travel on their own."
+                  : settings.connection === "word"
+                    ? "One strip runs through each word and folds along its creases."
+                    : "Each letter is one strip, hinged along its creases."}
+              </p>
+              <Choice
+                label="Start shape"
+                options={descriptor.params.start.enum}
+                value={settings.start}
+                onChange={(start) => set({ start })}
+              />
+              <Choice
+                label={settings.connection === "loose" ? "Panel order" : "Strip order"}
+                options={descriptor.params.panelOrder.enum}
+                value={settings.panelOrder}
+                onChange={(panelOrder) => set({ panelOrder })}
+              />
+              <Range label="Envelope" unit="em" value={settings.envelope} min={0} max={40} step={1} scale={0.01} onChange={(envelope) => set({ envelope })} />
+            </fieldset>
+            <Range
+              label={usesMorphEngine ? "Crease stagger" : settings.connection === "loose" ? "Panel stagger" : "Strip stagger"}
+              value={settings.panelStagger}
+              min={0}
+              max={0.9}
+              step={0.01}
+              onChange={(panelStagger) => set({ panelStagger })}
             />
-            <p className="t-small text-ink-2">
-              {settings.connection === "loose"
-                ? "Panels travel on their own."
-                : settings.connection === "word"
-                  ? "One strip runs through each word and folds along its creases."
-                  : "Each letter is one strip, hinged along its creases."}
-            </p>
-            <Choice
-              label="Start shape"
-              options={descriptor.params.start.enum}
-              value={settings.start}
-              onChange={(start) => set({ start })}
-            />
-            <Choice
-              label={settings.connection === "loose" ? "Panel order" : "Strip order"}
-              options={descriptor.params.panelOrder.enum}
-              value={settings.panelOrder}
-              onChange={(panelOrder) => set({ panelOrder })}
-            />
-            <Range label={settings.connection === "loose" ? "Panel stagger" : "Strip stagger"} value={settings.panelStagger} min={0} max={0.9} step={0.01} onChange={(panelStagger) => set({ panelStagger })} />
-            <Range label="Envelope" unit="em" value={settings.envelope} min={0} max={40} step={1} scale={0.01} onChange={(envelope) => set({ envelope })} />
-          </fieldset>
-          <Choice
-            label="Letter order"
-            options={descriptor.params.order.enum.filter((o) => o !== "custom")}
-            value={settings.order}
-            onChange={(order) => set({ order })}
-          />
-          <Range label="Letter stagger" value={settings.stagger} min={0} max={0.95} step={0.01} onChange={(stagger) => set({ stagger })} />
-        </Group>
+            {!usesMorphEngine ? (
+              <>
+                <Choice
+                  label="Letter order"
+                  options={descriptor.params.order.enum.filter((o) => o !== "custom")}
+                  value={settings.order}
+                  onChange={(order) => set({ order })}
+                />
+                <Range label="Letter stagger" value={settings.stagger} min={0} max={0.95} step={0.01} onChange={(stagger) => set({ stagger })} />
+              </>
+            ) : null}
+          </Group>
 
-        <Group className="lg:col-span-5 lg:col-start-8" title="Paper">
-          {shape ? null : (
-            <Choice
-              label="Method"
-              options={descriptor.params.mode.enum}
-              names={{ strip: "Strips", sheet: "Sheet" }}
-              value={settings.mode}
-              onChange={(mode) => set({ mode, overlay: mode === "sheet" })}
-            />
-          )}
-          <div className="grid gap-1">
-            <Toggle label="Crease lines" checked={settings.lines} onChange={(lines) => set({ lines })} />
-            <Toggle label="Crease map" checked={settings.overlay} onChange={(overlay) => set({ overlay })} />
-            <Toggle label={`Print the ${printed.textile} cloth`} checked={texture} onChange={setTexture} />
-          </div>
-          <Range label="Fold angle" unit="°" value={settings.angle} min={90} max={180} step={1} onChange={(angle) => set({ angle })} />
-          <Range label="Shading" value={settings.shading} min={0} max={1} step={0.01} onChange={(shading) => set({ shading })} />
-          <Range label="Light direction" unit="°" value={settings.light} min={0} max={360} step={1} onChange={(light) => set({ light })} />
-          <Range label="Ambient" value={settings.ambient} min={0} max={1} step={0.01} onChange={(ambient) => set({ ambient })} />
-          <Range label="Valley shadow" value={settings.shadow} min={0} max={1} step={0.01} onChange={(shadow) => set({ shadow })} />
-        </Group>
+          <Group className="lg:col-span-5 lg:col-start-8" title="Paper">
+            {usesMorphEngine ? null : (
+              <Choice
+                label="Method"
+                options={descriptor.params.mode.enum}
+                names={{ strip: "Strips", sheet: "Sheet" }}
+                value={settings.mode}
+                onChange={(mode) => set({ mode, overlay: mode === "sheet" })}
+              />
+            )}
+            <div className="grid gap-1">
+              {usesMorphEngine ? null : (
+                <Toggle label={`Print the ${printed.textile} cloth`} checked={texture} onChange={setTexture} />
+              )}
+              <Toggle label="Crease lines" checked={settings.lines} onChange={(lines) => set({ lines })} />
+              <Toggle label="Crease map" checked={settings.overlay} onChange={(overlay) => set({ overlay })} />
+            </div>
+            <Range label="Fold angle" unit="°" value={settings.angle} min={90} max={180} step={1} onChange={(angle) => set({ angle })} />
+            <Range label="Shading" value={settings.shading} min={0} max={1} step={0.01} onChange={(shading) => set({ shading })} />
+            <Range label="Light direction" unit="°" value={settings.light} min={0} max={360} step={1} onChange={(light) => set({ light })} />
+            <Range label="Ambient" value={settings.ambient} min={0} max={1} step={0.01} onChange={(ambient) => set({ ambient })} />
+            <Range label="Valley shadow" value={settings.shadow} min={0} max={1} step={0.01} onChange={(shadow) => set({ shadow })} />
+          </Group>
 
-        <Group className="lg:col-span-5 lg:col-start-8" title="Spring">
-          <Range label="Damping" value={settings.damping} min={0.1} max={1} step={0.01} onChange={(damping) => set({ damping })} />
-          <Range label="Response" unit="s" value={settings.response} min={0.1} max={3} step={0.05} onChange={(response) => set({ response })} />
-          <p className="t-small text-ink-2">At 1 the paper settles without bounce. Lower it for a flick that overshoots.</p>
-        </Group>
-
+          <Group className="lg:col-span-5 lg:col-start-8" title="Spring">
+            <Range label="Damping" value={settings.damping} min={0.1} max={1} step={0.01} onChange={(damping) => set({ damping })} />
+            <Range label="Response" unit="s" value={settings.response} min={0.1} max={3} step={0.05} onChange={(response) => set({ response })} />
+            <p className="t-small text-ink-2">At 1 the paper settles without bounce. Lower it for a flick that overshoots.</p>
+          </Group>
         </div>
 
         <div className="frame lg:grid-cols-12">
-        <Output id="config" title="Config" text={configJSON({ scene, theme: printed, texture: texture ? printed.textile : false, svg: shape ? svg : undefined })} />
-        <Output id="react" title="React" text={reactSnippet({ scene, theme: printed, texture: texture ? printed.textile : false, svg: shape ? svg : undefined })} />
+          <Output
+            id="config"
+            title="Config"
+            text={configJSON({
+              scene,
+              theme: printed,
+              svg: isSvgMode ? svg : undefined,
+              svgOptions: usesMorphEngine ? svgOptions : undefined,
+              startShape: usesMorphEngine ? startShape : undefined,
+              morphMode: usesMorphEngine ? morphMode : undefined,
+              chain: isChainMode ? chainTargets : undefined,
+              texture: usesMorphEngine ? undefined : texture ? printed.textile : false,
+            })}
+          />
+          <Output
+            id="react"
+            title="React"
+            text={reactSnippet({
+              scene,
+              theme: printed,
+              svg: isSvgMode ? svg : undefined,
+              svgOptions: usesMorphEngine ? svgOptions : undefined,
+              startShape: usesMorphEngine ? startShape : undefined,
+              morphMode: usesMorphEngine ? morphMode : undefined,
+              chain: isChainMode ? chainTargets : undefined,
+              texture: usesMorphEngine ? undefined : texture ? printed.textile : false,
+            })}
+          />
         </div>
       </main>
     </>
@@ -525,7 +1028,7 @@ function Output({ id, title, text }: { id: string; title: string; text: string }
       <p role="status" className="t-small min-h-[1.45em] text-ink-2">
         {state === "copied" ? "Copied." : state === "failed" ? "Clipboard unavailable. Select the text and copy it." : ""}
       </p>
-      <pre tabIndex={0} className="max-h-96 min-w-0 overflow-auto bg-stage p-4 font-mono t-code leading-6">
+      <pre tabIndex={0} className="max-h-96 min-w-0 overflow-auto bg-stage p-4 t-code">
         <code>{text}</code>
       </pre>
     </section>

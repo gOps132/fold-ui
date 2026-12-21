@@ -116,15 +116,24 @@ function layout(chars: string[]) {
   return l;
 }
 
+function mixHex(aHex: string, bHex: string, ratio: number): number {
+  const a = parseInt(aHex.slice(1), 16);
+  const b = parseInt(bHex.slice(1), 16);
+  const mix = (shift: number) =>
+    Math.round(((a >> shift) & 255) * (1 - ratio) + ((b >> shift) & 255) * ratio);
+  return (mix(16) << 16) | (mix(8) << 8) | mix(0);
+}
+
 function folded(chars: string[], s: Scene, printed: Printed | null, origin: number): Glyph {
   const l = layout(chars);
+  const preserveColors = Boolean(l.glyph.preserveColors);
   const seed = random(s.seed);
   const texture = surface(240, 240);
   texture.fillStyle = `rgba(255,255,255,${s.grain})`;
   for (let i = 0; i < 1600; i++)
     texture.fillRect(seed() * 240, seed() * 240, 1, 1);
   const ys = l.glyph.strips.flatMap((st) => st.panels.flat().map((p) => p[1]));
-  function panel(ctx: Context, piece: Placed, view: Lens) {
+  function panel(ctx: Context, piece: Placed, view: Lens, seamWidth: number) {
     const { poly, pose, odd, matrix } = piece;
     const at = (pt: Point) => {
       const [x, y, z] = map(pose, pt);
@@ -135,12 +144,17 @@ function folded(chars: string[], s: Scene, printed: Printed | null, origin: numb
     shape.forEach((pt, i) => (i ? ctx.lineTo(...pt) : ctx.moveTo(...pt)));
     ctx.closePath();
     const back = pose[2][2] < 0 !== odd;
-    const n = parseInt((back ? s.back : s.paper).slice(1), 16);
+    const n =
+      preserveColors && piece.color
+        ? back
+          ? mixHex(piece.color, "#e6ddd0", 0.55)
+          : parseInt(piece.color.slice(1), 16)
+        : parseInt((back ? s.back : s.paper).slice(1), 16);
     const amount = light(s, pose);
     // One cloth runs through the whole word in unfolded-sheet space, so it
     // is continuous across creases and turns with each panel. Loose panels
     // have no shared sheet and stay plain.
-    const sheetMap = printed && s.connection !== "loose" ? textureTransform(l, piece, [shape[0], shape[1], shape[3]], origin) : null;
+    const sheetMap = printed && !piece.tree && s.connection !== "loose" ? textureTransform(l, piece, [shape[0], shape[1], shape[3]], origin) : null;
     if (printed && sheetMap) {
       const dye = back ? printed.back : printed.face;
       const sheet = poly.map((pt): Point => {
@@ -167,17 +181,56 @@ function folded(chars: string[], s: Scene, printed: Printed | null, origin: numb
       ctx.fillStyle = `rgba(${shade[0]},${shade[0]},${shade[0]},${Math.min(1, shade[1])})`;
       ctx.fill();
     } else {
-      ctx.fillStyle = `rgb(${[16, 8, 0].map((shift) => ((n >> shift) & 255) + amount * 135).join(",")})`;
+      const fill = `rgb(${[16, 8, 0].map((shift) => ((n >> shift) & 255) + amount * 135).join(",")})`;
+      ctx.fillStyle = fill;
       ctx.fill();
+      if (piece.tree && seamWidth > 0) {
+        ctx.strokeStyle = fill;
+        ctx.lineWidth = seamWidth;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+      }
     }
     ctx.save();
     ctx.clip();
-    if (s.lines) {
-      line(ctx, [shape[0], shape[1]], s.lineWidth * 2, "#ffffff90");
-      line(ctx, [shape[2], shape[3]], s.lineWidth * 2, "#ffffff90");
+    if (piece.tree) {
+      if (s.lines && piece.crease) {
+        line(
+          ctx,
+          [at(piece.crease[0]), at(piece.crease[1])],
+          s.lineWidth * 1.4,
+          "#ffffff70",
+        );
+      }
+      if (s.thickness) {
+        line(ctx, [shape.at(-1)!, shape[0]], s.thickness * 1.6, "#ffffff90");
+      }
+      if (s.overlay) {
+        if (piece.crease) {
+          line(
+            ctx,
+            [at(piece.crease[0]), at(piece.crease[1])],
+            s.lineWidth * 1.2,
+            "#ffffff80",
+          );
+        }
+        line(
+          ctx,
+          [shape[0], shape[Math.floor(shape.length / 2)]],
+          s.lineWidth,
+          "#ffffff60",
+        );
+      }
+    } else {
+      if (s.lines && shape.length >= 4) {
+        line(ctx, [shape[0], shape[1]], s.lineWidth * 2, "#ffffff90");
+        line(ctx, [shape[2], shape[3]], s.lineWidth * 2, "#ffffff90");
+      }
+      line(ctx, [shape.at(-1)!, shape[0]], s.thickness * 2, "#ffffffaa");
+      if (s.overlay && shape.length >= 3) {
+        line(ctx, [shape[0], shape[2]], s.lineWidth, "#ffffff80");
+      }
     }
-    line(ctx, [shape[3], shape[0]], s.thickness * 2, "#ffffffaa");
-    if (s.overlay) line(ctx, [shape[0], shape[2]], s.lineWidth, "#ffffff80");
     if (s.grain) {
       const [x, y] = shape[0];
       ctx.drawImage(texture.canvas, x - 15, y - 15, 120, 120);
@@ -191,6 +244,9 @@ function folded(chars: string[], s: Scene, printed: Printed | null, origin: numb
     bottom: Math.max(EM, ...ys),
     draw(ctx, t) {
       const view = lens(advance(l, t) / 2, EM / 2);
+      const transform = ctx.getTransform();
+      const pxScale = Math.hypot(transform.a, transform.b) || 1;
+      const seamWidth = 0.7 / pxScale;
       // Painter's order: the farthest panel first.
       const list = pieces(l, t, s)
         .filter(({ poly }) => area(poly) >= 1e-3)
@@ -199,7 +255,7 @@ function folded(chars: string[], s: Scene, printed: Printed | null, origin: numb
           depth: piece.poly.reduce((sum, pt) => sum + map(piece.pose, pt)[2], 0) / piece.poly.length,
         }));
       if ([t].flat().some((v) => v < 1)) list.sort((a, b) => a.depth - b.depth);
-      for (const { piece } of list) panel(ctx, piece, view);
+      for (const { piece } of list) panel(ctx, piece, view, seamWidth);
     },
   };
 }
@@ -409,7 +465,7 @@ export function renderer(
       cache.set(key, item);
     }
     origin += item.open + GAP;
-    return { glyph: item, from, count: letters.length };
+    return { glyph: item, from, count: letters.length, isShape: shapes.has(letters[0]) };
   });
   const top = Math.min(0, ...items.map((g) => g.glyph.top)),
     bottom = Math.max(EM, ...items.map((g) => g.glyph.bottom));
@@ -439,9 +495,11 @@ export function renderer(
       const t = values[g.from],
         w = widths[i];
       ctx.save();
-      ctx.translate(w / 2, EM / 2);
-      ctx.scale(1 + (s.stretch - 1) * (1 - t), 1 + (s.squash - 1) * (1 - t));
-      ctx.translate(-w / 2, -EM / 2);
+      if (!g.isShape && (s.stretch !== 1 || s.squash !== 1)) {
+        ctx.translate(w / 2, EM / 2);
+        ctx.scale(1 + (s.stretch - 1) * (1 - t), 1 + (s.squash - 1) * (1 - t));
+        ctx.translate(-w / 2, -EM / 2);
+      }
       g.glyph.draw(ctx, at(g));
       ctx.restore();
       ctx.translate(w + GAP, 0);
