@@ -199,11 +199,11 @@ const crisp: Scene = {
   paper: "#24304b",
   back: "#8999bf",
   shading: 0.7,
-  shadow: 0.32,
+  shadow: 0.45,
   ambient: 0.86,
   lines: true,
   thickness: 0.3,
-  grain: 0.04,
+  grain: 0.1,
 };
 export const presets = {
   plain,

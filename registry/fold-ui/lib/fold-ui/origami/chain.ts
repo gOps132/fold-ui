@@ -24,7 +24,6 @@ import {
 } from "../paper";
 import {
   presets,
-  random,
   type Clock,
   type MorphMode,
   type Scene,
@@ -32,6 +31,7 @@ import {
 } from "./engine";
 import { map, type Point, type Pose } from "./geometry";
 import { EM } from "./layout";
+import { createMaterial, faceLight } from "./material";
 import {
   AREA_NORMALIZATION_RULE,
   STANDARD_AREA,
@@ -118,7 +118,12 @@ export type CompiledChain = {
   /** Global bounding box across all targets for stable camera framing. */
   bounds: [number, number, number, number];
   /** Evaluate the exact 3D panel state at `progress ∈ [0, maxProgress]`. */
-  evaluate: (progress: number, scene?: Pick<Scene, "angle" | "panelStagger">) => ChainFrame;
+  evaluate: (
+    progress: number,
+    scene?: Pick<Scene, "angle" | "panelStagger">,
+    /** Leave out paper nobody can see. For painting only. */
+    shownOnly?: boolean,
+  ) => ChainFrame;
 };
 
 const unionBox = (
@@ -130,6 +135,54 @@ const unionBox = (
   Math.max(a[2], b[2]),
   Math.max(a[3], b[3]),
 ];
+
+/** The sheet has been turned face up by here, while the pleats are still open enough to tell their order. */
+const TURNED_BY = 0.34;
+
+type Axis = { across: boolean; centre: Point };
+
+/** A line to turn the sheet over so that it lands on its own outline, if it has one. */
+function turnAxis(outline: Point[]): Axis | null {
+  const span = (k: 0 | 1) => {
+    const all = outline.map((p) => p[k]);
+    return (Math.min(...all) + Math.max(...all)) / 2;
+  };
+  const centre: Point = [span(0), span(1)];
+  const lands = (across: boolean) =>
+    outline.every(([x, y]) => {
+      const to = across ? [x, 2 * centre[1] - y] : [2 * centre[0] - x, y];
+      return outline.some((q) => Math.hypot(q[0] - to[0], q[1] - to[1]) < 1e-6);
+    });
+  return lands(true) ? { across: true, centre } : lands(false) ? { across: false, centre } : null;
+}
+
+/**
+ * The paper lies inner side up at 0 and is turned over, whole, while the first folds go in. Only
+ * the pose of the sheet changes: every fold, hinge and the finished figure stay as compiled.
+ */
+function turnOver(frame: EvaluatedFrame, t: number, axis: Axis | null): EvaluatedFrame {
+  const u = Math.min(1, t / TURNED_BY);
+  if (!axis || u >= 1) return frame;
+  const angle = Math.PI * (1 - u * u * (3 - 2 * u));
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  type V3 = Pose[3];
+  const spin = ([x, y, z]: V3): V3 =>
+    axis.across ? [x, y * c - z * s, y * s + z * c] : [x * c + z * s, y, z * c - x * s];
+  const [cx, cy] = axis.centre;
+  return {
+    ...frame,
+    panels: frame.panels.map((panel) => {
+      const [r, d, n, o] = panel.pose;
+      const at = spin([o[0] - cx, o[1] - cy, o[2]]);
+      return {
+        ...panel,
+        pose: [spin(r), spin(d), spin(n), [at[0] + cx, at[1] + cy, at[2]]],
+        // Seen from behind, the pile is the other way up.
+        layer: c < 0 ? -panel.layer : panel.layer,
+      };
+    }),
+  };
+}
 
 /**
  * Compile an ordered list of targets (`A -> B -> C -> ...`) into a pure,
@@ -170,8 +223,8 @@ export function compileChain(
       const to = programs[k + 1];
       const stepWarnings = [...new Set([...from.warnings, ...to.warnings])];
       const stepPanels = Math.max(
-        ...from.phases.map((p) => p.sheet.panels.length),
-        ...to.phases.map((p) => p.sheet.panels.length),
+        ...from.phases.map((p) => p.sheet.uncutFaceCount ?? p.sheet.panels.length),
+        ...to.phases.map((p) => p.sheet.uncutFaceCount ?? p.sheet.panels.length),
       );
       steps.push({
         kind: "fold",
@@ -191,38 +244,31 @@ export function compileChain(
       });
     }
 
+    const axis = turnAxis(def.polygon);
     // Single-target degenerate chain: evaluate that target at t = 1.
     const singleProg = programs[0];
 
     const evaluate = (
       progress: number,
       scene?: Pick<Scene, "angle" | "panelStagger">,
+      shownOnly = false,
     ): ChainFrame => {
       const p = Math.min(maxProgress, Math.max(0, Number.isFinite(progress) ? progress : 0));
       if (!steps.length) {
-        const frame = evaluateProgram(singleProg, 1, scene);
+        const frame = evaluateProgram(singleProg, 1, scene, shownOnly);
         return { ...frame, step: 0, stepProgress: 1, progress: 0 };
       }
       const stepIdx = p >= maxProgress ? steps.length - 1 : Math.floor(p);
       const u = p >= maxProgress ? 1 : p - stepIdx;
       const st = steps[stepIdx] as CompiledFoldStep;
 
-      let frame: EvaluatedFrame;
-      if (st.fromIsStart && !st.toIsStart) {
-        // Standard sheet -> Target: direct fold 0 -> 1.
-        frame = evaluateProgram(st.to, u, scene);
-      } else if (st.toIsStart && !st.fromIsStart) {
-        // Target -> Standard sheet: direct unfold 1 -> 0.
-        frame = evaluateProgram(st.from, 1 - u, scene);
-      } else if (st.fromIsStart && st.toIsStart) {
-        frame = evaluateProgram(st.to, 0, scene);
-      } else if (u <= 0.5) {
-        // Target A -> Standard sheet (first half: 1 -> 0).
-        frame = evaluateProgram(st.from, 1 - u * 2, scene);
-      } else {
-        // Standard sheet -> Target B (second half: 0 -> 1).
-        frame = evaluateProgram(st.to, (u - 0.5) * 2, scene);
-      }
+      // Every fold starts from the same whole sheet, so a step folds one target back into it and
+      // then folds the next one out of it.
+      let [program, t] = [st.to, 0];
+      if (st.fromIsStart && !st.toIsStart) t = u;
+      else if (st.toIsStart && !st.fromIsStart) [program, t] = [st.from, 1 - u];
+      else if (!st.fromIsStart) [program, t] = u <= 0.5 ? [st.from, 1 - u * 2] : [st.to, u * 2 - 1];
+      const frame = turnOver(evaluateProgram(program, t, scene, shownOnly), t, axis);
       return { ...frame, step: stepIdx, stepProgress: u, progress: p };
     };
 
@@ -589,19 +635,11 @@ const FOCAL = 520;
 type Lens = (point: [number, number, number]) => Point;
 
 const makeLens =
-  (cx: number, cy: number, focal = FOCAL): Lens =>
+  (cx: number, cy: number, perspective = 1, focal = FOCAL): Lens =>
   ([x, y, z]) => {
-    const k = focal / (focal - Math.min(z, focal * 0.8));
+    const k = focal / (focal - Math.min(z * perspective, focal * 0.8));
     return [cx + (x - cx) * k, cy + (y - cy) * k];
   };
-
-function lightAmount(s: Scene, [, , n]: Pose) {
-  const a = (s.light * Math.PI) / 180;
-  const facing = n[2] < 0 ? -1 : 1;
-  const [x, y, z] = [n[0] * facing, n[1] * facing, Math.abs(n[2])];
-  const lit = (x * Math.cos(a) + y * Math.sin(a)) * 0.55 - (1 - z) * 0.9;
-  return (lit + 0.14 * z) * s.shading - (1 - s.ambient) * 0.6 - s.shadow * (1 - z);
-}
 
 function mixHex(aHex: string, bHex: string, ratio: number): number {
   const a = parseInt(aHex.slice(1), 16);
@@ -631,20 +669,10 @@ export function chainRenderer(
   scene: Scene,
 ) {
   const ctx = canvas.getContext("2d")!;
-  let texture: HTMLCanvasElement | null = null;
-  if (scene.grain > 0 && typeof document !== "undefined") {
-    const el = document.createElement("canvas");
-    el.width = 240;
-    el.height = 240;
-    const tctx = el.getContext("2d")!;
-    const seed = random(scene.seed);
-    tctx.fillStyle = `rgba(255,255,255,${scene.grain})`;
-    for (let i = 0; i < 1600; i++) tctx.fillRect(seed() * 240, seed() * 240, 1, 1);
-    texture = el;
-  }
+  const material = createMaterial(ctx, scene);
 
   function paintFrame(progress: number, stretch: number, alpha: number) {
-    const frame = compiled.evaluate(progress, scene);
+    const frame = compiled.evaluate(progress, scene, true);
     const active = frame.panels.filter((p) => p.opacity > 0);
     if (!active.length) return;
 
@@ -659,6 +687,10 @@ export function chainRenderer(
       pts3d: [number, number, number][];
       depth: number;
     }[] = [];
+
+    let deepest = 1;
+    for (const panel of active) deepest = Math.max(deepest, Math.abs(panel.layer));
+    const layerBias = Math.min(1e-3, 1 / deepest);
 
     for (let i = 0; i < active.length; i++) {
       const panel = active[i];
@@ -676,29 +708,34 @@ export function chainRenderer(
       // True 3D depth dominates during motion; tiny layer bias keeps hidden tucked
       // layers cleanly behind visible front panels when flat at t = 1!
       const avgZ = sumZ / (pts3d.length || 1);
-      projectedCache.push({ panel, pts3d, depth: avgZ + panel.layer * 1e-3 });
+      projectedCache.push({ panel, pts3d, depth: avgZ + panel.layer * layerBias });
     }
 
     // Keep camera rock-steady on the standard sheet bounds (for square/diamond) while
     // still allowing smooth framing when a wide 500x20 strip folds into a 100x100 shape.
     if (compiled.startShape !== "strip") {
-      const [bx0, by0, bx1, by1] = frame.bounds;
+      const [bx0, by0, bx1, by1] = frame.camera ?? frame.bounds;
       if (bx0 < x0) x0 = bx0;
       if (by0 < y0) y0 = by0;
       if (bx1 > x1) x1 = bx1;
       if (by1 > y1) y1 = by1;
     }
 
-    const bw = Math.max(EM, x1 - x0);
-    const bh = Math.max(EM, y1 - y0);
+    const smallest = frame.camera ? 1 : EM;
+    const bw = Math.max(smallest, x1 - x0);
+    const bh = Math.max(smallest, y1 - y0);
+    // Lines and grain keep their size on screen while the camera closes in.
+    const zoom = Math.min(1, Math.max(bw, bh) / EM);
     const cx = (x0 + x1) / 2;
     const cy = (y0 + y1) / 2;
 
-    const padX = Math.max(32, bw * 0.14);
-    const padY = Math.max(40, bh * 0.2);
+    const padX = Math.max(32 * zoom, bw * 0.14);
+    const padY = Math.max(40 * zoom, bh * 0.2);
     const scale = Math.min(canvas.width / (bw + padX * 2), canvas.height / (bh + padY * 2));
-    const view = makeLens(cx, cy);
+    const view = makeLens(cx, cy, frame.perspective);
     const seamWidth = 1.15 / (scale || 1);
+    // About one screen pixel, whatever the canvas resolution.
+    const unit = Math.max(canvas.width, canvas.height) / 760 / (scale || 1);
 
     // Painter's order: farthest / deepest layer first.
     projectedCache.sort((a, b) => a.depth - b.depth);
@@ -713,6 +750,9 @@ export function chainRenderer(
     for (let i = 0; i < projectedCache.length; i++) {
       const { panel, pts3d } = projectedCache[i];
       const shape = pts3d.map(view);
+      const edgeOn = Math.abs(panel.pose[2][2]) < 0.05;
+      const pressed = Math.min(1, panel.foldAmount * 4);
+      if (!edgeOn) material.shadow(shape, unit, pressed);
       ctx.beginPath();
       for (let k = 0; k < shape.length; k++) {
         if (k === 0) ctx.moveTo(shape[k][0], shape[k][1]);
@@ -735,7 +775,7 @@ export function chainRenderer(
         return (ch(16) << 16) | (ch(8) << 8) | ch(0);
       };
       const baseHex = blend >= 0.999 ? svgBase : blend <= 0.001 ? paperBase : mixInt(paperBase, svgBase, blend);
-      const amt = lightAmount(scene, panel.pose);
+      const amt = faceLight(scene, panel.pose);
       const r = Math.min(255, Math.max(0, Math.round(((baseHex >> 16) & 255) + amt * 135)));
       const g = Math.min(255, Math.max(0, Math.round(((baseHex >> 8) & 255) + amt * 135)));
       const b = Math.min(255, Math.max(0, Math.round((baseHex & 255) + amt * 135)));
@@ -746,7 +786,6 @@ export function chainRenderer(
 
       // Anti-crack seam stroke on front-facing panels and flat sheet panels (t ≈ 0);
       // never stroke 90° edge-on tucked bridge panels (|nz| < 0.05).
-      const edgeOn = Math.abs(panel.pose[2][2]) < 0.05;
       if (!edgeOn && (panel.visible || panel.layer === 0 || panel.foldAmount < 0.05) && seamWidth > 0) {
         ctx.strokeStyle = fill;
         ctx.lineWidth = seamWidth;
@@ -754,8 +793,18 @@ export function chainRenderer(
         ctx.stroke();
       }
 
+      if (!edgeOn) {
+        const at = (x: number, y: number) => view(map(panel.pose, [x, y]));
+        const [px, py] = panel.poly[0];
+        const [o, u, v] = [at(px, py), at(px + 1, py), at(px, py + 1)];
+        const [a, b, c, d] = [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1]];
+        material.fibres(shape, [a, b, c, d, o[0] - a * px - c * py, o[1] - b * px - d * py], unit);
+        material.relief(shape, pressed);
+        material.rims(shape, unit, pressed);
+      }
+
       const showCrease = panel.isCrease && (scene.overlay || panel.foldAmount > 0.02);
-      if (showCrease || texture) {
+      if (showCrease) {
         ctx.save();
         ctx.clip();
         if (showCrease && scene.lines && panel.parent >= 0) {
@@ -768,7 +817,7 @@ export function chainRenderer(
             ctx,
             ca,
             cb,
-            scene.lineWidth * 1.4,
+            scene.lineWidth * 1.4 * zoom,
             `rgba(255,255,255,${creaseAlpha.toFixed(2)})`,
           );
         }
@@ -781,7 +830,7 @@ export function chainRenderer(
               ctx,
               ca,
               cb,
-              scene.thickness * 1.4,
+              scene.thickness * 1.4 * zoom,
               `rgba(255,255,255,${edgeAlpha.toFixed(2)})`,
             );
           }
@@ -789,15 +838,12 @@ export function chainRenderer(
         if (scene.overlay && panel.isCrease && panel.parent >= 0) {
           const ca = view(map(panel.pose, panel.crease[0]));
           const cb = view(map(panel.pose, panel.crease[1]));
-          strokeLine(ctx, ca, cb, scene.lineWidth * 1.2, "rgba(255,255,255,0.5)");
-        }
-        if (texture) {
-          const [tx, ty] = shape[0];
-          ctx.drawImage(texture, tx - 15, ty - 15, 120, 120);
+          strokeLine(ctx, ca, cb, scene.lineWidth * 1.2 * zoom, "rgba(255,255,255,0.5)");
         }
         ctx.restore();
       }
     }
+    material.falloff(cx, cy, Math.hypot(bw, bh) / 2);
     ctx.restore();
   }
 

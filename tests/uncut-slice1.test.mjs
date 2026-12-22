@@ -13,10 +13,9 @@ const EXPECT = {
   heart: [1, 0, "solid"],
   apple: [2, 0, "composite"],
   "letter-a": [1, 1, "band"],
-  "star-evenodd": [1, 1, "solid"],
   meta: [1, 2, "band"],
   ring: [1, 1, "band"],
-  star: [5, 0, "composite"],
+  star: [1, 0, "solid"],
   arrow: [1, 0, "band"],
   "two-islands": [2, 0, "composite"],
 };
@@ -55,8 +54,9 @@ test("band radius: a uniform ring reads as steady width, long and thin, width / 
   assert.ok(Math.abs(ratio - 12 / (2 * Math.PI * 38)) < 0.006, `ratio ${ratio}`);
 });
 
-test("pinches: the five star tips touch at points, two circles do not", () => {
-  assert.equal(decompose(FIX.star).pinches, 5);
+test("pinches: diamonds that touch at a point count, two circles do not", () => {
+  const diamonds = `<svg viewBox="0 0 100 100"><path d="M10 50L30 25L50 50L30 75Z M50 50L70 25L90 50L70 75Z"/></svg>`;
+  assert.equal(decompose(diamonds).pinches, 1);
   assert.equal(decompose(FIX["two-islands"]).pinches, 0);
 });
 

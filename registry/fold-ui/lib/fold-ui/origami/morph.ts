@@ -21,7 +21,7 @@
  *
  * Pure and synchronous (no DOM), so it runs in SSR, workers, and unit tests.
  */
-import { compileFoldTarget } from "./band";
+import { BandSheet, compileFoldTarget } from "./band";
 import earcut from "earcut";
 import {
   ClipType,
@@ -51,6 +51,7 @@ import { DEFAULT_FIDELITY, parseSvg, type SvgOptions, type SvgReport } from "./s
 import {
   FoldableSheet,
   auditUncutSheet,
+  type SheetFace,
   type UncutAudit,
 } from "./uncut";
 
@@ -268,6 +269,8 @@ export type CreaseSheet = {
   uncutSheet?: FoldableSheet;
   /** Target regions aligned to the physical folded silhouette (for colouring & tests). */
   effectiveTargetRegions?: PolygonRegion[];
+  /** Panels that can ever show, for painting. `panels` may be built on first use. */
+  shownPanels?: CreasePanel[];
   /** Number of leading panels belonging to `uncutSheet` (any trailing panels are hidden strip-phase backing). */
   uncutFaceCount?: number;
   /**
@@ -323,6 +326,10 @@ export type EvaluatedFrame = {
   preserveColors: boolean;
   /** Blend factor in [0, 1] for SVG fill colours (0 at the flat standard sheet -> 1 at target). */
   colorBlend: number;
+  /** How much perspective the camera uses, 0 to 1. Drops to 0 as vertical walls settle edge-on. */
+  perspective?: number;
+  /** Area the camera frames. It closes in on the figure while the paper folds up small. */
+  camera?: [number, number, number, number];
 };
 
 // ---- Numeric & 2D geometry helpers -----------------------------------------
@@ -541,6 +548,9 @@ function bboxOfPoints(pts: Point[]): [number, number, number, number] {
   }
   return Number.isFinite(x0) ? [x0, y0, x1, y1] : [0, 0, EM, EM];
 }
+
+/** Outline detail the pleated band follows. Its panel count does not depend on the vertices. */
+const FOLD_VERTS = 600;
 
 /** Simplify target regions if vertex count exceeds `maxVerts` so panel trees stay 60fps. */
 function simplifyTargetRegions(
@@ -3456,8 +3466,8 @@ export type CompileTargetOptions = ResolveOptions & {
   stretch?: boolean;
 };
 
-/** Largest growth stretch will ever apply (a guard against degenerate scale readings). */
-export const MAX_STRETCH = 4;
+/** Largest growth stretch will ever apply (a guard against degenerate scale readings). Detailed figures fold small. */
+export const MAX_STRETCH = 40;
 
 /** Growth needed for the solver's silhouette to reach the normalised target at full size. */
 function stretchFor(
@@ -3489,9 +3499,11 @@ function compileUncutCreaseSheet(
     safeBox?: [number, number, number, number];
     hiddenBackingArea?: number;
     warnings?: string[];
+    coarse?: { regions: PolygonRegion[]; simplified: boolean };
   } = {},
 ): CreaseSheet {
   const res = compileFoldTarget(sheetPoly, targetRegions, {
+    coarse: options.coarse,
     nativeStrip: options.nativeStrip,
     preserveColors: options.preserveColors,
     safeBox: options.safeBox,
@@ -3502,48 +3514,65 @@ function compileUncutCreaseSheet(
     }
   }
   const sh = res.sheet;
-  const { parent, crease, depth } = sh.getSpanningTree();
-  const maxLayer = sh.faces.reduce((m, f) => Math.max(m, f.layer), -Infinity);
-
-  const panels: CreasePanel[] = sh.faces.map((f, i) => {
-    let isVisible = false;
-    if (!f.edgeOn) {
-      if (f.layer === maxLayer) {
-        isVisible = true;
-      } else if (f.pose[2][2] > 0.5) {
-        // Front-facing face on a lower layer that is unoccluded at its centroid (e.g. double-folded lobe).
-        const c = centroidOf(f.curPoly);
-        let occluded = false;
-        for (let j = 0; j < sh.faces.length; j++) {
-          const o = sh.faces[j];
-          if (o.edgeOn || o.layer <= f.layer) continue;
-          if (pointInRing(c, o.curPoly)) {
-            occluded = true;
-            break;
-          }
+  // Paper that never shows is described only when something asks for the full list of panels.
+  const describe = (faces: SheetFace[], tree: ReturnType<FoldableSheet["getSpanningTree"]>): CreasePanel[] => {
+    const maxLayer = faces.reduce((m, f) => Math.max(m, f.layer), -Infinity);
+    const outer = faces.filter((f) => !f.edgeOn && !f.covered);
+    return faces.map((f, i) => {
+      let isVisible = false;
+      if (!f.edgeOn && !f.covered) {
+        if (f.layer === maxLayer) {
+          isVisible = true;
+        } else if (f.pose[2][2] > 0.5) {
+          // Front-facing face on a lower layer that is unoccluded at its centroid (e.g. double-folded lobe).
+          const c = centroidOf(f.curPoly);
+          isVisible = !outer.some((o) => o.layer > f.layer && pointInRing(c, o.curPoly));
         }
-        isVisible = !occluded;
       }
-    }
-    return {
-      poly: f.sheetPoly,
-      parent: parent[i],
-      crease: crease[i],
-      foldAngle: f.history.length ? Math.abs(sh.steps[f.history[f.history.length - 1]].angle) : 0,
-      visible: isVisible,
-      layer: f.layer - maxLayer,
-      depth: depth[i],
-      color: f.edgeOn ? undefined : f.color,
-      odd: false,
-    };
-  });
-
-  // For 2-phase strip -> sq80 -> target, conserve the tucked backing area (3,600) strictly
-  // inside the root face (zero visible protrusion, exact rigid pose & 0 hinge gap!).
-  const uncutFaceCount = panels.length;
+      return {
+        poly: f.sheetPoly,
+        parent: tree.parent[i],
+        crease: tree.crease[i],
+        foldAngle: f.history.length ? Math.abs(sh.steps[f.history[f.history.length - 1]].angle) : 0,
+        visible: isVisible,
+        layer: f.layer - maxLayer,
+        depth: tree.depth[i],
+        color: f.edgeOn ? undefined : f.color,
+        odd: false,
+      };
+    });
+  };
+  const uncutFaceCount = sh.faceCount;
   const hiddenBacking = options.hiddenBackingArea ?? 0;
-  if (hiddenBacking > 1e-4 && uncutFaceCount > 0) {
-    const rootIdx = Math.max(0, parent.indexOf(-1));
+  let built: CreasePanel[] | null = null;
+
+  const startBounds = bboxOfPoints(sheetPoly);
+  const endBounds = sh.alignedBounds();
+  const visibleArea = Math.min(sh.sheetArea, regionsArea(res.effectiveTargetRegions));
+
+  return {
+    get panels() {
+      return (built ??= withBacking(describe(sh.faces, sh.getSpanningTree()), hiddenBacking));
+    },
+    shownPanels: describe(sh.outside, sh.outsideTree()),
+    startBounds,
+    endBounds,
+    totalArea: sh.sheetArea + hiddenBacking,
+    visibleArea,
+    preserveColors: res.preserveColors,
+    uncutSheet: sh,
+    effectiveTargetRegions: res.effectiveTargetRegions,
+    uncutFaceCount,
+  };
+}
+
+/**
+ * For 2-phase strip -> sq80 -> target, conserve the tucked backing area (3,600) strictly
+ * inside the root face (zero visible protrusion, exact rigid pose & 0 hinge gap!).
+ */
+function withBacking(panels: CreasePanel[], hiddenBacking: number): CreasePanel[] {
+  if (hiddenBacking > 1e-4 && panels.length > 0) {
+    const rootIdx = Math.max(0, panels.findIndex((p) => p.parent < 0));
     const rootPoly = panels[rootIdx].poly;
     const rootArea = polyArea(rootPoly);
     if (rootArea > 1e-4) {
@@ -3598,24 +3627,7 @@ function compileUncutCreaseSheet(
     }
   }
 
-  const startBounds = bboxOfPoints(sheetPoly);
-  const endBounds = sh.alignedBounds();
-  const visibleArea = Math.min(
-    sh.sheetArea,
-    regionsArea(res.effectiveTargetRegions),
-  );
-
-  return {
-    panels,
-    startBounds,
-    endBounds,
-    totalArea: sh.sheetArea + hiddenBacking,
-    visibleArea,
-    preserveColors: res.preserveColors,
-    uncutSheet: sh,
-    effectiveTargetRegions: res.effectiveTargetRegions,
-    uncutFaceCount,
-  };
+  return panels;
 }
 
 /**
@@ -3758,11 +3770,10 @@ export function compileFromStandardStart(
       [90, 90],
       [10, 90],
     ];
-    const norm = normalizeRegionsToBox(resolved.regions, def.safeBox, maxVerts);
-    if (norm.simplified) {
-      warnings.push("Simplified complex target outline to stay smooth at 60fps");
-    }
+    const norm = normalizeRegionsToBox(resolved.regions, def.safeBox, FOLD_VERTS);
+    const coarse = normalizeRegionsToBox(resolved.regions, def.safeBox, maxVerts);
     const phase2 = compileUncutCreaseSheet(sq80Poly, norm.regions, {
+      coarse,
       nativeStrip: resolved.nativeStrip,
       preserveColors: resolved.preserveColors,
       safeBox: def.safeBox,
@@ -3805,11 +3816,10 @@ export function compileFromStandardStart(
   }
 
   // 4b. General target (SVG, letter, or another standard shape): strictly uncut 2-manifold folding!
-  const norm = normalizeRegionsToBox(resolved.regions, def.safeBox, maxVerts);
-  if (norm.simplified) {
-    warnings.push("Simplified complex target outline to stay smooth at 60fps");
-  }
+  const norm = normalizeRegionsToBox(resolved.regions, def.safeBox, FOLD_VERTS);
+  const coarse = normalizeRegionsToBox(resolved.regions, def.safeBox, maxVerts);
   const sheet = compileUncutCreaseSheet(def.polygon, norm.regions, {
+    coarse,
     nativeStrip: resolved.nativeStrip,
     preserveColors: resolved.preserveColors,
     safeBox: def.safeBox,
@@ -3858,6 +3868,8 @@ export function evaluateSheet(
   sheet: CreaseSheet,
   t: number,
   scene?: Pick<Scene, "angle" | "panelStagger">,
+  /** Leave out paper that nobody can see at `t`. For painting only: the areas then cover what is left. */
+  shownOnly = false,
 ): EvaluatedFrame {
   const clamped = Math.min(1, Math.max(0, t));
   const angleScale = (scene?.angle ?? 180) / 180;
@@ -3865,27 +3877,34 @@ export function evaluateSheet(
   // Fast, strictly uncut 2-manifold evaluation path (FoldableSheet).
   if (sheet.uncutSheet) {
     const sh = sheet.uncutSheet;
-    const { poses, foldAmounts, layers } = sh.evaluatePoses(clamped, angleScale);
-    const faceCount = sheet.uncutFaceCount ?? sh.faces.length;
+    const shown = shownOnly ? sh.evaluateShown(clamped, angleScale) : null;
+    const { poses, foldAmounts, layers } = shown
+      ? { poses: [], foldAmounts: [], layers: [] }
+      : sh.evaluatePoses(clamped, angleScale);
+    const shownPanels = sheet.shownPanels ?? sheet.panels;
+    const faceCount = sheet.uncutFaceCount ?? sh.faceCount;
     const out: EvaluatedPanel[] = [];
     let totalArea = 0;
     let visibleArea = 0;
     const growth = sheet.stretch ? 1 + (sheet.stretch.factor - 1) * clamped : 1;
 
-    for (let i = 0; i < sheet.panels.length; i++) {
-      const p = sheet.panels[i];
-      const pose = i < faceCount ? poses[i] : poses[p.parent >= 0 ? p.parent : 0];
-      const foldAmt = i < faceCount ? foldAmounts[i] : 0;
-      const liveLayer = i < faceCount ? layers[i] : p.layer;
-      const a3 = polyArea3D(p.poly, pose) * growth * growth;
+    for (let k = 0; k < (shown ?? sheet.panels).length; k++) {
+      const s = shown?.[k];
+      const i = s ? s.face : k;
+      const p = s ? shownPanels[i] : sheet.panels[i];
+      const pose = s ? s.pose : i < faceCount ? poses[i] : poses[p.parent >= 0 ? p.parent : 0];
+      const foldAmt = s ? s.foldAmount : i < faceCount ? foldAmounts[i] : 0;
+      const liveLayer = s ? s.layer : i < faceCount ? layers[i] : p.layer;
+      const poly = s ? s.poly : p.poly;
+      const a3 = polyArea3D(poly, pose) * growth * growth;
       totalArea += a3;
       if (p.visible) visibleArea += a3;
 
       out.push({
-        poly: growth === 1 ? p.poly : p.poly.map(([x, y]) => [x * growth, y * growth] as Point),
+        poly: growth === 1 ? poly : poly.map(([x, y]) => [x * growth, y * growth] as Point),
         pose: growth === 1 ? pose : growPose(pose, growth, sheet.stretch!.center),
         parent: p.parent,
-        crease: p.crease,
+        crease: s?.crease ?? p.crease,
         visible: p.visible,
         layer: liveLayer,
         color: p.color,
@@ -3908,7 +3927,10 @@ export function evaluateSheet(
         Math.max(sheet.startBounds[3], sheet.endBounds[3]),
       ],
       preserveColors: Boolean(sheet.preserveColors),
-      colorBlend: smooth((clamped - 0.15) / 0.75),
+      // A pleated sheet keeps plain paper until it is a strip: its colours belong to the figure.
+      colorBlend: sh instanceof BandSheet ? smooth((clamped - 0.4) / 0.5) : smooth((clamped - 0.15) / 0.75),
+      camera: zoomedBox(sh, smooth((clamped - 0.4) / 0.6)),
+      perspective: sh instanceof BandSheet && sh.walls ? 1 - smooth((clamped - 0.6) / 0.4) : 1,
     };
   }
 
@@ -4026,11 +4048,28 @@ export function evaluateSheet(
   };
 }
 
+const boxes = new WeakMap<FoldableSheet, [Box4, Box4]>();
+type Box4 = [number, number, number, number];
+/** From the whole sheet at 0 to the folded figure at 1. */
+function zoomedBox(sheet: FoldableSheet, k: number): Box4 {
+  let pair = boxes.get(sheet);
+  if (!pair) {
+    const folded = sheet.outside
+      .filter((f) => !f.edgeOn)
+      .flatMap((f) => f.sheetPoly.map((p): Point => map(f.pose, p).slice(0, 2) as Point));
+    pair = [bboxOfPoints(sheet.sheetPoly), bboxOfPoints(folded)];
+    boxes.set(sheet, pair);
+  }
+  const [from, to] = pair;
+  return from.map((v, i) => v + (to[i] - v) * k) as Box4;
+}
+
 /** Evaluate a multi-phase FoldProgram at `t ∈ [0, 1]`. */
 export function evaluateProgram(
   program: FoldProgram,
   t: number,
   scene?: Pick<Scene, "angle" | "panelStagger">,
+  shownOnly = false,
 ): EvaluatedFrame {
   const clamped = Math.min(1, Math.max(0, t));
   let phase = program.phases[0];
@@ -4044,7 +4083,7 @@ export function evaluateProgram(
   const span = Math.max(1e-9, phase.to - phase.from);
   const rawLocal = Math.min(1, Math.max(0, (clamped - phase.from) / span));
   const localT = phase.reverse ? 1 - rawLocal : rawLocal;
-  const frame = evaluateSheet(phase.sheet, localT, scene);
+  const frame = evaluateSheet(phase.sheet, localT, scene, shownOnly);
   return { ...frame, bounds: program.bounds };
 }
 

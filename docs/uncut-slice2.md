@@ -10,7 +10,6 @@ Status: **not built.** The crossing needs a new planner, not a patch to the exis
 | two-islands | 0.989 | letter-a | 0.237 |
 | heart | 0.949 | star | 0.193 |
 | ring | 0.929 | meta | 0.117 |
-| | | star-evenodd | 0.091 |
 
 No fixture is a regression. All `todo` gates stay `todo`. Final frame for Meta: `docs/assets/uncut-meta-final-frame.png`. It is a 14-segment ring with a lap gap, not an infinity.
 

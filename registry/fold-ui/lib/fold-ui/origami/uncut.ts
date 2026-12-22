@@ -236,11 +236,24 @@ export type SheetFace = {
   pose: Pose;
   /** True when folded ~90° edge-on into -z (tucked hidden bridge). */
   edgeOn?: boolean;
+  /** True when other paper lies flat against both sides, so it never shows once folded. */
+  covered?: boolean;
   layer: number;
   flipped: boolean;
   history: number[];
   /** Optional SVG colour override (used when preserveColors is true). */
   color?: string;
+};
+
+/** Paper that can be seen at one moment: a face, or a flat run of faces drawn as one. */
+export type ShownFace = {
+  face: number;
+  poly: Point[];
+  pose: Pose;
+  /** Crease to draw when it is not the face's own. */
+  crease?: Joint;
+  foldAmount: number;
+  layer: number;
 };
 
 export type UncutStep = {
@@ -381,7 +394,7 @@ function splitPairedPoly(
 export class FoldableSheet {
   readonly sheetPoly: Point[];
   readonly sheetArea: number;
-  faces: SheetFace[];
+  private ownFaces: SheetFace[] = [];
   steps: UncutStep[] = [];
   /** Optional smooth rigid 2D post-alignment (rotation + translation, det = +1, zero scaling). */
   alignRot = 0;
@@ -685,12 +698,36 @@ export class FoldableSheet {
     return [dx * c - dy * s, dx * s + dy * c];
   }
 
+  get faces(): SheetFace[] {
+    return this.ownFaces;
+  }
+  set faces(faces: SheetFace[]) {
+    this.ownFaces = faces;
+  }
+
+  /** Faces that can ever show once folded, and how many faces there are in all. */
+  get outside(): SheetFace[] {
+    return this.faces;
+  }
+  get faceCount(): number {
+    return this.faces.length;
+  }
+  /** Parent links between the `outside` faces. */
+  outsideTree(): { parent: number[]; crease: Joint[]; depth: number[] } {
+    return this.getSpanningTree();
+  }
+
+  /** Only the paper that can be seen at `t`; null when the sheet has no shortcut for it. */
+  evaluateShown(_t: number, _angleScale = 1): ShownFace[] | null {
+    return null;
+  }
+
   alignedBounds(): [number, number, number, number] {
     let x0 = Infinity,
       y0 = Infinity,
       x1 = -Infinity,
       y1 = -Infinity;
-    for (const f of this.faces) {
+    for (const f of this.outside) {
       for (const pt of f.sheetPoly) {
         const p3 = map(f.pose, pt);
         const [x, y] = this.toAligned([p3[0], p3[1]]);
@@ -3206,7 +3243,7 @@ export function assignFaceColors(
 ): void {
   if (!preserveColors || !targetRegions.length) return;
   const fallback = targetRegions[0].color;
-  for (const f of sheet.faces) {
+  for (const f of sheet.outside) {
     const c = sheet.toAligned(centroid2D(f.curPoly));
     let matched: string | undefined;
     for (let i = targetRegions.length - 1; i >= 0; i--) {

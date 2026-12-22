@@ -213,10 +213,32 @@ test("unsupported features are reported honestly in plain text, never silently d
   const { report } = foldSvg(svg);
   const joined = report.warnings.join(" | ");
   assert.ok(/filter/i.test(joined), joined);
-  assert.ok(/mask/i.test(joined), joined);
+  assert.ok(!/mask/i.test(joined), joined);
   assert.ok(/image/i.test(joined), joined);
   assert.ok(/text/i.test(joined), joined);
   assert.ok(/#missing/i.test(joined), joined);
+});
+
+test("clip paths, masks and markers shape the outline", () => {
+  /** Share of the 100x100 view box covered by the parsed shapes. */
+  const cover = (body) => {
+    const parsed = parseSvg(`<svg viewBox="0 0 100 100">${body}</svg>`);
+    const signed = (r) => r.reduce((a, p, i) => a + p[0] * r[(i + 1) % r.length][1] - p[1] * r[(i + 1) % r.length][0], 0) / 2;
+    return { parsed, area: parsed.shapes.reduce((sum, s) => sum + Math.abs((s.fill ? s.rings : s.strokeRings).reduce((a, r) => a + signed(r), 0)), 0) };
+  };
+  const near = (got, want, what) => assert.ok(Math.abs(got - want) < want * 0.02, `${what}: ${got} vs ${want}`);
+
+  const clip = cover('<clipPath id="c"><rect width="50" height="100"/></clipPath><rect x="10" y="10" width="80" height="80" clip-path="url(#c)"/>');
+  near(clip.area, 40 * 80, "clip path");
+  const mask = cover('<mask id="m"><rect width="100" height="100" fill="#fff"/><rect x="40" y="40" width="20" height="20" fill="#000"/></mask><rect x="10" y="10" width="80" height="80" mask="url(#m)"/>');
+  near(mask.area, 80 * 80 - 20 * 20, "mask with a hole");
+  const marker = cover('<marker id="e" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse"><rect width="10" height="10"/></marker><path d="M10 50H60" stroke="#000" stroke-width="2" fill="none" marker-end="url(#e)"/>');
+  near(marker.area, 50 * 2 + 10 * 10, "end marker");
+  for (const { parsed } of [clip, mask, marker]) assert.deepEqual(parsed.warnings, []);
+
+  const bad = cover('<rect width="50" height="50" clip-path="url(#nope)"/>');
+  near(bad.area, 2500, "missing clip path");
+  assert.ok(bad.parsed.warnings.some((w) => /not supported/i.test(w)), bad.parsed.warnings.join(" | "));
 });
 
 test("golden IoU >= 0.95 for all six fixtures (circle, heart, star, letter-a, apple, multi-subpath-icon)", () => {

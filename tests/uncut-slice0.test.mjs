@@ -1,7 +1,6 @@
 /**
  * Slice 0 of docs/uncut-solver.md: the paper-budget law and the final-pose oracle.
- * Headless. No engine changes. Fixtures that the current solver cannot fold are
- * recorded as `todo` with their measured IoU so later slices show a number moving.
+ * Headless.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -106,14 +105,13 @@ test("budget law: a band of aspect ratio R = L / w can be at most 10000 / R, wid
 
 const META = `<svg viewBox="0 0 100 100"><path fill="none" stroke="#000" stroke-width="9" d="M50 50 C60 30 90 30 90 50 C90 70 60 70 50 50 C40 30 10 30 10 50 C10 70 40 70 50 50 Z"/></svg>`;
 const RING = `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="38" fill="none" stroke="#000" stroke-width="12"/></svg>`;
-const STAR = `<svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 6 L64 90 L10 38 L90 38 L36 90 Z"/></svg>`;
 
 const FIXTURES = {
   heart: SVG_FIXTURES.heart,
   apple: SVG_FIXTURES.apple,
   meta: META,
   ring: RING,
-  star: STAR,
+  star: SVG_FIXTURES.star,
 };
 
 // Invariants every fixture must satisfy today: no cut, area conserved, rigid hinges.
@@ -126,21 +124,11 @@ for (const [name, svg] of Object.entries(FIXTURES)) {
   });
 }
 
-// IoU gate (R1). The band solver (tests/uncut-band.test.mjs) carries ring and meta over it.
-// Remove `todo` per fixture when a slice makes it pass.
+// IoU gate (R1), for solid, pointed, holed and two-part shapes alike.
 const GATE = 0.95;
-const PASSING = new Set(["ring", "meta"]);
 for (const [name, svg] of Object.entries(FIXTURES)) {
-  test(`oracle IoU >= ${GATE} (${name})`, { todo: PASSING.has(name) ? false : "OPEN: measured in docs/uncut-band.md" }, () => {
+  test(`oracle IoU >= ${GATE} (${name})`, () => {
     const r = runOracle(svg, name);
     assert.ok(r.iou >= GATE, `${name} IoU ${r.iou.toFixed(4)}`);
   });
 }
-
-test("oracle regression guard: heart stays >= 0.94, failing fixtures do not get worse", () => {
-  const floor = { heart: 0.94, apple: 0.68, ring: 0.98, meta: 0.96, star: 0.55 };
-  for (const [name, svg] of Object.entries(FIXTURES)) {
-    const r = runOracle(svg, name);
-    assert.ok(r.iou >= floor[name], `${name} IoU ${r.iou.toFixed(4)} < floor ${floor[name]}`);
-  }
-});

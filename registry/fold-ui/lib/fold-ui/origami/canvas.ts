@@ -13,6 +13,7 @@ import {
   traceMask,
   type Layout,
 } from "./layout";
+import { createMaterial, faceLight, type Affine, type Material } from "./material";
 import { designed, type StripGlyph } from "./strip";
 type Context = CanvasRenderingContext2D;
 type Glyph = {
@@ -46,22 +47,6 @@ function apply(ctx: Context, pose: Pose, view: Lens, x = 0, y = 0, w = 1, h = 1)
     c = (vx - ox) / h,
     d = (vy - oy) / h;
   ctx.transform(a, b, c, d, ox - a * x - c * y, oy - b * x - d * y);
-}
-/**
- * Brightness offset for a face with this pose. Light falls from the scene's
- * light direction and from in front, so a face turned away darkens with its
- * angle; a flat face gets exactly what it always did.
- */
-function light(s: Scene, [, , n]: Pose) {
-  const a = (s.light * Math.PI) / 180;
-  const facing = n[2] < 0 ? -1 : 1;
-  const [x, y, z] = [n[0] * facing, n[1] * facing, Math.abs(n[2])];
-  const lit = (x * Math.cos(a) + y * Math.sin(a)) * 0.55 - (1 - z) * 0.9;
-  return (
-    (lit + 0.14 * z) * s.shading -
-    (1 - s.ambient) * 0.6 -
-    s.shadow * (1 - z)
-  );
 }
 function line(ctx: Context, [a, b]: Joint, w: number, color: string) {
   if (!w) return;
@@ -118,22 +103,19 @@ function mixHex(aHex: string, bHex: string, ratio: number): number {
   return (mix(16) << 16) | (mix(8) << 8) | mix(0);
 }
 
-function folded(chars: string[], s: Scene): Glyph {
+function folded(chars: string[], s: Scene, material: Material): Glyph {
   const l = layout(chars);
   const preserveColors = Boolean(l.glyph.preserveColors);
-  const seed = random(s.seed);
-  const texture = surface(240, 240);
-  texture.fillStyle = `rgba(255,255,255,${s.grain})`;
-  for (let i = 0; i < 1600; i++)
-    texture.fillRect(seed() * 240, seed() * 240, 1, 1);
   const ys = l.glyph.strips.flatMap((st) => st.panels.flat().map((p) => p[1]));
-  function panel(ctx: Context, piece: Placed, view: Lens, seamWidth: number) {
+  function panel(ctx: Context, piece: Placed, view: Lens, seamWidth: number, unit: number, lift: number) {
     const { poly, pose, odd, matrix } = piece;
     const at = (pt: Point) => {
       const [x, y, z] = map(pose, pt);
       return view([...place(matrix, [x, y]), z]);
     };
     const shape = poly.map(at);
+    const edgeOn = Math.abs(pose[2][2]) < 0.05;
+    if (!edgeOn) material.shadow(shape, unit, lift);
     ctx.beginPath();
     shape.forEach((pt, i) => (i ? ctx.lineTo(...pt) : ctx.moveTo(...pt)));
     ctx.closePath();
@@ -144,7 +126,7 @@ function folded(chars: string[], s: Scene): Glyph {
           ? mixHex(piece.color, "#e6ddd0", 0.55)
           : parseInt(piece.color.slice(1), 16)
         : parseInt((back ? s.back : s.paper).slice(1), 16);
-    const amount = light(s, pose);
+    const amount = faceLight(s, pose);
     const fill = `rgb(${[16, 8, 0].map((shift) => ((n >> shift) & 255) + amount * 135).join(",")})`;
     ctx.fillStyle = fill;
     ctx.fill();
@@ -153,6 +135,14 @@ function folded(chars: string[], s: Scene): Glyph {
       ctx.lineWidth = seamWidth;
       ctx.lineJoin = "round";
       ctx.stroke();
+    }
+    if (!edgeOn) {
+      const [px, py] = poly[0];
+      const [o, u, v] = [at([px, py]), at([px + 1, py]), at([px, py + 1])];
+      const [a, b, c, d] = [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1]];
+      const to: Affine = [a, b, c, d, o[0] - a * px - c * py, o[1] - b * px - d * py];
+      material.fibres(shape, to, unit);
+      material.rims(shape, unit, lift);
     }
     ctx.save();
     ctx.clip();
@@ -164,9 +154,6 @@ function folded(chars: string[], s: Scene): Glyph {
           s.lineWidth * 1.4,
           "#ffffff70",
         );
-      }
-      if (s.thickness) {
-        line(ctx, [shape.at(-1)!, shape[0]], s.thickness * 1.6, "#ffffff90");
       }
       if (s.overlay) {
         if (piece.crease) {
@@ -189,14 +176,9 @@ function folded(chars: string[], s: Scene): Glyph {
         line(ctx, [shape[0], shape[1]], s.lineWidth * 2, "#ffffff90");
         line(ctx, [shape[2], shape[3]], s.lineWidth * 2, "#ffffff90");
       }
-      line(ctx, [shape.at(-1)!, shape[0]], s.thickness * 2, "#ffffffaa");
       if (s.overlay && shape.length >= 3) {
         line(ctx, [shape[0], shape[2]], s.lineWidth, "#ffffff80");
       }
-    }
-    if (s.grain) {
-      const [x, y] = shape[0];
-      ctx.drawImage(texture.canvas, x - 15, y - 15, 120, 120);
     }
     ctx.restore();
   }
@@ -209,6 +191,10 @@ function folded(chars: string[], s: Scene): Glyph {
       const transform = ctx.getTransform();
       const pxScale = Math.hypot(transform.a, transform.b) || 1;
       const seamWidth = 0.7 / pxScale;
+      // About one screen pixel, whatever the canvas resolution.
+      const unit = Math.max(ctx.canvas.width, ctx.canvas.height) / 760 / pxScale;
+      // Flat paper has no folds to catch the light.
+      const lift = Math.min(1, Math.max(...[t].flat()) * 4);
       // Painter's order: the farthest panel first.
       const list = pieces(l, t, s)
         .filter(({ poly }) => area(poly) >= 1e-3)
@@ -217,7 +203,7 @@ function folded(chars: string[], s: Scene): Glyph {
           depth: piece.poly.reduce((sum, pt) => sum + map(piece.pose, pt)[2], 0) / piece.poly.length,
         }));
       if ([t].flat().some((v) => v < 1)) list.sort((a, b) => a.depth - b.depth);
-      for (const { piece } of list) panel(ctx, piece, view, seamWidth);
+      for (const { piece } of list) panel(ctx, piece, view, seamWidth, unit, lift);
     },
   };
 }
@@ -319,7 +305,7 @@ function sheet(letter: string, s: Scene): Glyph {
   shade.globalCompositeOperation = "source-in";
   shade.fillStyle = "black";
   shade.fillRect(0, 0, width, height);
-  const amount = (p: Pose) => Math.min(0.8, Math.max(0, 0.12 - light(s, p)));
+  const amount = (p: Pose) => Math.min(0.8, Math.max(0, 0.12 - faceLight(s, p)));
   return {
     width: () => width * scale,
     top: Math.min(0, (y0 - 350) * scale + 99),
@@ -393,6 +379,7 @@ export function renderer(
   s: Scene,
 ) {
   const ctx = canvas.getContext("2d")!;
+  const material = createMaterial(ctx, s);
   const cache = new Map<string, Glyph>();
   // A word is one item when its strips run through it; otherwise each letter is.
   const groups: { from: number; letters: string[] }[] = [];
@@ -416,7 +403,7 @@ export function renderer(
     if (!item) {
       item =
         s.mode === "strip" || shapes.has(letters[0])
-          ? folded(letters, s)
+          ? folded(letters, s, material)
           : sheet(letters[0], s);
       cache.set(key, item);
     }

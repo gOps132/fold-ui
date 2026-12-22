@@ -80,9 +80,9 @@ Features that cannot be converted directly to uncut flat paper panels are report
 
 - `<linearGradient>` / `<radialGradient>` fills and strokes are flattened to the average colour of their stops.
 - `<pattern>` fills are flattened to a solid colour.
-- `<filter>`, `<mask>`, `<clipPath>`, `<image>`, `<text>`, and `<foreignObject>` are skipped with a plain-text notice.
-- Interior holes on an uncut flat sheet are folded without cutting by pleating the paper into a ribbon and wrapping it around the hole perimeter; complex or multi-hole topologies that require an approximation report a plain-text warning in `report.warnings` (and in `/playground`) instead of silently cutting.
-- Disconnected SVG islands cannot separate on a single uncut sheet; fold mode folds the dominant connected body and reports the omitted islands in `report.warnings` (switch explicitly to `morphMode="cut"` if separate pieces are required).
+- `<clipPath>`, `<mask>` and line markers are applied. A soft mask folds with a hard edge at half brightness, and markers along the middle of a `<path>` are skipped; both give a notice.
+- `<filter>`, `<image>`, `<text>`, and `<foreignObject>` are skipped with a plain-text notice.
+- Holes and separate islands fold from the one uncut sheet (see `docs/uncut-band.md`). A result that matches the outline by less than 95 % reports a plain-text warning in `report.warnings` (and in `/playground`).
 
 ## Verification frame strips
 

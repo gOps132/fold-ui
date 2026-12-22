@@ -11,8 +11,8 @@ export const SVG_FIXTURES = {
   <path fill="#c83745" d="M50 88 C50 88 10 62 10 34 C10 18 22 8 36 8 C44 8 48 13 50 18 C52 13 56 8 64 8 C78 8 90 18 90 34 C90 62 50 88 50 88 Z"/>
 </svg>`,
 
-  "star-evenodd": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <path fill="#d48c28" fill-rule="evenodd" d="M50 4 L61.8 33.8 L93.7 35.8 L69 56.2 L77 87.2 L50 70 L23 87.2 L31 56.2 L6.3 35.8 L38.2 33.8 Z M50 37 A13 13 0 1 1 50 63 A13 13 0 1 1 50 37 Z"/>
+  star: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <path fill="#d48c28" d="M50 8 L60.3 39.8 L93.7 39.8 L66.7 59.4 L77 91.2 L50 71.6 L23 91.2 L33.3 59.4 L6.3 39.8 L39.7 39.8 Z"/>
 </svg>`,
 
   "letter-a": `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">

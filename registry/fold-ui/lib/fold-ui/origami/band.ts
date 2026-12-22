@@ -1,18 +1,21 @@
 /**
- * Band solver: folds ONE uncut square into a stroke-like silhouette of any topology.
+ * Uncut solver: folds ONE square into any silhouette, with holes and loose parts.
  *
- * 1. Route: thin the shape to a stroke graph, recentre it on the exact outline and plan one walk
- *    that covers every stroke (dead ends turn back with a flip fold).
- * 2. Band: pleat the square into a strip as wide as the stroke and as long as one sheet side.
+ * 1. Route: plan one walk that covers the shape. Strokes are followed along their centre line;
+ *    everything else is filled lap by lap (`fill.ts`). Both are tried and scored.
+ * 2. Band: pleat the square into a strip as wide as the route needs and as long as one sheet side.
  * 3. Turns: a turn of angle a is two creases through the outer mitre corner, a/2 apart. Two
  *    reflections make a rotation, so the same side of the paper stays in front and the folded
- *    outline is exactly the mitred stroke.
+ *    outline is exactly the mitred corner. Sharp turns fan out over more creases.
+ * 4. Hops: between parts that do not touch, the strip crosses edge-on as a wall, which has no
+ *    width when seen from the front.
  *
  * Every piece folds below the one before it, so the final state is a valid layer order by
  * construction. Holes are the ground the band walks around: nothing is ever cut.
  */
 import { flat, map, rotateAboutEdge, type Joint, type Point, type Pose } from "./geometry";
 import type { PolygonRegion } from "./mesh";
+import { fanPairs, fanSectors, fillWalk, silhouette } from "./fill";
 import { label, median, simplify, strokeGraph, thin, type Edge } from "./skeleton";
 import type { Strip } from "./strip";
 import {
@@ -26,11 +29,10 @@ import {
   smoothStep,
   type Iso2,
   type SheetFace,
+  type ShownFace,
   type UncutCompileResult,
 } from "./uncut";
 
-/** Below this predicted match the shape is not a band and the other solvers do better. */
-const MIN_BAND_IOU = 0.6;
 const RASTER = 256;
 const MARGIN = 4;
 /** Pieces further apart than twice this many pixels cannot be joined without showing it. */
@@ -410,7 +412,14 @@ function planWalk(s: Strokes): Visit[] | null {
 
 // ---- Route -----------------------------------------------------------------
 
-export type BandRoute = { points: Point[]; flips: boolean[]; width: number; closed: boolean };
+export type BandRoute = {
+  points: Point[];
+  flips: boolean[];
+  /** `hops[i]`: the band goes from point i to i + 1 as a vertical wall, seen edge-on. */
+  hops?: boolean[];
+  width: number;
+  closed: boolean;
+};
 
 function routeOf(s: Strokes, walk: Visit[]): BandRoute {
   const { width } = s;
@@ -536,13 +545,16 @@ function closeLoop(raw: Point[], width: number, eps: number): Point[] {
 // ---- Creases ---------------------------------------------------------------
 
 /** Flat crease across the strip: x on the y = 0 side and on the y = width side. */
-type Crease = { x0: number; x1: number };
+type Crease = { x0: number; x1: number; /** Quarter fold: into a wall (down) or out of it. */ wall?: 1 | -1 };
 export type BandPlan = {
   width: number;
   length: number;
   creases: Crease[];
   /** Flat strip -> folded plane for every piece (creases.length + 1). */
   isos: Iso2[];
+  /** How far each piece lies below the first one; walls hold the height they start at. */
+  drop: number[];
+  wall: boolean[];
 };
 
 const invert = ([a, b, c, d, e, f]: Iso2): Iso2 => {
@@ -558,6 +570,7 @@ export function planCreases(route: BandRoute, fault?: { at: number }): BandPlan 
   let T: Iso2 = [d0[0], d0[1], -d0[1], d0[0], V[0][0] + (d0[1] * W) / 2, V[0][1] - (d0[0] * W) / 2];
   const isos: Iso2[] = [T];
   const creases: Crease[] = [];
+  const hopped: { piece: number; drop: number }[] = [];
   const gap = 1e-3 * W;
   const add = (p: Point, dir: Point, pivot?: { side: 0 | 1; x: number }): boolean => {
     const inv = invert(T);
@@ -580,6 +593,27 @@ export function planCreases(route: BandRoute, fault?: { at: number }): BandPlan 
   };
   for (let i = 1; i < V.length - 1; i++) {
     if (fault) fault.at = i;
+    if (route.hops?.[i - 1]) continue;
+    if (route.hops?.[i]) {
+      const inv = invert(T);
+      const to = sub(V[i + 1], V[i]);
+      const q = applyIso(inv, V[i]);
+      const r = applyIso(inv, V[i + 1]);
+      const [dx, dy] = [r[0] - q[0], r[1] - q[1]];
+      if (dx <= 0 || Math.abs(dy) < 0.1 * dx) return null;
+      const at = (y: number) => q[0] + ((y - q[1]) / dy) * dx;
+      const span = (dx * dx + dy * dy) / dx;
+      const c: Crease = { x0: at(0), x1: at(W), wall: 1 };
+      const last = creases[creases.length - 1];
+      if (last ? c.x0 < last.x0 + gap || c.x1 < last.x1 + gap : c.x0 < gap || c.x1 < gap) return null;
+      const d = unit([T[0], T[1]]);
+      creases.push(c, { x0: c.x0 + span, x1: c.x1 + span, wall: -1 });
+      hopped.push({ piece: isos.length, drop: (Math.hypot(dx, dy) * Math.abs(dy)) / dx });
+      const next: Iso2 = [T[0], T[1], T[2], T[3], T[4] + to[0] - d[0] * span, T[5] + to[1] - d[1] * span];
+      isos.push(T, next);
+      T = next;
+      continue;
+    }
     const a = unit(sub(V[i], V[i - 1]));
     const b = unit(sub(V[i + 1], V[i]));
     const turn = turnOf(a, b);
@@ -590,34 +624,61 @@ export function planCreases(route: BandRoute, fault?: { at: number }): BandPlan 
     }
     if (Math.abs(turn) < 1e-7) continue;
     if (Math.abs(turn) > MAX_TURN + 0.05) return null;
+    // All creases of a turn fan out from its outer corner P. The paper around P (a half turn) is split
+    // into 2q + 1 sectors that zigzag between the two outline edges. With enough sectors none is
+    // wider than the tip itself, so a sharp tip comes out exact instead of spilling sideways.
+    // The first and last sector are as wide as the tip where they can be: then the fan ends short of
+    // its own corner on the inner edge, and the fans of two turns never cross however close they are.
     const s = Math.sign(turn);
+    const tip = Math.PI - Math.abs(turn);
+    const exact = fanPairs(tip);
     const n: Point = [-a[1] * s, a[0] * s];
-    const mitre = spin(n, turn / 2);
-    const P = along(V[i], mitre, -W / 2 / Math.cos(turn / 2));
-    if (!add(P, spin(n, turn / 4))) return null;
-    const last = creases[creases.length - 1];
+    const P = along(V[i], spin(n, turn / 2), -W / 2 / Math.cos(turn / 2));
     const onZero = applyIso(invert(T), P)[1] < W / 2;
-    if (!add(P, spin(n, (3 * turn) / 4), { side: onZero ? 0 : 1, x: onZero ? last.x0 : last.x1 }))
-      return null;
+    // Short legs may not have room for the full fan; fewer sectors always need less.
+    const before = T;
+    const count = creases.length;
+    const fan = (pairs: number): boolean => {
+      const { rim, toward } = fanSectors(tip, pairs);
+      const backward = (Math.PI - tip) / 2 / pairs;
+      let angle = 0;
+      let pivot: { side: 0 | 1; x: number } | undefined;
+      for (let k = 0; k < 2 * pairs; k++) {
+        angle += k % 2 ? -backward : k ? toward : rim;
+        if (!add(P, spin([-a[0], -a[1]], -s * angle), pivot)) return false;
+        const last = creases[creases.length - 1];
+        pivot = { side: onZero ? 0 : 1, x: onZero ? last.x0 : last.x1 };
+      }
+      return true;
+    };
+    let fits = false;
+    for (let pairs = exact; pairs > 0 && !(fits = fan(pairs)); pairs--) {
+      creases.length = count;
+      isos.length = count + 1;
+      T = before;
+    }
+    if (!fits) return null;
   }
   const end = applyIso(invert(T), V[V.length - 1])[0];
   const last = creases[creases.length - 1];
   if (last && (end < last.x0 + gap || end < last.x1 + gap)) return null;
-  return { width: W, length: end, creases, isos };
+  const wall = isos.map((_, k) => hopped.some((h) => h.piece === k));
+  const drop = isos.map((_, k) => hopped.reduce((s, h) => s + (h.piece < k ? h.drop : 0), 0));
+  return { width: W, length: end, creases, isos, drop, wall };
 }
 
-/** Folded outline of every piece in target units. */
+/** Folded outline of every piece in target units. Walls are seen edge-on and have none. */
 export function bandPieces(plan: BandPlan): Point[][] {
   const cuts = [{ x0: 0, x1: 0 }, ...plan.creases, { x0: plan.length, x1: plan.length }];
-  return plan.isos.map((T, k) =>
-    (
+  return plan.isos.flatMap((T, k) =>
+    plan.wall[k] ? [] : [(
       [
         [cuts[k].x0, 0],
         [cuts[k + 1].x0, 0],
         [cuts[k + 1].x1, plan.width],
         [cuts[k].x1, plan.width],
       ] as Point[]
-    ).map((p) => applyIso(T, p)),
+    ).map((p) => applyIso(T, p))],
   );
 }
 
@@ -635,46 +696,124 @@ const mulPose = (a: Pose, b: Pose): Pose => {
 /** Share of the timeline spent pleating the square into the band. */
 const PLEAT_SHARE = 0.4;
 
+/** Eased progress of the pleats and of the turns. */
+const progress = (u: number): [number, number] => [
+  smoothStep(Math.min(1, u / PLEAT_SHARE)),
+  smoothStep(Math.max(0, (u - PLEAT_SHARE) / (1 - PLEAT_SHARE))),
+];
+
+type BandFace = SheetFace & { ply: number; piece: number };
+
+/**
+ * Rows of an accordion that turns a sheet of this height into a band of width `w`.
+ * The count is odd, so the band has the paper's face on top and its back underneath.
+ * Both outer pleats reach from edge to edge; the ones in between are a little narrower.
+ * `rises[j]` is where pleat `j` starts across the band. Neither list is a running sum: over
+ * hundreds of pleats the rounding would add up and open the creases by a hair.
+ */
+function pleatRows(height: number, w: number): { rows: number[]; rises: number[] } {
+  const n = height / w;
+  if (n <= 1 + 1e-6) return { rows: [0, height], rises: [0] };
+  if (n <= 2) return { rows: [0, w, height], rises: [0, w] };
+  if (n < 3 - 1e-6) return { rows: [0, w, 2 * w, height], rises: [0, w, 0] };
+  const count = 2 * Math.ceil((n - 1) / 2 - 1e-6) + 1;
+  const down = (height - w) / (count - 1);
+  const up = count > 3 ? (height - 3 * w) / (count - 3) : 0;
+  const rows = [0];
+  const rises = [0];
+  for (let j = 1; j < count; j++) {
+    const pairs = Math.floor((j - 1) / 2);
+    const odd = j % 2;
+    rows.push(w + pairs * (down + up) + (odd ? 0 : down));
+    rises.push(w - pairs * (down - up) - (odd ? 0 : down));
+  }
+  return { rows: [...rows, height], rises };
+}
+
 /** One uncut square pleated into a band, then folded along a route. */
 export class BandSheet extends FoldableSheet {
-  private readonly at: { ply: number; piece: number }[] = [];
-  private readonly corner: Point;
+  /** The two outer plies of every piece: all the paper that shows once the band is pressed flat. */
+  private readonly shell: BandFace[];
+  /** Every face, inner plies included. Built on first use: a slim band has tens of thousands. */
+  private made: BandFace[] | null = null;
+  private readonly cuts: { x0: number; x1: number }[];
+  private readonly settled: Pose[];
+  private readonly turned: number[];
+  private readonly plan: BandPlan;
+  /** Length of the sheet along the band, and its height across the pleats. */
+  private readonly side: number;
+  private readonly height: number;
+  /** Sheet standing square on its first corner -> sheet as given, and back. */
+  private readonly frame: Iso2;
+  private readonly unframe: Iso2;
   private readonly plies: number;
   private readonly band: number;
+  /** Where every pleat starts on the sheet, measured across the pleats, and the far edge last. */
+  private readonly rows: number[];
+  /** Where every pleat starts across the band. */
+  private readonly rises: number[];
   private readonly flatCreases: Joint[];
   private readonly finals: Iso2[];
+  /** Signed angle of every crease between piece k and k + 1: half turns, or quarter turns at walls. */
+  private readonly bends: number[] = [];
   private readonly root: number;
+  /** Direction of the pleated strip on the table, and how far the root piece turns from it. */
+  private readonly tilt: number;
   private readonly heading: number;
+  /** True when parts of the figure are joined by vertical walls. */
+  readonly walls: boolean;
   private readonly start: Point;
   private readonly finish: Point;
 
-  constructor(sheetPoly: Point[], plan: BandPlan, centre: Point) {
+  constructor(sheetPoly: Point[], rect: Rect, plan: BandPlan) {
     super(sheetPoly);
-    const xs = this.sheetPoly.map((p) => p[0]);
-    const ys = this.sheetPoly.map((p) => p[1]);
-    const side = Math.max(...xs) - Math.min(...xs);
-    this.corner = [Math.min(...xs), Math.min(...ys)];
-    this.start = [this.corner[0] + side / 2, this.corner[1] + side / 2];
+    const { side, height, centre, frame } = rect;
+    const [ca, sa, , , ox, oy] = frame;
+    this.side = side;
+    this.height = height;
+    this.frame = frame;
+    this.unframe = [ca, -sa, sa, ca, -(ca * ox + sa * oy), sa * ox - ca * oy];
+    this.plan = plan;
+    this.start = centre;
     this.finish = centre;
     const scale = side / plan.length;
     const w = plan.width * scale;
     this.band = w;
-    this.plies = Math.ceil(side / w - 1e-6);
+    const { rows, rises } = pleatRows(height, w);
+    this.plies = rows.length - 1;
+    this.rows = rows;
+    this.rises = rises;
 
     // Similarity from route units to the final position on the table.
     const all = bandPieces(plan).flat();
     const mid = (k: 0 | 1) =>
       (Math.min(...all.map((p) => p[k])) + Math.max(...all.map((p) => p[k]))) / 2;
     const [tx, ty] = [centre[0] - mid(0) * scale, centre[1] - mid(1) * scale];
-    this.root = 2 * Math.round((plan.isos.length - 1) / 4);
+    // Pieces after an odd number of turns show their other side. Walls keep the side they came with.
+    const turned = [0];
+    plan.creases.forEach((c, k) => {
+      const down = turned[k] ? -1 : 1;
+      this.bends.push(c.wall ? (down * c.wall * Math.PI) / 2 : down * Math.PI);
+      turned.push(c.wall ? turned[k] : 1 - turned[k]);
+    });
+    const middle = (plan.isos.length - 1) / 2;
+    this.root = turned.reduce(
+      (r, t, k) => (!t && !plan.wall[k] && Math.abs(k - middle) < Math.abs(r - middle) ? k : r),
+      0,
+    );
     const [a, b, c, d, e, f] = plan.isos[this.root];
-    this.heading = Math.atan2(b, a);
+    // The strip lies along the sheet's own edge at first and turns the short way round.
+    this.tilt = Math.atan2(sa, ca);
+    const turn = Math.atan2(b, a) - this.tilt;
+    this.heading = turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
 
     const cuts = [
       { x0: 0, x1: 0 },
       ...plan.creases.map((c) => ({ x0: c.x0 * scale, x1: c.x1 * scale })),
       { x0: side, x1: side },
     ];
+    this.cuts = cuts;
+    this.turned = turned;
     this.flatCreases = cuts.slice(1, -1).map((c) => [
       [c.x0, 0],
       [c.x1, w],
@@ -682,10 +821,30 @@ export class BandSheet extends FoldableSheet {
     // Chained from the flat creases themselves, so neighbours agree along each crease to rounding.
     this.finals = [];
     this.finals[this.root] = [a, b, c, d, e * scale + tx, f * scale + ty];
+    // A wall takes up paper between its two parallel creases, so what follows it slides back.
+    const across = (k: number, sign: 1 | -1): Iso2 => {
+      const n = unit([w, cuts[k + 1].x0 - cuts[k + 1].x1]);
+      const depth = (cuts[k + 1].x0 - cuts[k].x0) * n[0] * sign;
+      return [1, 0, 0, 1, n[0] * depth, n[1] * depth];
+    };
+    const same: Iso2 = [1, 0, 0, 1, 0, 0];
     for (let k = this.root; k < this.flatCreases.length; k++)
-      this.finals[k + 1] = composeIso(this.finals[k], reflectIso(this.flatCreases[k]));
+      this.finals[k + 1] = composeIso(
+        this.finals[k],
+        plan.wall[k + 1] ? same : plan.wall[k] ? across(k, -1) : reflectIso(this.flatCreases[k]),
+      );
     for (let k = this.root - 1; k >= 0; k--)
-      this.finals[k] = composeIso(this.finals[k + 1], reflectIso(this.flatCreases[k]));
+      this.finals[k] = composeIso(
+        this.finals[k + 1],
+        plan.wall[k + 1] ? across(k + 1, 1) : plan.wall[k] ? same : reflectIso(this.flatCreases[k]),
+      );
+    const lower = (pose: Pose, z: number): Pose => [pose[0], pose[1], pose[2], [pose[3][0], pose[3][1], pose[3][2] - z]];
+    const settled = this.finals.map((iso, k) => lower(isoToFlatPose(iso), plan.drop[k] * scale));
+    plan.wall.forEach((wall, k) => {
+      if (wall) settled[k] = rotateAboutEdge(settled[k - 1], this.flatCreases[k - 1], this.bends[k - 1]);
+    });
+    this.settled = settled;
+    this.walls = plan.wall.some(Boolean);
     this.steps = [0, 1].map((k) => ({
       line: k ? this.flatCreases[0] ?? [[0, 0], [0, w]] : [[0, w], [side, w]],
       angle: Math.PI,
@@ -695,134 +854,232 @@ export class BandSheet extends FoldableSheet {
       wave: k,
     }));
 
-    const [ox, oy] = this.corner;
-    const faces: SheetFace[] = [];
-    for (let k = 0; k < this.finals.length; k++) {
-      for (let j = 0; j < this.plies; j++) {
-        const odd = j % 2 === 1;
-        // Sheet rows, shared exactly with the plies above and below.
-        const lo = j * w;
-        const hi = j === this.plies - 1 ? side : (j + 1) * w;
-        const x = (c: { x0: number; x1: number }, row: number) => {
-          const y = odd ? (j + 1) * w - row : row - j * w;
-          if (y <= 1e-12 * w) return c.x0;
-          if (y >= w * (1 - 1e-12)) return c.x1;
-          return c.x0 + ((c.x1 - c.x0) * y) / w;
-        };
-        const quad: Point[] = [
-          [ox + x(cuts[k], lo), oy + lo],
-          [ox + x(cuts[k + 1], lo), oy + lo],
-          [ox + x(cuts[k + 1], hi), oy + hi],
-          [ox + x(cuts[k], hi), oy + hi],
-        ];
-        const poly = quad.filter((p, i) => dist(p, quad[(i + 3) % 4]) > 1e-9);
-        if (poly.length < 3) continue;
-        const iso = composeIso(this.finals[k], this.plyIso(j));
-        faces.push({
-          id: faces.length,
-          sheetPoly: poly,
-          curPoly: poly.map((p) => applyIso(iso, p)),
-          iso,
-          pose: isoToFlatPose(iso),
-          layer: -(k * this.plies + (k % 2 ? this.plies - 1 - j : j)),
-          flipped: (j + k) % 2 === 1,
-          history: [...(j ? [0] : []), ...(k ? [1] : [])],
-        });
-        this.at.push({ ply: j, piece: k });
-      }
+    this.shell = this.finals.flatMap((_, k) =>
+      [...new Set([0, this.plies - 1])].flatMap((j) => this.faceAt(k, j) ?? []),
+    );
+  }
+
+  private onSheet(p: Point): Point {
+    return applyIso(this.frame, p);
+  }
+
+  /** Where cut `c` crosses ply `j`, shared exactly with the plies above and below. */
+  private rail(c: number, j: number): Joint {
+    const w = this.band;
+    const { x0, x1 } = this.cuts[c];
+    const [lo, hi] = [this.rows[j], this.rows[j + 1]];
+    const x = (row: number) => {
+      const y = this.rises[j] + (j % 2 ? lo - row : row - lo);
+      if (y <= 1e-12 * w) return x0;
+      if (y >= w * (1 - 1e-12)) return x1;
+      return x0 + ((x1 - x0) * y) / w;
+    };
+    return [
+      this.onSheet([x(lo), lo]),
+      this.onSheet([x(hi), hi]),
+    ];
+  }
+
+  /** The paper of ply `j` in piece `k`; null when the last, partial ply misses the piece. */
+  private faceAt(k: number, j: number): BandFace | null {
+    const { plies, turned, plan } = this;
+    const [from, to] = [this.rail(k, j), this.rail(k + 1, j)];
+    const quad = [from[0], to[0], to[1], from[1]];
+    const poly = quad.filter((p, i) => dist(p, quad[(i + 3) % 4]) > 1e-9);
+    if (poly.length < 3) return null;
+    const pose = mulPose(this.settled[k], isoToFlatPose(this.plyIso(j)));
+    return {
+      id: k * plies + j,
+      ply: j,
+      piece: k,
+      sheetPoly: poly,
+      curPoly: poly.map((p) => {
+        const [x, y] = map(pose, p);
+        return [x, y];
+      }),
+      iso: composeIso(this.finals[k], this.plyIso(j)),
+      pose,
+      edgeOn: plan.wall[k],
+      covered: j > 0 && j < plies - 1,
+      layer: -(k * plies + (turned[k] ? plies - 1 - j : j)),
+      flipped: (j + turned[k]) % 2 === 1,
+      history: [...(j ? [0] : []), ...(k ? [1] : [])],
+    };
+  }
+
+  override get faces(): SheetFace[] {
+    return this.all();
+  }
+  /** The band builds its own faces; the single face of the plain sheet is not kept. */
+  override set faces(_: SheetFace[]) {}
+
+  private all(): BandFace[] {
+    if (!this.made) {
+      const color = new Map(this.shell.map((f) => [f.piece, f.color]));
+      this.made = this.finals.flatMap((_, k) =>
+        Array.from({ length: this.plies }, (_, j) => this.faceAt(k, j)).flatMap((f) =>
+          f ? { ...f, color: color.get(k) } : [],
+        ),
+      );
     }
-    this.faces = faces;
+    return this.made;
+  }
+
+  override get outside(): SheetFace[] {
+    return this.shell;
+  }
+
+  override get faceCount(): number {
+    return this.plies * this.finals.length;
+  }
+
+  /** Links along the band, from the root piece outwards. */
+  override outsideTree() {
+    const index = new Map(this.shell.map((f, i) => [`${f.piece},${f.ply}`, i]));
+    const link = this.shell.map((f): { parent: number; crease: Joint; depth: number } => {
+      const step = Math.sign(this.root - f.piece);
+      const parent = step ? index.get(`${f.piece + step},${f.ply}`) : f.ply ? index.get(`${f.piece},0`) : -1;
+      const crease: Joint = step
+        ? this.rail(step > 0 ? f.piece + 1 : f.piece, f.ply)
+        : [f.sheetPoly[0], f.sheetPoly[1]];
+      return { parent: parent ?? -1, crease, depth: Math.abs(this.root - f.piece) + (f.ply ? 1 : 0) };
+    });
+    return {
+      parent: link.map((l) => l.parent),
+      crease: link.map((l) => l.crease),
+      depth: link.map((l) => l.depth),
+    };
   }
 
   /** Sheet -> pleated strip for ply `j`. */
   private plyIso(j: number): Iso2 {
-    const [ox, oy] = this.corner;
-    return j % 2
-      ? [1, 0, 0, -1, -ox, oy + (j + 1) * this.band]
-      : [1, 0, 0, 1, -ox, -oy - j * this.band];
+    // Even plies run up across the band, odd ones run back down.
+    const [row, rise] = [this.rows[j], this.rises[j]];
+    const lift: Iso2 = j % 2 ? [1, 0, 0, -1, 0, rise + row] : [1, 0, 0, 1, 0, rise - row];
+    return composeIso(lift, this.unframe);
   }
 
   override assignStepWindows(): void {
     // Timing is analytic: pleat first, then every turn together.
   }
 
+  /** The fold angle setting opens the turns only: the pleats are what makes the band, so they always press flat. */
   override evaluatePoses(t: number, angleScale = 1) {
     const u = Math.min(1, Math.max(0, t));
-    const n = this.faces.length;
+    const faces = this.all();
     if (u <= 0)
       return {
-        poses: this.faces.map(() => flat),
-        foldAmounts: new Array<number>(n).fill(0),
-        layers: new Array<number>(n).fill(0),
+        poses: faces.map(() => flat),
+        foldAmounts: faces.map(() => 0),
+        layers: faces.map(() => 0),
       };
-    const p = smoothStep(u / PLEAT_SHARE);
-    const q = smoothStep((u - PLEAT_SHARE) / (1 - PLEAT_SHARE));
-    const layers = this.faces.map((f, i) => (q > 0 ? f.layer : -this.at[i].ply));
-    const foldAmounts = this.at.map(({ ply, piece }) =>
-      Math.max(ply ? p * angleScale : 0, piece !== this.root ? q * angleScale : 0),
+    const [p, q] = progress(u);
+    const layers = faces.map((f) => (q > 0 ? f.layer : -f.ply));
+    const foldAmounts = faces.map(({ ply, piece }) =>
+      Math.max(ply ? p : 0, piece !== this.root ? q * angleScale : 0),
     );
     if (u >= 1 && Math.abs(angleScale - 1) < 1e-9)
-      return { poses: this.faces.map((f) => f.pose), foldAmounts, layers };
+      return { poses: faces.map((f) => f.pose), foldAmounts, layers };
+    const { plies, pieces } = this.motion(p, q, angleScale);
+    return {
+      poses: faces.map(({ ply, piece }) => mulPose(pieces[piece], plies[ply])),
+      foldAmounts,
+      layers,
+    };
+  }
 
+  /**
+   * The paper a viewer can see at `t`. While pleating every ply is one flat rectangle; once the
+   * band is pressed flat only its two outer plies show.
+   */
+  override evaluateShown(t: number, angleScale = 1): ShownFace[] {
+    const u = Math.min(1, Math.max(0, t));
+    const [p, q] = progress(u);
+    if (q <= 0) {
+      const { plies, pieces } = this.motion(p, q, 1);
+      const row = (y: number): Joint => {
+        const at = this.rows[y];
+        return [this.onSheet([0, at]), this.onSheet([this.side, at])];
+      };
+      const inner = Math.max(0, this.shell.findIndex((f) => f.ply > 0));
+      return plies.map((ply, j) => ({
+        face: j ? inner : 0,
+        poly: [...row(j), ...(row(j + 1).reverse() as Joint)],
+        pose: u <= 0 ? flat : mulPose(pieces[this.root], ply),
+        crease: row(j),
+        foldAmount: j ? p : 0,
+        layer: u <= 0 ? 0 : -j,
+      }));
+    }
+    const still = u >= 1 && Math.abs(angleScale - 1) < 1e-9;
+    const { plies, pieces } = still ? { plies: [], pieces: [] } : this.motion(p, q, angleScale);
+    return this.shell.map(({ ply, piece, sheetPoly, pose, layer }, face) => ({
+      face,
+      poly: sheetPoly,
+      pose: still ? pose : mulPose(pieces[piece], plies[ply]),
+      foldAmount: Math.max(ply ? 1 : 0, piece !== this.root ? q * angleScale : 0),
+      layer,
+    }));
+  }
+
+  /** Poses of every ply in the strip and of every piece of the strip on the table. */
+  private motion(p: number, q: number, angleScale: number): { plies: Pose[]; pieces: Pose[] } {
     // Accordion: even plies stay parallel to the table, odd plies swing over.
-    const w = this.band;
-    const [ox, oy] = this.corner;
-    const swing = Math.PI * p * angleScale;
-    const plyPose: Pose[] = [];
-    if (p >= 1 && Math.abs(angleScale - 1) < 1e-9) {
-      for (let j = 0; j < this.plies; j++) plyPose.push(isoToFlatPose(this.plyIso(j)));
+    const swing = Math.PI * p;
+    const plies: Pose[] = [];
+    if (p >= 1) {
+      for (let j = 0; j < this.plies; j++) plies.push(isoToFlatPose(this.plyIso(j)));
     } else {
-      let pose: Pose = [flat[0], flat[1], flat[2], [-ox, -oy, 0]];
+      let pose = isoToFlatPose(this.unframe);
       for (let j = 0; j < this.plies; j++) {
-        plyPose.push(pose);
-        const y = oy + (j + 1) * w;
-        pose = rotateAboutEdge(
-          pose,
-          [
-            [0, y],
-            [1, y],
-          ],
-          j % 2 ? swing : -swing,
-        );
+        plies.push(pose);
+        const y = this.rows[j + 1];
+        pose = rotateAboutEdge(pose, [this.onSheet([0, y]), this.onSheet([1, y])], j % 2 ? swing : -swing);
       }
     }
 
     // Turns: each piece folds down behind the one before it.
     // Chained outward from the root so rounding never builds up along the whole band.
-    const bend = Math.PI * q * angleScale;
-    const a = this.heading * q;
-    const world: Pose[] = [];
-    world[this.root] = [
+    const share = q * angleScale;
+    const a = this.tilt + this.heading * q;
+    const pieces: Pose[] = [];
+    pieces[this.root] = [
       [Math.cos(a), Math.sin(a), 0],
       [-Math.sin(a), Math.cos(a), 0],
       [0, 0, 1],
       [0, 0, 0],
     ];
     for (let k = this.root; k < this.flatCreases.length; k++)
-      world[k + 1] = rotateAboutEdge(world[k], this.flatCreases[k], k % 2 ? -bend : bend);
+      pieces[k + 1] = rotateAboutEdge(pieces[k], this.flatCreases[k], this.bends[k] * share);
     for (let k = this.root - 1; k >= 0; k--)
-      world[k] = rotateAboutEdge(world[k + 1], this.flatCreases[k], k % 2 ? bend : -bend);
-    const poses = this.at.map(({ ply, piece }) => mulPose(world[piece], plyPose[ply]));
+      pieces[k] = rotateAboutEdge(pieces[k + 1], this.flatCreases[k], -this.bends[k] * share);
 
+    // Keep the paper centred and under the table top. The turns start once the band is pressed
+    // flat, so before that every ply is one rectangle and after it all plies coincide.
     let [x0, y0, x1, y1, top] = [Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < n; i++)
-      for (const pt of this.faces[i].sheetPoly) {
-        const [x, y, z] = map(poses[i], pt);
+    const reach = (pose: Pose, poly: Point[]) => {
+      for (const pt of poly) {
+        const [x, y, z] = map(pose, pt);
         x0 = Math.min(x0, x);
         x1 = Math.max(x1, x);
         y0 = Math.min(y0, y);
         y1 = Math.max(y1, y);
         top = Math.max(top, z);
       }
-    const cx = this.start[0] + (this.finish[0] - this.start[0]) * q;
-    const cy = this.start[1] + (this.finish[1] - this.start[1]) * q;
-    const shift = [cx - (x0 + x1) / 2, cy - (y0 + y1) / 2, -top];
+    };
+    if (q > 0) {
+      for (const f of this.shell) if (!f.ply) reach(mulPose(pieces[f.piece], plies[0]), f.sheetPoly);
+    } else
+      plies.forEach((ply, j) => {
+        const [lo, hi] = [this.rows[j], this.rows[j + 1]];
+        const corners: Point[] = [[0, lo], [this.side, lo], [this.side, hi], [0, hi]];
+        reach(mulPose(pieces[this.root], ply), corners.map((p) => this.onSheet(p)));
+      });
+    const dx = this.start[0] + (this.finish[0] - this.start[0]) * q - (x0 + x1) / 2;
+    const dy = this.start[1] + (this.finish[1] - this.start[1]) * q - (y0 + y1) / 2;
     return {
-      poses: poses.map(
-        ([r, s, m, o]): Pose => [r, s, m, [o[0] + shift[0], o[1] + shift[1], o[2] + shift[2]]],
-      ),
-      foldAmounts,
-      layers,
+      plies,
+      pieces: pieces.map(([r, s, m, o]): Pose => [r, s, m, [o[0] + dx, o[1] + dy, o[2] - top]]),
     };
   }
 }
@@ -836,30 +1093,6 @@ export type BandSolution = {
   effectiveTargetRegions: PolygonRegion[];
 };
 
-/** Predicted match between folded pieces and target, on the solver's own raster. */
-function predictIoU(pieces: Point[][], rings: Point[][]): number {
-  const all = [...pieces.flat(), ...rings.flat()];
-  const box: [number, number, number, number] = [
-    Math.min(...all.map((p) => p[0])),
-    Math.min(...all.map((p) => p[1])),
-    Math.max(...all.map((p) => p[0])),
-    Math.max(...all.map((p) => p[1])),
-  ];
-  const want = rasterRings(rings, box).mask;
-  const got = new Uint8Array(want.length);
-  for (const piece of pieces) {
-    const one = rasterRings([piece], box).mask;
-    for (let i = 0; i < one.length; i++) got[i] |= one[i];
-  }
-  let both = 0;
-  let any = 0;
-  for (let i = 0; i < want.length; i++) {
-    both += want[i] & got[i];
-    any += want[i] | got[i];
-  }
-  return any ? both / any : 0;
-}
-
 /** Paper this many score cells outside the outline reads as a stray corner, not as a soft edge. */
 const STRAY = 3;
 /** How many ordinary mismatched cells one stray cell counts for. */
@@ -869,8 +1102,7 @@ const STRAY_COST = 3;
  * Fast repeated scoring: the target is rasterised once, convex pieces are scan-filled into a stamp.
  * The score is IoU with stray corners counted `STRAY_COST` extra times.
  */
-function scorer(rings: Point[][], width: number) {
-  const N = 200;
+function scorer(rings: Point[][], width: number, strayCost = STRAY_COST, N = 200) {
   const xs = rings.flat().map((p) => p[0]);
   const ys = rings.flat().map((p) => p[1]);
   const x0 = Math.min(...xs) - width;
@@ -938,7 +1170,7 @@ function scorer(rings: Point[][], width: number) {
         }
       }
     }
-    return both / (area + got - both + stray * STRAY_COST);
+    return both / (area + got - both + stray * strayCost);
   };
 }
 
@@ -949,12 +1181,15 @@ function repairRoute(start: BandRoute): BandRoute | null {
     const fault = { at: 0 };
     if (planCreases(route, fault)) return route;
     let next: { route: BandRoute; reach: number } | null = null;
-    for (const k of [fault.at, fault.at - 1, fault.at + 1]) {
+    for (const k of [fault.at, fault.at - 1, fault.at + 1, ...(route.hops?.[fault.at] ? [fault.at - 2] : [])]) {
       if (k < 1 || k >= route.points.length - 1) continue;
+      // The heading into and out of a hop must stay as planned.
+      if ([k - 2, k - 1, k, k + 1].some((h) => route.hops?.[h])) continue;
       const trial = {
         ...route,
         points: route.points.filter((_, i) => i !== k),
         flips: route.flips.filter((_, i) => i !== k),
+        hops: route.hops?.filter((_, i) => i !== k),
       };
       const at = { at: 0 };
       const fits = planCreases(trial, at) !== null;
@@ -1018,36 +1253,160 @@ function refineRoute(start: BandRoute, rings: Point[][]): BandPlan | null {
   return best.plan;
 }
 
-/** Shorter routes than this many band widths are solid blobs, not strokes. */
-const MIN_ASPECT = 4;
+/** How far the four sides of the folded figure miss the outline's box, as a share of its size. */
+function boxMiss(pieces: Point[][], rings: Point[][]): number {
+  const sides = (polys: Point[][]) => {
+    const box = [Infinity, Infinity, Infinity, Infinity];
+    for (const poly of polys)
+      for (const [x, y] of poly) [x, y, -x, -y].forEach((v, i) => (box[i] = Math.min(box[i], v)));
+    return box;
+  };
+  const [a, b] = [sides(pieces), sides(rings)];
+  const size = Math.max(-b[0] - b[2], -b[1] - b[3]) || 1;
+  return a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / size;
+}
+
+/** Most turns and layers a fold may use. Only the two outer layers are drawn, so turns cost most. */
+const MAX_PIECES = 2400;
+const MAX_PLIES = 3000;
+const foldable = (p: { length: number; width: number }, pieces: number) =>
+  pieces <= MAX_PIECES && Math.ceil(p.length / p.width) <= MAX_PLIES;
+
+const FINALISTS = 6;
+/** Widths still tried after a good one: a slimmer band is now and then the shorter one. */
+const AFTER_GOOD = 2;
+
+/**
+ * Cover the whole silhouette with one band. Every width gives a valid fold, so sweep them:
+ * wide bands keep the figure large, slim ones reach into details. Near ties go to the larger figure.
+ */
+export function fillPlan(rings: Point[][]): { plan: BandPlan; score: number } | null {
+  const xs = rings.flat().map((p) => p[0]);
+  const ys = rings.flat().map((p) => p[1]);
+  const box = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  const score = scorer(rings, box * 0.1);
+  const found: { plan: BandPlan; score: number }[] = [];
+  const match = matcher(rings);
+  let over = 0;
+  let good = 0;
+  for (let k = 0.5; k > 0.012 && over < 4 && good <= AFTER_GOOD; k *= 0.94) {
+    if (good) good++;
+    const width = box * k;
+    const walk = fillWalk(rings, width);
+    if (!walk || walk.points.length < 2) continue;
+    // Every corner needs two creases at least; repairing drops some corners.
+    if (!foldable({ length: pathLength(walk.points), width }, walk.points.length * 1.4)) {
+      over++;
+      continue;
+    }
+    const route = repairRoute({ ...walk, flips: walk.points.map(() => false), width, closed: false });
+    const plan = route && planCreases(route);
+    if (!plan) continue;
+    if (!foldable(plan, plan.isos.length)) continue;
+    const pieces = bandPieces(plan);
+    // A lost or overshooting tip hardly changes the area, but it changes the figure.
+    const quick = score(pieces) - boxMiss(pieces, rings);
+    found.push({ plan, score: quick });
+    if (!good && quick > 0.93 && match(pieces) >= PLENTY) good = 1;
+  }
+  if (!found.length) return null;
+  // The quick score picks the finalists, the match a viewer sees picks among them.
+  const finals = [...found]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, FINALISTS)
+    .map((f) => ({ ...f, score: match(bandPieces(f.plan)) }));
+  return largest(finals, (f) => f.score);
+}
+
+/** Move and scale polygons so that their common box is centred and one unit in size. */
+function toUnitBox(polys: Point[][]): Point[][] {
+  const lo = [Infinity, Infinity];
+  const hi = [-Infinity, -Infinity];
+  for (const poly of polys)
+    for (const p of poly)
+      for (const k of [0, 1]) {
+        lo[k] = Math.min(lo[k], p[k]);
+        hi[k] = Math.max(hi[k], p[k]);
+      }
+  const size = Math.max(hi[0] - lo[0], hi[1] - lo[1]) || 1;
+  return polys.map((poly) =>
+    poly.map((p): Point => [(p[0] - (lo[0] + hi[0]) / 2) / size, (p[1] - (lo[1] + hi[1]) / 2) / size]),
+  );
+}
+
+/** Match of a folded figure with the asked-for outline once both fill the same box, as a viewer sees it. */
+function matcher(rings: Point[][]): (pieces: Point[][]) => number {
+  const score = scorer(toUnitBox(rings), 0.01, 0, 400);
+  return (pieces) => (pieces.length ? score(toUnitBox(pieces)) : 0);
+}
+const fittedMatch = (pieces: Point[][], rings: Point[][]) => matcher(rings)(pieces);
+
+/** The same for the visible faces of a folded sheet. */
+const fittedIoU = (sheet: FoldableSheet, rings: Point[][]) =>
+  fittedMatch(
+    sheet.outside.filter((f) => !f.edgeOn).map((f) => f.curPoly.map((p) => sheet.toAligned(p))),
+    rings,
+  );
 
 /** Below this match the result is called an approximation in the warnings. */
 const HONEST_IOU = 0.95;
+/** A match this much worse is worth it for a larger figure. */
+const NEAR_TIE = 0.01;
+/** Above this nobody sees the difference, so the larger figure wins. */
+const PLENTY = 0.985;
+const largest = <C extends { plan: BandPlan }>(all: C[], match: (c: C) => number): C => {
+  const floor = Math.min(PLENTY, Math.max(...all.map(match)) - NEAR_TIE);
+  return all.filter((c) => match(c) >= floor).reduce((a, b) => (b.plan.length < a.plan.length ? b : a));
+};
 
-/** Fold a stroke-like shape from an axis-aligned square; null when the shape is not a band. */
+type Rect = { side: number; height: number; centre: Point; frame: Iso2 };
+
+/** Size, centre and direction of a rectangular sheet at any angle; null for other outlines. */
+function rectOf(poly: Point[]): Rect | null {
+  if (poly.length !== 4) return null;
+  const edges = poly.map((p, i) => sub(poly[(i + 1) % 4], p));
+  const lengths = edges.map((e) => Math.hypot(...e));
+  const longest = Math.max(...lengths);
+  if (!(Math.min(...lengths) > 1e-6)) return null;
+  const near = (a: Point, b: Point) => Math.hypot(a[0] + b[0], a[1] + b[1]) < 1e-9 * longest;
+  const upright = Math.abs(edges[0][0] * edges[1][0] + edges[0][1] * edges[1][1]) < 1e-9 * longest ** 2;
+  if (!upright || !near(edges[0], edges[2]) || !near(edges[1], edges[3])) return null;
+  // The band runs along a longest edge, the one that points most to the right.
+  let at = -1;
+  edges.forEach((e, i) => {
+    if (lengths[i] > longest * (1 - 1e-9) && (at < 0 || e[0] > edges[at][0] + 1e-9)) at = i;
+  });
+  const clockwise = edges[0][0] * edges[1][1] - edges[0][1] * edges[1][0] < 0;
+  const [c, s] = unit(edges[at]);
+  // Rows of pleats stack up to the left of that edge, so start from the far side of a clockwise sheet.
+  const corner = clockwise ? poly[(at + 3) % 4] : poly[at];
+  return {
+    side: lengths[at],
+    height: lengths[(at + 1) % 4],
+    centre: [(poly[0][0] + poly[2][0]) / 2, (poly[0][1] + poly[2][1]) / 2],
+    frame: [c, s, -s, c, ...corner],
+  };
+}
+
+/** Fold any shape from a rectangular sheet at any angle; null when the sheet is not one or no band fits. */
 export function solveBand(sheetPoly: Point[], regions: PolygonRegion[]): BandSolution | null {
-  const xs = sheetPoly.map((p) => p[0]);
-  const ys = sheetPoly.map((p) => p[1]);
-  const side = Math.max(...xs) - Math.min(...xs);
-  const square =
-    sheetPoly.length === 4 &&
-    Math.abs(Math.max(...ys) - Math.min(...ys) - side) < 1e-9 &&
-    sheetPoly.every(
-      ([x, y]) =>
-        Math.min(x - Math.min(...xs), Math.max(...xs) - x) < 1e-9 &&
-        Math.min(y - Math.min(...ys), Math.max(...ys) - y) < 1e-9,
-    );
-  if (!square) return null;
+  const rect = rectOf(sheetPoly);
+  if (!rect) return null;
+  const rings = silhouette(regions);
+  if (!rings.length) return null;
+
+  // Strokes make the largest figure; laps cover everything else.
   const strokes = strokesOf(regions);
-  if (!strokes) return null;
-  const walk = planWalk(strokes);
-  if (!walk) return null;
-  const plan = refineRoute(routeOf(strokes, walk), strokes.rings);
-  if (!plan || plan.length < plan.width * MIN_ASPECT) return null;
-  const pieces = bandPieces(plan);
-  const iou = predictIoU(pieces, strokes.rings);
-  const centre: Point = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
-  const sheet = new BandSheet(sheetPoly, plan, centre);
+  const walk = strokes && planWalk(strokes);
+  const plans = [walk && refineRoute(routeOf(strokes, walk), strokes.rings), fillPlan(rings)?.plan]
+    .filter((p): p is BandPlan => !!p && foldable(p, p.isos.length))
+    .map((plan) => ({ plan, pieces: bandPieces(plan) }))
+    .map((c) => ({ ...c, iou: fittedMatch(c.pieces, rings) }));
+  if (!plans.length) return null;
+  const { plan, pieces, iou } = largest(plans, (c) => c.iou);
+
+  const { side, centre } = rect;
+  const sheet = new BandSheet(sheetPoly, rect, plan);
   const all = pieces.flat();
   const mid = (k: 0 | 1) => (Math.min(...all.map((p) => p[k])) + Math.max(...all.map((p) => p[k]))) / 2;
   const scale = side / plan.length;
@@ -1065,8 +1424,8 @@ export function solveBand(sheetPoly: Point[], regions: PolygonRegion[]): BandSol
 }
 
 /**
- * Fold one uncut sheet into `regions`: shapes made of strokes become a pleated band,
- * everything else goes to the older solvers, whichever matches the target better.
+ * Fold one uncut sheet into `regions`: a pleated band that follows the strokes or fills the
+ * outline lap by lap, unless one of the older direct folds matches as well with a larger figure.
  */
 export function compileFoldTarget(
   sheetPoly: Point[],
@@ -1076,29 +1435,33 @@ export function compileFoldTarget(
     preserveColors?: boolean;
     safeBox?: [number, number, number, number];
     warnings?: string[];
+    /** The same outline with fewer vertices, for the direct folds: they need a panel per edge. */
+    coarse?: { regions: PolygonRegion[]; simplified: boolean };
   } = {},
 ): UncutCompileResult {
-  const band = regions.length && !options.nativeStrip ? solveBand(sheetPoly, regions) : null;
-  const useBand = band && band.iou >= MIN_BAND_IOU ? band : null;
-  const holed = regions.length === 1 && regions[0].holes.length > 0;
-  if (!useBand || !holed) {
-    const other = compileUncutTarget(sheetPoly, regions, options);
-    if (!useBand) return other;
-    const rings = other.effectiveTargetRegions.flatMap((r) => [r.outer, ...r.holes]);
-    const faces = other.sheet.faces.map((f) => f.curPoly.map((p) => other.sheet.toAligned(p)));
-    if (rings.length && predictIoU(faces, rings) >= useBand.iou) return other;
+  const band = regions.length ? solveBand(sheetPoly, regions) : null;
+  const other = compileUncutTarget(sheetPoly, options.coarse?.regions ?? regions, options);
+  if (options.coarse?.simplified)
+    other.warnings.push("Simplified complex target outline to stay smooth at 60fps");
+  const approximate = (match: number) =>
+    match < HONEST_IOU
+      ? [
+          `Fold mode approximates this shape with one uncut sheet (about ${Math.round(match * 100)}% match). Use cut mode for an exact outline`,
+        ]
+      : [];
+  if (!regions.length) return other;
+  const direct = fittedIoU(other.sheet, silhouette(regions));
+  if (!band || direct >= band.iou - NEAR_TIE) {
+    if (!other.warnings.some((w) => /approximat/i.test(w))) other.warnings.push(...approximate(direct));
+    return other;
   }
-  const warnings = [...(options.warnings ?? [])];
-  if (useBand.iou < HONEST_IOU)
-    warnings.push(
-      `Fold mode approximates this shape with one uncut pleated band (about ${Math.round(useBand.iou * 100)}% match). Use cut mode for an exact outline`,
-    );
+  const warnings = [...(options.warnings ?? []), ...approximate(band.iou)];
   const preserveColors = Boolean(options.preserveColors);
-  assignFaceColors(useBand.sheet, useBand.effectiveTargetRegions, preserveColors);
+  assignFaceColors(band.sheet, band.effectiveTargetRegions, preserveColors);
   return {
-    sheet: useBand.sheet,
+    sheet: band.sheet,
     warnings,
     preserveColors,
-    effectiveTargetRegions: useBand.effectiveTargetRegions,
+    effectiveTargetRegions: band.effectiveTargetRegions,
   };
 }

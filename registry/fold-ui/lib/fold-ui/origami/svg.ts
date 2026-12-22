@@ -8,6 +8,7 @@
  *   polyline, polygon), nested transforms, <use>/<symbol>/<defs>, <style>
  *   rules, viewBox/preserveAspectRatio, fill-rule (nonzero/evenodd), strokes
  *   converted to filled outlines (width, caps, joins, miterlimit, dasharray),
+ *   clip paths, masks (as a hard edge at half brightness), line markers,
  *   and colours (hex, rgb, hsl, named colours, gradients flattened to their
  *   average colour). Unsupported features are reported in plain text.
  * - `foldSvg(markup, options?)`: resolves fill rules and painter's-order
@@ -16,6 +17,7 @@
  *   convex panels, and connects them into hinged spanning trees whose unfolded
  *   state equals the SVG silhouette. Never throws.
  */
+import { FillRule, differenceD, intersectD, unionD, type PathsD } from "clipper2-ts";
 import type { Point } from "./geometry";
 import { EM, STRIP } from "./layout";
 import { buildMesh, strokeToRings, type PaintLayer } from "./mesh";
@@ -100,6 +102,11 @@ const apply = ([a, b, c, d, e, f]: Matrix, [x, y]: Point): Point => [
   a * x + c * y + e,
   b * x + d * y + f,
 ];
+const invert = ([a, b, c, d, e, f]: Matrix): Matrix => {
+  const det = a * d - b * c;
+  if (!det) return IDENTITY;
+  return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+};
 const scaleOf = ([a, b, c, d]: Matrix) => Math.sqrt(Math.abs(a * d - b * c));
 const maxScaleOf = ([a, b, c, d]: Matrix) =>
   Math.max(Math.hypot(a, b), Math.hypot(c, d));
@@ -957,7 +964,60 @@ type Paint = {
   linejoin: LineJoin;
   miterlimit: number;
   dasharray: string;
+  clipRule: string;
+  markers: Record<MarkerSpot, string>;
 };
+
+type MarkerSpot = "marker-start" | "marker-mid" | "marker-end";
+
+/** Decimals Clipper keeps for clip paths and masks; its default of 2 is too coarse for icons. */
+const CLIP_DECIMALS = 5;
+/** Paper is there or it is not: a mask shows what is at least this bright, times its opacity. */
+const MASK_CUTOFF = 0.5;
+
+const toPaths = (rings: Point[][]): PathsD => rings.map((r) => r.map(([x, y]) => ({ x, y })));
+const fromPaths = (paths: PathsD): Point[][] => paths.map((r) => r.map(({ x, y }): Point => [x, y]));
+const ruleOf = (evenodd: boolean) => (evenodd ? FillRule.EvenOdd : FillRule.NonZero);
+
+/** The paint of a shape as non-overlapping rings, which any later nonzero clip can read. */
+const paintedPaths = (s: SvgShape): { paths: PathsD; color?: string }[] => {
+  const out: { paths: PathsD; color?: string }[] = [];
+  if (s.fill)
+    out.push({
+      paths: unionD(toPaths(s.rings), [], ruleOf(s.evenodd), CLIP_DECIMALS),
+      color: s.fillColor,
+    });
+  if (s.strokeRings?.length)
+    out.push({
+      paths: unionD(toPaths(s.strokeRings), [], FillRule.NonZero, CLIP_DECIMALS),
+      color: s.strokeColor,
+    });
+  return out;
+};
+
+const luminance = (hex = "#000000") => {
+  const [r, g, b] = hexToRgb(hex);
+  return (0.2125 * r + 0.7154 * g + 0.0721 * b) / 255;
+};
+
+/** Keep only the part of a shape inside `region`; undefined when nothing is left. */
+function clipShape(s: SvgShape, region: PathsD): SvgShape | undefined {
+  const cut = (rings: Point[][], evenodd: boolean) => {
+    const plain = unionD(toPaths(rings), [], ruleOf(evenodd), CLIP_DECIMALS);
+    return fromPaths(intersectD(plain, region, FillRule.NonZero, CLIP_DECIMALS));
+  };
+  const rings = s.fill ? cut(s.rings, s.evenodd) : [];
+  const strokeRings = s.strokeRings && cut(s.strokeRings, false);
+  if (!rings.length && !strokeRings?.length) return undefined;
+  return {
+    ...s,
+    rings,
+    closed: rings.map(() => true),
+    fill: rings.length > 0,
+    evenodd: false,
+    strokeRings,
+  };
+}
 
 const DEFAULT_PAINT: Paint = {
   fill: "#000000",
@@ -972,6 +1032,8 @@ const DEFAULT_PAINT: Paint = {
   linejoin: "miter",
   miterlimit: 4,
   dasharray: "none",
+  clipRule: "nonzero",
+  markers: { "marker-start": "none", "marker-mid": "none", "marker-end": "none" },
 };
 
 const NON_DRAWABLE_CONTAINERS = new Set([
@@ -1040,7 +1102,9 @@ export function parseSvg(
 } {
   const warnSet = new Set<string>();
   const warn = (msg: string) => warnSet.add(msg);
-  const shapes: SvgShape[] = [];
+  /** Where drawn shapes go; clip paths and masks draw into a list of their own. */
+  let shapes: SvgShape[] = [];
+  let drawing: "art" | "clip" | "mask" = "art";
 
   const raw = String(markup ?? "");
   const source = raw.slice(0, LIMITS.markup);
@@ -1107,7 +1171,151 @@ export function parseSvg(
     return parsed;
   };
 
+  /** Draw the children of a clip path or mask on their own and return what they painted. */
+  const drawApart = (
+    target: SvgNode,
+    as: "clip" | "mask",
+    matrix: Matrix,
+    size: [number, number],
+    ancestors: Set<string>,
+  ): SvgShape[] => {
+    const saved = { shapes, drawing };
+    shapes = [];
+    drawing = as;
+    walk({ ...target, tag: "g" }, matrix, DEFAULT_PAINT, ...size, ancestors, false);
+    const drawn = shapes;
+    ({ shapes, drawing } = saved);
+    return drawn;
+  };
+
+  /** Clip everything `node` drew since `from` to its clip path and mask. */
+  const confine = (
+    from: number,
+    a: Record<string, string>,
+    matrix: Matrix,
+    size: [number, number],
+    ancestors: Set<string>,
+  ) => {
+    const whole = shapes.slice(from);
+    for (const as of ["clip", "mask"] as const) {
+      const value = a[as === "clip" ? "clip-path" : "mask"]?.trim();
+      if (!value || value === "none" || shapes.length === from) continue;
+      const name = as === "clip" ? "Clip path" : "Mask";
+      const id = /^url\(\s*["']?#([^)"'\s]+)["']?\s*\)/i.exec(value)?.[1];
+      const target = id ? byId.get(id) : undefined;
+      if (!id || target?.tag !== (as === "clip" ? "clippath" : "mask")) {
+        warn(`${name} ${value} is not supported and was ignored`);
+        continue;
+      }
+      if (ancestors.has(id) || ancestors.size >= 16) {
+        warn(`Recursive ${name.toLowerCase()} #${id} was skipped`);
+        continue;
+      }
+      const ta = resolveNodeAttrs(target, cssRules);
+      let space = matrix;
+      if (ta[as === "clip" ? "clipPathUnits" : "maskContentUnits"] === "objectBoundingBox") {
+        const back = invert(matrix);
+        const pts = whole.flatMap((s) => s.rings.flat().map((p) => apply(back, p)));
+        const xs = pts.map((p) => p[0]);
+        const ys = pts.map((p) => p[1]);
+        const x0 = xs.reduce((m, x) => Math.min(m, x), Infinity);
+        const y0 = ys.reduce((m, y) => Math.min(m, y), Infinity);
+        const w = xs.reduce((m, x) => Math.max(m, x), -Infinity) - x0;
+        const h = ys.reduce((m, y) => Math.max(m, y), -Infinity) - y0;
+        if (!(w > 0 && h > 0)) continue;
+        space = multiply(matrix, [w, 0, 0, h, x0, y0]);
+      }
+      const drawn = drawApart(target, as, space, size, new Set([...ancestors, id]));
+      const alphaOnly = /alpha/i.test(ta["mask-type"] ?? "");
+      let region: PathsD = [];
+      let soft = false;
+      for (const { paths, color } of drawn.flatMap(paintedPaths)) {
+        const light = as === "clip" || alphaOnly ? 1 : luminance(color);
+        soft ||= light > 0.1 && light < 0.9;
+        region =
+          light >= MASK_CUTOFF
+            ? unionD(region, paths, FillRule.NonZero, CLIP_DECIMALS)
+            : differenceD(region, paths, FillRule.NonZero, CLIP_DECIMALS);
+      }
+      if (soft) warn("A soft mask was folded with a hard edge");
+      const kept = shapes.slice(from).flatMap((s) => clipShape(s, region) ?? []);
+      shapes.splice(from, Infinity, ...kept);
+    }
+  };
+
   const walk = (
+    node: SvgNode,
+    parentMatrix: Matrix,
+    parentPaint: Paint,
+    vpWidth: number,
+    vpHeight: number,
+    ancestors: Set<string>,
+    isRootSvg: boolean,
+  ) => {
+    const from = shapes.length;
+    draw(node, parentMatrix, parentPaint, vpWidth, vpHeight, ancestors, isRootSvg);
+    if (shapes.length === from) return;
+    const a = resolveNodeAttrs(node, cssRules);
+    if (!a["clip-path"] && !a.mask) return;
+    const matrix = multiply(parentMatrix, parseTransform(a.transform));
+    confine(from, a, matrix, [vpWidth, vpHeight], ancestors);
+  };
+
+  /** Stamp the arrowheads and dots an open or closed line carries at its corners. */
+  const stampMarkers = (
+    rings: Point[][],
+    corners: boolean,
+    paint: Paint,
+    strokeWidth: number,
+    matrix: Matrix,
+    size: [number, number],
+    ancestors: Set<string>,
+  ) => {
+    const heading = (p: Point, q: Point) => Math.atan2(q[1] - p[1], q[0] - p[0]);
+    const all = rings.map((r) => r.filter((p, i) => !i || p[0] !== r[i - 1][0] || p[1] !== r[i - 1][1]));
+    const lines = all.filter((r) => r.length > 1);
+    if (!lines.length) return;
+    const stamp = (spot: MarkerSpot, at: Point, angle: number) => {
+      const id = /^url\(\s*["']?#([^)"'\s]+)["']?\s*\)/i.exec(paint.markers[spot])?.[1];
+      const target = id ? byId.get(id) : undefined;
+      if (!id || target?.tag !== "marker" || ancestors.has(id)) return;
+      const ta = resolveNodeAttrs(target, cssRules);
+      const orient = (ta.orient ?? "0").trim();
+      const back = orient === "auto-start-reverse" && spot === "marker-start" ? Math.PI : 0;
+      const turn = orient.startsWith("auto") ? angle + back : (length(orient, 1, 0) * Math.PI) / 180;
+      const unit = ta.markerUnits === "userSpaceOnUse" ? 1 : strokeWidth;
+      const w = length(ta.markerWidth, size[0], 3);
+      const h = length(ta.markerHeight, size[1], 3);
+      const vb = numbers(ta.viewBox ?? "");
+      const boxed = vb.length === 4 && vb[2] > 0 && vb[3] > 0;
+      const fit = boxed
+        ? viewBoxMatrix([vb[0], vb[1], vb[2], vb[3]], 0, 0, w, h, ta.preserveAspectRatio).matrix
+        : IDENTITY;
+      const ref = apply(fit, [length(ta.refX, w, 0), length(ta.refY, h, 0)]);
+      const [c, s] = [Math.cos(turn) * unit, Math.sin(turn) * unit];
+      const placed = multiply(
+        multiply(matrix, [c, s, -s, c, at[0], at[1]]),
+        multiply([1, 0, 0, 1, -ref[0], -ref[1]], fit),
+      );
+      for (const child of target.children)
+        walk(child, placed, DEFAULT_PAINT, w, h, new Set([...ancestors, id]), false);
+    };
+    const first = lines[0];
+    const last = lines[lines.length - 1];
+    stamp("marker-start", first[0], heading(first[0], first[1]));
+    if (/^url/i.test(paint.markers["marker-mid"])) {
+      if (!corners) warn("Markers along the middle of a path are not supported and were skipped");
+      else
+        for (let i = 1; i < first.length - 1; i++) {
+          const [p, q, r] = [first[i - 1], first[i], first[i + 1]];
+          const [u, v] = [heading(p, q), heading(q, r)];
+          stamp("marker-mid", q, Math.atan2(Math.sin(u) + Math.sin(v), Math.cos(u) + Math.cos(v)));
+        }
+    }
+    stamp("marker-end", last[last.length - 1], heading(last[last.length - 2], last[last.length - 1]));
+  };
+
+  const draw = (
     node: SvgNode,
     parentMatrix: Matrix,
     parentPaint: Paint,
@@ -1128,24 +1336,10 @@ export function parseSvg(
     if (a.filter && a.filter !== "none") {
       warn("Filters are not supported and were skipped");
     }
-    if (a.mask && a.mask !== "none") {
-      warn("Masks are not supported and were skipped");
-    }
-    if (a["clip-path"] && a["clip-path"] !== "none") {
-      warn("Clip paths are not supported and were ignored");
-    }
 
     // Report unsupported standalone elements.
     if (node.tag === "filter") {
       warn("Filters are not supported and were skipped");
-      return;
-    }
-    if (node.tag === "mask") {
-      warn("Masks are not supported and were skipped");
-      return;
-    }
-    if (node.tag === "clippath") {
-      warn("Clip paths are not supported and were ignored");
       return;
     }
     if (node.tag === "image") {
@@ -1196,6 +1390,12 @@ export function parseSvg(
           ? Math.max(1, length(a["stroke-miterlimit"], 1, 4))
           : parentPaint.miterlimit,
       dasharray: a["stroke-dasharray"] ?? parentPaint.dasharray,
+      clipRule: a["clip-rule"] ?? parentPaint.clipRule,
+      markers: {
+        "marker-start": a["marker-start"] ?? a.marker ?? parentPaint.markers["marker-start"],
+        "marker-mid": a["marker-mid"] ?? a.marker ?? parentPaint.markers["marker-mid"],
+        "marker-end": a["marker-end"] ?? a.marker ?? parentPaint.markers["marker-end"],
+      },
     };
 
     let matrix = multiply(parentMatrix, parseTransform(a.transform));
@@ -1394,12 +1594,19 @@ export function parseSvg(
 
     if (!localRings.length) return;
 
+    // A clip path is bare geometry; a mask only counts paint that is solid enough to matter.
+    const solid = (res: ReturnType<typeof resolvePaintValue>, alpha: number) =>
+      drawing === "mask" && res && res.alpha * alpha * paint.opacity < MASK_CUTOFF ? null : res;
     const fillRes =
-      node.tag !== "line" && paint.fillOpacity > 0
-        ? resolvePaintValue(paint.fill, paint.color)
-        : null;
+      drawing === "clip"
+        ? { hex: "#ffffff", alpha: 1 }
+        : node.tag !== "line" && paint.fillOpacity > 0
+          ? solid(resolvePaintValue(paint.fill, paint.color), paint.fillOpacity)
+          : null;
     const strokeRes =
-      paint.strokeOpacity > 0 ? resolvePaintValue(paint.stroke, paint.color) : null;
+      drawing !== "clip" && paint.strokeOpacity > 0
+        ? solid(resolvePaintValue(paint.stroke, paint.color), paint.strokeOpacity)
+        : null;
     const localStrokeWidth = strokeRes ? Math.max(0, length(paint.width, curW, 1)) : 0;
     const fill = Boolean(fillRes);
     const stroke = localStrokeWidth * scaleOf(matrix);
@@ -1445,7 +1652,7 @@ export function parseSvg(
       closed: closedFlags,
       fill,
       fillColor: fillRes?.hex,
-      evenodd: paint.rule === "evenodd",
+      evenodd: (drawing === "clip" ? paint.clipRule : paint.rule) === "evenodd",
       stroke,
       strokeColor: strokeRes?.hex,
       strokeRings,
@@ -1453,6 +1660,17 @@ export function parseSvg(
       linejoin: paint.linejoin,
       miterlimit: paint.miterlimit,
     });
+
+    if (drawing !== "clip" && ["path", "line", "polyline", "polygon"].includes(node.tag))
+      stampMarkers(
+        localRings,
+        node.tag !== "path",
+        paint,
+        length(paint.width, curW, 1),
+        matrix,
+        [curW, curH],
+        ancestors,
+      );
   };
 
   walk(tree, IDENTITY, DEFAULT_PAINT, refSize, refSize, new Set(), false);
@@ -1735,9 +1953,10 @@ export const svgDescriptor = {
     "viewBox and preserveAspectRatio (meet, slice, none)",
     "fill-rule (nonzero, evenodd), subpath holes, multi-shape occlusion",
     "strokes converted to filled outlines (width, linecap, linejoin, miterlimit, dasharray)",
+    "clip paths, masks (as a hard edge) and line markers",
     "SVG fill and stroke colours (hex, rgb, hsl, named; gradients flattened to average colour)",
   ],
-  reportsUnsupported: ["filter", "mask", "clipPath", "image", "text", "foreignObject", "gradients", "patterns"],
+  reportsUnsupported: ["filter", "image", "text", "foreignObject", "gradients", "patterns", "soft masks"],
   fidelity: DEFAULT_FIDELITY,
   limits: LIMITS,
   output:

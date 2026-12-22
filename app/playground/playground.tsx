@@ -78,7 +78,7 @@ const SAMPLES = [
   },
   {
     name: "Star",
-    svg: `<svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="M50 6 L64 90 L10 38 L90 38 L36 90 Z"/></svg>`,
+    svg: `<svg viewBox="0 0 100 100"><path d="M50 8 L60.3 39.8 L93.7 39.8 L66.7 59.4 L77 91.2 L50 71.6 L23 91.2 L33.3 59.4 L6.3 39.8 L39.7 39.8 Z"/></svg>`,
   },
 ] as const;
 
@@ -406,7 +406,7 @@ export function Playground() {
 
       <main className="wrap frame py-[var(--seam)]">
         <div className="frame lg:grid-cols-12">
-          <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-5 lg:min-h-[12rem]">
+          <div className="leaf leaf-1 fold-corner flex flex-col justify-end lg:col-span-5 lg:min-h-[12rem]">
             <h1 className="t-title">Playground</h1>
           </div>
           <div className="leaf flex items-end lg:col-span-7">
@@ -477,7 +477,7 @@ export function Playground() {
             </p>
           </section>
 
-          <Group className="leaf-2 lg:col-span-5 lg:col-start-8" title="Printed in">
+          <Group className="leaf-2 fold-corner lg:col-span-5 lg:col-start-8" title="Printed in">
             <ThemeSwitch inline className="min-w-0" />
             <p className="t-small">
               {printed.name}, Wada No. {printed.id}. The palette sets the ground and both faces of the paper.

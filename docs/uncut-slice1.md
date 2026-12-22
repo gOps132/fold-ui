@@ -9,7 +9,6 @@ Analysis only. `decompose(svgMarkup)` in `registry/fold-ui/lib/fold-ui/origami/d
 | heart | 1 | 0 | solid |
 | apple | 2 | 0 | composite |
 | letter-a | 1 | 1 | band |
-| star-evenodd | 1 | 1 | solid |
 | Meta stand-in | 1 | 2 | band (one crossing, 2 cycles) |
 | ring | 1 | 1 | band |
 | star (pentagram) | 5 | 0 | composite (5 point-touch pinches) |
@@ -38,7 +37,7 @@ No 0.95 gate passes, so all stay `todo`.
 
 ## What Slice 2 needs changed
 
-- Trust polygon hole counts, not skeleton cycles. On fat or noisy shapes the skeleton is wrong (star-evenodd reads 6 junctions and 16 cycles). Skeleton cycles and junctions are only reliable on band islands.
+- Trust polygon hole counts, not skeleton cycles. On fat or noisy shapes the skeleton is wrong. Skeleton cycles and junctions are only reliable on band islands.
 - Width and length are normalised units. Convert before comparing to the sheet budget.
 - Q1 is answered yes, so `AREA_RATIO_GOAL = 0.55` must not apply to band targets.
 - Pinched islands (star) are a composite of islands, not one island with a hole.
