@@ -563,7 +563,13 @@ export const FEATURES = [
       const paper = page.locator('[data-slot="sdk-stage"] fold-origami');
       const markup = page.getByRole("textbox", { name: "HTML" });
       const problems = page.locator('[data-slot="sdk-problems"]');
-      const sample = (name) => page.getByRole("button", { name, exact: true }).click();
+      // A new sample is a new element, put in place after a short pause.
+      const sample = async (name) => {
+        const old = await paper.elementHandle();
+        await page.getByRole("button", { name, exact: true }).click();
+        const swapped = await h.waitFor(() => old.evaluate((el) => !el.isConnected), { timeout: 5000 });
+        if (!swapped) throw new Error(`the sample "${name}" was not put in place`);
+      };
       const progress = () => paper.evaluate((el) => el.progress);
       const folded = () => h.waitFor(async () => (await progress()) > 0.999, { timeout: 15000 });
       // The canvas is in the element's shadow root, out of canvasHash's reach.
