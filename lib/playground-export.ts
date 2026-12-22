@@ -1,5 +1,6 @@
 import type { MorphMode, Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import type { OrigamiTarget, StandardShapeId } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import type { View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import type { SvgOptions } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 
 const DEFAULT_TOLERANCE = 0.0025;
@@ -16,6 +17,8 @@ type Source = {
   startShape?: StandardShapeId;
   morphMode?: MorphMode;
   chain?: readonly OrigamiTarget[];
+  view?: View;
+  orbit?: boolean;
 };
 
 /** The scene without the fields the source supplies: text for words, mode for SVG/chain. */
@@ -25,6 +28,12 @@ function parts({ scene, svg, chain }: Pick<Source, "scene" | "svg" | "chain">) {
   const strip: Partial<Scene> = { ...rest };
   delete strip.mode;
   return { text: undefined, rest: strip };
+}
+
+/** The view in whole degrees, or nothing when it is straight above. */
+function customView(view?: View) {
+  const [tilt, turn] = [Math.round(view?.tilt ?? 0), Math.round(view?.turn ?? 0)];
+  return tilt || turn ? { tilt, turn } : undefined;
 }
 
 function customFidelity(opts?: SvgOptions) {
@@ -43,7 +52,8 @@ function customFidelity(opts?: SvgOptions) {
  * The config as pretty JSON: the Wada combination, the scene and, for a
  * shape or chain, the SVG markup / targets and morph options.
  */
-export function configJSON({ scene, theme, svg, svgOptions, startShape, morphMode, chain }: Source) {
+export function configJSON({ scene, theme, svg, svgOptions, startShape, morphMode, chain, view, orbit }: Source) {
+  const seen = customView(view);
   const { text, rest } = parts({ scene, svg, chain });
   const fidelity = svg || chain ? customFidelity(svgOptions) : undefined;
   const preserveColors = (svg || chain) && svgOptions?.preserveColors ? true : undefined;
@@ -56,6 +66,8 @@ export function configJSON({ scene, theme, svg, svgOptions, startShape, morphMod
       ...(morphMode && morphMode !== "fold" ? { morphMode } : {}),
       ...(fidelity ? { fidelity } : {}),
       ...(preserveColors ? { preserveColors } : {}),
+      ...(seen ? { view: seen } : {}),
+      ...(orbit ? { orbit } : {}),
       scene: svg || chain ? rest : { ...rest, text },
     },
     null,
@@ -70,7 +82,8 @@ export const sceneJSON = (scene: Scene) => JSON.stringify(scene, null, 2);
  * A client component using `OrigamiText`, `OrigamiSvg`, or `OrigamiChain`,
  * with the combination's two faces set on the scene.
  */
-export function reactSnippet({ scene, theme, svg, svgOptions, startShape, morphMode, chain }: Source) {
+export function reactSnippet({ scene, theme, svg, svgOptions, startShape, morphMode, chain, view, orbit }: Source) {
+  const seen = customView(view);
   const { text, rest } = parts({ scene, svg, chain });
   const json = JSON.stringify(rest, null, 2);
   const fidelity = svg || chain ? customFidelity(svgOptions) : undefined;
@@ -79,6 +92,8 @@ export function reactSnippet({ scene, theme, svg, svgOptions, startShape, morphM
     morphMode && morphMode !== "fold" ? ` morphMode=${JSON.stringify(morphMode)}` : "",
     fidelity ? ` fidelity={${JSON.stringify(fidelity)}}` : "",
     (svg || chain) && svgOptions?.preserveColors ? " preserveColors" : "",
+    seen ? ` view={${JSON.stringify(seen)}}` : "",
+    orbit ? " orbit" : "",
   ].join("");
 
   if (chain) {

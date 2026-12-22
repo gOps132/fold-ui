@@ -53,3 +53,16 @@ The default mode. The sheet is never cut.
 
 **Cut mode**
 An opt-in mode where the sheet may be cut along shared edges.
+
+**View**
+Where the folded paper is seen from: a tilt and a turn. It changes the picture, never the fold.
+_Avoid_: camera angle, perspective
+
+**Tilt**
+How far the eye is lowered from straight above towards the table's near edge, in degrees.
+
+**Turn**
+How far the paper is turned clockwise on the table, in degrees. The lamp stays where it is.
+
+**Orbit**
+Changing the view by dragging. It is off unless asked for.
