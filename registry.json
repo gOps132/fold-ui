@@ -246,10 +246,6 @@
           "type": "registry:lib"
         },
         {
-          "path": "registry/fold-ui/lib/fold-ui/origami/use-origami.ts",
-          "type": "registry:lib"
-        },
-        {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
           "type": "registry:lib"
         },
@@ -509,6 +505,18 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/glyph.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/print.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/use-fonts.ts",
           "type": "registry:lib"
         }
       ],
