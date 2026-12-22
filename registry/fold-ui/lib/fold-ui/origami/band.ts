@@ -1009,16 +1009,23 @@ export class BandSheet extends FoldableSheet {
         crease: row(j),
         foldAmount: j ? p : 0,
         layer: u <= 0 ? 0 : -j,
+        pleat: true,
       }));
     }
     const still = u >= 1 && Math.abs(angleScale - 1) < 1e-9;
     const { plies, pieces } = still ? { plies: [], pieces: [] } : this.motion(p, q, angleScale);
+    // A pressed piece is a closed packet: its top ply shows from above only, its bottom ply from
+    // below only. They lie in one plane, so painting both would let the wrong one through.
+    const last = this.plies - 1;
+    const closed = last > 0 && this.rows[last + 1] - this.rows[last] > this.band * (1 - 1e-6);
+    const outward = (ply: number) => (closed ? (ply && ply % 2 === 0 ? -1 : 1) : undefined);
     return this.shell.map(({ ply, piece, sheetPoly, pose, layer }, face) => ({
       face,
       poly: sheetPoly,
       pose: still ? pose : mulPose(pieces[piece], plies[ply]),
       foldAmount: Math.max(ply ? 1 : 0, piece !== this.root ? q * angleScale : 0),
       layer,
+      outward: outward(ply),
     }));
   }
 

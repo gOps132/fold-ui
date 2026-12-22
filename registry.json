@@ -95,6 +95,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/paint-order.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/canvas.ts",
           "type": "registry:lib"
         },
@@ -186,6 +190,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/paint-order.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/canvas.ts",
           "type": "registry:lib"
         },
@@ -274,6 +282,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/material.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/paint-order.ts",
           "type": "registry:lib"
         },
         {
@@ -381,6 +393,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/material.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/paint-order.ts",
           "type": "registry:lib"
         },
         {

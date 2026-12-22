@@ -31,7 +31,7 @@ import {
 } from "./engine";
 import { map, type Point, type Pose } from "./geometry";
 import { EM } from "./layout";
-import { createMaterial, faceLight } from "./material";
+import { createMaterial, faceLight, turnedToViewer } from "./material";
 import {
   AREA_NORMALIZATION_RULE,
   STANDARD_AREA,
@@ -52,6 +52,7 @@ import {
   type StandardShapeId,
 } from "./morph";
 import type { PolygonRegion } from "./mesh";
+import { paintOrder, screenHeight, signedArea } from "./paint-order";
 import { DEFAULT_FIDELITY } from "./svg";
 
 export type ChainOptions = ResolveOptions & {
@@ -632,12 +633,55 @@ export class OrigamiChainEngine {
 // ---- 60fps Canvas Renderer for CompiledChain -------------------------------
 
 const FOCAL = 520;
+type Rgb = [number, number, number];
+const rgbOf = (hex: number): Rgb => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+const mixRgb = (a: number, b: number, share: number) => {
+  const [from, to] = [rgbOf(a), rgbOf(b)];
+  return from.reduce((sum, v, c) => (sum << 8) | Math.round(v * (1 - share) + to[c] * share), 0);
+};
+
+/** Pleats closer together on screen than `FINE[0]` pixels blur into one tone; past `FINE[1]` each has its own. */
+const FINE = [3, 9];
+
+/**
+ * Pleats finer than a few pixels would beat against the pixel grid and flicker as they move, so
+ * their shading settles to the average of what shows of them. `size` is the area on screen in
+ * pixels, negative when the lower side faces the viewer, and `length` the longest edge.
+ */
+export function pleatDetail(pleats: { size: number; length: number; color: Rgb }[]) {
+  const net = pleats.reduce((sum, { size }) => sum + size, 0);
+  // Where pleats double back, only those running the way the whole sheet runs are in view.
+  const seen = pleats.map(({ size }) => Math.max(0, size * Math.sign(net)));
+  const total = seen.reduce((sum, v) => sum + v, 0) || 1;
+  const average = [0, 1, 2].map((c) =>
+    pleats.reduce((sum, { color }, i) => sum + (color[c] * seen[i]) / total, 0),
+  ) as Rgb;
+  const every = (2 * Math.abs(net)) / pleats.length;
+  const detail = pleats.map(({ size, length }, i) => {
+    // Nothing covers the outermost pleats, so they repeat only with themselves.
+    const outer = i === 0 || i === pleats.length - 1;
+    const apart = (outer ? Math.max(every, 2 * Math.abs(size)) : every) / Math.max(length, 1e-9);
+    return Math.min(1, Math.max(0, (apart - FINE[0]) / (FINE[1] - FINE[0])));
+  });
+  return { average, detail };
+}
+
+const longestEdge = (shape: Point[]) =>
+  Math.max(...shape.map((p, i) => {
+    const q = shape[(i + 1) % shape.length];
+    return Math.hypot(q[0] - p[0], q[1] - p[1]);
+  }));
+
 type Lens = (point: [number, number, number]) => Point;
+
+/** How much larger paper at height `z` looks than paper on the table. */
+const magnify = (z: number, perspective = 1, focal = FOCAL) =>
+  focal / (focal - Math.min(z * perspective, focal * 0.8));
 
 const makeLens =
   (cx: number, cy: number, perspective = 1, focal = FOCAL): Lens =>
   ([x, y, z]) => {
-    const k = focal / (focal - Math.min(z * perspective, focal * 0.8));
+    const k = magnify(z, perspective, focal);
     return [cx + (x - cx) * k, cy + (y - cy) * k];
   };
 
@@ -682,33 +726,20 @@ export function chainRenderer(
       y0 = Infinity,
       x1 = -Infinity,
       y1 = -Infinity;
-    const projectedCache: {
-      panel: EvaluatedPanel;
-      pts3d: [number, number, number][];
-      depth: number;
-    }[] = [];
-
-    let deepest = 1;
-    for (const panel of active) deepest = Math.max(deepest, Math.abs(panel.layer));
-    const layerBias = Math.min(1e-3, 1 / deepest);
+    const posed: { panel: EvaluatedPanel; pts3d: [number, number, number][] }[] = [];
 
     for (let i = 0; i < active.length; i++) {
       const panel = active[i];
       const pts3d: [number, number, number][] = [];
-      let sumZ = 0;
       for (let k = 0; k < panel.poly.length; k++) {
         const p3 = map(panel.pose, panel.poly[k]);
         pts3d.push(p3);
-        sumZ += p3[2];
         if (p3[0] < x0) x0 = p3[0];
         if (p3[1] < y0) y0 = p3[1];
         if (p3[0] > x1) x1 = p3[0];
         if (p3[1] > y1) y1 = p3[1];
       }
-      // True 3D depth dominates during motion; tiny layer bias keeps hidden tucked
-      // layers cleanly behind visible front panels when flat at t = 1!
-      const avgZ = sumZ / (pts3d.length || 1);
-      projectedCache.push({ panel, pts3d, depth: avgZ + panel.layer * layerBias });
+      posed.push({ panel, pts3d });
     }
 
     // Keep camera rock-steady on the standard sheet bounds (for square/diamond) while
@@ -737,8 +768,15 @@ export function chainRenderer(
     // About one screen pixel, whatever the canvas resolution.
     const unit = Math.max(canvas.width, canvas.height) / 760 / (scale || 1);
 
-    // Painter's order: farthest / deepest layer first.
-    projectedCache.sort((a, b) => a.depth - b.depth);
+    // Which side of a panel shows is decided on screen: perspective can reveal the lower side of a
+    // panel that still leans towards the viewer.
+    const faces = posed.flatMap(({ panel, pts3d }) => {
+      const shape = pts3d.map(view);
+      const up = signedArea(shape) * signedArea(panel.poly) >= 0;
+      if (panel.outward && panel.outward > 0 !== up) return [];
+      const heights = pts3d.map((p) => screenHeight(p[2], magnify(p[2], frame.perspective)));
+      return [{ panel, shape, heights, layer: panel.layer, up }];
+    });
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -747,11 +785,31 @@ export function chainRenderer(
     ctx.scale(scale * stretch, scale);
     ctx.translate(-cx, -cy);
 
-    for (let i = 0; i < projectedCache.length; i++) {
-      const { panel, pts3d } = projectedCache[i];
-      const shape = pts3d.map(view);
-      const edgeOn = Math.abs(panel.pose[2][2]) < 0.05;
-      const pressed = Math.min(1, panel.foldAmount * 4);
+    const colorOf = (panel: EvaluatedPanel, back: boolean): Rgb => {
+      const paperBase = parseInt((back ? scene.back : scene.paper).slice(1), 16);
+      const blend = frame.preserveColors && panel.color ? frame.colorBlend : 0;
+      const base = blend && panel.color
+        ? mixRgb(paperBase, back ? mixHex(panel.color, "#e6ddd0", 0.55) : parseInt(panel.color.slice(1), 16), blend)
+        : paperBase;
+      const light = faceLight(scene, panel.pose) * 135;
+      return rgbOf(base).map((v) => Math.min(255, Math.max(0, v + light))) as Rgb;
+    };
+    const pleats = pleatDetail(
+      faces.filter(({ panel }) => panel.pleat).map(({ shape, panel, up }) => ({
+        size: Math.abs(signedArea(shape)) * scale * scale * (up ? 1 : -1),
+        length: longestEdge(shape) * scale,
+        color: colorOf(panel, !up !== panel.odd),
+      })),
+    );
+    let pleat = 0;
+    const details = faces.map(({ panel }) => (panel.pleat ? pleats.detail[pleat++] : 1));
+
+    for (const i of paintOrder(faces)) {
+      const { panel, shape, up } = faces[i];
+      const facing = turnedToViewer(panel.pose);
+      const edgeOn = facing <= 0;
+      const detail = details[i];
+      const pressed = Math.min(1, panel.foldAmount * 4) * facing * detail;
       if (!edgeOn) material.shadow(shape, unit, pressed);
       ctx.beginPath();
       for (let k = 0; k < shape.length; k++) {
@@ -760,35 +818,23 @@ export function chainRenderer(
       }
       ctx.closePath();
 
-      const back = panel.pose[2][2] < 0 !== panel.odd;
-      const paperBase = parseInt((back ? scene.back : scene.paper).slice(1), 16);
-      const svgBase =
-        frame.preserveColors && panel.color
-          ? back
-            ? mixHex(panel.color, "#e6ddd0", 0.55)
-            : parseInt(panel.color.slice(1), 16)
-          : paperBase;
-      const blend = frame.preserveColors && panel.color ? frame.colorBlend : 0;
-      const mixInt = (a: number, b: number, r: number) => {
-        const ch = (shift: number) =>
-          Math.round(((a >> shift) & 255) * (1 - r) + ((b >> shift) & 255) * r);
-        return (ch(16) << 16) | (ch(8) << 8) | ch(0);
-      };
-      const baseHex = blend >= 0.999 ? svgBase : blend <= 0.001 ? paperBase : mixInt(paperBase, svgBase, blend);
-      const amt = faceLight(scene, panel.pose);
-      const r = Math.min(255, Math.max(0, Math.round(((baseHex >> 16) & 255) + amt * 135)));
-      const g = Math.min(255, Math.max(0, Math.round(((baseHex >> 8) & 255) + amt * 135)));
-      const b = Math.min(255, Math.max(0, Math.round((baseHex & 255) + amt * 135)));
-      const fill = `rgb(${r},${g},${b})`;
+      const own = colorOf(panel, !up !== panel.odd);
+      const fill = `rgb(${own.map((v, c) =>
+        Math.round(detail < 1 ? v * detail + pleats.average[c] * (1 - detail) : v),
+      )})`;
 
       ctx.fillStyle = fill;
       ctx.fill();
 
-      // Anti-crack seam stroke on front-facing panels and flat sheet panels (t ≈ 0);
-      // never stroke 90° edge-on tucked bridge panels (|nz| < 0.05).
-      if (!edgeOn && (panel.visible || panel.layer === 0 || panel.foldAmount < 0.05) && seamWidth > 0) {
+      // Anti-crack seam stroke on front-facing panels, pleats and flat sheet panels (t ≈ 0);
+      // never stroke edge-on panels, which would widen into a line.
+      const seal =
+        panel.visible || panel.layer === 0 || panel.pleat
+          ? 1
+          : Math.max(0, 1 - panel.foldAmount / 0.1);
+      if (!edgeOn && seal > 0 && seamWidth > 0) {
         ctx.strokeStyle = fill;
-        ctx.lineWidth = seamWidth;
+        ctx.lineWidth = seamWidth * facing * seal;
         ctx.lineJoin = "round";
         ctx.stroke();
       }
@@ -803,6 +849,8 @@ export function chainRenderer(
         material.rims(shape, unit, pressed);
       }
 
+      // Crease lines fade as a panel turns edge-on, instead of vanishing behind its neighbour.
+      const drawn = facing * detail;
       const showCrease = panel.isCrease && (scene.overlay || panel.foldAmount > 0.02);
       if (showCrease) {
         ctx.save();
@@ -810,9 +858,11 @@ export function chainRenderer(
         if (showCrease && scene.lines && panel.parent >= 0) {
           const ca = view(map(panel.pose, panel.crease[0]));
           const cb = view(map(panel.pose, panel.crease[1]));
-          const creaseAlpha = scene.overlay
-            ? 0.45
-            : Math.min(0.45, Math.sin(panel.foldAmount * Math.PI) * 0.55 + 0.12);
+          const creaseAlpha =
+            drawn *
+            (scene.overlay
+              ? 0.45
+              : Math.min(0.45, Math.sin(panel.foldAmount * Math.PI) * 0.55 + 0.12));
           strokeLine(
             ctx,
             ca,
@@ -824,7 +874,7 @@ export function chainRenderer(
         if (showCrease && scene.thickness && panel.parent >= 0) {
           const ca = view(map(panel.pose, panel.crease[0]));
           const cb = view(map(panel.pose, panel.crease[1]));
-          const edgeAlpha = Math.min(0.5, Math.sin(panel.foldAmount * Math.PI) * 0.55);
+          const edgeAlpha = drawn * Math.min(0.5, Math.sin(panel.foldAmount * Math.PI) * 0.55);
           if (edgeAlpha > 0.02) {
             strokeLine(
               ctx,

@@ -13,7 +13,8 @@ import {
   traceMask,
   type Layout,
 } from "./layout";
-import { createMaterial, faceLight, type Affine, type Material } from "./material";
+import { createMaterial, faceLight, turnedToViewer, type Affine, type Material } from "./material";
+import { paintOrder, screenHeight } from "./paint-order";
 import { designed, type StripGlyph } from "./strip";
 type Context = CanvasRenderingContext2D;
 type Glyph = {
@@ -26,11 +27,13 @@ type Glyph = {
 /** Camera distance in layout units (EM = 100). Smaller is more dramatic. */
 const FOCAL = 520;
 type Lens = (point: [number, number, number]) => Point;
+/** How much larger paper at height `z` looks than paper on the table. */
+const magnify = (z: number, focal = FOCAL) => focal / (focal - Math.min(z, focal * 0.8));
 /** Perspective about a glyph's centre, so it stays put while panels turn. */
 const lens =
   (cx: number, cy: number, focal = FOCAL): Lens =>
   ([x, y, z]) => {
-    const k = focal / (focal - Math.min(z, focal * 0.8));
+    const k = magnify(z, focal);
     return [cx + (x - cx) * k, cy + (y - cy) * k];
   };
 /**
@@ -114,8 +117,9 @@ function folded(chars: string[], s: Scene, material: Material): Glyph {
       return view([...place(matrix, [x, y]), z]);
     };
     const shape = poly.map(at);
-    const edgeOn = Math.abs(pose[2][2]) < 0.05;
-    if (!edgeOn) material.shadow(shape, unit, lift);
+    const facing = turnedToViewer(pose);
+    const edgeOn = facing <= 0;
+    if (!edgeOn) material.shadow(shape, unit, lift * facing);
     ctx.beginPath();
     shape.forEach((pt, i) => (i ? ctx.lineTo(...pt) : ctx.moveTo(...pt)));
     ctx.closePath();
@@ -142,7 +146,7 @@ function folded(chars: string[], s: Scene, material: Material): Glyph {
       const [a, b, c, d] = [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1]];
       const to: Affine = [a, b, c, d, o[0] - a * px - c * py, o[1] - b * px - d * py];
       material.fibres(shape, to, unit);
-      material.rims(shape, unit, lift);
+      material.rims(shape, unit, lift * facing);
     }
     ctx.save();
     ctx.clip();
@@ -195,15 +199,16 @@ function folded(chars: string[], s: Scene, material: Material): Glyph {
       const unit = Math.max(ctx.canvas.width, ctx.canvas.height) / 760 / pxScale;
       // Flat paper has no folds to catch the light.
       const lift = Math.min(1, Math.max(...[t].flat()) * 4);
-      // Painter's order: the farthest panel first.
-      const list = pieces(l, t, s)
-        .filter(({ poly }) => area(poly) >= 1e-3)
-        .map((piece) => ({
-          piece,
-          depth: piece.poly.reduce((sum, pt) => sum + map(piece.pose, pt)[2], 0) / piece.poly.length,
-        }));
-      if ([t].flat().some((v) => v < 1)) list.sort((a, b) => a.depth - b.depth);
-      for (const { piece } of list) panel(ctx, piece, view, seamWidth, unit, lift);
+      const list = pieces(l, t, s).filter(({ poly }) => area(poly) >= 1e-3);
+      const faces = list.map(({ poly, pose, matrix }, layer) => {
+        const points = poly.map((pt) => map(pose, pt));
+        return {
+          shape: points.map(([x, y, z]) => view([...place(matrix, [x, y]), z])),
+          heights: points.map(([, , z]) => screenHeight(z, magnify(z))),
+          layer,
+        };
+      });
+      for (const i of paintOrder(faces)) panel(ctx, list[i], view, seamWidth, unit, lift);
     },
   };
 }

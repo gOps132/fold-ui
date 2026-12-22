@@ -30,6 +30,13 @@ export function faceLight(s: Scene, [, , n]: Pose): number {
   return amount < 0 ? amount / (1 - amount * 1.6) : amount;
 }
 
+/**
+ * 0 for a face seen edge on, 1 once it is turned a little to the viewer. Shadow, rims and seams are
+ * scaled by it, so they grow in as a face turns instead of switching on.
+ */
+export const turnedToViewer = ([, , n]: Pose) =>
+  Math.min(1, Math.max(0, (Math.abs(n[2]) - 0.05) / 0.2));
+
 const TILE = 256;
 
 /** One repeating square of washi: long kozo fibres, light and dark, over a fine tooth. */

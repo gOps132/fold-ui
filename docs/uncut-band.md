@@ -19,6 +19,8 @@ Motion: the first 40 % pleats the sheet, the rest folds all turns together. Ever
 - The sheet has two sides: `paper.face` and `paper.back`. A chain shows the sheet back side up, turns it over while the pleats still stand apart (`turnOver` in `chain.ts`), and ends face up.
 - The strip has an odd number of plies, so the face ends on top and the back shows where a turn exposes it.
 - `material.ts` holds the shading: one light from above left, a shadow under each raised ply, relief on pressed faces, lit and shaded rims, crease lines and washi fibre. Shadows and rims shrink on narrow pleats.
+- `paint-order.ts` paints back to front. Where two faces overlap on screen it compares their heights at that spot; faces pressed together go by layer. Pressed plies whose outer side faces away are skipped (`outward`).
+- Pleats closer than 3 px on screen share one average tone, and each has its own from 9 px (`pleatDetail` in `chain.ts`). Finer detail would shimmer as the sheet moves. Rims, seams and crease lines fade as a face turns edge-on.
 - The site uses the same light in `app/globals.css`: creases (`--creases`), fibre (`--kozo`), sheet edges (`--edge`) and turned corners in `--fold-back` (`.fold-corner`). They are off for increased contrast and forced colours, except the corner, which stays on for increased contrast.
 
 ## Measured (independent final-pose oracle, square sheet)

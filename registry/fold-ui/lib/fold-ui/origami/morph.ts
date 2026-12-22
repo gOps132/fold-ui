@@ -316,6 +316,10 @@ export type EvaluatedPanel = {
   foldAmount: number;
   /** 3D surface area of this panel (computed directly from transformed 3D vertices). */
   area3d: number;
+  /** The only side a viewer can see, when the other is pressed against paper (see `ShownFace`). */
+  outward?: 1 | -1;
+  /** One of a run of equal pleats, listed in order along the sheet. */
+  pleat?: boolean;
 };
 
 export type EvaluatedFrame = {
@@ -3913,6 +3917,8 @@ export function evaluateSheet(
         isCrease: Math.abs(p.foldAngle) > 1e-3,
         foldAmount: foldAmt,
         area3d: a3,
+        outward: s?.outward,
+        pleat: s?.pleat,
       });
     }
 

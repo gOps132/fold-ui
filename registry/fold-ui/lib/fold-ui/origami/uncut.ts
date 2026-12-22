@@ -254,6 +254,10 @@ export type ShownFace = {
   crease?: Joint;
   foldAmount: number;
   layer: number;
+  /** The side of the face that shows: 1 for its own upper side, -1 for the lower. Unset: both. */
+  outward?: 1 | -1;
+  /** One of a run of equal pleats, listed in order along the sheet. */
+  pleat?: boolean;
 };
 
 export type UncutStep = {
@@ -3218,7 +3222,7 @@ export function compileUncutTarget(
     foldToConvexPolygon(sh, primary.outer);
   } else {
     // Case 4c: Non-convex solid (heart, apple, crescent) -> uncut 2-lobe concave fold!
-    const { scaleUsed, pDeep } = foldTwoLobeConcave(sh, primary.outer, process.env.PICK_DEFECT ? () => +process.env.PICK_DEFECT! : undefined);
+    const { scaleUsed, pDeep } = foldTwoLobeConcave(sh, primary.outer);
     if (scaleUsed < 0.999) {
       effectiveTargets = targetRegions.map((r) => ({
         color: r.color,
