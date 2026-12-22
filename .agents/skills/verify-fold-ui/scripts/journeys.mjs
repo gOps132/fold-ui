@@ -536,8 +536,11 @@ export const FEATURES = [
 
       await sample("Simplest");
       await folded();
+      // Until the paper is at rest a new style shows with its next frame, not at once.
+      await h.waitFor(() => paper.evaluate((el) => !el.animating), { timeout: 5000 });
       const plain = await picture();
       await page.addStyleTag({ content: "fold-origami { --fold-face: #00897b }" });
+      await paper.evaluate((el) => el.refresh());
       h.check("CSS restyles the paper", await changes(plain));
       const styled = (css) =>
         paper.evaluate((el, css) => {
@@ -545,8 +548,6 @@ export const FEATURES = [
           el.refresh();
           return el.shadowRoot.querySelector("canvas").toDataURL();
         }, css);
-      // Until the paper is at rest a new style shows with its next frame, not at once.
-      await h.waitFor(() => paper.evaluate((el) => !el.animating), { timeout: 5000 });
       const face = (value, rest = "") => styled(`--fold-face: ${value} !important; ${rest}`);
       const [dark, orange] = [await face("#654321"), await face("#aa5500")];
       h.check("light-dark() follows the colour scheme", (await face("light-dark(#123456, #654321)", "color-scheme: dark")) === dark);
