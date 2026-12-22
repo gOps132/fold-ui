@@ -35,9 +35,16 @@ export function enclosing(el: Element, selector: string): Element | undefined {
 
 const parentOf = (el: Element) => el.assignedSlot ?? el.parentElement ?? (el.getRootNode() as ShadowRoot).host;
 
+/** While nothing is set on `<html>`, what is set on `<body>` scrolls the page and not the body. */
+function bodyScrolls() {
+  const { overflowX, overflowY } = getComputedStyle(document.documentElement);
+  return overflowX !== "visible" || overflowY !== "visible";
+}
+
 function scrollerOf(el: Element) {
   const page = document.scrollingElement ?? document.documentElement;
-  for (let at = parentOf(el); at && at !== page && at !== document.body; at = parentOf(at)) {
+  for (let at = parentOf(el); at && at !== page; at = parentOf(at)) {
+    if (at === document.body && !bodyScrolls()) continue;
     if (/auto|scroll/.test(getComputedStyle(at).overflowY) && at.scrollHeight > at.clientHeight) return at;
   }
   return page;
@@ -56,16 +63,26 @@ export function scrolled(canvas: Element, within?: string) {
   return to <= from ? 1 : Math.min(1, Math.max(0, (at - from) / (to - from)));
 }
 
-/** Calls `change` whenever the canvas may have moved in the view. Returns the way to stop. */
-export function watchScroll(change: () => void) {
-  // Scrolling inside an element does not bubble, but is seen on the way down.
+/** The document, and every shadow root around `el` or around a slot it is shown in. */
+function rootsAround(el: Element) {
+  const roots = new Set<Node>([document]);
+  for (let at: Element | null = el; at; at = parentOf(at)) roots.add(at.getRootNode());
+  return roots;
+}
+
+/** Calls `change` whenever `canvas` may have moved in the view. Returns the way to stop. */
+export function watchScroll(canvas: Element, change: () => void) {
+  // Scrolling inside an element does not bubble, but is seen on the way down. It is not seen
+  // outside the shadow root it happens in.
   const how = { capture: true, passive: true };
-  document.addEventListener("scroll", change, how);
+  const roots = rootsAround(canvas);
+  roots.forEach((root) => root.addEventListener("scroll", change, how));
   addEventListener("resize", change);
   const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(change);
   observer?.observe(document.documentElement);
+  observer?.observe(canvas);
   return () => {
-    document.removeEventListener("scroll", change, how);
+    roots.forEach((root) => root.removeEventListener("scroll", change, how));
     removeEventListener("resize", change);
     observer?.disconnect();
   };

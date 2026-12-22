@@ -601,6 +601,49 @@ export const FEATURES = [
       await passed(0.5);
       await h.shot(page, "scrolled");
 
+      /** Puts a paper 2000 pixels down a scrolling box, and reads it before and after its way up. */
+      const scrolledIn = (where) =>
+        page.evaluate(async (where) => {
+          const paper = Object.assign(document.createElement("fold-origami"), { innerHTML: '<svg viewBox="0 0 10 10"><path d="M1 1H9V9H1Z"/></svg>' });
+          paper.setAttribute("scroll", "");
+          paper.style.cssText = "display:block;width:200px;height:200px";
+          const box = document.createElement("div");
+          box.style.cssText = "height:600px;overflow:auto";
+          box.innerHTML = '<div style="height:2000px"></div><slot></slot><div style="height:2000px"></div>';
+          const host = document.createElement("div");
+          let looks;
+          if (where === "body") {
+            looks = Object.assign(document.createElement("style"), { textContent: "html,body{height:100%!important;overflow-x:hidden!important}" });
+            document.head.append(looks);
+            box.style.cssText = "";
+            host.append(box);
+            box.querySelector("slot").replaceWith(paper);
+          } else {
+            host.attachShadow({ mode: "open" }).append(box);
+            if (where === "slotted") host.append(paper);
+            else box.querySelector("slot").replaceWith(paper);
+          }
+          document.body.append(host);
+          const scroller = where === "body" ? document.body : box;
+          const read = [];
+          const wait = () => new Promise((done) => setTimeout(done, 150));
+          await wait();
+          const middle = () => paper.getBoundingClientRect().top + 100 - (where === "body" ? 0 : box.getBoundingClientRect().top);
+          for (const away of [scroller.clientHeight, 0]) {
+            scroller.scrollTo({ top: scroller.scrollTop + middle() - scroller.clientHeight / 2 - away, behavior: "instant" });
+            await wait();
+            read.push(paper.progress);
+          }
+          host.remove();
+          looks?.remove();
+          return read;
+        }, where);
+      for (const where of ["inside", "slotted", "body"]) {
+        const [before, after] = await scrolledIn(where);
+        const names = { inside: "a scrolling box in a shadow root", slotted: "a scrolling box the paper is slotted into", body: "a body that scrolls by itself" };
+        h.check(`${names[where]} folds the paper`, before < 0.01 && after > 0.99, `${before} ${after}`);
+      }
+
       const guide = await page.request.get(new URL("/llms.txt", page.url()).href);
       const schema = await page.request.get(new URL("/origami.schema.json", page.url()).href);
       h.check("the guide is served as text", guide.ok() && /text\/plain/.test(guide.headers()["content-type"]) && /fold-origami/.test(await guide.text()));
