@@ -256,7 +256,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
     const undo: (() => void)[] = [];
     unbind = () => undo.splice(0).forEach((fn) => fn());
     if (scrolls()) {
-      undo.push(watchScroll(followScroll));
+      undo.push(watchScroll(canvas, followScroll));
       followScroll();
     }
     if (orbit) {

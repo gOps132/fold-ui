@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkOrigami } from "../registry/fold-ui/lib/fold-ui/origami/check.ts";
-import { scrollSpan } from "../registry/fold-ui/lib/fold-ui/origami/scroll.ts";
+import { scrolled, scrollSpan, watchScroll } from "../registry/fold-ui/lib/fold-ui/origami/scroll.ts";
 import { createOrigami } from "../registry/fold-ui/lib/fold-ui/origami/sdk.ts";
 
 const SQUARE = '<svg viewBox="0 0 10 10"><path d="M1 1H9V9H1Z"/></svg>';
@@ -24,13 +24,13 @@ function fakePage({ top, height, track }) {
   });
   const canvas = {
     width: 300, height: 200, clientWidth: 300, style: { removeProperty() {} },
-    parentElement: null, getRootNode: () => ({}),
+    parentElement: null, getRootNode: () => globalThis.document,
     closest: (selector) => (selector === ".track" && section) || null,
     getContext: () => ctx, getBoundingClientRect: box(top, 200),
     addEventListener() {}, removeEventListener() {}, getAttribute: () => null, setAttribute() {}, removeAttribute() {},
   };
   const old = { document: globalThis.document, add: globalThis.addEventListener, remove: globalThis.removeEventListener };
-  globalThis.document = { scrollingElement: root, documentElement: root, addEventListener: on, removeEventListener: off };
+  globalThis.document = { scrollingElement: root, documentElement: root, body: null, addEventListener: on, removeEventListener: off };
   globalThis.addEventListener = on;
   globalThis.removeEventListener = off;
   return {
@@ -137,5 +137,57 @@ test("the checker names what scroll cannot be combined with", () => {
   assert.deepEqual(checkOrigami({ targets: SQUARE, scroll: ".track" }), []);
   assert.match(checkOrigami({ targets: SQUARE, scroll: true, progress: 0.5 }).join(), /scroll does nothing while progress/);
   assert.match(checkOrigami({ targets: SQUARE, scroll: true, autoplay: true }).join(), /autoplay does nothing with scroll/);
+  assert.match(checkOrigami({ targets: SQUARE, scroll: true, start: 1 }).join(), /start does nothing with scroll/);
   assert.equal(checkOrigami({ targets: SQUARE, scroll: 3 }).length, 1);
+});
+
+/** A drawing 200 tall, 2000 down a box that scrolls 4200 behind a view of 800, inside a page that does not scroll. */
+function nested(run) {
+  const node = (more) => ({ parentElement: null, getRootNode: () => globalThis.document, look: {}, ...more });
+  const html = node({ scrollTop: 0, clientHeight: 800, scrollHeight: 800 });
+  const box = node({ parentElement: html, scrollTop: 0, clientHeight: 800, scrollHeight: 5000, clientTop: 0, getBoundingClientRect: () => ({ top: 0 }) });
+  const canvas = node({ parentElement: box, getBoundingClientRect: () => ({ top: 2000 - box.scrollTop, height: 200 }) });
+  const target = () => {
+    const heard = new Set();
+    return { heard, addEventListener: (_, fn) => heard.add(fn), removeEventListener: (_, fn) => heard.delete(fn) };
+  };
+  const names = ["document", "getComputedStyle", "addEventListener", "removeEventListener"];
+  const old = names.map((name) => globalThis[name]);
+  globalThis.document = { ...target(), scrollingElement: html, documentElement: html, body: null };
+  globalThis.getComputedStyle = (el) => ({ overflowX: "visible", overflowY: "visible", ...el.look });
+  globalThis.addEventListener = globalThis.removeEventListener = () => {};
+  try {
+    run({ html, box, canvas, target });
+  } finally {
+    names.forEach((name, i) => (globalThis[name] = old[i]));
+  }
+}
+
+test("a body that scrolls by itself drives the fold, one that scrolls the page does not", () => {
+  nested(({ html, box, canvas }) => {
+    document.body = box;
+    box.look = { overflowX: "hidden", overflowY: "auto" };
+    box.scrollTop = 1550;
+    assert.equal(scrolled(canvas), 1, "the page is what scrolls, and it cannot");
+    html.look = { overflowX: "hidden", overflowY: "auto" };
+    assert.equal(scrolled(canvas), 0.5);
+  });
+});
+
+test("scrolling is heard inside every shadow root around the drawing", () => {
+  nested(({ box, canvas, target }) => {
+    const [inner, outer] = [target(), target()];
+    const slot = { ...canvas, parentElement: box, getRootNode: () => inner };
+    box.getRootNode = () => inner;
+    box.parentElement = null;
+    inner.host = { ...box, getRootNode: () => outer };
+    outer.host = { ...box, getRootNode: () => document };
+    canvas.assignedSlot = slot;
+    let calls = 0;
+    const stop = watchScroll(canvas, () => calls++);
+    for (const root of [document, inner, outer]) root.heard.forEach((fn) => fn());
+    assert.equal(calls, 3);
+    stop();
+    assert.equal(document.heard.size + inner.heard.size + outer.heard.size, 0);
+  });
 });

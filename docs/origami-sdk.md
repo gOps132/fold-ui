@@ -118,7 +118,7 @@ Progress counts shapes. With one shape, `0` is the sheet and `1` the shape. With
 
 ### Folding by scrolling
 
-With `scroll: true` the paper folds on its way up to the middle of the view, and unfolds on the way back. Dragging and tapping then no longer fold it, and `autoplay` does nothing.
+With `scroll: true` the paper folds on its way up to the middle of the view, and unfolds on the way back. Dragging and tapping then no longer fold it, and `autoplay` and `start` do nothing.
 
 To hold the paper still while it folds, put it in a tall section, make it stick, and give `scroll` a selector for that section. The fold then lasts from the section's top reaching the top of the view until its bottom reaches the bottom.
 

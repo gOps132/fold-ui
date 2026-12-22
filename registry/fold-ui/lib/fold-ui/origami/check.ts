@@ -283,6 +283,9 @@ function together(options: OrigamiOptions, problems: string[]) {
   if (options.scroll && options.autoplay) {
     problems.push("autoplay does nothing with scroll; leave one of them out.");
   }
+  if (options.scroll && start !== undefined) {
+    problems.push("start does nothing with scroll; leave one of them out.");
+  }
   if (surface === "table" && cut) {
     problems.push('surface "table" does nothing with morphMode "cut"; leave one of them out.');
   }
