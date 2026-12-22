@@ -69,7 +69,7 @@ Give the canvas or element a size in CSS. `<fold-origami>` fills its container's
 | Calm motion | `damping: 1`, `response: 0.95` |
 | Brisk motion | `damping: 1`, `response: 0.45` |
 | Springy motion | `damping: 0.72`, `response: 0.6` |
-| Folding as the page scrolls | Set `progress` from the scroll position |
+| Folding as the page scrolls | `scroll: true`, see [Folding by scrolling](#folding-by-scrolling) |
 | Folding by itself when seen | `autoplay: true` |
 
 ## Options
@@ -91,6 +91,7 @@ For `createOrigami(canvas, options)`, and for the element's `options` property.
 | `view` | `{ tilt, turn }` | `tilt`: `0` (straight above) to `75` degrees. `turn`: degrees clockwise. |
 | `orbit` | boolean, default `false` | Dragging looks around the paper instead of folding it. |
 | `autoplay` | boolean, default `false` | Folds once by itself when first seen. |
+| `scroll` | boolean or a CSS selector, default `false` | [Folds as the page scrolls](#folding-by-scrolling). `progress` wins over it. |
 | `start` | number, default `0` | Progress to begin at. |
 | `progress` | number | Progress set from outside. Dragging and tapping then no longer fold. |
 | `label` | text | Accessible name. Always set it: it also gives the canvas its role and keyboard control. |
@@ -114,6 +115,28 @@ A string that starts with `<` is SVG markup. Any other string is text, emoji inc
 ### Progress
 
 Progress counts shapes. With one shape, `0` is the sheet and `1` the shape. With a list, `0` is the first shape and the last is the length of the list minus one.
+
+### Folding by scrolling
+
+With `scroll: true` the paper folds on its way up to the middle of the view, and unfolds on the way back. Dragging and tapping then no longer fold it, and `autoplay` does nothing.
+
+To hold the paper still while it folds, put it in a tall section, make it stick, and give `scroll` a selector for that section. The fold then lasts from the section's top reaching the top of the view until its bottom reaches the bottom.
+
+```html
+<section class="track">
+  <fold-origami scroll=".track" label="Star">
+    <svg viewBox="0 0 100 100"><path d="M50 5 61 38 96 38 68 59 79 93 50 72 21 93 32 59 4 38 39 38Z"/></svg>
+  </fold-origami>
+</section>
+<style>
+  .track { height: 250vh; }
+  .track fold-origami { position: sticky; top: 30vh; }
+</style>
+```
+
+- The selector finds the closest ancestor that matches. One less than 1.25 times as tall as the view works like `true`.
+- `position: sticky` needs every ancestor up to the scrolling one to leave `overflow` alone.
+- On a page too short to scroll, the finished shape shows. People who ask for less motion see whole shapes only.
 
 ## Style settings
 
@@ -236,6 +259,7 @@ The shapes are the `<svg>` children, or the `text` attribute, or `targets`. One 
 | `orbit`, `autoplay` | On when present, off with `"false"` |
 | `colors` | `preserveColors` |
 | `tolerance`, `max-panels` | `fidelity` |
+| `scroll` | `scroll`: alone, or with a selector as in `scroll=".track"` |
 | `progress` | `progress` |
 
 `<fold-step>` takes `at`, `target`, `tilt`, `turn` and the style settings: `paper`, `back`, `shading`, `light`, `ambient`, `shadow`, `lines`, `line-width`, `overlay`, `thickness`, `grain`. Write its closing tag; HTML has no self-closing elements.

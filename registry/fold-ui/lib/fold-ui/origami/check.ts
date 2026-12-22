@@ -139,6 +139,10 @@ export const optionsSchema = {
     autoplay: flag("Fold once by itself when first seen (default false)"),
     start: { type: "number", minimum: 0, description: "Progress to begin at (default 0)" },
     progress: { type: "number", minimum: 0, description: "Progress set from outside; dragging then no longer folds" },
+    scroll: {
+      description: "Fold as the page scrolls (default false); a CSS selector names the ancestor whose passing drives it",
+      anyOf: [{ type: "boolean" }, text("CSS selector of an ancestor")],
+    },
     label: text("Accessible name; gives the canvas a role and keyboard control"),
   }, ["targets"]),
 };
@@ -273,6 +277,12 @@ function whyUnknown(key: string, path: string, known: string[]) {
 function together(options: OrigamiOptions, problems: string[]) {
   const { targets, startShape = "square", morphMode, surface, progress, start, steps } = options;
   const cut = morphMode === "cut";
+  if (options.scroll && progress !== undefined) {
+    problems.push("scroll does nothing while progress is set; leave one of them out.");
+  }
+  if (options.scroll && options.autoplay) {
+    problems.push("autoplay does nothing with scroll; leave one of them out.");
+  }
   if (surface === "table" && cut) {
     problems.push('surface "table" does nothing with morphMode "cut"; leave one of them out.');
   }

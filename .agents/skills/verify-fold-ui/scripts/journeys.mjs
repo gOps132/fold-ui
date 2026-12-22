@@ -553,6 +553,28 @@ export const FEATURES = [
       h.check("the CSS examples look different", new Set(looks).size === 3);
       await h.shot(page, "css");
 
+      const turned = page.locator('[data-slot="sdk-scroll"] fold-origami');
+      /** Scrolls to a share of the tall section's way past, and reads the paper there. */
+      const passed = (share) =>
+        turned.evaluate(async (el, share) => {
+          const track = el.closest("[data-scroll-track]").getBoundingClientRect();
+          scrollTo({ top: scrollY + track.top + share * (track.height - innerHeight), behavior: "instant" });
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          return { progress: el.progress, top: Math.round(el.getBoundingClientRect().top) };
+        }, share);
+      const [open, half, done, back] = [await passed(0), await passed(0.5), await passed(1), await passed(0.25)];
+      h.check(
+        "scrolling folds the paper and unfolds it again",
+        open.progress < 0.01 && Math.abs(half.progress - 0.5) < 0.01 && done.progress > 0.99 && Math.abs(back.progress - 0.25) < 0.01,
+        [open, half, done, back].map((at) => at.progress.toFixed(3)).join(" "),
+      );
+      h.check("the paper stays still while it folds", open.top === half.top && half.top === done.top, `${open.top} ${half.top} ${done.top}`);
+      await turned.click();
+      await page.waitForTimeout(400);
+      h.check("tapping leaves the scrolled paper alone", Math.abs((await turned.evaluate((el) => el.progress)) - 0.25) < 0.01);
+      await passed(0.5);
+      await h.shot(page, "scrolled");
+
       const guide = await page.request.get(new URL("/llms.txt", page.url()).href);
       const schema = await page.request.get(new URL("/origami.schema.json", page.url()).href);
       h.check("the guide is served as text", guide.ok() && /text\/plain/.test(guide.headers()["content-type"]) && /fold-origami/.test(await guide.text()));

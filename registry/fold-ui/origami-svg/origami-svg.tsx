@@ -36,6 +36,8 @@ export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> &
   fidelity?: Omit<SvgOptions, "preserveColors">;
   /** Keep the SVG's own fill/stroke colours instead of the active palette. */
   preserveColors?: boolean;
+  /** Folds as the page scrolls; a CSS selector names the ancestor whose passing drives it. */
+  scroll?: boolean | string;
   caption?: React.ReactNode;
   canvasClassName?: string;
   toggleClassName?: string;
@@ -68,6 +70,7 @@ export function OrigamiSvg({
   themed = true,
   fidelity,
   preserveColors = false,
+  scroll = false,
   caption,
   className,
   canvasClassName,
@@ -101,7 +104,8 @@ export function OrigamiSvg({
     view,
     steps,
     orbit,
-    autoplay: true,
+    scroll,
+    autoplay: !scroll,
     onViewChange,
     onReport: ({ warnings }) => {
       if (!onReport) return;
@@ -117,20 +121,24 @@ export function OrigamiSvg({
         {...(orbit ? orbitProps(label) : { role: "img", "aria-label": label })}
         className={
           canvasClassName ??
-          "block h-56 w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
+          (scroll && !orbit
+            ? "block h-56 w-full"
+            : "block h-56 w-full cursor-grab touch-pan-y select-none active:cursor-grabbing")
         }
       />
-      {caption !== null && (
+      {caption !== null && !(scroll && !caption) && (
         <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           {caption}
-          <button
-            type="button"
-            onClick={() => fold.current?.toggle()}
-            data-slot="origami-svg-toggle"
-            className={toggleClassName ?? "min-h-9 border px-3 font-medium"}
-          >
-            {step >= 1 ? "Unfold" : "Fold"}
-          </button>
+          {!scroll && (
+            <button
+              type="button"
+              onClick={() => fold.current?.toggle()}
+              data-slot="origami-svg-toggle"
+              className={toggleClassName ?? "min-h-9 border px-3 font-medium"}
+            >
+              {step >= 1 ? "Unfold" : "Fold"}
+            </button>
+          )}
         </figcaption>
       )}
     </figure>
