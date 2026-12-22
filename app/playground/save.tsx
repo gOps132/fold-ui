@@ -1,19 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { download, record, savePicture, videoType, type Recording } from "@/lib/save-fold";
-
-/** What saving needs of the engine that is drawing. */
-export type Player = {
-  readonly progress: number;
-  readonly animating: boolean;
-  seek(progress: number): unknown;
-  setProgress(progress: number): unknown;
-  play(): unknown;
-};
-
-/** How long the unfolded sheet is shown before a recorded fold begins. */
-const LEAD_IN = 500;
+import { download, record, savePicture, videoType, wholeFold, type Player, type Recording } from "@/lib/save-fold";
 
 const button = "press target min-h-9 border border-rule-strong px-3.5 t-small hover:border-ink";
 
@@ -58,22 +46,15 @@ export function Save({
     if (!el) return;
     const type = videoType();
     if (!type) return say("This browser cannot record video. Save a picture instead.");
-    let started = false;
-    let begin: ReturnType<typeof setTimeout> | undefined;
     try {
-      player()?.seek(0);
       const made = record(el, {
         type,
         ground: getComputedStyle(el.closest("section") ?? el).backgroundColor,
-        moving: () => !started || Boolean(player()?.animating),
+        scene: wholeFold(player),
       });
       running.current = made;
       setRecording(true);
       say("Recording. Keep this tab in view.");
-      begin = setTimeout(() => {
-        started = true;
-        player()?.play();
-      }, LEAD_IN);
       const blob = await made.video;
       if (left.current) return;
       download(blob, type.startsWith("video/mp4") ? "fold.mp4" : "fold.webm");
@@ -81,7 +62,6 @@ export function Save({
     } catch {
       say("This browser could not record the video.");
     } finally {
-      clearTimeout(begin);
       running.current = null;
       setRecording(false);
     }

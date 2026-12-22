@@ -546,6 +546,42 @@ export const FEATURES = [
       h.check("the video starts on the sheet and ends on the letters", film.end < 6 && film.start > 2 * film.end, `difference from the preview: start ${film.start.toFixed(1)}, end ${film.end.toFixed(1)}`);
       h.check("the page says the video was saved", Boolean(await h.waitFor(async () => (await said.textContent()) === "Video saved.", { timeout: 3000 })));
 
+      /** Films the fold, and does something else after `wait` milliseconds. */
+      const interrupted = async (wait, act) => {
+        const filming = saved("Save video");
+        await page.waitForTimeout(wait);
+        await act();
+        return filmAgainst(page, canvas, await filming);
+      };
+      // A hidden page gets no frames. Only this page thinks it is hidden.
+      const hide = () =>
+        page.evaluate(async () => {
+          const native = window.requestAnimationFrame;
+          const held = [];
+          const tell = (hidden) => {
+            Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+            document.dispatchEvent(new Event("visibilitychange"));
+          };
+          const hold = (fn) => (now) => (document.hidden ? held.push(fn) : fn(now));
+          window.requestAnimationFrame = (fn) => native(hold(fn));
+          await new Promise((done) => setTimeout(done, 50));
+          tell(true);
+          await new Promise((done) => setTimeout(done, 1500));
+          tell(false);
+          window.requestAnimationFrame = native;
+          held.forEach((fn) => native(fn));
+          delete document.hidden;
+        });
+      for (const [wait, when] of [[150, "before the fold begins"], [750, "during the fold"]]) {
+        const waited = await interrupted(wait, hide);
+        h.check(`hiding the page ${when} leaves the whole fold in the video`, waited.seconds > film.seconds - 0.3 && waited.end < 6, `${waited.seconds.toFixed(2)} s of ${film.seconds.toFixed(2)} s, end ${waited.end.toFixed(1)}`);
+      }
+      const words = page.locator("#playground-text, textarea, input[type=text]").first();
+      const word = await words.inputValue();
+      const changed = await interrupted(800, () => words.fill("Paper"));
+      h.check("changing the text while recording still films to the end", changed.seconds > film.seconds - 0.3 && changed.end < 6, `${changed.seconds.toFixed(2)} s, end ${changed.end.toFixed(1)}`);
+      await words.fill(word);
+
       await save.getByRole("button", { name: "Save video", exact: true }).click();
       await page.waitForTimeout(700);
       const cut = await saved("Stop and save");
