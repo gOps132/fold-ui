@@ -26,14 +26,14 @@ import type { Strip } from "./strip";
 // ---- Local 2D rigid isometry & geometry helpers ----------------------------
 
 export type Iso2 = [number, number, number, number, number, number];
-const ISO_ID: Iso2 = [1, 0, 0, 1, 0, 0];
+export const ISO_ID: Iso2 = [1, 0, 0, 1, 0, 0];
 
 export const applyIso = ([a, b, c, d, e, f]: Iso2, [x, y]: Point): Point => [
   a * x + c * y + e,
   b * x + d * y + f,
 ];
 
-const composeIso = (
+export const composeIso = (
   [a, b, c, d, e, f]: Iso2,
   [g, h, i, j, k, l]: Iso2,
 ): Iso2 => [
@@ -45,7 +45,7 @@ const composeIso = (
   b * k + d * l + f,
 ];
 
-const reflectIso = ([p, q]: Joint): Iso2 => {
+export const reflectIso = ([p, q]: Joint): Iso2 => {
   const dx = q[0] - p[0];
   const dy = q[1] - p[1];
   const len = Math.hypot(dx, dy);
@@ -66,7 +66,7 @@ const reflectIso = ([p, q]: Joint): Iso2 => {
 const reflectPoint = (pt: Point, line: Joint): Point => applyIso(reflectIso(line), pt);
 
 /** Convert a 2D rigid isometry (det = +1 or -1) into an exact right-handed 3D Pose (det = +1) in z = 0. */
-function isoToFlatPose([a, b, c, d, e, f]: Iso2): Pose {
+export function isoToFlatPose([a, b, c, d, e, f]: Iso2): Pose {
   const det = a * d - b * c >= 0 ? 1 : -1;
   return [
     [a, b, 0],
@@ -91,7 +91,7 @@ const centroid2D = (poly: Point[]): Point => {
   return [sx / (poly.length || 1), sy / (poly.length || 1)];
 };
 
-const smoothStep = (x: number) => {
+export const smoothStep = (x: number) => {
   const f = Math.min(1, Math.max(0, x));
   return f * f * (3 - 2 * f);
 };
@@ -142,7 +142,7 @@ function makeVertexIndexer() {
 const canonicalOrder = (a: Point, b: Point): boolean =>
   a[0] < b[0] - 1e-9 || (Math.abs(a[0] - b[0]) <= 1e-9 && a[1] <= b[1]);
 
-const pointInRing = (pt: Point, ring: Point[]): boolean => {
+export const pointInRing = (pt: Point, ring: Point[]): boolean => {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, yi] = ring[i];
@@ -3199,7 +3199,7 @@ export function compileUncutTarget(
   return { sheet: sh, warnings, preserveColors, effectiveTargetRegions: effectiveTargets };
 }
 
-function assignFaceColors(
+export function assignFaceColors(
   sheet: FoldableSheet,
   targetRegions: PolygonRegion[],
   preserveColors: boolean,

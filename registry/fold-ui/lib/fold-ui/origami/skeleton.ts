@@ -25,7 +25,7 @@ const N8 = [
 ] as const;
 
 // Zhang–Suen thinning.
-function thin(src: Uint8Array, w: number, h: number) {
+export function thin(src: Uint8Array, w: number, h: number) {
   const img = src.slice();
   const at = (x: number, y: number) =>
     x < 0 || y < 0 || x >= w || y >= h ? 0 : img[y * w + x];
@@ -86,7 +86,7 @@ function distance(mask: Uint8Array, w: number, h: number) {
   return d;
 }
 
-function label(mask: Uint8Array, w: number, h: number) {
+export function label(mask: Uint8Array, w: number, h: number) {
   const ids = new Int32Array(w * h).fill(-1);
   let count = 0;
   for (let s = 0; s < mask.length; s++) {
@@ -113,13 +113,13 @@ function label(mask: Uint8Array, w: number, h: number) {
   return { ids, count };
 }
 
-const median = (v: number[]) => {
+export const median = (v: number[]) => {
   if (!v.length) return 0;
   const s = [...v].sort((a, b) => a - b);
   return s[s.length >> 1];
 };
 
-function simplify(points: Point[], eps: number): Point[] {
+export function simplify(points: Point[], eps: number): Point[] {
   if (points.length < 3) return points;
   const [a, b] = [points[0], points.at(-1)!];
   const dx = b[0] - a[0],
@@ -144,11 +144,11 @@ function simplify(points: Point[], eps: number): Point[] {
   ];
 }
 
-type Edge = { a: number; b: number; path: Point[]; length: number };
+export type Edge = { a: number; b: number; path: Point[]; length: number };
 
 // Nodes are clusters of skeleton pixels whose degree is not 2; edges are the
 // pixel chains between them. Closed loops get a node at their first pixel.
-function strokeGraph(skel: Uint8Array, w: number, h: number) {
+export function strokeGraph(skel: Uint8Array, w: number, h: number) {
   const on = (x: number, y: number) =>
     x >= 0 && y >= 0 && x < w && y < h && skel[y * w + x] === 1;
   const around = (i: number) => {

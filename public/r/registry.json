@@ -154,6 +154,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/band.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/svg.ts",
           "type": "registry:lib"
         },
@@ -230,6 +234,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/uncut.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/band.ts",
           "type": "registry:lib"
         },
         {
@@ -325,6 +333,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/uncut.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/band.ts",
           "type": "registry:lib"
         },
         {

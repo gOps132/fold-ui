@@ -21,6 +21,7 @@
  *
  * Pure and synchronous (no DOM), so it runs in SSR, workers, and unit tests.
  */
+import { compileFoldTarget } from "./band";
 import earcut from "earcut";
 import {
   ClipType,
@@ -50,7 +51,6 @@ import { DEFAULT_FIDELITY, parseSvg, type SvgOptions, type SvgReport } from "./s
 import {
   FoldableSheet,
   auditUncutSheet,
-  compileUncutTarget,
   type UncutAudit,
 } from "./uncut";
 
@@ -3477,7 +3477,7 @@ function stretchFor(
 }
 
 /**
- * Convert a strictly uncut 2-manifold `FoldableSheet` (from `compileUncutTarget`)
+ * Convert a strictly uncut 2-manifold `FoldableSheet` (from `compileFoldTarget`)
  * into a `CreaseSheet` compatible with `evaluateSheet`, `chainRenderer`, and `auditCreaseSheet`.
  */
 function compileUncutCreaseSheet(
@@ -3491,7 +3491,7 @@ function compileUncutCreaseSheet(
     warnings?: string[];
   } = {},
 ): CreaseSheet {
-  const res = compileUncutTarget(sheetPoly, targetRegions, {
+  const res = compileFoldTarget(sheetPoly, targetRegions, {
     nativeStrip: options.nativeStrip,
     preserveColors: options.preserveColors,
     safeBox: options.safeBox,

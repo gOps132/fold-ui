@@ -61,6 +61,10 @@ const SAMPLES = [
     svg: `<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22a11 11 0 1 0 0-22zm0 6a5 5 0 1 1 0 10a5 5 0 1 1 0-10z"/></svg>`,
   },
   {
+    name: "Infinity",
+    svg: `<svg viewBox="0 0 100 60" fill="none" stroke="#000" stroke-width="10"><path d="M50 30C40 16 32 10 24 10a20 20 0 0 0 0 40C32 50 40 44 50 30S68 10 76 10a20 20 0 0 1 0 40C68 50 60 44 50 30Z"/></svg>`,
+  },
+  {
     name: "Arrow",
     svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><path d="M4 12h15M13 5l7 7-7 7"/></svg>`,
   },
@@ -80,9 +84,9 @@ const SAMPLES = [
 
 const DEFAULT_CHAIN: OrigamiTarget[] = [
   standardTarget("square", "Square"),
-  svgTarget(SAMPLES[3].svg, undefined, "Apple"),
+  svgTarget(SAMPLES[4].svg, undefined, "Apple"),
   textTarget("A", "Letter A"),
-  svgTarget(SAMPLES[4].svg, undefined, "Heart"),
+  svgTarget(SAMPLES[5].svg, undefined, "Heart"),
   standardTarget("strip", "Strip"),
 ];
 

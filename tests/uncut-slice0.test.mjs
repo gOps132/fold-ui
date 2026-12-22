@@ -126,18 +126,19 @@ for (const [name, svg] of Object.entries(FIXTURES)) {
   });
 }
 
-// IoU gate (R1). All five fixtures are below it today; heart is 0.949, just under.
+// IoU gate (R1). The band solver (tests/uncut-band.test.mjs) carries ring and meta over it.
 // Remove `todo` per fixture when a slice makes it pass.
 const GATE = 0.95;
+const PASSING = new Set(["ring", "meta"]);
 for (const [name, svg] of Object.entries(FIXTURES)) {
-  test(`oracle IoU >= ${GATE} (${name})`, { todo: "OPEN: measured in docs/uncut-slice0.md" }, () => {
+  test(`oracle IoU >= ${GATE} (${name})`, { todo: PASSING.has(name) ? false : "OPEN: measured in docs/uncut-band.md" }, () => {
     const r = runOracle(svg, name);
     assert.ok(r.iou >= GATE, `${name} IoU ${r.iou.toFixed(4)}`);
   });
 }
 
 test("oracle regression guard: heart stays >= 0.94, failing fixtures do not get worse", () => {
-  const floor = { heart: 0.94, apple: 0.68, ring: 0.92, meta: 0.11, star: 0.19 };
+  const floor = { heart: 0.94, apple: 0.68, ring: 0.98, meta: 0.96, star: 0.55 };
   for (const [name, svg] of Object.entries(FIXTURES)) {
     const r = runOracle(svg, name);
     assert.ok(r.iou >= floor[name], `${name} IoU ${r.iou.toFixed(4)} < floor ${floor[name]}`);
