@@ -188,6 +188,7 @@ export function Playground() {
   const [startShape, setStartShape] = React.useState<StandardShapeId>("square");
   const [morphMode, setMorphMode] = React.useState<MorphMode>("fold");
   const [stretch, setStretch] = React.useState<boolean>(false);
+  const [table, setTable] = React.useState<boolean>(false);
   const [chainTargets, setChainTargets] = React.useState<OrigamiTarget[]>(DEFAULT_CHAIN);
   const [newLetter, setNewLetter] = React.useState<string>("F");
   const [newSvg, setNewSvg] = React.useState<string>("");
@@ -232,12 +233,13 @@ export function Playground() {
         ? compileChain(effectiveTargets, {
             startShape,
             morphMode,
+            surface: table ? "table" : "none",
             stretch: stretch && morphMode === "fold",
             fidelity: { tolerance: svgOptions.tolerance, maxPanels: svgOptions.maxPanels },
             preserveColors,
           })
         : null,
-    [effectiveTargets, startShape, morphMode, stretch, svgOptions.tolerance, svgOptions.maxPanels, preserveColors],
+    [effectiveTargets, startShape, morphMode, table, stretch, svgOptions.tolerance, svgOptions.maxPanels, preserveColors],
   );
 
   const scene = React.useMemo<Scene>(
@@ -915,7 +917,10 @@ export function Playground() {
                 step={1}
                 onChange={(turn) => lookAt(viewOf({ ...viewRef.current, turn }))}
               />
-              <Toggle label="Drag to look around" checked={orbit} onChange={setOrbit} />
+              <div className="grid gap-1">
+                <Toggle label="Drag to look around" checked={orbit} onChange={setOrbit} />
+                {morphMode === "fold" ? <Toggle label="Fold on a table" checked={table} onChange={setTable} /> : null}
+              </div>
               <button
                 type="button"
                 onClick={() => lookAt(OVERHEAD)}
@@ -944,6 +949,7 @@ export function Playground() {
               svgOptions: usesMorphEngine ? svgOptions : undefined,
               startShape: usesMorphEngine ? startShape : undefined,
               morphMode: usesMorphEngine ? morphMode : undefined,
+              surface: usesMorphEngine && morphMode === "fold" && table ? "table" : undefined,
               chain: isChainMode ? chainTargets : undefined,
               view: usesMorphEngine ? view : undefined,
               orbit: usesMorphEngine && orbit,
@@ -959,6 +965,7 @@ export function Playground() {
               svgOptions: usesMorphEngine ? svgOptions : undefined,
               startShape: usesMorphEngine ? startShape : undefined,
               morphMode: usesMorphEngine ? morphMode : undefined,
+              surface: usesMorphEngine && morphMode === "fold" && table ? "table" : undefined,
               chain: isChainMode ? chainTargets : undefined,
               view: usesMorphEngine ? view : undefined,
               orbit: usesMorphEngine && orbit,

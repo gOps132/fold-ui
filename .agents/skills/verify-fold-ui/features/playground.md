@@ -11,6 +11,7 @@ The playground at `/playground`: a live preview with Play, Reverse and Progress;
 - `[aria-label="Config"]` and `[aria-label="React"]` sections exist; the React output contains an `<OrigamiText` or `<OrigamiSvg` snippet.
 - The palette control (`button[aria-label^="Colours:"]`) is present.
 - In SVG mode the View group (Tilt, Turn, "Drag to look around", "Straight above") changes the angle the paper is seen from. The React output gains `view` and `orbit` only when they are set.
+- "Fold on a table" in the View group puts a shadow under the paper and adds `surface="table"` to the React output. It is hidden in Cut mode.
 - With "Drag to look around" on, the canvas has `role="application"`; dragging right lowers Turn and Home restores the picture from straight above.
 - No console or page errors.
 - Screenshots: `playground-played.png`, `playground-outputs.png`, `playground-looked-around.png`.

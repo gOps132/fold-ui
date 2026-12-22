@@ -54,6 +54,9 @@ The default mode. The sheet is never cut.
 **Cut mode**
 An opt-in mode where the sheet may be cut along shared edges.
 
+**Surface**
+What the paper is folded on: nothing, so it turns freely in the air, or a table it lies on and never passes through. It is nothing unless asked for.
+
 **View**
 Where the folded paper is seen from: a tilt and a turn. It changes the picture, never the fold.
 _Avoid_: camera angle, perspective
