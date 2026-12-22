@@ -13,8 +13,34 @@ export const cssProperty = (key: StyleKey) =>
 
 let probe: CanvasRenderingContext2D | null | undefined;
 
-/** Any CSS colour as hex, or nothing for a value that is not an opaque colour. */
-export function hexColor(value: string): string | undefined {
+/** Colours that depend on where they are used: the text colour, and the light or dark scheme. */
+const PLACED = /currentcolor|light-dark\(/i;
+
+/** Such a colour as `element` would show it. A canvas and a detached element cannot tell. */
+function placedColor(value: string, element: Element): string {
+  const css = getComputedStyle(element);
+  const outer = document.createElement("i");
+  outer.style.cssText = "display: none !important";
+  outer.style.color = css.color;
+  outer.style.colorScheme = css.colorScheme;
+  const inner = document.createElement("i");
+  inner.style.color = value;
+  outer.append(inner);
+  document.documentElement.append(outer);
+  const color = getComputedStyle(inner).color;
+  outer.remove();
+  return color;
+}
+
+/**
+ * Any CSS colour as hex, or nothing for a value that is not an opaque colour. `currentColor` and
+ * `light-dark()` are colours only when it is known which element they are for.
+ */
+export function hexColor(value: string, element?: Element): string | undefined {
+  if (PLACED.test(value)) {
+    if (!element || !globalThis.CSS?.supports?.("color", value)) return undefined;
+    return hexColor(placedColor(value, element));
+  }
   const known = parseColor(value);
   if (known) return known.alpha === 1 ? known.hex : undefined;
   if (!globalThis.CSS?.supports?.("color", value) || typeof document === "undefined") return undefined;
@@ -37,10 +63,10 @@ export function hexColor(value: string): string | undefined {
 const FLAGS: Record<string, boolean> = { true: true, "1": true, on: true, false: false, "0": false, none: false, off: false };
 
 /** One custom property's text as the setting it stands for. */
-export function readSetting(key: StyleKey, text: string) {
+export function readSetting(key: StyleKey, text: string, element?: Element) {
   const value = text.trim();
   if (!value) return undefined;
-  if (key === "paper" || key === "back") return hexColor(value);
+  if (key === "paper" || key === "back") return hexColor(value, element);
   if (key === "lines" || key === "overlay") return FLAGS[value.toLowerCase()];
   // Shares may be written as percentages and directions in degrees.
   const [, digits, unit] = /^([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(%|deg)?$/i.exec(value) ?? [];
@@ -54,7 +80,7 @@ export function cssStyle(element: Element): Partial<StepStyle> {
   if (!css) return {};
   return Object.fromEntries(
     STYLE.flatMap((key) => {
-      const value = readSetting(key, css.getPropertyValue(cssProperty(key)));
+      const value = readSetting(key, css.getPropertyValue(cssProperty(key)), element);
       return value === undefined ? [] : [[key, value]];
     }),
   );

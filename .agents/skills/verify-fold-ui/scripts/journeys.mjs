@@ -533,6 +533,32 @@ export const FEATURES = [
       const plain = await picture();
       await page.addStyleTag({ content: "fold-origami { --fold-face: #00897b }" });
       h.check("CSS restyles the paper", await changes(plain));
+      const styled = (css) =>
+        paper.evaluate((el, css) => {
+          el.style.cssText = css;
+          el.refresh();
+          return el.shadowRoot.querySelector("canvas").toDataURL();
+        }, css);
+      // Until the paper is at rest a new style shows with its next frame, not at once.
+      await h.waitFor(() => paper.evaluate((el) => !el.animating), { timeout: 5000 });
+      const face = (value, rest = "") => styled(`--fold-face: ${value} !important; ${rest}`);
+      const [dark, orange] = [await face("#654321"), await face("#aa5500")];
+      h.check("light-dark() follows the colour scheme", (await face("light-dark(#123456, #654321)", "color-scheme: dark")) === dark);
+      h.check("currentColor is the text colour", (await face("currentColor", "color: #aa5500")) === orange && orange !== dark);
+      await styled("");
+
+      const halfway = await paper.evaluate(async (el) => {
+        const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+        const parent = el.parentNode;
+        el.reverse();
+        while (el.progress > 0.6) await wait(4);
+        el.remove();
+        await wait(100);
+        parent.append(el);
+        await wait(100);
+        return el.progress;
+      });
+      h.check("taken away while folding, it comes back as a whole shape", Number.isInteger(halfway), `progress ${halfway}`);
 
       await sample("With mistakes");
       const told = await h.waitFor(async () => /Did you mean surface\?/.test(await problems.textContent()), { timeout: 5000 });

@@ -142,7 +142,7 @@ These belong to the whole fold. Set them in `scene` only; CSS and steps cannot c
 | `damping` | `0.1` to `1` | `1` does not bounce |
 | `response` | `0.1` to `3` | Seconds the motion takes to settle, roughly |
 
-- In `scene` and in steps, colours are six hex digits: `#a62c37`. CSS and `<fold-step>` take any opaque CSS colour.
+- In `scene` and in steps, colours are six hex digits: `#a62c37`. CSS and `<fold-step>` take any opaque CSS colour; `currentColor` and `light-dark()` work in CSS only.
 - In CSS, `0` to `1` settings also take percentages, and `--fold-light` takes `deg`.
 - If the page's theme sets `--fold-face`, it wins over `scene.paper`. Set the property closer to the element, or use `themed: false`.
 - With `preserveColors`, the drawing's colours replace `paper`.

@@ -215,7 +215,9 @@ export function defineFoldOrigami(name = "fold-origami") {
 
     #stop() {
       if (!this.#fold) return;
-      this.#rest = this.#fold.progress;
+      // Taken away while folding, it comes back as a whole shape.
+      const { animating, progress } = this.#fold;
+      this.#rest = animating ? Math.round(progress) : progress;
       this.#fold.destroy();
       this.#fold = undefined;
     }

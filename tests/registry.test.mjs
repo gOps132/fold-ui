@@ -35,7 +35,19 @@ for (const item of items) {
       }
     };
     // Every shipped file, not only the components: an unused file with a missing import still breaks a build.
-    item.files.forEach(({ path }) => visit(path));
+    item.files.filter(({ path }) => /\.tsx?$/.test(path)).forEach(({ path }) => visit(path));
     assert.deepEqual([...reached].filter((f) => !listed.has(f)), []);
   });
 }
+
+test("the SDK is installed together with its guide", () => {
+  const sdk = items.find(({ name }) => name === "origami-sdk");
+  const guide = sdk.files.find(({ path }) => path === "docs/origami-sdk.md");
+  assert.deepEqual(guide, { path: "docs/origami-sdk.md", type: "registry:file", target: "~/docs/origami-sdk.md" });
+  const built = JSON.parse(readFileSync("public/r/origami-sdk.json", "utf8"));
+  assert.equal(
+    built.files.find(({ path }) => path === guide.path)?.content,
+    readFileSync(guide.path, "utf8"),
+    "run pnpm registry:build",
+  );
+});

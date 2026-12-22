@@ -522,6 +522,11 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/element.ts",
           "type": "registry:lib"
+        },
+        {
+          "path": "docs/origami-sdk.md",
+          "type": "registry:file",
+          "target": "~/docs/origami-sdk.md"
         }
       ],
       "cssVars": {
@@ -530,7 +535,8 @@
           "fold-back": "#a62c37",
           "fold-crease": "17 19 20"
         }
-      }
+      },
+      "docs": "The guide is in docs/origami-sdk.md: every option, how to style the paper from CSS, and steps along the fold. Point coding agents at it."
     },
     {
       "name": "fold-ui",
