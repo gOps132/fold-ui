@@ -52,7 +52,7 @@ function Component({
           <Command command={`npx shadcn@latest add ${REGISTRY}/${id}.json`} />
         </div>
       </div>
-      <div className={cn("leaf bg-stage", flip ? "lg:col-span-7 lg:col-start-1 lg:row-start-1" : "lg:col-span-7")}>
+      <div className={cn("leaf fold-corner bg-stage", flip ? "lg:col-span-7 lg:col-start-1 lg:row-start-1" : "lg:col-span-7")}>
         {demo}
       </div>
     </article>
@@ -147,7 +147,12 @@ function SectionHead({
 }) {
   return (
     <>
-      <div className={cn("leaf flex min-h-24 lg:col-span-4 lg:min-h-32", ANCHOR[titleAt], `leaf-${lead}`)}>
+      <div className={cn(
+          "leaf fold-corner flex min-h-24 lg:col-span-4 lg:min-h-32",
+          titleAt === "top-right" && "fold-low",
+          ANCHOR[titleAt],
+          `leaf-${lead}`,
+        )}>
         <h2
           id={id}
           className={cn(
@@ -240,7 +245,7 @@ export function OrigamiText() {
             The engine is plain TypeScript with no dependencies.
           </p>
         </SectionHead>
-        <div className="leaf fold-corner lg:col-span-7">
+        <div className="leaf fold-corner fold-low lg:col-span-7">
           <OrigamiPlayground />
         </div>
         <div className="leaf grid content-start gap-4 lg:col-span-5">
@@ -275,7 +280,7 @@ export function OrigamiSvgSection() {
             square; <code className="font-mono text-[0.8125rem]">onReport</code> says which.
           </p>
         </div>
-        <div className="leaf lg:col-span-7">
+        <div className="leaf fold-corner fold-low lg:col-span-7">
           <SvgPlayground />
         </div>
       </section>

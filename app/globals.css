@@ -24,7 +24,15 @@
 
   /* Washi fibre: static noise, darkened by the theme's ink through multiply. */
   --washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .22' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .45 0 0 0 0 .35 0 0 0 -1.1 .62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.3'/%3E%3C/svg%3E");
-  --corner: 0.875rem;
+  /* Kozo: the long bast fibres left in handmade paper, some catching the light. */
+  --kozo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='340' fill='none' stroke-width='.6' stroke-linecap='round' opacity='.13'%3E%3Cpath d='M318 130q64 -9 117 -37' stroke='black'/%3E%3Cpath d='M127 332q-32 -12 -70 -26' stroke='white'/%3E%3Cpath d='M126 194q-43 -21 -81 -39' stroke='black'/%3E%3Cpath d='M143 93q31 -11 70 -31' stroke='white'/%3E%3Cpath d='M316 227q-41 -28 -66 -40' stroke='black'/%3E%3Cpath d='M396 110q-34 -10 -71 -3' stroke='white'/%3E%3Cpath d='M276 320q-33 -13 -73 -15' stroke='black'/%3E%3Cpath d='M11 184q35 -23 71 -22' stroke='white'/%3E%3Cpath d='M169 154q-46 -19 -93 -32' stroke='black'/%3E%3Cpath d='M419 156q52 -8 90 -17' stroke='white'/%3E%3Cpath d='M360 90q-38 -6 -82 -38' stroke='black'/%3E%3C/svg%3E");
+  --corner: clamp(1.25rem, 2.2vw, 2rem);
+
+  /* One light for the whole site, above and to the left, as in the origami canvas. */
+  --lit: 255 255 255;
+  --shade: 40 26 12;
+  --edge: inset 1px 1px 0 rgb(var(--lit) / 0.3), inset -1px -1px 0 rgb(var(--shade) / 0.12),
+    0 1px 3px rgb(var(--shade) / 0.2);
   /* The ground showing between blocks: one width everywhere. */
   --seam: 6px;
   --pad: clamp(1.25rem, 3vw, 2.5rem);
@@ -184,9 +192,26 @@ html,
 }
 
 .leaf {
+  /* Creases left by folding the sheet and opening it again: shade gathers on the
+     far side of each, and the near side turns up into the light. */
+  --slant: 97deg;
+  --at: 64%;
+  --cross: 4deg;
+  --cross-at: 42%;
+  --dip: rgb(var(--shade) / 0.075);
+  --glint: rgb(var(--lit) / 0.09);
+  --ridge: rgb(var(--lit) / 0.4);
+  --creases:
+    linear-gradient(var(--slant), transparent calc(var(--at) - 7rem), var(--dip) calc(var(--at) - 0.5px),
+      var(--ridge) calc(var(--at) - 0.5px) calc(var(--at) + 0.5px),
+      var(--glint) calc(var(--at) + 0.5px), transparent calc(var(--at) + 9rem)),
+    linear-gradient(var(--cross), transparent calc(var(--cross-at) - 5rem), var(--dip) calc(var(--cross-at) - 0.5px),
+      var(--ridge) calc(var(--cross-at) - 0.5px) calc(var(--cross-at) + 0.5px),
+      var(--glint) calc(var(--cross-at) + 0.5px), transparent calc(var(--cross-at) + 6rem));
   min-width: 0;
   background-color: var(--sheet);
-  background-image: var(--washi);
+  background-image: var(--creases), var(--kozo), var(--washi);
+  box-shadow: var(--edge);
   color: var(--ink);
   padding: var(--pad);
 }
@@ -207,7 +232,27 @@ html,
   background-color: var(--block-3);
 }
 
+/* No two neighbours were folded alike. */
+.leaf:nth-child(3n + 2) {
+  --slant: 84deg;
+  --at: 31%;
+  --cross: -3deg;
+  --cross-at: 61%;
+}
+
+.leaf:nth-child(3n) {
+  --slant: 118deg;
+  --at: 47%;
+  --cross: 28deg;
+  --cross-at: 55%;
+}
+
 :is(.leaf-1, .leaf-2, .leaf-3) {
+  /* On a dye the crease only ever moves away from the lettering: darker under pale
+     text, lighter under dark, so it can never cost contrast. */
+  --dip: oklch(from var(--on) calc((l - 0.6) * -100) 0 0 / 0.2);
+  --glint: transparent;
+  --ridge: rgb(var(--lit) / 0.2);
   --ink: var(--on);
   --ink-2: var(--on);
   --accent: var(--on);
@@ -253,12 +298,13 @@ html,
   box-shadow: var(--lift);
 }
 
-/* A folded corner: the cut is the ground showing through, the flap is the back face. */
+/* A turned corner: past the crease the ground shows through, and the flap lying on
+   the sheet is the paper's other side. One pseudo-element, so ::before stays free. */
 .fold-corner {
+  --turn: 45deg;
   position: relative;
 }
 
-.fold-corner::before,
 .fold-corner::after {
   content: "";
   position: absolute;
@@ -266,25 +312,30 @@ html,
   right: 0;
   width: var(--corner);
   height: var(--corner);
+  background:
+    linear-gradient(var(--turn), rgb(var(--lit) / 0.28), transparent 26%, rgb(var(--shade) / 0.2) calc(50% - 1px),
+      rgb(var(--lit) / 0.55) calc(50% - 1px) 50%, transparent 50%),
+    linear-gradient(var(--turn), var(--fold-back) 50%, var(--paper) 50%);
+  box-shadow: 0 0 5px rgb(var(--shade) / 0.4);
+  clip-path: inset(0 0 -8px -8px);
   transform-origin: 100% 0;
   transition: transform 320ms var(--ease-out);
   pointer-events: none;
 }
 
-.fold-corner::before {
-  background: var(--paper);
-  clip-path: polygon(0 0, 100% 0, 100% 100%);
+.fold-corner.fold-low {
+  --turn: 135deg;
 }
 
-.fold-corner::after {
-  background: var(--fold-back);
-  box-shadow: inset 1px -1px 0 rgb(var(--fold-crease) / 0.18);
-  clip-path: polygon(0 0, 0 100%, 100% 100%);
+.fold-corner.fold-low::after {
+  top: auto;
+  bottom: 0;
+  clip-path: inset(-8px 0 0 -8px);
+  transform-origin: 100% 100%;
 }
 
-.fold-corner:is(:hover, :focus-within)::before,
 .fold-corner:is(:hover, :focus-within)::after {
-  transform: scale(1.6);
+  transform: scale(1.35);
 }
 
 /* The primary action: a square of ink. Hover or focus folds its corner back. */
@@ -325,7 +376,6 @@ html,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fold-corner::before,
   .fold-corner::after,
   .paper-button::after {
     transition: opacity 180ms ease;
@@ -341,8 +391,14 @@ html,
   }
 }
 
+@media (prefers-contrast: more), (forced-colors: active) {
+  .leaf {
+    background-image: none;
+    box-shadow: none;
+  }
+}
+
 @media (forced-colors: active) {
-  .fold-corner::before,
   .fold-corner::after,
   .paper-button::after {
     display: none;

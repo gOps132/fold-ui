@@ -81,13 +81,8 @@ html:root[data-textile="c"] {
   html[data-textile="c"] .bolt::before { mask-size: calc(var(--cut) * 1.85) auto; }
 }
 
-/* Keep the folded corner's two pseudo-elements free for the flap. */
-:is(#main, footer.wrap) .leaf {
-  background-image: none;
-}
-
 @media (prefers-contrast: no-preference) and (forced-colors: none) {
-  html:not([data-textile="a"]) :is(#main, footer.wrap) .leaf:not(.fold-corner) {
+  html:not([data-textile="a"]) :is(#main, footer.wrap) .leaf {
     position: relative;
     isolation: isolate;
     --motif: var(--loom);

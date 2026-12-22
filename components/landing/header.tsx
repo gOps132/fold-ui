@@ -158,8 +158,8 @@ export function Header() {
 function Mark() {
   return (
     <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5">
-      <path d="M2 2h16v9L11 18H2z" fill="var(--ink)" />
-      <path d="M18 11l-7 7v-7z" fill="var(--accent)" />
+      <path d="M2 2h16v9L11 18H2z" fill="var(--fold-face)" />
+      <path d="M18 11l-7 7v-7z" fill="var(--fold-back)" />
     </svg>
   );
 }
