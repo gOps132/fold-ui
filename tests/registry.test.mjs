@@ -20,10 +20,10 @@ function local(from, name) {
   return base && [base, `${base}.ts`, `${base}.tsx`].find((f) => /\.tsx?$/.test(f) && existsSync(f));
 }
 
-for (const item of items.filter(({ name }) => name.startsWith("origami-"))) {
+for (const item of items) {
   test(`${item.name} ships every file and package it imports`, () => {
     const listed = new Set(item.files.map(({ path }) => path));
-    const packages = new Set([...(item.dependencies ?? []), "react"]);
+    const packages = new Set([...(item.dependencies ?? []), "react", "@/lib/utils"]);
     const reached = new Set();
     const visit = (file) => {
       if (reached.has(file)) return;
@@ -34,9 +34,8 @@ for (const item of items.filter(({ name }) => name.startsWith("origami-"))) {
         else assert.ok(packages.has(name), `${file} imports ${name}`);
       }
     };
-    // A library without components is entered through its own files.
-    const entries = item.files.filter(({ type }) => type === "registry:ui");
-    (entries.length ? entries : item.files).forEach(({ path }) => visit(path));
+    // Every shipped file, not only the components: an unused file with a missing import still breaks a build.
+    item.files.forEach(({ path }) => visit(path));
     assert.deepEqual([...reached].filter((f) => !listed.has(f)), []);
   });
 }
