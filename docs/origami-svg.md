@@ -100,6 +100,40 @@ By default the paper folds in the air. With `surface="table"`, `OrigamiSvg` and 
 - `view` works as a starting point on its own. To control it, store what `onViewChange` gives you and pass it back.
 - `OrigamiText` does not take a view yet.
 
+## Styling each step
+
+`OrigamiSvg` and `OrigamiChain` take `steps`, which work like CSS keyframes: each one names a moment of the fold and the style there, and everything in between is blended.
+
+```tsx
+<OrigamiSvg
+  svg={markup}
+  label="Folded crane"
+  themed={false}
+  steps={[
+    { at: "sheet", scene: { back: "#f3e9d2" } },
+    { at: "strip", scene: { back: "#c8553d", shading: 0.9 }, view: { tilt: 55, turn: -40 } },
+    { at: "figure", scene: { paper: "#2d3047" }, view: { tilt: 0, turn: 0 } },
+  ]}
+/>
+```
+
+| Field | Meaning |
+| :-- | :-- |
+| `at` | `"sheet"` (the whole sheet lying flat), `"strip"` (pleated into a narrow strip), `"figure"` (the finished shape), or a progress number from `0` to the last target. |
+| `target` | Limits a named moment to the fold of one target, by its place in the chain. Without it the step applies at every such moment. |
+| `scene` | `paper`, `back`, `shading`, `light`, `ambient`, `shadow`, `lines`, `lineWidth`, `overlay`, `thickness`, `grain`. |
+| `view` | `tilt` and `turn`. `turn` counts on: from `0` to `360` is a full spin. |
+
+- A setting blends only between the steps that name it. Where no step names it at the start or end of the chain, the base `scene` and `view` hold there.
+- Numbers and colours blend smoothly and never go past the values on either side. `light` swings the shorter way round. `lines` and `overlay` switch halfway.
+- The sheet starts with its back facing up, so colour the start with `back`.
+- Going from one figure to the next passes through strip, sheet and strip again: `0.3`, `0.5` and `0.7` of the way. From the start sheet to a figure, the strip is at `0.4`.
+- `morphMode="cut"` has no strip, and a sheet only where the chain has a start shape.
+- A step's colours win over the theme's. Shape, spring, seed and surface stay the same for the whole fold; changing `steps` never recompiles it.
+- With `orbit`, what someone drags is added to the steps' view.
+- Out-of-range numbers are brought into range. Unusable steps and values are ignored.
+- `OrigamiText` does not take steps yet.
+
 ## Supported SVG features
 
 - **Paths**: `M`, `L`, `H`, `V`, `C`, `S`, `Q`, `T`, `A`, `Z` (absolute and relative, packed flags and implicit linetos). Curves and arcs are adaptively flattened to polylines within the configured chord tolerance.

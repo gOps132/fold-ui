@@ -17,7 +17,12 @@ import {
   type SvgOptions,
   type SvgReport,
 } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
-import { bindOrbit, orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import {
+  bindOrbit,
+  lookAround,
+  orbitProps,
+} from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import { stepView, type FoldStep } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import type { Surface } from "@/registry/fold-ui/lib/fold-ui/origami/table";
 import { viewOf, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
@@ -45,6 +50,8 @@ export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> &
   toggleClassName?: string;
   /** Where the paper is seen from, in degrees; straight above when left out. */
   view?: Partial<View>;
+  /** Style and view at moments of the fold, blended in between like CSS keyframes. */
+  steps?: readonly FoldStep[];
   /** Dragging looks around the paper instead of folding it; a tap still folds. */
   orbit?: boolean;
   /** The view after each change made by dragging or with the arrow keys. */
@@ -81,6 +88,7 @@ export function OrigamiSvg({
   canvasClassName,
   toggleClassName,
   view,
+  steps,
   orbit = false,
   onViewChange,
   onReport,
@@ -119,6 +127,9 @@ export function OrigamiSvg({
     () => "",
   );
   const sceneKey = JSON.stringify(scene ?? {});
+  const stepsKey = JSON.stringify(steps ?? []);
+  const stepList = React.useMemo(() => JSON.parse(stepsKey) as FoldStep[], [stepsKey]);
+  const viewAt = React.useMemo(() => stepView(compiled, stepList), [compiled, stepList]);
   const value = React.useMemo<Scene>(
     () => ({ ...presets[preset], ...JSON.parse(sceneKey), mode: "strip", morphMode }),
     [preset, sceneKey, morphMode],
@@ -129,8 +140,7 @@ export function OrigamiSvg({
   const introduced = React.useRef(false);
   const [formed, setFormed] = React.useState(true);
   const { tilt, turn } = viewOf(view);
-  const viewRef = React.useRef<View>({ tilt, turn });
-  const homeRef = React.useRef<View>({ tilt, turn });
+  const [look] = React.useState(() => lookAround({ tilt, turn }));
   const viewChange = React.useRef(onViewChange);
   React.useEffect(() => {
     viewChange.current = onViewChange;
@@ -154,10 +164,10 @@ export function OrigamiSvg({
       damping: activeScene.damping,
       response: activeScene.response,
     });
-    const draw = chainRenderer(el, compiled, activeScene);
+    const draw = chainRenderer(el, compiled, activeScene, stepList);
     let shown = true;
     e.onFrame = (progress, fade) => {
-      draw(progress, fade, viewRef.current);
+      draw(progress, fade, look.home(), look.dragged());
       const next = progress >= 0.5;
       if (next !== shown) setFormed((shown = next));
     };
@@ -204,14 +214,11 @@ export function OrigamiSvg({
       resize.disconnect();
       e.pause();
     };
-  }, [compiled, value, themed, theme]);
+  }, [compiled, value, stepList, look, themed, theme]);
 
   React.useEffect(() => {
-    // A view that comes back from `onViewChange` is already on screen and is not a new home.
-    if (viewRef.current.tilt === tilt && viewRef.current.turn === turn) return;
-    viewRef.current = homeRef.current = { tilt, turn };
-    redraw();
-  }, [tilt, turn, redraw]);
+    if (look.place({ tilt, turn })) redraw();
+  }, [look, tilt, turn, redraw]);
 
   React.useEffect(() => {
     const el = canvasRef.current;
@@ -219,16 +226,16 @@ export function OrigamiSvg({
     if (!el || !e) return;
     if (!orbit) return e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
     return bindOrbit(el, {
-      view: () => viewRef.current,
-      onView: (next) => {
-        viewRef.current = next;
-        redraw();
-        viewChange.current?.(next);
-      },
+      ...look.steer(
+        (home) => viewAt(e.progress, home),
+        (next) => {
+          redraw();
+          viewChange.current?.(next);
+        },
+      ),
       onTap: () => e.advance(),
-      home: () => homeRef.current,
     });
-  }, [compiled, value, themed, theme, orbit, redraw]);
+  }, [compiled, value, stepList, viewAt, look, themed, theme, orbit, redraw]);
 
   const toggle = React.useCallback(() => {
     const e = engineRef.current;

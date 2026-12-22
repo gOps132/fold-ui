@@ -90,10 +90,21 @@ function room(shape: Point[], unit: number): number {
 
 export type Material = ReturnType<typeof createMaterial>;
 
-/** `unit` below is the size of about one screen pixel in the canvas's current user space. */
-export function createMaterial(ctx: Context, s: Scene) {
-  const tile = washi(s);
+/** The material of a scene that stays the same. */
+export const createMaterial = (ctx: Context, s: Scene) => materialsFor(ctx, s)(s);
+
+/**
+ * Materials for scenes that differ only in style. The paper is made once, at the strongest `grain`
+ * any of them has. `unit` below is the size of about one screen pixel in the canvas's current user
+ * space.
+ */
+export function materialsFor(ctx: Context, base: Scene, grain = base.grain) {
+  const tile = washi({ ...base, grain });
   const pattern = tile && ctx.createPattern(tile, "repeat");
+  return (s: Scene) => material(ctx, s, pattern, grain > 0 ? s.grain / grain : 0);
+}
+
+function material(ctx: Context, s: Scene, pattern: CanvasPattern | null, fibre: number) {
   const [lx, ly] = lightFrom(s);
 
   const trace = (shape: Point[]) => {
@@ -159,7 +170,7 @@ export function createMaterial(ctx: Context, s: Scene) {
 
     /** Washi over a painted face. `to` carries the sheet's own coordinates to the canvas. */
     fibres(shape: Point[], to: Affine, unit: number) {
-      if (!pattern) return;
+      if (!pattern || fibre <= 0) return;
       // The fibres belong to the paper, so they grow as the camera nears. Two octaves cross-fade
       // to keep them about as fine on screen at any distance.
       const octave = Math.log2(unit);
@@ -173,7 +184,7 @@ export function createMaterial(ctx: Context, s: Scene) {
         pattern.setTransform(
           new DOMMatrix([to[0] * k, to[1] * k, to[2] * k, to[3] * k, to[4], to[5]]),
         );
-        ctx.globalAlpha = alpha * share;
+        ctx.globalAlpha = alpha * share * fibre;
         ctx.fillStyle = pattern;
         ctx.fill();
       }

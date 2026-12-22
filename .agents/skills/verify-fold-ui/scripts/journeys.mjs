@@ -451,6 +451,24 @@ export const FEATURES = [
       await h.shot(page, "looked-around");
       await looking.press("Home");
       h.check("Home goes back to straight above", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) === above, { timeout: 3000 })));
+
+      const steps = page.getByRole("region", { name: "Steps", exact: true });
+      const seek = preview.getByRole("slider");
+      h.check("the React output has no steps while none are set", !/steps=/.test(await snippet()));
+      await steps.getByRole("button", { name: "Strip", exact: true }).click();
+      h.check("choosing Strip moves the preview there", Math.abs(Number(await seek.inputValue()) - 0.4) < 0.01, await seek.inputValue());
+      const plain = await canvasHash(page, canvas);
+      await steps.getByRole("button", { name: /^Back of the paper: / }).last().click();
+      await steps.getByRole("slider", { name: /^Step tilt/ }).fill("55");
+      h.check("styling the strip changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== plain, { timeout: 3000 })));
+      h.check("the React output carries the step", /steps=\{\[\{"at":"strip","scene":\{"back":"#[0-9a-f]{6}"\},"view":\{"tilt":55\}\}\]\}/i.test(await snippet()), (await snippet()).slice(-300));
+      await steps.scrollIntoViewIfNeeded();
+      await h.shot(page, "styled-strip");
+      await steps.getByRole("button", { name: "Figure", exact: true }).click();
+      h.check("the figure keeps its own style", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) === above, { timeout: 3000 })));
+      await steps.getByRole("button", { name: "Strip", exact: true }).click();
+      await steps.getByRole("button", { name: "Clear this moment" }).click();
+      h.check("clearing the moment drops the steps", !/steps=/.test(await snippet()));
       noErrors(h, "playground", errors);
     },
   },

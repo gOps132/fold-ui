@@ -26,6 +26,12 @@ export const viewOf = (view: Partial<View> = {}): View => {
   };
 };
 
+/** A view with a change on top of it. */
+export const addView = (view: View, change: Partial<View> = {}): View => {
+  const { tilt = 0, turn = 0 } = change;
+  return tilt || turn ? viewOf({ tilt: view.tilt + tilt, turn: view.turn + turn }) : view;
+};
+
 type Vector = Pose[number];
 const RAD = Math.PI / 180;
 

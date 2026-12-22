@@ -3,7 +3,7 @@
  * the table, up and down tilts the eye. Arrow keys do the same and Home goes back.
  */
 import { prefersReducedMotion, project } from "../paper";
-import { OVERHEAD, viewOf, type View } from "./view";
+import { OVERHEAD, addView, viewOf, type View } from "./view";
 
 export type OrbitOptions = {
   /** The view on screen now. */
@@ -27,6 +27,46 @@ const KEYS: Record<string, View> = {
   ArrowUp: { tilt: KEY_STEP, turn: 0 },
   ArrowDown: { tilt: -KEY_STEP, turn: 0 },
 };
+
+/**
+ * Keeps what dragging adds apart from the view the fold gives, so both can move at once: the steps
+ * of a fold turn the paper on while the visitor looks from somewhere else.
+ */
+export function lookAround(view?: Partial<View>) {
+  let home = viewOf(view);
+  let dragged = OVERHEAD;
+  let last = home;
+  /** Asks for a new view and drops what was dragged. */
+  const set = (next?: Partial<View>) => {
+    home = last = viewOf(next);
+    dragged = OVERHEAD;
+  };
+  return {
+    /** The view asked for, before steps and dragging. */
+    home: () => home,
+    /** What dragging has added to it. */
+    dragged: () => dragged,
+    set,
+    /** Takes a view from a prop: the one just reported is already on screen and changes nothing. */
+    place(next?: Partial<View>) {
+      const { tilt, turn } = viewOf(next);
+      const fresh = tilt !== last.tilt || turn !== last.turn;
+      if (fresh) set(next);
+      return fresh;
+    },
+    /** Options for `bindOrbit`. `stepped` turns the view asked for into the one the fold has now. */
+    steer: (stepped: (home: View) => View, changed: (view: View) => void) => ({
+      view: () => addView(stepped(home), dragged),
+      home: () => stepped(home),
+      onView: (next: View) => {
+        const from = stepped(home);
+        dragged = { tilt: next.tilt - from.tilt, turn: next.turn - from.turn };
+        last = next;
+        changed(next);
+      },
+    }),
+  };
+}
 
 /** Lets `el` be dragged to change the view. Returns a function that stops listening. */
 export function bindOrbit(

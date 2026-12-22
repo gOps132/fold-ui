@@ -31,7 +31,7 @@ import {
 } from "./engine";
 import { flat, map, type Point, type Pose } from "./geometry";
 import { EM } from "./layout";
-import { createMaterial, faceLight, turnedToViewer } from "./material";
+import { faceLight, materialsFor, turnedToViewer } from "./material";
 import {
   AREA_NORMALIZATION_RULE,
   STANDARD_AREA,
@@ -53,9 +53,10 @@ import {
 } from "./morph";
 import type { PolygonRegion } from "./mesh";
 import { paintOrder, screenHeight, signedArea } from "./paint-order";
+import { stagesOf, stepScene, stepView, type FoldStep, type Stage } from "./steps";
 import { DEFAULT_FIDELITY } from "./svg";
 import { faceDown, holdOnTable, type Surface } from "./table";
-import { lookFrom, viewOf, type View } from "./view";
+import { addView, lookFrom, type View } from "./view";
 
 export type ChainOptions = ResolveOptions & {
   /** Shared standard start shape for fold mode (default "square"). */
@@ -122,6 +123,8 @@ export type CompiledChain = {
   /** Maximum valid progress (`Math.max(0, targets.length - 1)`). */
   maxProgress: number;
   report: ChainReport;
+  /** Named moments of the fold, for styling each step. */
+  stages: Stage[];
   /** Global bounding box across all targets for stable camera framing. */
   bounds: [number, number, number, number];
   /** Evaluate the exact 3D panel state at `progress ∈ [0, maxProgress]`. */
@@ -204,6 +207,9 @@ export function compileChain(
   const def = getStandardShape(startShape);
   const targets = inputTargets.length ? [...inputTargets] : [standardTarget(def.id)];
   const maxProgress = Math.max(0, targets.length - 1);
+  const isStart = targets.map(
+    (t) => t.type === "standard" && getStandardShape(t.shape).id === def.id,
+  );
 
   const allWarnings = new Set<string>();
   const stepReports: ChainStepReport[] = [];
@@ -216,9 +222,6 @@ export function compileChain(
       compileFromStandardStart(t, { ...options, startShape: def.id, morphMode: "fold" }),
     );
     const resolvedLabels = targets.map((t, i) => t.label ?? (t.type === "text" ? t.text : t.type === "standard" ? getStandardShape(t.shape).label : `Shape ${i + 1}`));
-    const isStart = targets.map(
-      (t) => t.type === "standard" && getStandardShape(t.shape).id === def.id,
-    );
 
     for (const prog of programs) {
       globalBounds = unionBox(globalBounds, prog.bounds);
@@ -297,6 +300,7 @@ export function compileChain(
       morphMode,
       surface: onTable ? "table" : "none",
       maxProgress,
+      stages: stagesOf(isStart),
       bounds: globalBounds,
       report: {
         startShape: def.id,
@@ -384,6 +388,7 @@ export function compileChain(
     morphMode,
     surface: "none",
     maxProgress,
+    stages: stagesOf(isStart, true),
     bounds: globalBounds,
     report: {
       startShape: def.id,
@@ -726,18 +731,24 @@ function strokeLine(ctx: CanvasRenderingContext2D, a: Point, b: Point, w: number
 
 /**
  * Create a 60fps canvas painter for a `CompiledChain` using the active Wada
- * scene (shading, light, crease lines, crease map overlay, paper grain). The view may change with
- * every frame.
+ * scene (shading, light, crease lines, crease map overlay, paper grain). `steps` change that style
+ * and the view along the way. The view may also change with every frame; `dragged` is added to
+ * whatever the steps make of it.
  */
 export function chainRenderer(
   canvas: HTMLCanvasElement,
   compiled: CompiledChain,
-  scene: Scene,
+  base: Scene,
+  steps: readonly FoldStep[] = [],
 ) {
   const ctx = canvas.getContext("2d")!;
-  const material = createMaterial(ctx, scene);
+  const style = stepScene(compiled, base, steps);
+  const viewAt = stepView(compiled, steps);
+  const materialOf = materialsFor(ctx, base, style.grain);
 
   function paintFrame(progress: number, stretch: number, alpha: number, from: View) {
+    const scene = style.at(progress);
+    const material = materialOf(scene);
     const frame = compiled.evaluate(progress, scene, true);
     const active = frame.panels.filter((p) => p.opacity > 0);
     if (!active.length) return;
@@ -951,18 +962,18 @@ export function chainRenderer(
     ctx.restore();
   }
 
-  return (progress: number, fade?: ChainFade, view?: Partial<View>) => {
-    const from = viewOf(view);
+  return (progress: number, fade?: ChainFade, view?: Partial<View>, dragged?: Partial<View>) => {
+    const from = (at: number) => addView(viewAt(at, view), dragged);
     const clamped = Math.min(compiled.maxProgress, Math.max(0, progress));
     const over = progress - clamped;
     const stretch = 1 + over * 0.25;
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (fade) {
-      paintFrame(fade.from, stretch, 1 - fade.amount, from);
-      paintFrame(clamped, stretch, fade.amount, from);
+      paintFrame(fade.from, stretch, 1 - fade.amount, from(fade.from));
+      paintFrame(clamped, stretch, fade.amount, from(clamped));
     } else {
-      paintFrame(clamped, stretch, 1, from);
+      paintFrame(clamped, stretch, 1, from(clamped));
     }
   };
 }
