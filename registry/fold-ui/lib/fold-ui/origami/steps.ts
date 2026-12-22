@@ -13,11 +13,12 @@ export type Moment = "sheet" | "strip" | "figure";
 /** A named moment of a compiled chain, and the targets the paper is folding into or out of there. */
 export type TimedMoment = { at: number; moment: Moment; targets: number[] };
 
-const STYLE = [
+/** The scene settings that style folded paper and may change while it folds. */
+export const STYLE = [
   "paper", "back", "shading", "light", "ambient", "shadow",
   "lines", "lineWidth", "overlay", "thickness", "grain",
 ] as const;
-type StyleKey = (typeof STYLE)[number];
+export type StyleKey = (typeof STYLE)[number];
 /** The part of a scene that can change while the paper folds. */
 export type StepStyle = Pick<Scene, StyleKey>;
 
@@ -148,8 +149,8 @@ function colourAt(stops: Stop<string>[]): (x: number) => string {
     `#${tracks.map((track) => Math.round(blend(track, x)).toString(16).padStart(2, "0")).join("")}`;
 }
 
-/** A step's value for one setting: numbers are brought into range and anything unusable is left out. */
-function usable(key: StyleKey, value: unknown): string | number | boolean | undefined {
+/** A value for one style setting: numbers are brought into range and anything unusable is left out. */
+export function usable(key: StyleKey, value: unknown): string | number | boolean | undefined {
   const rule = schema.properties[key];
   if (rule.type === "number") {
     return finite(value) ? within(value, rule.minimum, rule.maximum) : undefined;

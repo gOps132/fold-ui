@@ -303,7 +303,7 @@ export function Install() {
         </div>
         <div className="leaf grid min-w-0 content-start gap-3 lg:col-span-7">
           <h3 className="font-medium">One at a time</h3>
-          {["fold-drawer", "scroll-fold-stack", "viewport-unfold", "origami-text", "origami-svg"].map((name) => (
+          {["fold-drawer", "scroll-fold-stack", "viewport-unfold", "origami-text", "origami-svg", "origami-sdk"].map((name) => (
             <Command key={name} command={`npx shadcn@latest add ${REGISTRY}/${name}.json`} />
           ))}
         </div>

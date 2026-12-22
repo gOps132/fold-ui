@@ -431,8 +431,9 @@ const frameClock = (): Clock | undefined =>
  */
 export class OrigamiChainEngine {
   readonly maxProgress: number;
-  readonly damping: number;
-  readonly response: number;
+  /** The spring of every move that does not bring its own. */
+  damping: number;
+  response: number;
   private readonly clock?: Clock;
   private readonly reduced: () => boolean;
   private frame?: number;
@@ -463,6 +464,11 @@ export class OrigamiChainEngine {
   }
   get animating() {
     return this.frame !== undefined;
+  }
+
+  /** Where the paper is heading, or where it rests. */
+  get goal() {
+    return this.target ?? this.position;
   }
 
   private clamp(v: number) {

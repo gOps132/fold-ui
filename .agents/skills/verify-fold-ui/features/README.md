@@ -10,6 +10,7 @@ Each feature has a journey in `scripts/journeys.mjs`, keyed by the slug below. R
 | [`origami-text`](origami-text.md) | Hero word self-demo, text fold and unfold, examples, `/origami-engine` | `/`, `/origami-engine` |
 | [`origami-svg`](origami-svg.md) | SVG samples, description, toggle, invalid markup fallback | `/` |
 | [`playground`](playground.md) | Preview play to 100%, Source switch, Shapes, Config and React outputs | `/playground` |
+| [`sdk`](sdk.md) | Live element editor, problems, safe markup, CSS styling, guide and schema | `/sdk` |
 
 Not yet covered: `/origami-lab` (see [`origami-text`](origami-text.md#gotchas)).
 

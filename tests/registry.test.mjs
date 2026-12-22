@@ -34,7 +34,9 @@ for (const item of items.filter(({ name }) => name.startsWith("origami-"))) {
         else assert.ok(packages.has(name), `${file} imports ${name}`);
       }
     };
-    item.files.filter(({ type }) => type === "registry:ui").forEach(({ path }) => visit(path));
+    // A library without components is entered through its own files.
+    const entries = item.files.filter(({ type }) => type === "registry:ui");
+    (entries.length ? entries : item.files).forEach(({ path }) => visit(path));
     assert.deepEqual([...reached].filter((f) => !listed.has(f)), []);
   });
 }
