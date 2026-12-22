@@ -33,6 +33,7 @@ import {
   stepSpring,
   unband,
 } from "../paper";
+import type { FontSpec } from "./glyph";
 
 const num = (minimum: number, maximum: number, description: string) =>
   ({ type: "number", minimum, maximum, description }) as const;
@@ -116,11 +117,36 @@ type Value<T extends Param> = T extends { enum: readonly (infer V)[] }
         : number;
 export type Scene = {
   -readonly [K in keyof typeof params]: Value<(typeof params)[K]>;
+} & {
+  /** Font to fold, as in CSS. Left out, letters use the built-in strip alphabet. */
+  font?: FontSpec;
+};
+const font = {
+  type: "object",
+  description: "Font to fold, as in CSS; without it letters use the built-in alphabet",
+  properties: {
+    family: { type: "string", minLength: 1, description: "Family list or var(--name)" },
+    weight: { type: ["number", "string"], description: "CSS font-weight" },
+    style: { type: "string", enum: ["normal", "italic", "oblique"] },
+  },
+  required: ["family"],
+  additionalProperties: false,
+} as const;
+const isFont = (v: unknown): v is FontSpec => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const { family, weight, style, ...rest } = v as Record<string, unknown>;
+  return (
+    Object.keys(rest).length === 0 &&
+    typeof family === "string" &&
+    family.trim() !== "" &&
+    (weight === undefined || typeof weight === "string" || Number.isFinite(weight)) &&
+    (style === undefined || font.properties.style.enum.some((s) => s === style))
+  );
 };
 export const schema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   type: "object",
-  properties: params,
+  properties: { ...params, font },
   required: Object.keys(params),
   additionalProperties: false,
 } as const;
@@ -128,10 +154,12 @@ export function validate(input: unknown): input is Scene {
   if (
     !input ||
     typeof input !== "object" ||
-    Array.isArray(input) ||
-    Object.keys(input).length !== schema.required.length
+    Array.isArray(input)
   )
     return false;
+  const { font: wanted, ...rest } = input as Record<string, unknown>;
+  if (wanted !== undefined && !isFont(wanted)) return false;
+  if (Object.keys(rest).length !== schema.required.length) return false;
   return Object.entries(params).every(([key, p]) => {
     if (!Object.hasOwn(input, key)) return false;
     const v = (input as Record<string, unknown>)[key];

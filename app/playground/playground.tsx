@@ -34,6 +34,9 @@ import {
 import { decompose } from "@/registry/fold-ui/lib/fold-ui/origami/decompose";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import { configJSON, reactSnippet } from "@/lib/playground-export";
+import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
+import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
+import { EmojiRow, FontPicker } from "./fonts";
 import { DEFAULT, PRESETS } from "./presets";
 
 const MAX = 24;
@@ -210,6 +213,7 @@ export function Playground() {
   const [table, setTable] = React.useState<boolean>(false);
   const [chainTargets, setChainTargets] = React.useState<OrigamiTarget[]>(DEFAULT_CHAIN);
   const [newLetter, setNewLetter] = React.useState<string>("F");
+  const [newFont, setNewFont] = React.useState<FontSpec | undefined>();
   const [newSvg, setNewSvg] = React.useState<string>("");
   const [view, setView] = React.useState<View>(OVERHEAD);
   const [orbit, setOrbit] = React.useState<boolean>(false);
@@ -248,9 +252,19 @@ export function Playground() {
     return chainTargets;
   }, [source, startShape, svg, svgOptions, chainTargets]);
 
+  // Counts up when a web font arrives, so text drawn in its fallback is folded again.
+  const fonts = useFonts(
+    source === "chain"
+      ? chainTargets.flatMap((t) => (t.type === "text" ? [t] : []))
+      : source === "text"
+        ? [settings]
+        : [],
+  );
+
   const compiledChain = React.useMemo(
-    () =>
-      effectiveTargets
+    () => {
+      void fonts;
+      return effectiveTargets
         ? compileChain(effectiveTargets, {
             startShape,
             morphMode,
@@ -259,8 +273,9 @@ export function Playground() {
             fidelity: { tolerance: svgOptions.tolerance, maxPanels: svgOptions.maxPanels },
             preserveColors,
           })
-        : null,
-    [effectiveTargets, startShape, morphMode, table, stretch, svgOptions.tolerance, svgOptions.maxPanels, preserveColors],
+        : null;
+    },
+    [effectiveTargets, fonts, startShape, morphMode, table, stretch, svgOptions.tolerance, svgOptions.maxPanels, preserveColors],
   );
 
   const scene = React.useMemo<Scene>(
@@ -274,10 +289,10 @@ export function Playground() {
     [settings, morphMode, printed, source],
   );
 
-  const stages = compiledChain?.stages;
+  const timed = compiledChain?.moments;
   const moments = React.useMemo(
-    () => (Object.keys(MOMENTS) as Moment[]).filter((m) => stages?.some((s) => s.moment === m)),
-    [stages],
+    () => (Object.keys(MOMENTS) as Moment[]).filter((m) => timed?.some((s) => s.moment === m)),
+    [timed],
   );
   const moment = moments.includes(picked) ? picked : (moments[0] ?? picked);
   const styled = looks[moment] ?? {};
@@ -395,7 +410,7 @@ export function Playground() {
       resize.disconnect();
       e.pause();
     };
-  }, [scene, compiledChain, steps, look, isSvgMode]);
+  }, [scene, compiledChain, steps, look, isSvgMode, fonts]);
 
   /** Looks at the folded paper from another side, without folding it. */
   const showView = React.useCallback(() => {
@@ -440,7 +455,7 @@ export function Playground() {
   const pickMoment = (next: Moment) => {
     setPicked(next);
     const now = chainEngine.current?.progress ?? 0;
-    const spots = (stages ?? []).filter((s) => s.moment === next).map((s) => s.at);
+    const spots = (timed ?? []).filter((s) => s.moment === next).map((s) => s.at);
     if (!spots.length) return;
     introduced.current = true;
     handleSeek(spots.reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a)));
@@ -808,13 +823,16 @@ export function Playground() {
                       type="button"
                       onClick={() => {
                         const clean = newLetter.trim();
-                        if (clean) addTarget(textTarget(clean, `Letter ${clean}`));
+                        if (clean) addTarget(textTarget(clean, undefined, { font: newFont }));
                       }}
                       className="press target min-h-10 border border-rule-strong bg-ink px-3.5 t-small font-medium text-paper"
                     >
                       Add text
                     </button>
                   </div>
+                  <FontPicker id="chain-font" value={newFont} onChange={setNewFont} />
+                  <span className="t-small text-ink-2">Add emoji</span>
+                  <EmojiRow onPick={(emoji) => addTarget(textTarget(emoji))} />
                 </div>
 
                 <div className="grid gap-2">
@@ -859,18 +877,27 @@ export function Playground() {
                 </div>
               </div>
             ) : (
-              <Field label="Text" htmlFor="text">
-                <input
-                  id="text"
-                  type="text"
-                  value={settings.text}
-                  maxLength={MAX}
-                  spellCheck={false}
-                  autoComplete="off"
-                  onChange={(event) => set({ text: event.target.value || " " })}
-                  className="min-h-11 w-full border border-rule-strong bg-paper px-3 text-ink"
+              <div className="grid gap-5">
+                <Field label="Text" htmlFor="text">
+                  <input
+                    id="text"
+                    type="text"
+                    value={settings.text}
+                    maxLength={MAX}
+                    spellCheck={false}
+                    autoComplete="off"
+                    onChange={(event) => set({ text: event.target.value || " " })}
+                    className="min-h-11 w-full border border-rule-strong bg-paper px-3 text-ink"
+                  />
+                </Field>
+                <EmojiRow
+                  onPick={(emoji) => {
+                    const text = settings.text.trimEnd() + emoji;
+                    if (text.length <= MAX) set({ text });
+                  }}
                 />
-              </Field>
+                <FontPicker id="text-font" value={settings.font} onChange={(font) => set({ font })} />
+              </div>
             )}
           </Group>
 

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { OrigamiEngine, type Scene } from "./engine";
 import { renderer } from "./canvas";
+import { useFonts } from "./use-fonts";
 import { themePaper } from "../paper";
 
 /**
@@ -25,6 +26,8 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
   const demoed = React.useRef(false);
   const touched = React.useRef(false);
   const [formed, setFormed] = React.useState(true);
+
+  const fonts = useFonts([input]);
 
   React.useEffect(() => {
     const el = canvas.current;
@@ -120,7 +123,7 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
       resize.disconnect();
       e.pause();
     };
-  }, [input, themed, theme, demo]);
+  }, [input, themed, theme, demo, fonts]);
 
   const toggle = React.useCallback(() => {
     const e = engine.current;

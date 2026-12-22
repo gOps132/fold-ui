@@ -53,7 +53,7 @@ export type MeshResult = {
 };
 
 const CLIP_PRECISION = 3;
-const NORM_SIZE = 1000;
+export const NORM_SIZE = 1000;
 
 const toPathD = (ring: Point[]): PathD => ring.map(([x, y]) => ({ x, y }));
 const fromPathD = (path: PathD): Point[] => path.map(({ x, y }) => [x, y]);

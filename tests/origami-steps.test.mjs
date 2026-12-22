@@ -4,7 +4,7 @@ import { chainRenderer, compileChain } from "../registry/fold-ui/lib/fold-ui/ori
 import { presets } from "../registry/fold-ui/lib/fold-ui/origami/engine.ts";
 import { standardTarget, svgTarget, textTarget } from "../registry/fold-ui/lib/fold-ui/origami/morph.ts";
 import { lookAround } from "../registry/fold-ui/lib/fold-ui/origami/orbit.ts";
-import { stagesOf, stepScene, stepView } from "../registry/fold-ui/lib/fold-ui/origami/steps.ts";
+import { momentsOf, stepScene, stepView } from "../registry/fold-ui/lib/fold-ui/origami/steps.ts";
 import { configJSON, reactSnippet } from "../lib/playground-export.ts";
 import { FIX } from "./fixtures/uncut-shapes.mjs";
 
@@ -12,11 +12,11 @@ const base = { ...presets.crisp, paper: "#ffffff", back: "#000000", light: 350, 
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
 /** A chain of start sheets (S) and figures (F). */
 const chain = (kinds, cut) => ({
-  stages: stagesOf([...kinds].map((k) => k === "S"), cut),
+  moments: momentsOf([...kinds].map((k) => k === "S"), cut),
   maxProgress: kinds.length - 1,
 });
 const spots = (kinds, cut) =>
-  chain(kinds, cut).stages.map((s) => [s.moment, Math.round(s.at * 1e6) / 1e6, s.targets]);
+  chain(kinds, cut).moments.map((s) => [s.moment, Math.round(s.at * 1e6) / 1e6, s.targets]);
 
 test("moments sit where the paper is a sheet, a strip and a figure", () => {
   assert.deepEqual(spots("SF"), [["sheet", 0, [0, 1]], ["strip", 0.4, [1]], ["figure", 1, [1]]]);
@@ -35,7 +35,7 @@ test("the sheet moments of a compiled chain are really flat", () => {
     compiled.evaluate(at, base, true).panels.reduce(
       (most, { pose: [r, d], poly }) =>
         poly.reduce((m, [x, y]) => Math.max(m, Math.abs(r[2] * x + d[2] * y)), most), 0);
-  const sheets = compiled.stages.filter((s) => s.moment === "sheet");
+  const sheets = compiled.moments.filter((s) => s.moment === "sheet");
   assert.deepEqual(sheets.map((s) => s.at), [0.5, 2]);
   for (const { at } of sheets) near(height(at), 0, 1e-3);
   assert.ok(height(0.15) > 1);
@@ -70,6 +70,15 @@ test("two stops blend evenly and colours blend by channel", () => {
   assert.equal(at(0).paper, "#0000ff");
   assert.equal(at(0.5).paper, "#800080");
   assert.equal(at(1).paper, "#ff0000");
+});
+
+test("a base colour in any CSS form blends, and one that cannot be read switches halfway", () => {
+  const steps = [{ at: "figure", scene: { paper: "#0000ff" } }];
+  for (const paper of ["#f00", "red", "rgb(255, 0, 0)"])
+    assert.equal(stepScene(chain("SF"), { ...base, paper }, steps).at(0.5).paper, "#800080");
+  const { at } = stepScene(chain("SF"), { ...base, paper: "var(--ink)" }, steps);
+  assert.equal(at(0.4).paper, "var(--ink)");
+  assert.equal(at(0.6).paper, "#0000ff");
 });
 
 test("the light swings the shorter way round and switches flip halfway", () => {

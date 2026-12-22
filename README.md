@@ -46,7 +46,7 @@ Or register the namespace in `components.json` and use `@fold-ui/fold-drawer`:
 | `FoldDrawer` | A disclosure that hinges open from one edge instead of sliding. Closed content leaves the accessibility tree. |
 | `ScrollFoldStack` | A header made of flaps that fold flat, one after another, as the content under them scrolls. |
 | `ViewportUnfold` | A sheet that opens out flat as it scrolls into view, and folds again as it leaves. |
-| `OrigamiText` | Any string folded from one strip of paper per letter, drawn to a canvas. Drag it, flick it or tap it. |
+| `OrigamiText` | Any string folded from strips of paper, in the built-in letters or any font, emoji included, drawn to a canvas. Drag it, flick it or tap it. |
 | `OrigamiSvg` | Any SVG folded out of a shared standard start sheet (`square`, `strip`, `diamond`) via hinged paper panels. Supports `fold` and `cut` modes; bad input never throws. |
 | `OrigamiChain` | Morphs paper through an ordered chain of letters, SVGs, and standard shapes (`A → B → C → D → E`) over progress `0..n-1`. |
 
@@ -73,6 +73,7 @@ const [open, setOpen] = useState(false)
 
 - **Standard start shapes & area rule**: every standard sheet has canonical area `10,000` (`1 em²`: a `100 × 100` square, a `500 × 20` letter strip, or a `100 × 100` diamond). Targets scale uniformly toward a `55%` reference area clamped to the sheet's safe inscribed bounds; in `fold` mode (default), 100% of unused paper is conserved as tucked hidden layers behind visible panels (area conserved within `< 1e-6`, hinge gaps `< 1e-12`, 3D rotations only).
 - **Unified targets & chains**: letters and SVGs use the same `OrigamiTarget` format (`textTarget`, `svgTarget`, `standardTarget`), so a letter can fold to any SVG and back, or through multi-step chains (`A → B → C → D → E`) over progress `0..n-1`.
+- **Fonts and emoji**: `textTarget("Fold", undefined, { font: { family: "Georgia" } })` folds text in any font the page can use, and `textTarget("🦊")` keeps the emoji's colours. `OrigamiText` takes the same `font`. See [docs/origami-svg.md](docs/origami-svg.md#fonts-and-emoji).
 - **Morph modes**: `"fold"` (default; paper conserved, only 3D creases) or `"cut"` (allowed to cut panels along edges for direct overlap-preserving morphs).
 - **View angle**: `view={{ tilt, turn }}` shows the fold from another side, and `orbit` (off by default) lets people drag the paper, or use the arrow keys, to look around it. See [docs/origami-svg.md](docs/origami-svg.md#view-angle-and-looking-around).
 - **Folding on a table**: `surface="table"` keeps the paper on a flat table it never passes through, with its shadow under it. See [docs/origami-svg.md](docs/origami-svg.md#folding-on-a-table).

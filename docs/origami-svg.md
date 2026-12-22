@@ -65,6 +65,24 @@ const engine = new OrigamiChainEngine(chain.maxProgress);
 engine.stepTo(2); // spring to target index 2; cross-fades under prefers-reduced-motion
 ```
 
+## Fonts and emoji
+
+`textTarget` folds any text the browser can draw. Without a font, Latin letters use the built-in strip alphabet; emoji and other characters it lacks are drawn with the system's own font.
+
+```tsx
+textTarget("Fold", undefined, { font: { family: "Georgia", weight: 700 } });
+textTarget("折り紙", undefined, { font: { family: "var(--font-display)" } });
+textTarget("🦊");                                        // in its own colours
+textTarget("🦊", undefined, { preserveColors: false }); // in the colour of the paper
+```
+
+- `font` takes `family` (any CSS family list, or `var(--name)`), `weight` and `style`. `OrigamiText` takes the same `font` prop, or `font` in its scene.
+- A web font must be declared on the page, for example with `@font-face` or `next/font`. The components load it and draw again when it arrives. When you call `compileChain` yourself, `await loadFont(font, text)` from `glyph.ts` first.
+- Text in one target is drawn as a whole, so kerning and joined scripts such as Arabic come out right. `OrigamiText` folds each letter on its own and cannot join them.
+- An emoji folds from its outline. Its colours are then printed on the paper that shows, and fade in as it folds. A real sheet needs no crease where its print changes colour.
+- Fonts are drawn in the browser. Without one, `compileChain` uses a plain block for each missing character and says so in `report.warnings`; pass `drawText` to supply outlines yourself.
+- A drawing keeps at most 7 colours. Small shades and gradients join the nearest one.
+
 ## Folding on a table
 
 By default the paper folds in the air. With `surface="table"`, `OrigamiSvg` and `OrigamiChain` fold it on a flat table instead:
@@ -150,7 +168,7 @@ Features that cannot be converted directly to uncut flat paper panels are report
 - `<linearGradient>` / `<radialGradient>` fills and strokes are flattened to the average colour of their stops.
 - `<pattern>` fills are flattened to a solid colour.
 - `<clipPath>`, `<mask>` and line markers are applied. A soft mask folds with a hard edge at half brightness, and markers along the middle of a `<path>` are skipped; both give a notice.
-- `<filter>`, `<image>`, `<text>`, and `<foreignObject>` are skipped with a plain-text notice.
+- `<filter>`, `<image>`, `<text>` (use `textTarget` instead), and `<foreignObject>` are skipped with a plain-text notice.
 - Holes and separate islands fold from the one uncut sheet (see `docs/uncut-band.md`). A result that matches the outline by less than 95 % reports a plain-text warning in `report.warnings` (and in `/playground`).
 
 ## Verification frame strips

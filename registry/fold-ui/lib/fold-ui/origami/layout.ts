@@ -250,6 +250,15 @@ const turned = ([x, y]: Point, [px, py]: Point, a: number): Point => {
   return [px + c * (x - px) - s * (y - py), py + s * (x - px) + c * (y - py)];
 };
 
+/** The visible corners of a strip unfolded flat and turned about its pivot. */
+function opened(strip: Strip, root: number, pivot: Point, turn: number): Point[] {
+  const points = chain(strip, root, 0, OPEN).flatMap(({ poly, pose }) =>
+    area(poly) > 1e-3 ? poly.map((p) => turned(project(pose, p), pivot, turn)) : [],
+  );
+  // A scrap too small to draw takes no room, but still needs a finite place.
+  return points.length ? points : [pivot];
+}
+
 /**
  * Plan progress 0 for a glyph: each strip, fully unfolded, is turned flat and
  * set on the baseline, left to right with GAP between strips.
@@ -272,11 +281,7 @@ export function plan(
     let turn = -Math.atan2(dy, dx);
     if (turn > Math.PI / 2) turn -= Math.PI;
     if (turn <= -Math.PI / 2) turn += Math.PI;
-    const points = chain(strip, root, 0, OPEN).flatMap(({ poly, pose }) =>
-      area(poly) > 1e-3
-        ? poly.map((p) => turned(project(pose, p), pivot, turn))
-        : [],
-    );
+    const points = opened(strip, root, pivot, turn);
     const xs = points.map((p) => p[0]),
       ys = points.map((p) => p[1]);
     const x0 = Math.min(...xs);
@@ -311,13 +316,20 @@ export function planWord(glyphs: StripGlyph[]): Layout {
       strips.push({
         panels: strip.panels.map((poly) => poly.map(shift)),
         creases: strip.creases.map(([a, b]) => [shift(a), shift(b)]),
+        ...(strip.parents ? { parents: strip.parents } : {}),
+        ...(strip.colors && g.preserveColors ? { colors: strip.colors } : {}),
       });
       owner.push(j);
     }
     x += g.width + GAP;
   });
   const width = Math.max(0, x - GAP);
-  return plan({ strips, width, height: EM }, 0, owner);
+  const preserveColors = glyphs.some((g) => g.preserveColors);
+  return plan(
+    { strips, width, height: EM, ...(preserveColors ? { preserveColors } : {}) },
+    0,
+    owner,
+  );
 }
 
 // Panels of a glyph with the start the flat strips give them, in draw order.
@@ -428,16 +440,9 @@ function hingedPlan(l: Layout, scene: Scene): Hinged {
   // Each strip laid flat on the baseline, as a panel the arranger can place.
   const flatBoxes = l.glyph.strips.map((strip, i) => {
     const { root, pivot, turn, shift } = l.placements[i];
-    const pts = chain(strip, root, 0, OPEN).flatMap(({ poly, pose }) =>
-      area(poly) > 1e-3
-        ? poly.map((p): Point => {
-            const [x, y] = turned(project(pose, p), pivot, turn);
-            return [x + shift[0], y + shift[1]];
-          })
-        : [],
-    );
-    const xs = pts.map((q) => q[0]),
-      ys = pts.map((q) => q[1]);
+    const pts = opened(strip, root, pivot, turn);
+    const xs = pts.map((q) => q[0] + shift[0]),
+      ys = pts.map((q) => q[1] + shift[1]);
     return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as Box;
   });
   const order = l.glyph.strips

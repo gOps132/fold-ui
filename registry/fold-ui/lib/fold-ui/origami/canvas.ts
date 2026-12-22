@@ -1,5 +1,6 @@
 import { random, route, type Fade, type Scene } from "./engine";
 import { flat, hinge, map, type Pose, type Joint, type Point } from "./geometry";
+import { cssFont, drawText, fontReady, type FontSpec } from "./glyph";
 import {
   EM,
   GAP,
@@ -13,6 +14,7 @@ import {
   traceMask,
   type Layout,
 } from "./layout";
+import { buildMesh, NORM_SIZE } from "./mesh";
 import { createMaterial, faceLight, turnedToViewer, type Affine, type Material } from "./material";
 import { paintOrder, screenHeight } from "./paint-order";
 import { designed, type StripGlyph } from "./strip";
@@ -86,14 +88,50 @@ function traced(char: string): StripGlyph {
   for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[i * 4 + 3];
   return traceMask(alpha, Math.min(ctx.measureText(char).width, room));
 }
+/** Emoji, and flags spelled with two regional letters. */
+const PICTURE = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+/** Panels a letter or an emoji may take before its outline is simplified. */
+const GLYPH_PANELS = 160;
+
+/** A character as the browser draws it, in the font's own colours if it has any. */
+function drawn(char: string, font?: FontSpec): StripGlyph | undefined {
+  const drawing = drawText(char, font);
+  if (!drawing) return undefined;
+  const { strips } = buildMesh(drawing.layers, { maxPanels: GLYPH_PANELS });
+  if (!strips.length) return undefined;
+  // The mesh is normalized to its longest side; put it back where it was drawn,
+  // so letters keep their sizes, baselines and descenders.
+  const points = drawing.layers.flatMap((layer) => layer.rings.flat());
+  const [left, top] = [0, 1].map((i) => points.reduce((m, p) => Math.min(m, p[i]), Infinity));
+  const [right, bottom] = [0, 1].map((i) => points.reduce((m, p) => Math.max(m, p[i]), -Infinity));
+  const k = Math.max(right - left, bottom - top) / NORM_SIZE;
+  const back = ([x, y]: Point): Point => [left + x * k, top + y * k];
+  return {
+    strips: strips.map((strip) => ({
+      ...strip,
+      panels: strip.panels.map((poly) => poly.map(back)),
+      creases: strip.creases.map(([a, b]): [Point, Point] => [back(a), back(b)]),
+    })),
+    width: drawing.width,
+    height: EM,
+    ...(drawing.coloured ? { preserveColors: true } : {}),
+  };
+}
+
 /** One letter, or the strips of a whole word run as one piece of paper. */
-function layout(chars: string[]) {
-  const key = chars.join("\u0000");
-  let l = shapes.get(key) ?? layouts.get(key);
+function layout(chars: string[], font?: FontSpec) {
+  const text = chars.join("\u0000");
+  const key = font ? `${JSON.stringify(font)}\u0000${text}` : text;
+  let l = shapes.get(text) ?? layouts.get(key);
   if (!l) {
-    const glyphs = chars.map((c) => designed(c, EM) ?? traced(c));
+    const glyphs = chars.map((c) =>
+      font || PICTURE.test(c)
+        ? (drawn(c, font) ?? traced(c))
+        : (designed(c, EM) ?? traced(c)),
+    );
     l = chars.length > 1 ? planWord(glyphs) : plan(glyphs[0]);
-    layouts.set(key, l);
+    // Until its file arrives a web font draws as the fallback; do not keep that.
+    if (fontReady(font, chars.join(""))) layouts.set(key, l);
   }
   return l;
 }
@@ -107,7 +145,7 @@ function mixHex(aHex: string, bHex: string, ratio: number): number {
 }
 
 function folded(chars: string[], s: Scene, material: Material): Glyph {
-  const l = layout(chars);
+  const l = layout(chars, s.font);
   const preserveColors = Boolean(l.glyph.preserveColors);
   const ys = l.glyph.strips.flatMap((st) => st.panels.flat().map((p) => p[1]));
   function panel(ctx: Context, piece: Placed, view: Lens, seamWidth: number, unit: number, lift: number) {
@@ -221,7 +259,7 @@ function surface(width: number, height: number) {
 }
 function sheet(letter: string, s: Scene): Glyph {
   const source = surface(620, 480);
-  source.font = "900 300px Arial, sans-serif";
+  source.font = s.font ? cssFont(source, s.font, 300) : "900 300px Arial, sans-serif";
   source.fillStyle = s.paper;
   const metrics = source.measureText(letter);
   source.fillText(letter, 50, 350, 510);
