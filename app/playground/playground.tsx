@@ -15,6 +15,8 @@ import {
   compileChain,
 } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
+import { bindOrbit, orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import { MAX_TILT, OVERHEAD, viewOf, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import {
   AREA_NORMALIZATION_RULE,
   listStandardShapes,
@@ -189,6 +191,9 @@ export function Playground() {
   const [chainTargets, setChainTargets] = React.useState<OrigamiTarget[]>(DEFAULT_CHAIN);
   const [newLetter, setNewLetter] = React.useState<string>("F");
   const [newSvg, setNewSvg] = React.useState<string>("");
+  const [view, setView] = React.useState<View>(OVERHEAD);
+  const [orbit, setOrbit] = React.useState<boolean>(false);
+  const viewRef = React.useRef<View>(OVERHEAD);
   const [activeProgress, setActiveProgress] = React.useState<number>(0);
 
   const svg = React.useDeferredValue(markup);
@@ -271,7 +276,7 @@ export function Playground() {
       });
       const draw = chainRenderer(el, compiledChain, scene);
       e.onFrame = (progress, fade) => {
-        draw(progress, fade);
+        draw(progress, fade, viewRef.current);
         const clamped = Math.min(compiledChain.maxProgress, Math.max(0, progress));
         if (clamped >= 1) introduced.current = true;
         if (scrub.current) scrub.current.value = String(clamped);
@@ -294,7 +299,6 @@ export function Playground() {
         if (!e.animating) e.setProgress(e.progress);
       });
       resize.observe(el);
-      const unbind = e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
       chainEngine.current = e;
       const touch = () => (introduced.current = true);
       el.addEventListener("pointerdown", touch);
@@ -311,7 +315,6 @@ export function Playground() {
       }
       return () => {
         el.removeEventListener("pointerdown", touch);
-        unbind();
         resize.disconnect();
         e.pause();
       };
@@ -357,6 +360,22 @@ export function Playground() {
       e.pause();
     };
   }, [scene, compiledChain, isSvgMode]);
+
+  /** Looks at the folded paper from another side, without folding it. */
+  const lookAt = React.useCallback((next: View) => {
+    viewRef.current = next;
+    setView(next);
+    const e = chainEngine.current;
+    if (e && !e.animating) e.setProgress(e.progress);
+  }, []);
+
+  React.useEffect(() => {
+    const el = canvas.current;
+    const e = chainEngine.current;
+    if (!el || !e) return;
+    if (!orbit) return e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
+    return bindOrbit(el, { view: () => viewRef.current, onView: lookAt, onTap: () => e.advance() });
+  }, [scene, compiledChain, isSvgMode, orbit, lookAt]);
 
   const handlePlay = () => {
     if (usesMorphEngine) chainEngine.current?.play();
@@ -428,13 +447,12 @@ export function Playground() {
         <div className="frame lg:grid-cols-12">
           <section
             aria-label="Preview"
-            className="leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 lg:row-span-6 lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto_auto] lg:self-start"
+            className={`leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 ${usesMorphEngine ? "lg:row-span-7" : "lg:row-span-6"} lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto_auto] lg:self-start`}
           >
             <div className="relative h-[clamp(9rem,26svh,20rem)] lg:h-auto lg:min-h-48">
               <canvas
                 ref={canvas}
-                role="img"
-                aria-label={label}
+                {...(usesMorphEngine && orbit ? orbitProps(label) : { role: "img", "aria-label": label })}
                 className="absolute inset-0 block size-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
               />
             </div>
@@ -479,7 +497,9 @@ export function Playground() {
               <div className="h-0" aria-hidden="true" />
             )}
             <p className="t-small text-ink-2">
-              {isChainMode
+              {usesMorphEngine && orbit
+                ? "Drag to look around the paper. A tap folds or unfolds it."
+                : isChainMode
                 ? "Drag sideways to scrub through the chain, flick to advance, or click any stop."
                 : "Drag the paper sideways, or flick it. A tap toggles."}
             </p>
@@ -875,6 +895,37 @@ export function Playground() {
             <Range label="Valley shadow" value={settings.shadow} min={0} max={1} step={0.01} onChange={(shadow) => set({ shadow })} />
           </Group>
 
+          {usesMorphEngine ? (
+            <Group className="lg:col-span-5 lg:col-start-8" title="View">
+              <Range
+                label="Tilt"
+                unit="°"
+                value={Math.round(view.tilt)}
+                min={0}
+                max={MAX_TILT}
+                step={1}
+                onChange={(tilt) => lookAt(viewOf({ ...viewRef.current, tilt }))}
+              />
+              <Range
+                label="Turn"
+                unit="°"
+                value={Math.round(view.turn)}
+                min={-179}
+                max={180}
+                step={1}
+                onChange={(turn) => lookAt(viewOf({ ...viewRef.current, turn }))}
+              />
+              <Toggle label="Drag to look around" checked={orbit} onChange={setOrbit} />
+              <button
+                type="button"
+                onClick={() => lookAt(OVERHEAD)}
+                className="press target min-h-9 justify-self-start border border-rule px-3.5 t-small hover:border-rule-strong"
+              >
+                Straight above
+              </button>
+            </Group>
+          ) : null}
+
           <Group className="lg:col-span-5 lg:col-start-8" title="Spring">
             <Range label="Damping" value={settings.damping} min={0.1} max={1} step={0.01} onChange={(damping) => set({ damping })} />
             <Range label="Response" unit="s" value={settings.response} min={0.1} max={3} step={0.05} onChange={(response) => set({ response })} />
@@ -894,6 +945,8 @@ export function Playground() {
               startShape: usesMorphEngine ? startShape : undefined,
               morphMode: usesMorphEngine ? morphMode : undefined,
               chain: isChainMode ? chainTargets : undefined,
+              view: usesMorphEngine ? view : undefined,
+              orbit: usesMorphEngine && orbit,
             })}
           />
           <Output
@@ -907,6 +960,8 @@ export function Playground() {
               startShape: usesMorphEngine ? startShape : undefined,
               morphMode: usesMorphEngine ? morphMode : undefined,
               chain: isChainMode ? chainTargets : undefined,
+              view: usesMorphEngine ? view : undefined,
+              orbit: usesMorphEngine && orbit,
             })}
           />
         </div>

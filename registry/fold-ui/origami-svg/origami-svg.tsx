@@ -17,6 +17,8 @@ import {
   type SvgOptions,
   type SvgReport,
 } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
+import { bindOrbit, orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import { viewOf, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
 
 export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> & {
@@ -38,6 +40,12 @@ export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> &
   caption?: React.ReactNode;
   canvasClassName?: string;
   toggleClassName?: string;
+  /** Where the paper is seen from, in degrees; straight above when left out. */
+  view?: Partial<View>;
+  /** Dragging looks around the paper instead of folding it; a tap still folds. */
+  orbit?: boolean;
+  /** The view after each change made by dragging or with the arrow keys. */
+  onViewChange?: (view: View) => void;
   /** What was read, simplified or ignored; `fallback` is set if nothing could fold. */
   onReport?: (report: SvgReport) => void;
 };
@@ -68,6 +76,9 @@ export function OrigamiSvg({
   className,
   canvasClassName,
   toggleClassName,
+  view,
+  orbit = false,
+  onViewChange,
   onReport,
   ...props
 }: OrigamiSvgProps) {
@@ -113,6 +124,18 @@ export function OrigamiSvg({
   const engineRef = React.useRef<OrigamiChainEngine | null>(null);
   const introduced = React.useRef(false);
   const [formed, setFormed] = React.useState(true);
+  const { tilt, turn } = viewOf(view);
+  const viewRef = React.useRef<View>({ tilt, turn });
+  const homeRef = React.useRef<View>({ tilt, turn });
+  const viewChange = React.useRef(onViewChange);
+  React.useEffect(() => {
+    viewChange.current = onViewChange;
+  });
+  /** Draws the paper again from a new view; while it moves, its next frame does that. */
+  const redraw = React.useCallback(() => {
+    const e = engineRef.current;
+    if (e && !e.animating) e.setProgress(e.progress);
+  }, []);
 
   React.useEffect(() => {
     const el = canvasRef.current;
@@ -130,7 +153,7 @@ export function OrigamiSvg({
     const draw = chainRenderer(el, compiled, activeScene);
     let shown = true;
     e.onFrame = (progress, fade) => {
-      draw(progress, fade);
+      draw(progress, fade, viewRef.current);
       const next = progress >= 0.5;
       if (next !== shown) setFormed((shown = next));
     };
@@ -164,7 +187,6 @@ export function OrigamiSvg({
       intro.observe(el);
     }
 
-    const unbind = e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
     const touch = () => {
       introduced.current = true;
       intro?.disconnect();
@@ -174,12 +196,35 @@ export function OrigamiSvg({
 
     return () => {
       el.removeEventListener("pointerdown", touch);
-      unbind();
       intro?.disconnect();
       resize.disconnect();
       e.pause();
     };
   }, [compiled, value, themed, theme]);
+
+  React.useEffect(() => {
+    // A view that comes back from `onViewChange` is already on screen and is not a new home.
+    if (viewRef.current.tilt === tilt && viewRef.current.turn === turn) return;
+    viewRef.current = homeRef.current = { tilt, turn };
+    redraw();
+  }, [tilt, turn, redraw]);
+
+  React.useEffect(() => {
+    const el = canvasRef.current;
+    const e = engineRef.current;
+    if (!el || !e) return;
+    if (!orbit) return e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
+    return bindOrbit(el, {
+      view: () => viewRef.current,
+      onView: (next) => {
+        viewRef.current = next;
+        redraw();
+        viewChange.current?.(next);
+      },
+      onTap: () => e.advance(),
+      home: () => homeRef.current,
+    });
+  }, [compiled, value, themed, theme, orbit, redraw]);
 
   const toggle = React.useCallback(() => {
     const e = engineRef.current;
@@ -193,8 +238,7 @@ export function OrigamiSvg({
     <figure data-slot="origami-svg" className={className} {...props}>
       <canvas
         ref={canvasRef}
-        role="img"
-        aria-label={label}
+        {...(orbit ? orbitProps(label) : { role: "img", "aria-label": label })}
         className={
           canvasClassName ??
           "block h-56 w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"

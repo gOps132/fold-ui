@@ -414,6 +414,35 @@ export const FEATURES = [
         /<Origami(Text|Svg)/.test((await react.textContent()) ?? ""));
       h.check("the palette control is present on the playground", (await page.locator('button[aria-label^="Colours:"]').count()) >= 1);
       await h.shot(page, "outputs");
+
+      await svgSource.click();
+      const views = page.getByRole("region", { name: "View", exact: true });
+      await views.waitFor();
+      const canvas = 'section[aria-label="Preview"] canvas';
+      const snippet = async () => (await react.textContent()) ?? "";
+      h.check("the React output has no view while looking from straight above", !/view=|orbit/.test(await snippet()));
+      const above = await canvasHash(page, canvas);
+      await views.getByRole("slider", { name: /^Tilt/ }).fill("50");
+      h.check("Tilt changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== above, { timeout: 3000 })));
+      h.check("the React output carries the view", /view=\{\{"tilt":50,"turn":0\}\}/.test(await snippet()), await snippet());
+
+      await views.getByText("Drag to look around", { exact: true }).click();
+      const looking = preview.locator('canvas[role="application"]');
+      await looking.waitFor();
+      h.check("the React output carries orbit", / orbit/.test(await snippet()));
+      const turn = views.getByRole("slider", { name: /^Turn/ });
+      await looking.scrollIntoViewIfNeeded();
+      const box = await looking.boundingBox();
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 60, y, { steps: 6 });
+      await page.waitForTimeout(120);
+      await page.mouse.up();
+      h.check("dragging the paper right turns it", Number(await turn.inputValue()) < 0, `turn ${await turn.inputValue()}`);
+      await h.shot(page, "looked-around");
+      await looking.press("Home");
+      h.check("Home goes back to straight above", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) === above, { timeout: 3000 })));
       noErrors(h, "playground", errors);
     },
   },

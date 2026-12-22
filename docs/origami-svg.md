@@ -65,6 +65,27 @@ const engine = new OrigamiChainEngine(chain.maxProgress);
 engine.stepTo(2); // spring to target index 2; cross-fades under prefers-reduced-motion
 ```
 
+## View angle and looking around
+
+`OrigamiSvg` and `OrigamiChain` take a `view`, the side the paper is seen from:
+
+```tsx
+<OrigamiSvg svg={markup} label="Folded crane" view={{ tilt: 50, turn: -30 }} />
+```
+
+| Prop | Default | Meaning |
+| :-- | :-- | :-- |
+| `view.tilt` | `0` | How far the eye leans down from straight above, in degrees, `0` to `75`. |
+| `view.turn` | `0` | How far the table is turned, in degrees. Wraps around at 180. |
+| `orbit` | `false` | Lets people drag the paper to look around it. |
+| `onViewChange` | none | Called with the new view while someone looks around. |
+
+- Changing the view never recompiles the fold or restarts its animation. The lamp stays with the table as the eye leans, and the camera zooms so the paper stays inside the canvas.
+- With `orbit`, dragging sideways turns the paper and dragging up tilts it. A flick glides to rest, except under `prefers-reduced-motion`. A tap, Enter or Space folds or unfolds, which replaces drag-to-fold. The arrow keys look around and Home goes back to the `view` you passed.
+- On touch screens a drag that starts on the paper looks around instead of scrolling the page, so leave room beside the canvas to scroll.
+- `view` works as a starting point on its own. To control it, store what `onViewChange` gives you and pass it back.
+- `OrigamiText` does not take a view yet.
+
 ## Supported SVG features
 
 - **Paths**: `M`, `L`, `H`, `V`, `C`, `S`, `Q`, `T`, `A`, `Z` (absolute and relative, packed flags and implicit linetos). Curves and arcs are adaptively flattened to polylines within the configured chord tolerance.

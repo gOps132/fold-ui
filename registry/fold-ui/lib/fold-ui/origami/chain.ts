@@ -29,7 +29,7 @@ import {
   type Scene,
   type Spring,
 } from "./engine";
-import { map, type Point, type Pose } from "./geometry";
+import { flat, map, type Point, type Pose } from "./geometry";
 import { EM } from "./layout";
 import { createMaterial, faceLight, turnedToViewer } from "./material";
 import {
@@ -54,6 +54,7 @@ import {
 import type { PolygonRegion } from "./mesh";
 import { paintOrder, screenHeight, signedArea } from "./paint-order";
 import { DEFAULT_FIDELITY } from "./svg";
+import { lookFrom, viewOf, type View } from "./view";
 
 export type ChainOptions = ResolveOptions & {
   /** Shared standard start shape for fold mode (default "square"). */
@@ -545,6 +546,12 @@ export class OrigamiChainEngine {
     this.frame = clock.request(tick);
   }
 
+  /** What a tap does: one shape folds or unfolds, a chain goes to its next stop and then round. */
+  advance(at = this.target ?? this.position) {
+    const stop = Math.round(this.clamp(at));
+    this.animateTo((stop + 1) % (this.maxProgress + 1), { velocity: 0 });
+  }
+
   grab(time = this.clock?.now() ?? 0) {
     this.heading = this.target;
     this.stop();
@@ -604,14 +611,7 @@ export class OrigamiChainEngine {
       const tap = moved < 6 && e.timeStamp - active.t < 300;
       active = undefined;
       if (tap && e.type === "pointerup") {
-        if (this.maxProgress <= 1) {
-          this.animateTo((this.heading ?? Math.round(this.base)) >= 0.5 ? 0 : this.maxProgress, {
-            velocity: 0,
-          });
-        } else {
-          const cur = Math.round(this.clamp(this.heading ?? this.base));
-          this.animateTo((cur + 1) % (this.maxProgress + 1), { velocity: 0 });
-        }
+        this.advance(this.heading ?? this.base);
       } else {
         this.release(e.timeStamp);
       }
@@ -633,6 +633,8 @@ export class OrigamiChainEngine {
 // ---- 60fps Canvas Renderer for CompiledChain -------------------------------
 
 const FOCAL = 520;
+/** Steps in which a turn is followed to find the room it needs. */
+const SWEEP = 12;
 type Rgb = [number, number, number];
 const rgbOf = (hex: number): Rgb => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
 const mixRgb = (a: number, b: number, share: number) => {
@@ -705,7 +707,8 @@ function strokeLine(ctx: CanvasRenderingContext2D, a: Point, b: Point, w: number
 
 /**
  * Create a 60fps canvas painter for a `CompiledChain` using the active Wada
- * scene (shading, light, crease lines, crease map overlay, paper grain).
+ * scene (shading, light, crease lines, crease map overlay, paper grain). The view may change with
+ * every frame.
  */
 export function chainRenderer(
   canvas: HTMLCanvasElement,
@@ -715,42 +718,45 @@ export function chainRenderer(
   const ctx = canvas.getContext("2d")!;
   const material = createMaterial(ctx, scene);
 
-  function paintFrame(progress: number, stretch: number, alpha: number) {
+  function paintFrame(progress: number, stretch: number, alpha: number, from: View) {
     const frame = compiled.evaluate(progress, scene, true);
     const active = frame.panels.filter((p) => p.opacity > 0);
     if (!active.length) return;
 
     // Measure live frame bounds so a 500x20 strip fits cleanly without clipping,
     // while a 100x100 square fills the preview stage comfortably!
-    let x0 = Infinity,
-      y0 = Infinity,
-      x1 = -Infinity,
-      y1 = -Infinity;
-    const posed: { panel: EvaluatedPanel; pts3d: [number, number, number][] }[] = [];
-
-    for (let i = 0; i < active.length; i++) {
-      const panel = active[i];
-      const pts3d: [number, number, number][] = [];
-      for (let k = 0; k < panel.poly.length; k++) {
-        const p3 = map(panel.pose, panel.poly[k]);
-        pts3d.push(p3);
-        if (p3[0] < x0) x0 = p3[0];
-        if (p3[1] < y0) y0 = p3[1];
-        if (p3[0] > x1) x1 = p3[0];
-        if (p3[1] > y1) y1 = p3[1];
-      }
-      posed.push({ panel, pts3d });
-    }
-
     // Keep camera rock-steady on the standard sheet bounds (for square/diamond) while
     // still allowing smooth framing when a wide 500x20 strip folds into a 100x100 shape.
-    if (compiled.startShape !== "strip") {
-      const [bx0, by0, bx1, by1] = frame.camera ?? frame.bounds;
-      if (bx0 < x0) x0 = bx0;
-      if (by0 < y0) y0 = by0;
-      if (bx1 > x1) x1 = bx1;
-      if (by1 > y1) y1 = by1;
+    const [bx0, by0, bx1, by1] = frame.camera ?? frame.bounds;
+    const sheet: Point[] =
+      compiled.startShape === "strip" ? [] : [[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1]];
+    const placed = (seen: (pose: Pose) => Pose, grounds: Pose[]) => {
+      const posed = active.map((panel) => {
+        const pose = seen(panel.pose);
+        return { panel, pose, pts3d: panel.poly.map((p) => map(pose, p)) };
+      });
+      const box = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const [x, y] of [...posed.flatMap((p) => p.pts3d), ...grounds.flatMap((ground) => sheet.map((p) => map(ground, p)))]) {
+        if (x < box[0]) box[0] = x;
+        if (y < box[1]) box[1] = y;
+        if (x > box[2]) box[2] = x;
+        if (y > box[3]) box[3] = y;
+      }
+      return { posed, box };
+    };
+    let { posed, box } = placed((pose) => pose, [flat]);
+    const pivot: Point = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+    const { lamp, eye } = lookFrom(from, pivot);
+    if (from.tilt || from.turn) {
+      // Room for every turn on the way here: fitting each turn by itself would zoom the paper in
+      // and out with every quarter turn.
+      const turns = from.turn ? Array.from({ length: SWEEP + 1 }, (_, k) => k / SWEEP) : [1];
+      ({ posed, box } = placed(
+        eye,
+        turns.map((k) => lookFrom({ ...from, turn: from.turn * k }, pivot).eye(flat)),
+      ));
     }
+    const [x0, y0, x1, y1] = box;
 
     const smallest = frame.camera ? 1 : EM;
     const bw = Math.max(smallest, x1 - x0);
@@ -762,20 +768,34 @@ export function chainRenderer(
 
     const padX = Math.max(32 * zoom, bw * 0.14);
     const padY = Math.max(40 * zoom, bh * 0.2);
-    const scale = Math.min(canvas.width / (bw + padX * 2), canvas.height / (bh + padY * 2));
-    const view = makeLens(cx, cy, frame.perspective);
+    const lens = makeLens(cx, cy, frame.perspective);
+    const outlines = posed.map(({ pts3d }) => pts3d.map(lens));
+    // Paper reaching far up to the eye looks larger than its own size, so make room for that too.
+    let [wide, high] = [0, 0];
+    for (const [x, y] of outlines.flat()) {
+      wide = Math.max(wide, Math.abs(x - cx));
+      high = Math.max(high, Math.abs(y - cy));
+    }
+    const scale = Math.min(
+      canvas.width / (bw + padX * 2),
+      canvas.height / (bh + padY * 2),
+      (canvas.width * 0.48) / wide,
+      (canvas.height * 0.48) / high,
+    );
     const seamWidth = 1.15 / (scale || 1);
     // About one screen pixel, whatever the canvas resolution.
     const unit = Math.max(canvas.width, canvas.height) / 760 / (scale || 1);
 
     // Which side of a panel shows is decided on screen: perspective can reveal the lower side of a
     // panel that still leans towards the viewer.
-    const faces = posed.flatMap(({ panel, pts3d }) => {
-      const shape = pts3d.map(view);
+    const faces = posed.flatMap(({ panel, pose, pts3d }, i) => {
+      const shape = outlines[i];
       const up = signedArea(shape) * signedArea(panel.poly) >= 0;
       if (panel.outward && panel.outward > 0 !== up) return [];
       const heights = pts3d.map((p) => screenHeight(p[2], magnify(p[2], frame.perspective)));
-      return [{ panel, shape, heights, layer: panel.layer, up }];
+      // Layers count upwards from the table; seen from the other side, the stack is the other way up.
+      const layer = panel.pose[2][2] < 0 === pose[2][2] < 0 ? panel.layer : -panel.layer;
+      return [{ panel, pose, shape, heights, layer, up }];
     });
 
     ctx.save();
@@ -791,7 +811,7 @@ export function chainRenderer(
       const base = blend && panel.color
         ? mixRgb(paperBase, back ? mixHex(panel.color, "#e6ddd0", 0.55) : parseInt(panel.color.slice(1), 16), blend)
         : paperBase;
-      const light = faceLight(scene, panel.pose) * 135;
+      const light = faceLight(scene, lamp(panel.pose)) * 135;
       return rgbOf(base).map((v) => Math.min(255, Math.max(0, v + light))) as Rgb;
     };
     const pleats = pleatDetail(
@@ -805,8 +825,8 @@ export function chainRenderer(
     const details = faces.map(({ panel }) => (panel.pleat ? pleats.detail[pleat++] : 1));
 
     for (const i of paintOrder(faces)) {
-      const { panel, shape, up } = faces[i];
-      const facing = turnedToViewer(panel.pose);
+      const { panel, pose, shape, up } = faces[i];
+      const facing = turnedToViewer(pose);
       const edgeOn = facing <= 0;
       const detail = details[i];
       const pressed = Math.min(1, panel.foldAmount * 4) * facing * detail;
@@ -840,7 +860,7 @@ export function chainRenderer(
       }
 
       if (!edgeOn) {
-        const at = (x: number, y: number) => view(map(panel.pose, [x, y]));
+        const at = (x: number, y: number) => lens(map(pose, [x, y]));
         const [px, py] = panel.poly[0];
         const [o, u, v] = [at(px, py), at(px + 1, py), at(px, py + 1)];
         const [a, b, c, d] = [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1]];
@@ -856,8 +876,8 @@ export function chainRenderer(
         ctx.save();
         ctx.clip();
         if (showCrease && scene.lines && panel.parent >= 0) {
-          const ca = view(map(panel.pose, panel.crease[0]));
-          const cb = view(map(panel.pose, panel.crease[1]));
+          const ca = lens(map(pose, panel.crease[0]));
+          const cb = lens(map(pose, panel.crease[1]));
           const creaseAlpha =
             drawn *
             (scene.overlay
@@ -872,8 +892,8 @@ export function chainRenderer(
           );
         }
         if (showCrease && scene.thickness && panel.parent >= 0) {
-          const ca = view(map(panel.pose, panel.crease[0]));
-          const cb = view(map(panel.pose, panel.crease[1]));
+          const ca = lens(map(pose, panel.crease[0]));
+          const cb = lens(map(pose, panel.crease[1]));
           const edgeAlpha = drawn * Math.min(0.5, Math.sin(panel.foldAmount * Math.PI) * 0.55);
           if (edgeAlpha > 0.02) {
             strokeLine(
@@ -886,8 +906,8 @@ export function chainRenderer(
           }
         }
         if (scene.overlay && panel.isCrease && panel.parent >= 0) {
-          const ca = view(map(panel.pose, panel.crease[0]));
-          const cb = view(map(panel.pose, panel.crease[1]));
+          const ca = lens(map(pose, panel.crease[0]));
+          const cb = lens(map(pose, panel.crease[1]));
           strokeLine(ctx, ca, cb, scene.lineWidth * 1.2 * zoom, "rgba(255,255,255,0.5)");
         }
         ctx.restore();
@@ -897,17 +917,18 @@ export function chainRenderer(
     ctx.restore();
   }
 
-  return (progress: number, fade?: ChainFade) => {
+  return (progress: number, fade?: ChainFade, view?: Partial<View>) => {
+    const from = viewOf(view);
     const clamped = Math.min(compiled.maxProgress, Math.max(0, progress));
     const over = progress - clamped;
     const stretch = 1 + over * 0.25;
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (fade) {
-      paintFrame(fade.from, stretch, 1 - fade.amount);
-      paintFrame(clamped, stretch, fade.amount);
+      paintFrame(fade.from, stretch, 1 - fade.amount, from);
+      paintFrame(clamped, stretch, fade.amount, from);
     } else {
-      paintFrame(clamped, stretch, 1);
+      paintFrame(clamped, stretch, 1, from);
     }
   };
 }
