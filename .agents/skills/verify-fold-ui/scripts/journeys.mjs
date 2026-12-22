@@ -3,6 +3,8 @@
 // h.waitFor, h.palettes. Journeys only use what a visitor can reach: links,
 // buttons, labels, visible text, keyboard, and what the canvas looks like.
 
+import { readFile } from "node:fs/promises";
+
 // Hash a canvas's pixels. A fold is still moving while the hash changes.
 async function canvasHash(page, selector) {
   return page.evaluate((sel) => {
@@ -17,6 +19,41 @@ async function canvasHash(page, selector) {
     }
     return `${h}:${len}`;
   }, selector);
+}
+
+// How far the first and last frame of a saved video are from the canvas as it is now (mean channel difference, 0 to 255).
+async function filmAgainst(page, selector, { name, bytes }) {
+  const url = `data:video/${name.split(".").pop()};base64,${bytes.toString("base64")}`;
+  return page.evaluate(async ([sel, src]) => {
+    const shown = document.querySelector(sel);
+    const film = Object.assign(document.createElement("video"), { muted: true, src });
+    const next = (event) => new Promise((ok, no) => { film.addEventListener(event, ok, { once: true }); film.addEventListener("error", () => no(new Error("the video does not play")), { once: true }); });
+    await next("loadeddata");
+    // A recorded webm only knows its length once it has been read to the end.
+    if (!Number.isFinite(film.duration)) { const found = next("seeked"); film.currentTime = 1e6; await found; }
+    const [w, h] = [film.videoWidth, film.videoHeight];
+    const pixels = (draw) => {
+      const c = Object.assign(document.createElement("canvas"), { width: w, height: h }).getContext("2d");
+      draw(c);
+      return c.getImageData(0, 0, w, h).data;
+    };
+    const still = pixels((c) => {
+      c.fillStyle = getComputedStyle(shown.closest("section")).backgroundColor;
+      c.fillRect(0, 0, w, h);
+      c.drawImage(shown, 0, 0, w, h);
+    });
+    const at = async (time) => {
+      const there = next("seeked");
+      film.currentTime = time;
+      await there;
+      const frame = pixels((c) => c.drawImage(film, 0, 0));
+      let sum = 0;
+      for (let i = 0; i < frame.length; i++) sum += Math.abs(frame[i] - still[i]);
+      return sum / (w * h * 3);
+    };
+    const seconds = film.duration;
+    return { seconds, start: await at(0.1), end: await at(seconds - 0.05) };
+  }, [selector, url]);
 }
 
 // Sample the canvas until it has changed at least once and then holds still
@@ -488,6 +525,33 @@ export const FEATURES = [
       await h.shot(page, "emoji");
       await fonts.getByRole("button", { name: "Paper strips", exact: true }).click();
       h.check("Paper strips drops the font again", !/"font"/.test(await snippet()));
+
+      const save = page.getByRole("region", { name: "Save", exact: true });
+      const said = save.getByRole("status");
+      const saved = async (name) => {
+        const [file] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), save.getByRole("button", { name, exact: true }).click()]);
+        return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
+      };
+      await seek.fill(await seek.getAttribute("max"));
+      const shown = await drawn();
+      const picture = await saved("Save picture");
+      const size = [picture.bytes.readUInt32BE(16), picture.bytes.readUInt32BE(20)];
+      h.check("Save picture downloads a large PNG", picture.name === "fold.png" && Math.max(...size) === 2048, `${picture.name} ${size.join(" x ")}`);
+      h.check("the preview is unchanged after saving a picture", (await canvasHash(page, canvas)) === shown);
+      h.check("the page says the picture was saved", Boolean(await h.waitFor(async () => (await said.textContent()) === "Picture saved.", { timeout: 3000 })));
+
+      const video = await saved("Save video");
+      const film = await filmAgainst(page, canvas, video);
+      h.check("Save video downloads the whole fold", /^fold\.(mp4|webm)$/.test(video.name) && film.seconds > 1, `${video.name} ${film.seconds.toFixed(2)} s`);
+      h.check("the video starts on the sheet and ends on the letters", film.end < 6 && film.start > 2 * film.end, `difference from the preview: start ${film.start.toFixed(1)}, end ${film.end.toFixed(1)}`);
+      h.check("the page says the video was saved", Boolean(await h.waitFor(async () => (await said.textContent()) === "Video saved.", { timeout: 3000 })));
+
+      await save.getByRole("button", { name: "Save video", exact: true }).click();
+      await page.waitForTimeout(700);
+      const cut = await saved("Stop and save");
+      h.check("Stop and save keeps what was recorded so far", cut.bytes.length > 0 && Boolean(await save.getByRole("button", { name: "Save video", exact: true }).count()), `${cut.name} ${cut.bytes.length} bytes`);
+      await save.scrollIntoViewIfNeeded();
+      await h.shot(page, "saved");
       noErrors(h, "playground", errors);
     },
   },
