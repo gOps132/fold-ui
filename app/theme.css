@@ -40,8 +40,8 @@
   --block-3: #b6bfc1;
   --on-block-3: #111314;
   --thread-3: #8b9395;
-  --fold-face: #111314;
-  --fold-back: #a62c37;
+  --fold-face: #a62c37;
+  --fold-back: #a5c8d1;
   --fold-crease: 17 19 20;
   --fibre: rgb(17 19 20 / 0.07);
 }
@@ -69,8 +69,8 @@
   --block-3: #78cdd0;
   --on-block-3: #3d0109;
   --thread-3: #4aa0a4;
-  --fold-face: #111314;
-  --fold-back: #cc1236;
+  --fold-face: #cc1236;
+  --fold-back: #78cdd0;
   --fold-crease: 61 1 9;
   --fibre: rgb(61 1 9 / 0.07);
 }
@@ -99,7 +99,7 @@
   --on-block-3: #3d0105;
   --thread-3: #8a86ab;
   --fold-face: #802626;
-  --fold-back: #96874d;
+  --fold-back: #b5b1d8;
   --fold-crease: 61 1 5;
   --fibre: rgb(61 1 5 / 0.07);
 }
@@ -127,8 +127,8 @@
   --block-3: #719470;
   --on-block-3: #01231e;
   --thread-3: #9bc09a;
-  --fold-face: #004f46;
-  --fold-back: #eb5324;
+  --fold-face: #eb5324;
+  --fold-back: #fdd4bd;
   --fold-crease: 1 35 30;
   --fibre: rgb(1 35 30 / 0.07);
 }
@@ -157,7 +157,7 @@
   --on-block-3: #3d010b;
   --thread-3: #c3d9f6;
   --fold-face: #ab2439;
-  --fold-back: #986f2d;
+  --fold-back: #f5ecc2;
   --fold-crease: 61 1 11;
   --fibre: rgb(61 1 11 / 0.07);
 }
@@ -185,8 +185,8 @@
   --block-3: #099197;
   --on-block-3: #051230;
   --thread-3: #4ebdc3;
-  --fold-face: #051230;
-  --fold-back: #f68c50;
+  --fold-face: #f68c50;
+  --fold-back: #051230;
   --fold-crease: 5 18 48;
   --fibre: rgb(5 18 48 / 0.07);
 }
@@ -214,8 +214,8 @@
   --block-3: #b5b1d8;
   --on-block-3: #36012e;
   --thread-3: #8a86ab;
-  --fold-face: #501345;
-  --fold-back: #a36aa5;
+  --fold-face: #a36aa5;
+  --fold-back: #f8ed43;
   --fold-crease: 54 1 46;
   --fibre: rgb(54 1 46 / 0.07);
 }

@@ -69,11 +69,11 @@ export const FEATURES = [
       h.check("hero title renders", title.includes("Components for React and shadcn/ui that"), title);
 
       const navLabels = await page.locator('nav[aria-label="Sections"] a').allInnerTexts();
-      h.check("section nav has Components, Origami text, Install",
-        ["Components", "Origami text", "Install"].every((l) => navLabels.some((n) => n.trim() === l)),
+      h.check("section nav has Components, Origami text, Origami SVG, Install",
+        ["Components", "Origami text", "Origami SVG", "Install"].every((l) => navLabels.some((n) => n.trim() === l)),
         navLabels.join(", "));
 
-      for (const id of ["top", "components", "origami-text", "install"]) {
+      for (const id of ["top", "components", "origami-text", "origami-svg", "install"]) {
         h.check(`section #${id} is on the page`, (await page.locator(`#${id}`).count()) === 1);
       }
       for (const slug of ["fold-drawer", "scroll-fold-stack", "viewport-unfold"]) {
@@ -109,7 +109,7 @@ export const FEATURES = [
       const menuNav = m.locator('nav[aria-label="Menu"]');
       const menuShown = await h.waitFor(() => menuNav.isVisible(), { timeout: 4000 });
       const menuLinks = await menuNav.locator("a").count();
-      h.check("Menu opens to a visible nav with 5 links", Boolean(menuShown) && menuLinks === 5, `visible ${menuShown}, links ${menuLinks}`);
+      h.check("Menu opens to a visible nav with 6 links", Boolean(menuShown) && menuLinks === 6, `visible ${menuShown}, links ${menuLinks}`);
       await h.shot(m, "menu-open");
       await m.keyboard.press("Escape");
       h.check("Escape closes the Menu drawer (nav hidden, aria-expanded=false)",
@@ -340,13 +340,61 @@ export const FEATURES = [
   },
 
   {
+    slug: "origami-svg",
+    title: "Origami SVG: samples, markup input, fallback message, toggle",
+    async run(h) {
+      const { page, errors } = await h.open("/", { width: 1280 });
+      const section = page.locator("#origami-svg");
+      await section.scrollIntoViewIfNeeded();
+      const live = section.locator('p[aria-live="polite"]').first();
+
+      const ring = section.getByRole("button", { name: "Ring", exact: true });
+      await ring.click();
+      h.check("Ring sample is selected (aria-pressed=true)", await h.waitFor(async () => (await ring.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
+      const described = await h.waitFor(async () => {
+        const t = (await live.textContent()) ?? "";
+        return /shape/.test(t) && /point/.test(t) && /strip/.test(t) ? t : null;
+      }, { timeout: 4000 });
+      h.check("description reports shapes, points and strips", Boolean(described), described ?? (await live.textContent()));
+
+      const label = await section.locator("canvas[role=img]").first().getAttribute("aria-label");
+      h.check("the SVG canvas is labelled with the sample", /Ring/.test(label ?? ""), label);
+      await h.shot(page, "ring-folded");
+
+      const toggle = section.locator('[data-slot="origami-svg-toggle"]').first();
+      const beforeToggle = await canvasHash(page, "#origami-svg canvas");
+      const watching = settleCanvas(page, "#origami-svg canvas");
+      await toggle.click();
+      const moved = await watching;
+      h.check("toggle animates the SVG and it settles", moved.moved && moved.settled, `moved=${moved.moved} settled=${moved.settled}`);
+      h.check("toggle changes the canvas picture", moved.last !== beforeToggle);
+      await h.shot(page, "ring-toggled");
+
+      const markup = section.getByLabel("SVG markup");
+      await markup.fill("this is not svg");
+      const fallback = await h.waitFor(async () => {
+        const t = (await live.textContent()) ?? "";
+        return /so it folds a plain square instead\./.test(t) ? t : null;
+      }, { timeout: 4000 });
+      h.check("invalid markup falls back to a plain square with the message", Boolean(fallback), fallback ?? (await live.textContent()));
+      await h.shot(page, "invalid-fallback");
+      noErrors(h, "origami svg", errors);
+    },
+  },
+
+  {
     slug: "playground",
-    title: "Playground: preview, progress, generated config and React",
+    title: "Playground: preview, progress, shapes, generated config and React",
     async run(h) {
       const { page, errors } = await h.open("/playground", { width: 1280 });
       const preview = page.locator('section[aria-label="Preview"]');
       await preview.waitFor();
       h.check("preview canvas renders", (await preview.locator("canvas[role=img]").count()) === 1);
+      const svgSource = page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true });
+      await svgSource.click();
+      h.check("Source switches to SVG (aria-pressed=true)", await h.waitFor(async () => (await svgSource.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
+      h.check("Shapes list is present in SVG source mode", (await page.locator('[aria-label="Shapes"]').count()) >= 1);
+      await page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "Text", exact: true }).click();
 
       await preview.getByRole("button", { name: "Play", exact: true }).click();
       const progress = page.locator('input[type="range"]').first();
@@ -362,8 +410,8 @@ export const FEATURES = [
       const config = page.locator('[aria-label="Config"]').first();
       const react = page.locator('[aria-label="React"]').first();
       h.check("Config output section is present", (await config.count()) === 1);
-      h.check("React output section contains an <OrigamiText snippet",
-        /<OrigamiText/.test((await react.textContent()) ?? ""));
+      h.check("React output section contains an <OrigamiText or <OrigamiSvg snippet",
+        /<Origami(Text|Svg)/.test((await react.textContent()) ?? ""));
       h.check("the palette control is present on the playground", (await page.locator('button[aria-label^="Colours:"]').count()) >= 1);
       await h.shot(page, "outputs");
       noErrors(h, "playground", errors);

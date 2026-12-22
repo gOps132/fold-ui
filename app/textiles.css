@@ -37,7 +37,7 @@ html:root[data-textile="c"] {
   background: var(--warp);
 }
 
-#components .bolt {
+#components .bolt, #origami-svg .bolt {
   --cloth: var(--tie);
   --cut: 85px;
   --warp: var(--block-3);
@@ -50,6 +50,7 @@ html:root[data-textile="c"] {
   --cut: 115px;
 }
 
+#origami-svg .bolt { --cloth: var(--yagasuri); --cut: 43px; }
 #install .bolt { --cloth: var(--shippo); --cut: 62px; }
 
 @media (prefers-contrast: no-preference) and (forced-colors: none) {
@@ -80,13 +81,8 @@ html:root[data-textile="c"] {
   html[data-textile="c"] .bolt::before { mask-size: calc(var(--cut) * 1.85) auto; }
 }
 
-/* Keep the folded corner's two pseudo-elements free for the flap. */
-:is(#main, footer.wrap) .leaf {
-  background-image: none;
-}
-
 @media (prefers-contrast: no-preference) and (forced-colors: none) {
-  html:not([data-textile="a"]) :is(#main, footer.wrap) .leaf:not(.fold-corner) {
+  html:not([data-textile="a"]) :is(#main, footer.wrap) .leaf {
     position: relative;
     isolation: isolate;
     --motif: var(--loom);
@@ -128,8 +124,10 @@ html:root[data-textile="c"] {
     #top > &:nth-child(2) { --motif: var(--sashiko); --density: 0.055; }
     #top > &.leaf-2 { --motif: var(--loom); --density: 0.32; }
     #top > &:last-child { --motif: var(--kasuri); }
+    #origami-svg > &:last-child { --motif: var(--sashiko); }
     #origami-text > &:last-child { --motif: var(--waves); }
     #origami-text > &.leaf-1 { --motif: var(--sashiko); --scale: 38px auto; }
+    #origami-svg > &.leaf-2 { --motif: var(--shippo); }
     #install > &.leaf-1 { --motif: var(--yagasuri); --scale: 57px auto; }
     #install > &:last-child { --motif: var(--waves); }
 

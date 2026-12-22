@@ -17,13 +17,13 @@ const SCENE = { stagger: 0.3, response: 0.75 };
 export function Hero() {
   return (
     <section id="top" aria-labelledby="hero-title" className="frame lg:grid-cols-12">
-      <div className="leaf leaf-1 flex flex-col justify-end lg:col-span-6">
+      <div className="leaf leaf-1 fold-corner flex flex-col justify-end lg:col-span-6">
         <h1 id="hero-title" className="t-display">
           Components for React and shadcn/ui that<span className="sr-only"> fold</span>
         </h1>
       </div>
 
-      <div className="leaf flex flex-col justify-center lg:col-span-6">
+      <div className="leaf fold-corner fold-low flex flex-col justify-center lg:col-span-6">
         <OrigamiText
           text="FOLD"
           scene={SCENE}
@@ -34,7 +34,7 @@ export function Hero() {
         />
       </div>
 
-      <div className="leaf leaf-2 flex items-start lg:col-span-7">
+      <div className="leaf leaf-2 fold-corner fold-low flex items-start lg:col-span-7">
         <p className="t-lead max-w-[44ch]">
           Drawers that hinge open, headers that fold away as you scroll, and sheets that unfold into view,
           built on CSS 3D transforms with shaded creases.

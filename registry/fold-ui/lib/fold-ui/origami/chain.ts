@@ -1,0 +1,913 @@
+/**
+ * Origami Chain Engine & Renderer.
+ *
+ * Morphes through an ordered chain of targets `A -> B -> C -> D -> E` with
+ * continuous progress `0 .. n - 1`:
+ * - Letters, SVGs, and standard shapes (square sheet, letter strip, diamond)
+ *   are all first-class `OrigamiTarget`s.
+ * - Each step `k -> k + 1` ends in the exact state that step `k + 1 -> k + 2`
+ *   starts from (zero jump or discontinuity at step boundaries).
+ * - In "fold" mode (default), paper area is conserved (= STANDARD_AREA within
+ *   1e-6) across the entire chain via pure 3D hinge rotations (hinge gaps
+ *   < 1e-12, zero 2D scale tricks).
+ * - In "cut" mode, panels are cut along edges for direct overlap-preserving
+ *   morphs between consecutive targets.
+ * - Supports springs, direct manipulation (drag/flick/tap), and
+ *   `prefers-reduced-motion` cross-fades.
+ */
+import {
+  FADE_MS,
+  project,
+  rubberband,
+  stepSpring,
+  unband,
+} from "../paper";
+import {
+  presets,
+  type Clock,
+  type MorphMode,
+  type Scene,
+  type Spring,
+} from "./engine";
+import { map, type Point, type Pose } from "./geometry";
+import { EM } from "./layout";
+import { createMaterial, faceLight, turnedToViewer } from "./material";
+import {
+  AREA_NORMALIZATION_RULE,
+  STANDARD_AREA,
+  compileCutMorph,
+  compileFromStandardStart,
+  evaluateProgram,
+  evaluateSheet,
+  getStandardShape,
+  normalizeRegionsToBox,
+  resolveTarget,
+  standardTarget,
+  type CreaseSheet,
+  type EvaluatedFrame,
+  type EvaluatedPanel,
+  type FoldProgram,
+  type OrigamiTarget,
+  type ResolveOptions,
+  type StandardShapeId,
+} from "./morph";
+import type { PolygonRegion } from "./mesh";
+import { paintOrder, screenHeight, signedArea } from "./paint-order";
+import { DEFAULT_FIDELITY } from "./svg";
+
+export type ChainOptions = ResolveOptions & {
+  /** Shared standard start shape for fold mode (default "square"). */
+  startShape?: StandardShapeId;
+  /** "fold" (default, paper area conserved) or "cut" (allowed to cut along edges). */
+  morphMode?: MorphMode;
+  /** Non-physical uniform growth in fold mode so each silhouette reaches full size (default off). */
+  stretch?: boolean;
+};
+
+export type ChainStepReport = {
+  fromLabel: string;
+  toLabel: string;
+  panels: number;
+  visibleAreaFrom: number;
+  visibleAreaTo: number;
+  warnings: string[];
+};
+
+export type ChainReport = {
+  startShape: StandardShapeId;
+  morphMode: MorphMode;
+  areaRule: string;
+  standardArea: number;
+  targets: number;
+  steps: ChainStepReport[];
+  warnings: string[];
+};
+
+export type ChainFrame = EvaluatedFrame & {
+  /** Active step index in `0 .. max(0, steps - 1)`. */
+  step: number;
+  /** Progress within the active step in `[0, 1]`. */
+  stepProgress: number;
+  /** Clamped chain progress in `[0, maxProgress]`. */
+  progress: number;
+};
+
+type CompiledFoldStep = {
+  kind: "fold";
+  from: FoldProgram;
+  to: FoldProgram;
+  fromIsStart: boolean;
+  toIsStart: boolean;
+  bounds: [number, number, number, number];
+};
+
+type CompiledCutStep = {
+  kind: "cut";
+  sheet: CreaseSheet;
+  bounds: [number, number, number, number];
+};
+
+type CompiledStep = CompiledFoldStep | CompiledCutStep;
+
+export type CompiledChain = {
+  targets: OrigamiTarget[];
+  startShape: StandardShapeId;
+  morphMode: MorphMode;
+  /** Maximum valid progress (`Math.max(0, targets.length - 1)`). */
+  maxProgress: number;
+  report: ChainReport;
+  /** Global bounding box across all targets for stable camera framing. */
+  bounds: [number, number, number, number];
+  /** Evaluate the exact 3D panel state at `progress ∈ [0, maxProgress]`. */
+  evaluate: (
+    progress: number,
+    scene?: Pick<Scene, "angle" | "panelStagger">,
+    /** Leave out paper nobody can see. For painting only. */
+    shownOnly?: boolean,
+  ) => ChainFrame;
+};
+
+const unionBox = (
+  a: [number, number, number, number],
+  b: [number, number, number, number],
+): [number, number, number, number] => [
+  Math.min(a[0], b[0]),
+  Math.min(a[1], b[1]),
+  Math.max(a[2], b[2]),
+  Math.max(a[3], b[3]),
+];
+
+/** The sheet has been turned face up by here, while the pleats are still open enough to tell their order. */
+const TURNED_BY = 0.34;
+
+type Axis = { across: boolean; centre: Point };
+
+/** A line to turn the sheet over so that it lands on its own outline, if it has one. */
+function turnAxis(outline: Point[]): Axis | null {
+  const span = (k: 0 | 1) => {
+    const all = outline.map((p) => p[k]);
+    return (Math.min(...all) + Math.max(...all)) / 2;
+  };
+  const centre: Point = [span(0), span(1)];
+  const lands = (across: boolean) =>
+    outline.every(([x, y]) => {
+      const to = across ? [x, 2 * centre[1] - y] : [2 * centre[0] - x, y];
+      return outline.some((q) => Math.hypot(q[0] - to[0], q[1] - to[1]) < 1e-6);
+    });
+  return lands(true) ? { across: true, centre } : lands(false) ? { across: false, centre } : null;
+}
+
+/**
+ * The paper lies inner side up at 0 and is turned over, whole, while the first folds go in. Only
+ * the pose of the sheet changes: every fold, hinge and the finished figure stay as compiled.
+ */
+function turnOver(frame: EvaluatedFrame, t: number, axis: Axis | null): EvaluatedFrame {
+  const u = Math.min(1, t / TURNED_BY);
+  if (!axis || u >= 1) return frame;
+  const angle = Math.PI * (1 - u * u * (3 - 2 * u));
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  type V3 = Pose[3];
+  const spin = ([x, y, z]: V3): V3 =>
+    axis.across ? [x, y * c - z * s, y * s + z * c] : [x * c + z * s, y, z * c - x * s];
+  const [cx, cy] = axis.centre;
+  return {
+    ...frame,
+    panels: frame.panels.map((panel) => {
+      const [r, d, n, o] = panel.pose;
+      const at = spin([o[0] - cx, o[1] - cy, o[2]]);
+      return {
+        ...panel,
+        pose: [spin(r), spin(d), spin(n), [at[0] + cx, at[1] + cy, at[2]]],
+        // Seen from behind, the pile is the other way up.
+        layer: c < 0 ? -panel.layer : panel.layer,
+      };
+    }),
+  };
+}
+
+/**
+ * Compile an ordered list of targets (`A -> B -> C -> ...`) into a pure,
+ * synchronous, evaluatable chain. Never throws on malformed SVG or empty input.
+ */
+export function compileChain(
+  inputTargets: readonly OrigamiTarget[],
+  options: ChainOptions = {},
+): CompiledChain {
+  const startShape = options.startShape ?? "square";
+  const morphMode: MorphMode = options.morphMode ?? "fold";
+  const def = getStandardShape(startShape);
+  const targets = inputTargets.length ? [...inputTargets] : [standardTarget(def.id)];
+  const maxProgress = Math.max(0, targets.length - 1);
+
+  const allWarnings = new Set<string>();
+  const stepReports: ChainStepReport[] = [];
+  const steps: CompiledStep[] = [];
+  let globalBounds: [number, number, number, number] = [0, 0, EM, EM];
+
+  if (morphMode === "fold") {
+    // Compile every target once from the shared standard start shape!
+    const programs = targets.map((t) =>
+      compileFromStandardStart(t, { ...options, startShape: def.id, morphMode: "fold" }),
+    );
+    const resolvedLabels = targets.map((t, i) => t.label ?? (t.type === "text" ? t.text : t.type === "standard" ? getStandardShape(t.shape).label : `Shape ${i + 1}`));
+    const isStart = targets.map(
+      (t) => t.type === "standard" && getStandardShape(t.shape).id === def.id,
+    );
+
+    for (const prog of programs) {
+      globalBounds = unionBox(globalBounds, prog.bounds);
+      for (const w of prog.warnings) allWarnings.add(w);
+    }
+
+    for (let k = 0; k < targets.length - 1; k++) {
+      const from = programs[k];
+      const to = programs[k + 1];
+      const stepWarnings = [...new Set([...from.warnings, ...to.warnings])];
+      const stepPanels = Math.max(
+        ...from.phases.map((p) => p.sheet.uncutFaceCount ?? p.sheet.panels.length),
+        ...to.phases.map((p) => p.sheet.uncutFaceCount ?? p.sheet.panels.length),
+      );
+      steps.push({
+        kind: "fold",
+        from,
+        to,
+        fromIsStart: isStart[k],
+        toIsStart: isStart[k + 1],
+        bounds: unionBox(from.bounds, to.bounds),
+      });
+      stepReports.push({
+        fromLabel: resolvedLabels[k],
+        toLabel: resolvedLabels[k + 1],
+        panels: stepPanels,
+        visibleAreaFrom: from.visibleArea,
+        visibleAreaTo: to.visibleArea,
+        warnings: stepWarnings,
+      });
+    }
+
+    const axis = turnAxis(def.polygon);
+    // Single-target degenerate chain: evaluate that target at t = 1.
+    const singleProg = programs[0];
+
+    const evaluate = (
+      progress: number,
+      scene?: Pick<Scene, "angle" | "panelStagger">,
+      shownOnly = false,
+    ): ChainFrame => {
+      const p = Math.min(maxProgress, Math.max(0, Number.isFinite(progress) ? progress : 0));
+      if (!steps.length) {
+        const frame = evaluateProgram(singleProg, 1, scene, shownOnly);
+        return { ...frame, step: 0, stepProgress: 1, progress: 0 };
+      }
+      const stepIdx = p >= maxProgress ? steps.length - 1 : Math.floor(p);
+      const u = p >= maxProgress ? 1 : p - stepIdx;
+      const st = steps[stepIdx] as CompiledFoldStep;
+
+      // Every fold starts from the same whole sheet, so a step folds one target back into it and
+      // then folds the next one out of it.
+      let [program, t] = [st.to, 0];
+      if (st.fromIsStart && !st.toIsStart) t = u;
+      else if (st.toIsStart && !st.fromIsStart) [program, t] = [st.from, 1 - u];
+      else if (!st.fromIsStart) [program, t] = u <= 0.5 ? [st.from, 1 - u * 2] : [st.to, u * 2 - 1];
+      const frame = turnOver(evaluateProgram(program, t, scene, shownOnly), t, axis);
+      return { ...frame, step: stepIdx, stepProgress: u, progress: p };
+    };
+
+    return {
+      targets,
+      startShape: def.id,
+      morphMode,
+      maxProgress,
+      bounds: globalBounds,
+      report: {
+        startShape: def.id,
+        morphMode,
+        areaRule: AREA_NORMALIZATION_RULE,
+        standardArea: STANDARD_AREA,
+        targets: targets.length,
+        steps: stepReports,
+        warnings: [...allWarnings],
+      },
+      evaluate,
+    };
+  }
+
+  // ---- "cut" mode: resolve each target once to canonical regions, then direct cut-morphs ----
+  const maxVerts = Math.max(
+    24,
+    Math.min(72, Math.round((options.fidelity?.maxPanels ?? DEFAULT_FIDELITY.maxPanels) * 0.36)),
+  );
+  const targetBox: [number, number, number, number] =
+    def.kind === "strip" ? [10, 10, 90, 90] : def.safeBox;
+
+  const resolvedList = targets.map((t) => resolveTarget(t, options));
+  const normRegions: PolygonRegion[][] = [];
+  const visAreas: number[] = [];
+
+  for (const res of resolvedList) {
+    for (const w of res.warnings) allWarnings.add(w);
+    if (res.kind === "standard") {
+      normRegions.push(res.regions);
+      visAreas.push(STANDARD_AREA);
+    } else {
+      const norm = normalizeRegionsToBox(res.regions, targetBox, maxVerts);
+      if (norm.simplified) {
+        allWarnings.add("Simplified complex target outline to stay smooth at 60fps");
+      }
+      normRegions.push(norm.regions);
+      visAreas.push(norm.visibleArea);
+    }
+  }
+
+  for (let k = 0; k < targets.length - 1; k++) {
+    const sheet = compileCutMorph(normRegions[k], normRegions[k + 1], {
+      preserveColors: resolvedList[k].preserveColors || resolvedList[k + 1].preserveColors,
+    });
+    const b = unionBox(sheet.startBounds, sheet.endBounds);
+    globalBounds = unionBox(globalBounds, b);
+    steps.push({ kind: "cut", sheet, bounds: b });
+    stepReports.push({
+      fromLabel: resolvedList[k].label,
+      toLabel: resolvedList[k + 1].label,
+      panels: sheet.panels.length,
+      visibleAreaFrom: visAreas[k],
+      visibleAreaTo: visAreas[k + 1],
+      warnings: [...new Set([...resolvedList[k].warnings, ...resolvedList[k + 1].warnings])],
+    });
+  }
+
+  const singleCutSheet =
+    steps.length === 0
+      ? compileCutMorph(normRegions[0], normRegions[0], {
+          preserveColors: resolvedList[0].preserveColors,
+        })
+      : undefined;
+
+  const evaluate = (
+    progress: number,
+    scene?: Pick<Scene, "angle" | "panelStagger">,
+  ): ChainFrame => {
+    const p = Math.min(maxProgress, Math.max(0, Number.isFinite(progress) ? progress : 0));
+    if (!steps.length) {
+      const frame = evaluateSheet(singleCutSheet!, 1, scene);
+      return { ...frame, step: 0, stepProgress: 1, progress: 0 };
+    }
+    const stepIdx = p >= maxProgress ? steps.length - 1 : Math.floor(p);
+    const u = p >= maxProgress ? 1 : p - stepIdx;
+    const st = steps[stepIdx] as CompiledCutStep;
+    const frame = evaluateSheet(st.sheet, u, scene);
+    return { ...frame, step: stepIdx, stepProgress: u, progress: p };
+  };
+
+  return {
+    targets,
+    startShape: def.id,
+    morphMode,
+    maxProgress,
+    bounds: globalBounds,
+    report: {
+      startShape: def.id,
+      morphMode,
+      areaRule: AREA_NORMALIZATION_RULE,
+      standardArea: STANDARD_AREA,
+      targets: targets.length,
+      steps: stepReports,
+      warnings: [...allWarnings],
+    },
+    evaluate,
+  };
+}
+
+// ---- Interactive Chain Engine (progress 0 .. n - 1, springs, reduced motion) ----
+
+export type ChainFade = { from: number; amount: number };
+
+export type ChainEngineOptions = {
+  clock?: Clock;
+  reducedMotion?: () => boolean;
+  damping?: number;
+  response?: number;
+};
+
+const FLICK = 0.8;
+const frameClock = (): Clock | undefined =>
+  typeof requestAnimationFrame === "function"
+    ? {
+        now: () => performance.now(),
+        request: (cb) => requestAnimationFrame(cb),
+        cancel: (id) => cancelAnimationFrame(id),
+      }
+    : undefined;
+
+/**
+ * Interactive animation & direct-manipulation engine for an origami chain of
+ * `n` targets (`progress` in `0 .. n - 1`).
+ */
+export class OrigamiChainEngine {
+  readonly maxProgress: number;
+  readonly damping: number;
+  readonly response: number;
+  private readonly clock?: Clock;
+  private readonly reduced: () => boolean;
+  private frame?: number;
+  private position = 0;
+  private speed = 0;
+  private target?: number;
+  private heading?: number;
+  private fading?: ChainFade;
+  private samples: [number, number][] = [];
+  private base = 0;
+  onFrame?: (progress: number, fade?: ChainFade) => void;
+
+  constructor(maxProgress: number, options: ChainEngineOptions = {}) {
+    this.maxProgress = Math.max(0, maxProgress);
+    this.damping = options.damping ?? presets.crisp.damping;
+    this.response = options.response ?? presets.crisp.response;
+    this.clock = options.clock ?? frameClock();
+    this.reduced =
+      options.reducedMotion ??
+      (() => !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  get progress() {
+    return this.position;
+  }
+  get velocity() {
+    return this.speed;
+  }
+  get animating() {
+    return this.frame !== undefined;
+  }
+
+  private clamp(v: number) {
+    if (this.maxProgress <= 0) return 0;
+    return v >= this.maxProgress - Number.EPSILON
+      ? this.maxProgress
+      : Math.min(this.maxProgress, Math.max(0, v));
+  }
+
+  private show(t: number, fade?: ChainFade) {
+    this.position = t;
+    this.onFrame?.(t, fade);
+    return t;
+  }
+
+  setProgress(t: number) {
+    if (!Number.isFinite(t)) throw new RangeError("Expected finite progress");
+    return this.show(this.clamp(t));
+  }
+
+  seek(t: number) {
+    this.stop();
+    this.speed = 0;
+    return this.setProgress(t);
+  }
+
+  pause() {
+    this.stop();
+    this.speed = 0;
+  }
+
+  private stop() {
+    if (this.frame !== undefined) this.clock?.cancel(this.frame);
+    this.frame = undefined;
+    if (this.fading) {
+      this.fading = undefined;
+      this.show(this.position);
+    }
+    this.target = undefined;
+  }
+
+  /** Play forward through the chain toward `maxProgress`. */
+  play(spring: Spring = {}) {
+    this.animateTo(this.maxProgress, spring);
+  }
+
+  /** Reverse back toward `0`. */
+  reverse(spring: Spring = {}) {
+    this.animateTo(0, spring);
+  }
+
+  /** Animate directly to target index `k` in `0 .. maxProgress`. */
+  stepTo(index: number, spring: Spring = {}) {
+    this.animateTo(Math.round(index), spring);
+  }
+
+  animateTo(target: number, spring: Spring = {}) {
+    if (!Number.isFinite(target)) throw new RangeError("Expected finite target");
+    const goal = this.clamp(target);
+    const velocity = spring.velocity ?? this.speed;
+    const distance = Math.abs(goal - this.position);
+    // Scale response gently for multi-step chains so each morph remains legible.
+    const baseResponse = spring.response ?? this.response;
+    const response =
+      distance > 1.05 ? baseResponse * Math.min(3.5, Math.sqrt(distance) * 1.15) : baseResponse;
+    const params = {
+      damping: spring.damping ?? this.damping,
+      response,
+    };
+    this.stop();
+    if (!this.clock) {
+      this.speed = 0;
+      this.show(goal);
+      return;
+    }
+    const clock = this.clock;
+    if (this.reduced()) {
+      const from = this.clamp(this.position);
+      const start = clock.now();
+      this.speed = 0;
+      this.position = goal;
+      this.fading = { from, amount: 0 };
+      const tick = (now: number) => {
+        const amount = Math.min(1, (now - start) / FADE_MS);
+        this.frame = amount < 1 ? clock.request(tick) : undefined;
+        this.fading = amount < 1 ? { from, amount } : undefined;
+        this.show(goal, this.fading);
+      };
+      this.show(goal, this.fading);
+      this.frame = clock.request(tick);
+      return;
+    }
+    this.target = goal;
+    this.speed = velocity;
+    let last = clock.now();
+    const tick = (now: number) => {
+      const dt = Math.max(0, now - last) / 1000;
+      last = Math.max(last, now);
+      const [x, v] = stepSpring(this.position, this.speed, goal, params, dt);
+      const settled = Math.abs(x - goal) < 5e-4 && Math.abs(v) < 5e-3;
+      this.speed = settled ? 0 : v;
+      this.frame = settled ? undefined : clock.request(tick);
+      if (settled) this.target = undefined;
+      this.show(settled ? goal : x);
+    };
+    this.frame = clock.request(tick);
+  }
+
+  grab(time = this.clock?.now() ?? 0) {
+    this.heading = this.target;
+    this.stop();
+    this.speed = 0;
+    const span = Math.max(1, this.maxProgress);
+    this.base = unband(this.position / span) * span;
+    this.samples = [[time, this.position]];
+    return this.base;
+  }
+
+  drag(t: number, time = this.clock?.now() ?? 0) {
+    if (!Number.isFinite(t)) return this.position;
+    const span = Math.max(1, this.maxProgress);
+    const shown = this.maxProgress > 0 ? rubberband(t / span) * span : 0;
+    this.samples.push([time, shown]);
+    while (this.samples.length > 2 && time - this.samples[0][0] > 100) this.samples.shift();
+    return this.show(shown);
+  }
+
+  release(time = this.clock?.now() ?? 0) {
+    const [t0, p0] = this.samples[0] ?? [time, this.position];
+    const [t1, p1] = this.samples.at(-1) ?? [time, this.position];
+    const velocity =
+      time - t1 > 60 || t1 - t0 < 1 ? 0 : ((p1 - p0) / (t1 - t0)) * 1000;
+    this.samples = [];
+    const projected = this.position + project(velocity);
+    const goal = this.clamp(Math.round(projected));
+    const flick = Math.abs(velocity) > FLICK;
+    this.animateTo(goal, {
+      velocity,
+      damping: flick ? Math.min(this.damping, 0.8) : undefined,
+    });
+    return goal;
+  }
+
+  bind(
+    el: HTMLElement,
+    { span = () => el.clientWidth / 2 }: { span?: () => number } = {},
+  ) {
+    let active: { id: number; x: number; y: number; t: number } | undefined;
+    let moved = 0;
+    const down = (e: PointerEvent) => {
+      if (active || (e.pointerType === "mouse" && e.button !== 0)) return;
+      el.setPointerCapture(e.pointerId);
+      active = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+      moved = 0;
+      this.grab(e.timeStamp);
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== active?.id) return;
+      moved = Math.max(moved, Math.hypot(e.clientX - active.x, e.clientY - active.y));
+      const stepSpan = Math.max(1, span() / Math.max(1, Math.min(this.maxProgress, 2.5)));
+      this.drag(this.base + (e.clientX - active.x) / stepSpan, e.timeStamp);
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== active?.id) return;
+      const tap = moved < 6 && e.timeStamp - active.t < 300;
+      active = undefined;
+      if (tap && e.type === "pointerup") {
+        if (this.maxProgress <= 1) {
+          this.animateTo((this.heading ?? Math.round(this.base)) >= 0.5 ? 0 : this.maxProgress, {
+            velocity: 0,
+          });
+        } else {
+          const cur = Math.round(this.clamp(this.heading ?? this.base));
+          this.animateTo((cur + 1) % (this.maxProgress + 1), { velocity: 0 });
+        }
+      } else {
+        this.release(e.timeStamp);
+      }
+    };
+    const events = [
+      ["pointerdown", down],
+      ["pointermove", move],
+      ["pointerup", up],
+      ["pointercancel", up],
+      ["lostpointercapture", up],
+    ] as const;
+    for (const [type, fn] of events) el.addEventListener(type, fn as EventListener);
+    return () => {
+      for (const [type, fn] of events) el.removeEventListener(type, fn as EventListener);
+    };
+  }
+}
+
+// ---- 60fps Canvas Renderer for CompiledChain -------------------------------
+
+const FOCAL = 520;
+type Rgb = [number, number, number];
+const rgbOf = (hex: number): Rgb => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+const mixRgb = (a: number, b: number, share: number) => {
+  const [from, to] = [rgbOf(a), rgbOf(b)];
+  return from.reduce((sum, v, c) => (sum << 8) | Math.round(v * (1 - share) + to[c] * share), 0);
+};
+
+/** Pleats closer together on screen than `FINE[0]` pixels blur into one tone; past `FINE[1]` each has its own. */
+const FINE = [3, 9];
+
+/**
+ * Pleats finer than a few pixels would beat against the pixel grid and flicker as they move, so
+ * their shading settles to the average of what shows of them. `size` is the area on screen in
+ * pixels, negative when the lower side faces the viewer, and `length` the longest edge.
+ */
+export function pleatDetail(pleats: { size: number; length: number; color: Rgb }[]) {
+  const net = pleats.reduce((sum, { size }) => sum + size, 0);
+  // Where pleats double back, only those running the way the whole sheet runs are in view.
+  const seen = pleats.map(({ size }) => Math.max(0, size * Math.sign(net)));
+  const total = seen.reduce((sum, v) => sum + v, 0) || 1;
+  const average = [0, 1, 2].map((c) =>
+    pleats.reduce((sum, { color }, i) => sum + (color[c] * seen[i]) / total, 0),
+  ) as Rgb;
+  const every = (2 * Math.abs(net)) / pleats.length;
+  const detail = pleats.map(({ size, length }, i) => {
+    // Nothing covers the outermost pleats, so they repeat only with themselves.
+    const outer = i === 0 || i === pleats.length - 1;
+    const apart = (outer ? Math.max(every, 2 * Math.abs(size)) : every) / Math.max(length, 1e-9);
+    return Math.min(1, Math.max(0, (apart - FINE[0]) / (FINE[1] - FINE[0])));
+  });
+  return { average, detail };
+}
+
+const longestEdge = (shape: Point[]) =>
+  Math.max(...shape.map((p, i) => {
+    const q = shape[(i + 1) % shape.length];
+    return Math.hypot(q[0] - p[0], q[1] - p[1]);
+  }));
+
+type Lens = (point: [number, number, number]) => Point;
+
+/** How much larger paper at height `z` looks than paper on the table. */
+const magnify = (z: number, perspective = 1, focal = FOCAL) =>
+  focal / (focal - Math.min(z * perspective, focal * 0.8));
+
+const makeLens =
+  (cx: number, cy: number, perspective = 1, focal = FOCAL): Lens =>
+  ([x, y, z]) => {
+    const k = magnify(z, perspective, focal);
+    return [cx + (x - cx) * k, cy + (y - cy) * k];
+  };
+
+function mixHex(aHex: string, bHex: string, ratio: number): number {
+  const a = parseInt(aHex.slice(1), 16);
+  const b = parseInt(bHex.slice(1), 16);
+  const mix = (shift: number) =>
+    Math.round(((a >> shift) & 255) * (1 - ratio) + ((b >> shift) & 255) * ratio);
+  return (mix(16) << 16) | (mix(8) << 8) | mix(0);
+}
+
+function strokeLine(ctx: CanvasRenderingContext2D, a: Point, b: Point, w: number, color: string) {
+  if (!w) return;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.beginPath();
+  ctx.moveTo(a[0], a[1]);
+  ctx.lineTo(b[0], b[1]);
+  ctx.stroke();
+}
+
+/**
+ * Create a 60fps canvas painter for a `CompiledChain` using the active Wada
+ * scene (shading, light, crease lines, crease map overlay, paper grain).
+ */
+export function chainRenderer(
+  canvas: HTMLCanvasElement,
+  compiled: CompiledChain,
+  scene: Scene,
+) {
+  const ctx = canvas.getContext("2d")!;
+  const material = createMaterial(ctx, scene);
+
+  function paintFrame(progress: number, stretch: number, alpha: number) {
+    const frame = compiled.evaluate(progress, scene, true);
+    const active = frame.panels.filter((p) => p.opacity > 0);
+    if (!active.length) return;
+
+    // Measure live frame bounds so a 500x20 strip fits cleanly without clipping,
+    // while a 100x100 square fills the preview stage comfortably!
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    const posed: { panel: EvaluatedPanel; pts3d: [number, number, number][] }[] = [];
+
+    for (let i = 0; i < active.length; i++) {
+      const panel = active[i];
+      const pts3d: [number, number, number][] = [];
+      for (let k = 0; k < panel.poly.length; k++) {
+        const p3 = map(panel.pose, panel.poly[k]);
+        pts3d.push(p3);
+        if (p3[0] < x0) x0 = p3[0];
+        if (p3[1] < y0) y0 = p3[1];
+        if (p3[0] > x1) x1 = p3[0];
+        if (p3[1] > y1) y1 = p3[1];
+      }
+      posed.push({ panel, pts3d });
+    }
+
+    // Keep camera rock-steady on the standard sheet bounds (for square/diamond) while
+    // still allowing smooth framing when a wide 500x20 strip folds into a 100x100 shape.
+    if (compiled.startShape !== "strip") {
+      const [bx0, by0, bx1, by1] = frame.camera ?? frame.bounds;
+      if (bx0 < x0) x0 = bx0;
+      if (by0 < y0) y0 = by0;
+      if (bx1 > x1) x1 = bx1;
+      if (by1 > y1) y1 = by1;
+    }
+
+    const smallest = frame.camera ? 1 : EM;
+    const bw = Math.max(smallest, x1 - x0);
+    const bh = Math.max(smallest, y1 - y0);
+    // Lines and grain keep their size on screen while the camera closes in.
+    const zoom = Math.min(1, Math.max(bw, bh) / EM);
+    const cx = (x0 + x1) / 2;
+    const cy = (y0 + y1) / 2;
+
+    const padX = Math.max(32 * zoom, bw * 0.14);
+    const padY = Math.max(40 * zoom, bh * 0.2);
+    const scale = Math.min(canvas.width / (bw + padX * 2), canvas.height / (bh + padY * 2));
+    const view = makeLens(cx, cy, frame.perspective);
+    const seamWidth = 1.15 / (scale || 1);
+    // About one screen pixel, whatever the canvas resolution.
+    const unit = Math.max(canvas.width, canvas.height) / 760 / (scale || 1);
+
+    // Which side of a panel shows is decided on screen: perspective can reveal the lower side of a
+    // panel that still leans towards the viewer.
+    const faces = posed.flatMap(({ panel, pts3d }) => {
+      const shape = pts3d.map(view);
+      const up = signedArea(shape) * signedArea(panel.poly) >= 0;
+      if (panel.outward && panel.outward > 0 !== up) return [];
+      const heights = pts3d.map((p) => screenHeight(p[2], magnify(p[2], frame.perspective)));
+      return [{ panel, shape, heights, layer: panel.layer, up }];
+    });
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.resetTransform();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.scale(scale * stretch, scale);
+    ctx.translate(-cx, -cy);
+
+    const colorOf = (panel: EvaluatedPanel, back: boolean): Rgb => {
+      const paperBase = parseInt((back ? scene.back : scene.paper).slice(1), 16);
+      const blend = frame.preserveColors && panel.color ? frame.colorBlend : 0;
+      const base = blend && panel.color
+        ? mixRgb(paperBase, back ? mixHex(panel.color, "#e6ddd0", 0.55) : parseInt(panel.color.slice(1), 16), blend)
+        : paperBase;
+      const light = faceLight(scene, panel.pose) * 135;
+      return rgbOf(base).map((v) => Math.min(255, Math.max(0, v + light))) as Rgb;
+    };
+    const pleats = pleatDetail(
+      faces.filter(({ panel }) => panel.pleat).map(({ shape, panel, up }) => ({
+        size: Math.abs(signedArea(shape)) * scale * scale * (up ? 1 : -1),
+        length: longestEdge(shape) * scale,
+        color: colorOf(panel, !up !== panel.odd),
+      })),
+    );
+    let pleat = 0;
+    const details = faces.map(({ panel }) => (panel.pleat ? pleats.detail[pleat++] : 1));
+
+    for (const i of paintOrder(faces)) {
+      const { panel, shape, up } = faces[i];
+      const facing = turnedToViewer(panel.pose);
+      const edgeOn = facing <= 0;
+      const detail = details[i];
+      const pressed = Math.min(1, panel.foldAmount * 4) * facing * detail;
+      if (!edgeOn) material.shadow(shape, unit, pressed);
+      ctx.beginPath();
+      for (let k = 0; k < shape.length; k++) {
+        if (k === 0) ctx.moveTo(shape[k][0], shape[k][1]);
+        else ctx.lineTo(shape[k][0], shape[k][1]);
+      }
+      ctx.closePath();
+
+      const own = colorOf(panel, !up !== panel.odd);
+      const fill = `rgb(${own.map((v, c) =>
+        Math.round(detail < 1 ? v * detail + pleats.average[c] * (1 - detail) : v),
+      )})`;
+
+      ctx.fillStyle = fill;
+      ctx.fill();
+
+      // Anti-crack seam stroke on front-facing panels, pleats and flat sheet panels (t ≈ 0);
+      // never stroke edge-on panels, which would widen into a line.
+      const seal =
+        panel.visible || panel.layer === 0 || panel.pleat
+          ? 1
+          : Math.max(0, 1 - panel.foldAmount / 0.1);
+      if (!edgeOn && seal > 0 && seamWidth > 0) {
+        ctx.strokeStyle = fill;
+        ctx.lineWidth = seamWidth * facing * seal;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+      }
+
+      if (!edgeOn) {
+        const at = (x: number, y: number) => view(map(panel.pose, [x, y]));
+        const [px, py] = panel.poly[0];
+        const [o, u, v] = [at(px, py), at(px + 1, py), at(px, py + 1)];
+        const [a, b, c, d] = [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1]];
+        material.fibres(shape, [a, b, c, d, o[0] - a * px - c * py, o[1] - b * px - d * py], unit);
+        material.relief(shape, pressed);
+        material.rims(shape, unit, pressed);
+      }
+
+      // Crease lines fade as a panel turns edge-on, instead of vanishing behind its neighbour.
+      const drawn = facing * detail;
+      const showCrease = panel.isCrease && (scene.overlay || panel.foldAmount > 0.02);
+      if (showCrease) {
+        ctx.save();
+        ctx.clip();
+        if (showCrease && scene.lines && panel.parent >= 0) {
+          const ca = view(map(panel.pose, panel.crease[0]));
+          const cb = view(map(panel.pose, panel.crease[1]));
+          const creaseAlpha =
+            drawn *
+            (scene.overlay
+              ? 0.45
+              : Math.min(0.45, Math.sin(panel.foldAmount * Math.PI) * 0.55 + 0.12));
+          strokeLine(
+            ctx,
+            ca,
+            cb,
+            scene.lineWidth * 1.4 * zoom,
+            `rgba(255,255,255,${creaseAlpha.toFixed(2)})`,
+          );
+        }
+        if (showCrease && scene.thickness && panel.parent >= 0) {
+          const ca = view(map(panel.pose, panel.crease[0]));
+          const cb = view(map(panel.pose, panel.crease[1]));
+          const edgeAlpha = drawn * Math.min(0.5, Math.sin(panel.foldAmount * Math.PI) * 0.55);
+          if (edgeAlpha > 0.02) {
+            strokeLine(
+              ctx,
+              ca,
+              cb,
+              scene.thickness * 1.4 * zoom,
+              `rgba(255,255,255,${edgeAlpha.toFixed(2)})`,
+            );
+          }
+        }
+        if (scene.overlay && panel.isCrease && panel.parent >= 0) {
+          const ca = view(map(panel.pose, panel.crease[0]));
+          const cb = view(map(panel.pose, panel.crease[1]));
+          strokeLine(ctx, ca, cb, scene.lineWidth * 1.2 * zoom, "rgba(255,255,255,0.5)");
+        }
+        ctx.restore();
+      }
+    }
+    material.falloff(cx, cy, Math.hypot(bw, bh) / 2);
+    ctx.restore();
+  }
+
+  return (progress: number, fade?: ChainFade) => {
+    const clamped = Math.min(compiled.maxProgress, Math.max(0, progress));
+    const over = progress - clamped;
+    const stretch = 1 + over * 0.25;
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (fade) {
+      paintFrame(fade.from, stretch, 1 - fade.amount);
+      paintFrame(clamped, stretch, fade.amount);
+    } else {
+      paintFrame(clamped, stretch, 1);
+    }
+  };
+}

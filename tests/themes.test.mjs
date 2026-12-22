@@ -44,6 +44,27 @@ test("every text token passes WCAG AA on every ground it sits on", () => {
   }
 });
 
+test("text stays readable where the page's two crease shadows cross", () => {
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  const [, rgb] = css.match(/--shade: ([\d ]+);/);
+  const [, alpha] = css.match(/--dip: rgb\(var\(--shade\) \/ ([\d.]+)\)/);
+  const shade = rgb.split(" ").map(Number);
+  const dim = (hex) =>
+    `#${shade
+      .map((c, i) => {
+        const v = parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16);
+        return Math.round(c + (v - c) * (1 - alpha) ** 2).toString(16).padStart(2, "0");
+      })
+      .join("")}`;
+  for (const theme of THEMES) {
+    const { tokens: t } = tokens(theme);
+    for (const ground of ["--sheet", "--stage"]) {
+      const ratio = contrast(t["--ink-2"], dim(t[ground]));
+      assert.ok(ratio >= 4.5, `${theme.id} ${ground} ${ratio}`);
+    }
+  }
+});
+
 test("the leading block carries text in the ground colour, as on the cover", () => {
   for (const theme of THEMES) {
     const { tokens: t } = tokens(theme);

@@ -1,38 +1,117 @@
-import type { Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import type { MorphMode, Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import type { OrigamiTarget, StandardShapeId } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import type { SvgOptions } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
+
+const DEFAULT_TOLERANCE = 0.0025;
+const DEFAULT_MAX_PANELS = 180;
 
 /** The Wada combination that colours the paper, as it goes into an export. */
 export type Printed = { id: string; name: string };
 
-type Source = { scene: Scene; theme: Printed };
+type Source = {
+  scene: Scene;
+  theme: Printed;
+  svg?: string;
+  svgOptions?: SvgOptions;
+  startShape?: StandardShapeId;
+  morphMode?: MorphMode;
+  chain?: readonly OrigamiTarget[];
+};
+
+/** The scene without the fields the source supplies: text for words, mode for SVG/chain. */
+function parts({ scene, svg, chain }: Pick<Source, "scene" | "svg" | "chain">) {
+  const { text, ...rest } = scene;
+  if (!svg && !chain) return { text, rest };
+  const strip: Partial<Scene> = { ...rest };
+  delete strip.mode;
+  return { text: undefined, rest: strip };
+}
+
+function customFidelity(opts?: SvgOptions) {
+  if (!opts) return undefined;
+  const out: Omit<SvgOptions, "preserveColors"> = {};
+  if (opts.tolerance !== undefined && opts.tolerance !== DEFAULT_TOLERANCE) {
+    out.tolerance = opts.tolerance;
+  }
+  if (opts.maxPanels !== undefined && opts.maxPanels !== DEFAULT_MAX_PANELS) {
+    out.maxPanels = opts.maxPanels;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
 
 /**
- * The config as pretty JSON: the Wada combination and the scene.
- * `scene.paper` and `scene.back` are the combination's two faces. The scene
- * validates as is.
+ * The config as pretty JSON: the Wada combination, the scene and, for a
+ * shape or chain, the SVG markup / targets and morph options.
  */
-export function configJSON({ scene, theme }: Source) {
-  return JSON.stringify({ theme: theme.id, scene }, null, 2);
+export function configJSON({ scene, theme, svg, svgOptions, startShape, morphMode, chain }: Source) {
+  const { text, rest } = parts({ scene, svg, chain });
+  const fidelity = svg || chain ? customFidelity(svgOptions) : undefined;
+  const preserveColors = (svg || chain) && svgOptions?.preserveColors ? true : undefined;
+  return JSON.stringify(
+    {
+      theme: theme.id,
+      ...(chain ? { targets: chain } : {}),
+      ...(svg && !chain ? { svg } : {}),
+      ...(startShape ? { startShape } : {}),
+      ...(morphMode && morphMode !== "fold" ? { morphMode } : {}),
+      ...(fidelity ? { fidelity } : {}),
+      ...(preserveColors ? { preserveColors } : {}),
+      scene: svg || chain ? rest : { ...rest, text },
+    },
+    null,
+    2,
+  );
 }
 
 /** The scene alone, ready for `OrigamiEngine.fromJSON`. */
 export const sceneJSON = (scene: Scene) => JSON.stringify(scene, null, 2);
 
 /**
- * A client component using the registry's `OrigamiText`, with the
- * combination's two faces set on the scene.
+ * A client component using `OrigamiText`, `OrigamiSvg`, or `OrigamiChain`,
+ * with the combination's two faces set on the scene.
  */
-export function reactSnippet({ scene, theme }: Source) {
-  const { text, ...rest } = scene;
+export function reactSnippet({ scene, theme, svg, svgOptions, startShape, morphMode, chain }: Source) {
+  const { text, rest } = parts({ scene, svg, chain });
   const json = JSON.stringify(rest, null, 2);
-  return `"use client";
+  const fidelity = svg || chain ? customFidelity(svgOptions) : undefined;
+  const extraProps = [
+    startShape && startShape !== "square" ? ` startShape=${JSON.stringify(startShape)}` : "",
+    morphMode && morphMode !== "fold" ? ` morphMode=${JSON.stringify(morphMode)}` : "",
+    fidelity ? ` fidelity={${JSON.stringify(fidelity)}}` : "",
+    (svg || chain) && svgOptions?.preserveColors ? " preserveColors" : "",
+  ].join("");
 
-import { OrigamiText } from "@/components/ui/origami-text";
+  if (chain) {
+    return `"use client";
+
+import { OrigamiChain } from "@/components/ui/origami-chain";
+import type { OrigamiTarget } from "@/lib/fold-ui/origami/morph";
 
 // Wada No. ${theme.id}, ${theme.name}. The two faces are scene.paper and scene.back.
+const targets: OrigamiTarget[] = ${JSON.stringify(chain, null, 2)};
+
 const scene = ${json};
 
 export function Folded() {
-  return <OrigamiText text=${JSON.stringify(text)} scene={scene} themed={false} />;
+  return <OrigamiChain targets={targets} label="Folded origami chain" scene={scene} themed={false}${extraProps} />;
+}
+`;
+  }
+
+  const name = svg ? "OrigamiSvg" : "OrigamiText";
+  const file = svg ? "origami-svg" : "origami-text";
+  const use = svg
+    ? `<OrigamiSvg svg={svg} label="Folded drawing" scene={scene} themed={false}${extraProps} />`
+    : `<OrigamiText text=${JSON.stringify(text)} scene={scene} themed={false} />`;
+  return `"use client";
+
+import { ${name} } from "@/components/ui/${file}";
+
+// Wada No. ${theme.id}, ${theme.name}. The two faces are scene.paper and scene.back.
+${svg ? `const svg = ${JSON.stringify(svg)};\n\n` : ""}const scene = ${json};
+
+export function Folded() {
+  return ${use};
 }
 `;
 }

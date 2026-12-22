@@ -1,0 +1,55 @@
+# Glossary
+
+Terms for the uncut folding solver. See `docs/uncut-solver.md` for the design.
+
+**Sheet**
+The single uncut square of paper every fold starts from.
+_Avoid_: canvas, page
+
+**Target**
+The shape the sheet is asked to become, taken from a pasted SVG.
+
+**Silhouette**
+The outline you see when the folded sheet is viewed flat from above.
+
+**Footprint**
+The region of the plane covered by at least one layer of folded paper. The visible silhouette is the footprint.
+
+**Layer count**
+How many layers of paper lie over a point of the footprint. Summed over the footprint it equals the sheet's area.
+
+**Island**
+A connected piece of the target. A target with two islands has empty space between them.
+
+**Hole**
+A region fully enclosed by the target that stays empty. A hole comes from folding the paper around it, never from cutting.
+
+**Gap**
+The empty distance between two islands.
+
+**Bridge**
+A thin folded band of paper that crosses a gap so the sheet stays one piece.
+
+**Band**
+A strip-shaped part of the target, of roughly constant width, that the sheet follows when it is folded.
+
+**Laminate**
+The whole sheet pleated into one straight multi-layer band, ready to be folded along its length.
+
+**Crease**
+A straight line along which the paper folds.
+
+**Hinge**
+A crease shared by exactly two panels. It stays closed throughout the motion.
+
+**Panel**
+A flat piece of the sheet between creases. It moves rigidly.
+
+**Tuck**
+Paper stacked as layers behind visible panels so the sheet's area is conserved.
+
+**Fold mode**
+The default mode. The sheet is never cut.
+
+**Cut mode**
+An opt-in mode where the sheet may be cut along shared edges.

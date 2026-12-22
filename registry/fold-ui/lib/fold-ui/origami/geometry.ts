@@ -9,11 +9,6 @@ export const flat: Pose = [
   [0, 0, 1],
   [0, 0, 0],
 ];
-const sub = ([a, b]: Point, [x, y]: Point): Point => [a - x, b - y];
-const unit = ([x, y]: Point): Point => [
-  x / Math.hypot(x, y),
-  y / Math.hypot(x, y),
-];
 const cross = ([x, y, z]: Vector, [a, b, c]: Vector): Vector => [
   y * c - z * b,
   z * a - x * c,
@@ -27,11 +22,39 @@ const add = (a: Vector, b: Vector, k: number): Vector => [
 export const map = ([u, v, , o]: Pose, [x, y]: Point) =>
   add(add(o, u, x), v, y);
 
+/**
+ * Rigid 3D rotation of `p` by `theta` radians around the transformed line
+ * segment `[a, b]`. Both crease endpoints remain invariant to machine
+ * precision (< 1e-13), with an orthonormal 3D frame (no scaling or shear).
+ */
+export function rotateAboutEdge(p: Pose, [a, b]: Joint, theta: number): Pose {
+  if (Math.abs(theta) < 1e-15) return p;
+  const dx = b[0] - a[0],
+    dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  if (len < 1e-12) return p;
+  const x = dx / len,
+    y = dy / len;
+  const rawAxis = add(add([0, 0, 0], p[0], x), p[1], y);
+  const alen = Math.hypot(rawAxis[0], rawAxis[1], rawAxis[2]) || 1;
+  const axis: Vector = [rawAxis[0] / alen, rawAxis[1] / alen, rawAxis[2] / alen];
+  const c = Math.cos(theta),
+    s = Math.sin(theta);
+  const rotate = (v: Vector) => {
+    const dot = axis[0] * v[0] + axis[1] * v[1] + axis[2] * v[2];
+    return add(add(add([0, 0, 0], v, c), axis, dot * (1 - c)), cross(axis, v), s);
+  };
+  const u = rotate(p[0]),
+    v = rotate(p[1]);
+  const anchor = map(p, a);
+  return [u, v, cross(u, v), add(add(anchor, u, -a[0]), v, -a[1])];
+}
+
 // Rotate the entire remaining chain around the current, already transformed
 // hinge. Both endpoints are invariant, including at oblique miter joints.
 export function hinge(
   p: Pose,
-  [a, b]: Joint,
+  joint: Joint,
   t: number,
   index: number,
   scene: Scene,
@@ -41,13 +64,5 @@ export function hinge(
   const theta =
     (((1 - f * f * (3 - 2 * f)) * scene.angle * Math.PI) / 180) *
     (index % 2 ? 1 : -1);
-  const [x, y] = unit(sub(b, a));
-  const axis = add(add([0, 0, 0], p[0], x), p[1], y);
-  const c = Math.cos(theta),
-    s = Math.sin(theta);
-  const rotate = (v: Vector, dot: number) =>
-    add(add(add([0, 0, 0], v, c), axis, dot * (1 - c)), cross(axis, v), s);
-  const u = rotate(p[0], x),
-    v = rotate(p[1], y);
-  return [u, v, cross(u, v), add(add(map(p, a), u, -a[0]), v, -a[1])];
+  return rotateAboutEdge(p, joint, theta);
 }

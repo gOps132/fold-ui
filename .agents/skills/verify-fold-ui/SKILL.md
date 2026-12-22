@@ -1,6 +1,6 @@
 ---
 name: verify-fold-ui
-description: Build and run the fold-ui site (production build on a free port), drive it like a visitor with Playwright (landing page, palette switch, component demos, origami text folds, playground), and keep screenshots plus a pass/fail report. Use before claiming any UI change to fold-ui works, or when asked to run, screenshot, or check the app in a browser.
+description: Build and run the fold-ui site (production build on a free port), drive it like a visitor with Playwright (landing page, palette switch, component demos, origami text and SVG folds, playground), and keep screenshots plus a pass/fail report. Use before claiming any UI change to fold-ui works, or when asked to run, screenshot, or check the app in a browser.
 ---
 
 # verify-fold-ui
@@ -52,7 +52,7 @@ If Chromium is missing: `pnpm exec playwright install chromium`.
 
 - roles and accessible names (`getByRole("button", { name: "Unread" })`, `nav[aria-label="Sections"]`, `[role="menuitemradio"]`);
 - visible text and labels (`getByLabel("Your text")`, "Hide details");
-- stable `data-slot` hooks where the registry already sets them (`viewport-unfold-sheet`, `scroll-fold-flap-wrap`);
+- stable `data-slot` hooks where the registry already sets them (`viewport-unfold-sheet`, `scroll-fold-flap-wrap`, `origami-svg-toggle`);
 - the state a visitor sees: `aria-pressed`, `aria-expanded`, `aria-current`, `data-theme` on `<html>`, `localStorage["fold-ui:theme"]`, the canvas picture.
 
 Folds are checked by sampling the canvas. A fold counts as "animated" when the picture changes at least once, and "settled" when it holds still for four samples in a row. Sheets count as "flat" when their computed transform is `none` or identity.

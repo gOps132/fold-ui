@@ -10,7 +10,7 @@ React and shadcn/ui developers deciding whether to install a folding UI kit. The
 
 ## Product Purpose
 
-fold-ui is a shadcn registry of folding components (FoldDrawer, ScrollFoldStack, ViewportUnfold) and an origami engine that folds any text from paper strips. The landing page has to show that the kit is paid-quality and get the visitor to copy the install command.
+fold-ui is a shadcn registry of folding components (FoldDrawer, ScrollFoldStack, ViewportUnfold) and an origami engine that folds any text or SVG from paper strips. The landing page has to show that the kit is paid-quality and get the visitor to copy the install command.
 
 ## Brand Personality
 

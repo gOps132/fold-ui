@@ -7,13 +7,13 @@
  * closed-form spring, so a drawer and a folded word settle alike.
  */
 /**
- * Default two-sided paper: Black and Carmine Red from Sanzo Wada's
- * combination 221. Set `--fold-face`, `--fold-back` and `--fold-crease` in
+ * Default two-sided paper: Carmine Red outside and Light Glaucous Blue inside,
+ * from Sanzo Wada's combinations 221 and 178. Set `--fold-face`, `--fold-back` and `--fold-crease` in
  * your theme to change it everywhere.
  */
 export const paper = {
-  face: "#111314",
-  back: "#a62c37",
+  face: "#a62c37",
+  back: "#a5c8d1",
   /** "r g b" triplet used inside rgb(), so alpha can vary per frame. */
   crease: "var(--fold-crease, 17 19 20)",
 } as const;

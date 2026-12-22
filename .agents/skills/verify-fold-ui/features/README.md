@@ -8,7 +8,8 @@ Each feature has a journey in `scripts/journeys.mjs`, keyed by the slug below. R
 | [`theme-switch`](theme-switch.md) | Colour palette menu, ground change, persistence, keyboard close | `/` |
 | [`component-demos`](component-demos.md) | FoldDrawer details, ScrollFoldStack inbox and flaps, ViewportUnfold receipt | `/` |
 | [`origami-text`](origami-text.md) | Hero word self-demo, text fold and unfold, examples, `/origami-engine` | `/`, `/origami-engine` |
-| [`playground`](playground.md) | Preview play to 100%, Config and React outputs | `/playground` |
+| [`origami-svg`](origami-svg.md) | SVG samples, description, toggle, invalid markup fallback | `/` |
+| [`playground`](playground.md) | Preview play to 100%, Source switch, Shapes, Config and React outputs | `/playground` |
 
 Not yet covered: `/origami-lab` (see [`origami-text`](origami-text.md#gotchas)).
 
