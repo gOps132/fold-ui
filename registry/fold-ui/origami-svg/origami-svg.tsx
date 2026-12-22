@@ -18,6 +18,7 @@ import {
   type SvgReport,
 } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 import { bindOrbit, orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import type { Surface } from "@/registry/fold-ui/lib/fold-ui/origami/table";
 import { viewOf, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
 
@@ -30,6 +31,8 @@ export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> &
   startShape?: StandardShapeId;
   /** "fold" conserves paper area via 3D creases; "cut" allows edge cuts (default "fold"). */
   morphMode?: MorphMode;
+  /** "table" folds on a flat table the paper never passes through (default "none"). Fold mode only. */
+  surface?: Surface;
   preset?: keyof typeof presets;
   scene?: Partial<Omit<Scene, "text" | "mode">>;
   themed?: boolean;
@@ -67,6 +70,7 @@ export function OrigamiSvg({
   label,
   startShape = "square",
   morphMode = "fold",
+  surface = "none",
   preset = "crisp",
   scene,
   themed = true,
@@ -95,9 +99,9 @@ export function OrigamiSvg({
           standardTarget(startShape),
           svgTarget(svg, { tolerance, maxPanels, preserveColors }, label),
         ],
-        { startShape, morphMode, fidelity: { tolerance, maxPanels }, preserveColors },
+        { startShape, morphMode, surface, fidelity: { tolerance, maxPanels }, preserveColors },
       ),
-    [svg, startShape, morphMode, tolerance, maxPanels, preserveColors, label],
+    [svg, startShape, morphMode, surface, tolerance, maxPanels, preserveColors, label],
   );
 
   const report = React.useRef(onReport);

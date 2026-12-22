@@ -54,6 +54,7 @@ import {
 import type { PolygonRegion } from "./mesh";
 import { paintOrder, screenHeight, signedArea } from "./paint-order";
 import { DEFAULT_FIDELITY } from "./svg";
+import { faceDown, holdOnTable, type Surface } from "./table";
 import { lookFrom, viewOf, type View } from "./view";
 
 export type ChainOptions = ResolveOptions & {
@@ -63,6 +64,8 @@ export type ChainOptions = ResolveOptions & {
   morphMode?: MorphMode;
   /** Non-physical uniform growth in fold mode so each silhouette reaches full size (default off). */
   stretch?: boolean;
+  /** Fold on a table the paper lies on and never passes through (default "none"). Fold mode only. */
+  surface?: Surface;
 };
 
 export type ChainStepReport = {
@@ -114,6 +117,8 @@ export type CompiledChain = {
   targets: OrigamiTarget[];
   startShape: StandardShapeId;
   morphMode: MorphMode;
+  /** What the paper is folded on. Always "none" in cut mode. */
+  surface: Surface;
   /** Maximum valid progress (`Math.max(0, targets.length - 1)`). */
   maxProgress: number;
   report: ChainReport;
@@ -247,6 +252,18 @@ export function compileChain(
     }
 
     const axis = turnAxis(def.polygon);
+    const onTable = options.surface === "table";
+    // Every fold on the table finds its own way to turn the sheet over.
+    const holds = new Map(
+      onTable
+        ? programs.map((program) => [
+            program,
+            holdOnTable((t) => evaluateProgram(program, t, undefined, true), axis ? faceDown(axis.across) : undefined),
+          ])
+        : [],
+    );
+    const pose = (program: FoldProgram, t: number, frame: EvaluatedFrame) =>
+      holds.get(program)?.(frame, t) ?? turnOver(frame, t, axis);
     // Single-target degenerate chain: evaluate that target at t = 1.
     const singleProg = programs[0];
 
@@ -257,7 +274,7 @@ export function compileChain(
     ): ChainFrame => {
       const p = Math.min(maxProgress, Math.max(0, Number.isFinite(progress) ? progress : 0));
       if (!steps.length) {
-        const frame = evaluateProgram(singleProg, 1, scene, shownOnly);
+        const frame = pose(singleProg, 1, evaluateProgram(singleProg, 1, scene, shownOnly));
         return { ...frame, step: 0, stepProgress: 1, progress: 0 };
       }
       const stepIdx = p >= maxProgress ? steps.length - 1 : Math.floor(p);
@@ -270,7 +287,7 @@ export function compileChain(
       if (st.fromIsStart && !st.toIsStart) t = u;
       else if (st.toIsStart && !st.fromIsStart) [program, t] = [st.from, 1 - u];
       else if (!st.fromIsStart) [program, t] = u <= 0.5 ? [st.from, 1 - u * 2] : [st.to, u * 2 - 1];
-      const frame = turnOver(evaluateProgram(program, t, scene, shownOnly), t, axis);
+      const frame = pose(program, t, evaluateProgram(program, t, scene, shownOnly));
       return { ...frame, step: stepIdx, stepProgress: u, progress: p };
     };
 
@@ -278,6 +295,7 @@ export function compileChain(
       targets,
       startShape: def.id,
       morphMode,
+      surface: onTable ? "table" : "none",
       maxProgress,
       bounds: globalBounds,
       report: {
@@ -364,6 +382,7 @@ export function compileChain(
     targets,
     startShape: def.id,
     morphMode,
+    surface: "none",
     maxProgress,
     bounds: globalBounds,
     report: {
@@ -914,6 +933,21 @@ export function chainRenderer(
       }
     }
     material.falloff(cx, cy, Math.hypot(bw, bh) / 2);
+    if (compiled.surface === "table") {
+      // The shadow lies on the table, away from the lamp, which stands still while the table turns.
+      const ground = lookFrom({ tilt: from.tilt, turn: 0 }, pivot).eye(flat);
+      let height = 0;
+      const shadow = active.map((panel) => {
+        const lit = lamp(panel.pose);
+        return panel.poly.map((p) => {
+          const [x, y, z] = map(lit, p);
+          height = Math.max(height, z);
+          const [dx, dy] = material.castBy(z);
+          return lens(map(ground, [x + dx, y + dy]));
+        });
+      });
+      material.cast(shadow, height, scale, scale * stretch);
+    }
     ctx.restore();
   }
 

@@ -426,6 +426,14 @@ export const FEATURES = [
       h.check("Tilt changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== above, { timeout: 3000 })));
       h.check("the React output carries the view", /view=\{\{"tilt":50,"turn":0\}\}/.test(await snippet()), await snippet());
 
+      const inAir = await canvasHash(page, canvas);
+      await views.getByText("Fold on a table", { exact: true }).click();
+      h.check("Fold on a table changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== inAir, { timeout: 5000 })));
+      h.check("the React output carries the surface", / surface="table"/.test(await snippet()));
+      await h.shot(page, "on-a-table");
+      await views.getByText("Fold on a table", { exact: true }).click();
+      h.check("the React output drops the surface again", !/surface=/.test(await snippet()));
+
       await views.getByText("Drag to look around", { exact: true }).click();
       const looking = preview.locator('canvas[role="application"]');
       await looking.waitFor();

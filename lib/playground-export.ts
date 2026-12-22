@@ -1,6 +1,7 @@
 import type { MorphMode, Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import type { OrigamiTarget, StandardShapeId } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import type { View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
+import type { Surface } from "@/registry/fold-ui/lib/fold-ui/origami/table";
 import type { SvgOptions } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 
 const DEFAULT_TOLERANCE = 0.0025;
@@ -16,6 +17,7 @@ type Source = {
   svgOptions?: SvgOptions;
   startShape?: StandardShapeId;
   morphMode?: MorphMode;
+  surface?: Surface;
   chain?: readonly OrigamiTarget[];
   view?: View;
   orbit?: boolean;
@@ -52,7 +54,7 @@ function customFidelity(opts?: SvgOptions) {
  * The config as pretty JSON: the Wada combination, the scene and, for a
  * shape or chain, the SVG markup / targets and morph options.
  */
-export function configJSON({ scene, theme, svg, svgOptions, startShape, morphMode, chain, view, orbit }: Source) {
+export function configJSON({ scene, theme, svg, svgOptions, startShape, morphMode, surface, chain, view, orbit }: Source) {
   const seen = customView(view);
   const { text, rest } = parts({ scene, svg, chain });
   const fidelity = svg || chain ? customFidelity(svgOptions) : undefined;
@@ -64,6 +66,7 @@ export function configJSON({ scene, theme, svg, svgOptions, startShape, morphMod
       ...(svg && !chain ? { svg } : {}),
       ...(startShape ? { startShape } : {}),
       ...(morphMode && morphMode !== "fold" ? { morphMode } : {}),
+      ...(surface && surface !== "none" ? { surface } : {}),
       ...(fidelity ? { fidelity } : {}),
       ...(preserveColors ? { preserveColors } : {}),
       ...(seen ? { view: seen } : {}),
@@ -82,7 +85,7 @@ export const sceneJSON = (scene: Scene) => JSON.stringify(scene, null, 2);
  * A client component using `OrigamiText`, `OrigamiSvg`, or `OrigamiChain`,
  * with the combination's two faces set on the scene.
  */
-export function reactSnippet({ scene, theme, svg, svgOptions, startShape, morphMode, chain, view, orbit }: Source) {
+export function reactSnippet({ scene, theme, svg, svgOptions, startShape, morphMode, surface, chain, view, orbit }: Source) {
   const seen = customView(view);
   const { text, rest } = parts({ scene, svg, chain });
   const json = JSON.stringify(rest, null, 2);
@@ -90,6 +93,7 @@ export function reactSnippet({ scene, theme, svg, svgOptions, startShape, morphM
   const extraProps = [
     startShape && startShape !== "square" ? ` startShape=${JSON.stringify(startShape)}` : "",
     morphMode && morphMode !== "fold" ? ` morphMode=${JSON.stringify(morphMode)}` : "",
+    surface && surface !== "none" ? ` surface=${JSON.stringify(surface)}` : "",
     fidelity ? ` fidelity={${JSON.stringify(fidelity)}}` : "",
     (svg || chain) && svgOptions?.preserveColors ? " preserveColors" : "",
     seen ? ` view={${JSON.stringify(seen)}}` : "",

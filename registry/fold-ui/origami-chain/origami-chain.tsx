@@ -14,6 +14,7 @@ import {
 } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import type { SvgOptions } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 import { bindOrbit, orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import type { Surface } from "@/registry/fold-ui/lib/fold-ui/origami/table";
 import { viewOf, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
 
@@ -26,6 +27,8 @@ export type OrigamiChainProps = Omit<React.ComponentProps<"figure">, "children">
   startShape?: StandardShapeId;
   /** "fold" conserves paper area via 3D creases; "cut" allows edge cuts (default "fold"). */
   morphMode?: MorphMode;
+  /** "table" folds on a flat table the paper never passes through (default "none"). Fold mode only. */
+  surface?: Surface;
   preset?: keyof typeof presets;
   scene?: Partial<Omit<Scene, "text" | "mode">>;
   themed?: boolean;
@@ -61,6 +64,7 @@ export function OrigamiChain({
   label,
   startShape = "square",
   morphMode = "fold",
+  surface = "none",
   preset = "crisp",
   scene,
   themed = true,
@@ -107,10 +111,11 @@ export function OrigamiChain({
       compileChain(JSON.parse(targetsKey) as OrigamiTarget[], {
         startShape,
         morphMode,
+        surface,
         fidelity: { tolerance, maxPanels },
         preserveColors,
       }),
-    [targetsKey, startShape, morphMode, tolerance, maxPanels, preserveColors],
+    [targetsKey, startShape, morphMode, surface, tolerance, maxPanels, preserveColors],
   );
 
   const reportRef = React.useRef(onReport);

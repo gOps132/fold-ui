@@ -121,6 +121,42 @@ export function createMaterial(ctx: Context, s: Scene) {
       ctx.restore();
     },
 
+    /** How far across the table the shadow of paper at height `z` falls. Pressed paper has some thickness. */
+    castBy: (z: number): Point => [-lx * (z + 0.8) * 0.5, -ly * (z + 0.8) * 0.5],
+
+    /**
+     * After every face: the shadow of all of them on the table, under what is painted already. A
+     * dark core where paper meets the table, and a soft edge that widens as the paper rises.
+     * `scale` is canvas pixels per unit, `across` the same sideways.
+     */
+    cast(shapes: Point[][], height: number, scale: number, across: number) {
+      // Only the blurred shadow should show, so the shape that casts it is drawn off the canvas.
+      const away = ctx.canvas.width * 4;
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-over";
+      ctx.shadowOffsetX = away;
+      ctx.beginPath();
+      for (const shape of shapes) {
+        // All one way round, so that overlapping faces add up to one shadow.
+        const twice = shape.reduce((sum, [x, y], i) => {
+          const [u, v] = shape[(i + 1) % shape.length];
+          return sum + x * v - u * y;
+        }, 0);
+        (twice < 0 ? [...shape].reverse() : shape).forEach(([x, y], i) =>
+          i ? ctx.lineTo(x - away / across, y) : ctx.moveTo(x - away / across, y),
+        );
+        ctx.closePath();
+      }
+      ctx.fillStyle = "#000";
+      const strength = 0.7 + 0.3 * s.shadow;
+      for (const [soft, alpha] of [[1.2, 0.3], [3 + height * 0.4, 0.26]]) {
+        ctx.shadowBlur = soft * scale;
+        ctx.shadowColor = `rgba(12,8,4,${(alpha * strength).toFixed(3)})`;
+        ctx.fill();
+      }
+      ctx.restore();
+    },
+
     /** Washi over a painted face. `to` carries the sheet's own coordinates to the canvas. */
     fibres(shape: Point[], to: Affine, unit: number) {
       if (!pattern) return;
