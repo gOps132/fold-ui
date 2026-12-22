@@ -153,29 +153,17 @@ for (const width of [375, 1280]) {
       return inter / (uni || 1);
     }, svgMarkup);
 
-  // 1. Default Fold mode (strictly uncut 2-manifold): exact uncut silhouettes on single-piece solids
-  //    plus honest plain-text warnings when approximating multi-island or complex hollow cutouts.
-  for (const name of ["circle", "heart"]) {
+  // 1. Default Fold mode: one uncut sheet reaches the silhouette, including separate pieces and
+  //    holes, so there is nothing to warn about.
+  for (const name of ["circle", "heart", "apple", "letter-a"]) {
     await textarea.fill(SVG_FIXTURES[name]);
     await page.waitForTimeout(250);
     await seekTo(1);
     const iou = await measureIoU(SVG_FIXTURES[name]);
     check(iou >= 0.95, `fold mode ${name}: uncut silhouette IoU ${iou.toFixed(4)} >= 0.95`);
+    const warnings = await page.locator("[data-slot=svg-warnings]").allInnerTexts();
+    check(warnings.length === 0, `fold mode ${name}: no warnings ${warnings.join(" / ")}`);
   }
-  await textarea.fill(SVG_FIXTURES.apple);
-  await page.waitForTimeout(250);
-  const appleFoldWarn = await page.locator("[data-slot=svg-warnings]").innerText();
-  check(
-    /separate pieces|without cutting/i.test(appleFoldWarn),
-    "fold mode apple emits honest uncut warning for separate leaf island",
-  );
-  await textarea.fill(SVG_FIXTURES["letter-a"]);
-  await page.waitForTimeout(250);
-  const letterFoldWarn = await page.locator("[data-slot=svg-warnings]").innerText();
-  check(
-    /without cutting|crease ring/i.test(letterFoldWarn),
-    "fold mode letter-a SVG emits honest uncut warning for non-annular hole",
-  );
 
   // 2. Explicit opt-in Cut mode: exact IoU >= 0.95 across all 6 fixtures including multi-island & holes.
   await page.getByRole("button", { name: "Cut", exact: true }).click();
@@ -241,9 +229,12 @@ for (const width of [375, 1280]) {
     pts.push(`${i === 0 ? "M" : "L"}${(50 + r * Math.cos(a)).toFixed(2)} ${(50 + r * Math.sin(a)).toFixed(2)}`);
   }
   await textarea.fill(`<svg viewBox="0 0 100 100"><path d="${pts.join(" ")} Z"/></svg>`);
-  await page.waitForTimeout(400);
-  const simpText = await page.locator("[data-slot=svg-warnings]").innerText();
-  check(/simplified/i.test(simpText), "playground reports simplification for 5,000-node path");
+  // Solving this outline takes over a second, so wait for its notice, not a fixed time.
+  const simplifiedShown = await page
+    .locator("[data-slot=svg-warnings]", { hasText: /simplified/i })
+    .waitFor({ timeout: 15_000 })
+    .then(() => true, () => false);
+  check(simplifiedShown, "playground reports simplification for 5,000-node path");
 
   check(errors.length === 0, `/playground SVG interactions: no console errors ${errors.join(" / ")}`);
   await context.close();

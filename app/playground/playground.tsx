@@ -130,33 +130,41 @@ function DecompositionReport({ markup }: { markup: string }) {
   const report = React.useMemo(() => decompose(markup), [markup]);
   if (!markup.trim()) return null;
   return (
-    <dl data-slot="decomposition" className="grid gap-1 border-l-2 border-rule pl-3 t-small text-ink-2">
-      <div className="flex gap-2">
-        <dt>Solver class</dt>
-        <dd data-slot="decomposition-solver" className="text-ink">
-          {report.solver}
-        </dd>
-      </div>
-      <div className="flex gap-2">
-        <dt>Islands</dt>
-        <dd data-slot="decomposition-islands" className="text-ink">
-          {report.islandCount}
-        </dd>
-        <dt>Holes</dt>
-        <dd data-slot="decomposition-holes" className="text-ink">
-          {report.holeCount}
-        </dd>
-        <dt>Pinches</dt>
-        <dd data-slot="decomposition-pinches" className="text-ink">
-          {report.pinches}
-        </dd>
-      </div>
-      {report.islands.map((island) => (
-        <div key={island.index} data-slot="decomposition-island" className="font-mono text-[0.75rem]">
-          #{island.index + 1} {island.class} · holes {island.holes} · aspect {island.aspect.toFixed(1)}
+    <div data-slot="decomposition" className="grid gap-1 border-l-2 border-rule pl-3 t-small text-ink-2">
+      <dl className="flex flex-wrap gap-x-2 gap-y-1">
+        <div className="flex w-full gap-2">
+          <dt>Solver class</dt>
+          <dd data-slot="decomposition-solver" className="text-ink">
+            {report.solver}
+          </dd>
         </div>
-      ))}
-    </dl>
+        <div className="flex gap-2">
+          <dt>Islands</dt>
+          <dd data-slot="decomposition-islands" className="text-ink">
+            {report.islandCount}
+          </dd>
+        </div>
+        <div className="flex gap-2">
+          <dt>Holes</dt>
+          <dd data-slot="decomposition-holes" className="text-ink">
+            {report.holeCount}
+          </dd>
+        </div>
+        <div className="flex gap-2">
+          <dt>Pinches</dt>
+          <dd data-slot="decomposition-pinches" className="text-ink">
+            {report.pinches}
+          </dd>
+        </div>
+      </dl>
+      <ul className="grid gap-1">
+        {report.islands.map((island) => (
+          <li key={island.index} data-slot="decomposition-island" className="font-mono text-[0.75rem]">
+            #{island.index + 1} {island.class} · holes {island.holes} · aspect {island.aspect.toFixed(1)}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
