@@ -109,7 +109,7 @@ export const FEATURES = [
       const menuNav = m.locator('nav[aria-label="Menu"]');
       const menuShown = await h.waitFor(() => menuNav.isVisible(), { timeout: 4000 });
       const menuLinks = await menuNav.locator("a").count();
-      h.check("Menu opens to a visible nav with 6 links", Boolean(menuShown) && menuLinks === 6, `visible ${menuShown}, links ${menuLinks}`);
+      h.check("Menu opens to a visible nav with 7 links", Boolean(menuShown) && menuLinks === 7, `visible ${menuShown}, links ${menuLinks}`);
       await h.shot(m, "menu-open");
       await m.keyboard.press("Escape");
       h.check("Escape closes the Menu drawer (nav hidden, aria-expanded=false)",
@@ -489,6 +489,112 @@ export const FEATURES = [
       await fonts.getByRole("button", { name: "Paper strips", exact: true }).click();
       h.check("Paper strips drops the font again", !/"font"/.test(await snippet()));
       noErrors(h, "playground", errors);
+    },
+  },
+  {
+    slug: "sdk",
+    title: "Origami SDK page and element",
+    async run(h) {
+      const { page, errors } = await h.open("/sdk", { width: 1280 });
+      const paper = page.locator('[data-slot="sdk-stage"] fold-origami');
+      const markup = page.getByRole("textbox", { name: "HTML" });
+      const problems = page.locator('[data-slot="sdk-problems"]');
+      // A new sample is a new element, put in place after a short pause.
+      const sample = async (name) => {
+        const old = await paper.elementHandle();
+        await page.getByRole("button", { name, exact: true }).click();
+        const swapped = await h.waitFor(() => old.evaluate((el) => !el.isConnected), { timeout: 5000 });
+        if (!swapped) throw new Error(`the sample "${name}" was not put in place`);
+      };
+      const progress = () => paper.evaluate((el) => el.progress);
+      const folded = () => h.waitFor(async () => (await progress()) > 0.999, { timeout: 15000 });
+      // The canvas is in the element's shadow root, out of canvasHash's reach.
+      const picture = (at = paper) => at.evaluate((el) => el.shadowRoot.querySelector("canvas").toDataURL());
+      const changes = (from, at = paper) =>
+        h.waitFor(async () => (await picture(at)) !== from, { timeout: 5000 }).then(Boolean);
+
+      await paper.waitFor();
+      h.check("the paper folds itself", Boolean(await folded()), `progress ${await progress()}`);
+      h.check("the first sample has no problems", /No problems/.test(await problems.textContent()));
+      await h.shot(page, "folded");
+
+      await paper.evaluate((el) => {
+        el.addEventListener("foldstep", (event) => (window.heard = event.detail.step));
+      });
+      await page.getByRole("button", { name: "Fold or unfold" }).click();
+      h.check("the button unfolds it", Boolean(await h.waitFor(async () => (await progress()) < 0.001, { timeout: 15000 })));
+      h.check("the page hears which step it goes to", (await page.evaluate(() => window.heard)) === 0);
+      const control = paper.getByRole("button", { name: "Star" });
+      await control.focus();
+      await page.keyboard.press("Enter");
+      h.check("Enter folds it again", Boolean(await folded()));
+
+      const before = await picture();
+      await markup.fill((await markup.inputValue()).replace("#2d3047", "#c8553d"));
+      h.check("editing a step restyles the paper", await changes(before));
+      h.check("editing keeps it folded", (await progress()) > 0.999);
+
+      await sample("Simplest");
+      await folded();
+      // Until the paper is at rest a new style shows with its next frame, not at once.
+      await h.waitFor(() => paper.evaluate((el) => !el.animating), { timeout: 5000 });
+      const plain = await picture();
+      await page.addStyleTag({ content: "fold-origami { --fold-face: #00897b }" });
+      await paper.evaluate((el) => el.refresh());
+      h.check("CSS restyles the paper", await changes(plain));
+      const styled = (css) =>
+        paper.evaluate((el, css) => {
+          el.style.cssText = css;
+          el.refresh();
+          return el.shadowRoot.querySelector("canvas").toDataURL();
+        }, css);
+      const face = (value, rest = "") => styled(`--fold-face: ${value} !important; ${rest}`);
+      const [dark, orange] = [await face("#654321"), await face("#aa5500")];
+      h.check("light-dark() follows the colour scheme", (await face("light-dark(#123456, #654321)", "color-scheme: dark")) === dark);
+      h.check("currentColor is the text colour", (await face("currentColor", "color: #aa5500")) === orange && orange !== dark);
+      await styled("");
+
+      const halfway = await paper.evaluate(async (el) => {
+        const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+        const parent = el.parentNode;
+        el.reverse();
+        while (el.progress > 0.6) await wait(4);
+        el.remove();
+        await wait(100);
+        parent.append(el);
+        await wait(100);
+        return el.progress;
+      });
+      h.check("taken away while folding, it comes back as a whole shape", Number.isInteger(halfway), `progress ${halfway}`);
+
+      await sample("With mistakes");
+      const told = await h.waitFor(async () => /Did you mean surface\?/.test(await problems.textContent()), { timeout: 5000 });
+      h.check("mistakes are named with the right spelling", Boolean(told), await problems.textContent());
+      await h.shot(page, "mistakes");
+
+      await markup.fill('<fold-origami label="Star" onclick="window.ran=1"><svg viewBox="0 0 10 10" onload="window.ran=1"><script>window.ran=1</script><image href="https://example.invalid/a.png" onerror="window.ran=1"/><path d="M1 1H9V9H1Z"/></svg></fold-origami>');
+      const clean = await h.waitFor(() => paper.evaluate((el) => !el.hasAttribute("onclick") && el.querySelector("path") && !el.querySelector("script, image")), { timeout: 5000 });
+      await paper.click();
+      h.check("typed scripts never reach the page", Boolean(clean) && !(await page.evaluate(() => window.ran)));
+      await markup.fill("<p>nothing</p>");
+      h.check("markup without the element says so", Boolean(await h.waitFor(async () => /There is no <fold-origami>/.test(await problems.textContent()), { timeout: 5000 })));
+
+      const dressed = page.getByRole("region", { name: "Style it from CSS" }).locator("fold-origami");
+      await dressed.last().scrollIntoViewIfNeeded();
+      h.check("the CSS examples fold when they come into view", Boolean(await h.waitFor(() => dressed.evaluateAll((all) => all.length === 3 && all.every((el) => el.progress > 0.999)), { timeout: 20000 })));
+      const looks = await Promise.all([0, 1, 2].map((i) => picture(dressed.nth(i))));
+      h.check("the CSS examples look different", new Set(looks).size === 3);
+      await h.shot(page, "css");
+
+      const guide = await page.request.get(new URL("/llms.txt", page.url()).href);
+      const schema = await page.request.get(new URL("/origami.schema.json", page.url()).href);
+      h.check("the guide is served as text", guide.ok() && /text\/plain/.test(guide.headers()["content-type"]) && /fold-origami/.test(await guide.text()));
+      h.check("the schema is served as JSON", schema.ok() && Boolean((await schema.json()).properties));
+      noErrors(h, "sdk", errors);
+
+      const phone = await h.open("/sdk", { width: 390 });
+      h.check("no sideways scrolling on a phone", await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      noErrors(h, "sdk on a phone", phone.errors);
     },
   },
 ];

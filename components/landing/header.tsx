@@ -12,6 +12,13 @@ export const SECTIONS = [
   { id: "install", label: "Install" },
 ] as const;
 
+/** Places outside this page. */
+const PAGES = [
+  { href: "/sdk", label: "SDK" },
+  { href: "/playground", label: "Playground" },
+];
+const REPO = "https://github.com/gOps132/fold-ui";
+
 /** Sticky header that marks the section you are reading. */
 export function Header() {
   const [current, setCurrent] = React.useState<string | null>(null);
@@ -106,11 +113,13 @@ export function Header() {
           </ul>
         </nav>
         <ThemeSwitch className="ml-auto lg:relative" />
-        <a href="/playground" className="target flex min-h-12 items-center t-small text-ink-2 hover:text-ink max-lg:hidden">
-          Playground
-        </a>
+        {PAGES.map(({ href, label }) => (
+          <a key={href} href={href} className="target flex min-h-12 items-center t-small text-ink-2 hover:text-ink max-lg:hidden">
+            {label}
+          </a>
+        ))}
         <a
-          href="https://github.com/gOps132/fold-ui"
+          href={REPO}
           className="target flex min-h-12 items-center gap-2 t-small text-ink-2 hover:text-ink max-lg:hidden"
         >
           <GitHubMark />
@@ -134,11 +143,15 @@ export function Header() {
         >
           <nav aria-label="Menu" className="px-[var(--gutter)] py-2">
             <ul>
-              {[...SECTIONS, { id: "", label: "Playground" }, { id: "", label: "GitHub" }].map(({ id, label }) => (
+              {[
+                ...SECTIONS.map(({ id, label }) => ({ href: `#${id}`, label })),
+                ...PAGES,
+                { href: REPO, label: "GitHub" },
+              ].map(({ href, label }) => (
                 <li key={label}>
                   <a
-                    href={id ? `#${id}` : label === "GitHub" ? "https://github.com/gOps132/fold-ui" : "/playground"}
-                    aria-current={current === id && id ? "true" : undefined}
+                    href={href}
+                    aria-current={current && href === `#${current}` ? "true" : undefined}
                     onClick={() => setMenu(false)}
                     className="target flex min-h-11 items-center border-b border-rule/70 py-2 text-ink last:border-0 aria-[current]:font-semibold"
                   >

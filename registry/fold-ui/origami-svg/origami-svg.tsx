@@ -1,31 +1,22 @@
 "use client";
 
 import * as React from "react";
-import {
-  OrigamiChainEngine,
-  chainRenderer,
-  compileChain,
-} from "@/registry/fold-ui/lib/fold-ui/origami/chain";
-import { presets, type MorphMode, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import type { MorphMode, Scene, presets } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import {
   standardTarget,
   svgTarget,
   type StandardShapeId,
 } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import { orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import type { FoldStep } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import {
   foldSvg,
   type SvgOptions,
   type SvgReport,
 } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
-import {
-  bindOrbit,
-  lookAround,
-  orbitProps,
-} from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
-import { stepView, type FoldStep } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import type { Surface } from "@/registry/fold-ui/lib/fold-ui/origami/table";
-import { viewOf, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
-import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
+import { useFold } from "@/registry/fold-ui/lib/fold-ui/origami/use-fold";
+import type { View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 
 export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> & {
   /** SVG markup. Paths, basic shapes, transforms and holes are folded. */
@@ -60,12 +51,6 @@ export type OrigamiSvgProps = Omit<React.ComponentProps<"figure">, "children"> &
   onReport?: (report: SvgReport) => void;
 };
 
-function subscribeTheme(change: () => void) {
-  const observer = new MutationObserver(change);
-  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
-  return () => observer.disconnect();
-}
-
 /**
  * An SVG folded out of a standard start shape (a flat square sheet or letter
  * strip at progress 0, identical across all targets) into the SVG silhouette
@@ -96,159 +81,39 @@ export function OrigamiSvg({
 }: OrigamiSvgProps) {
   const tolerance = fidelity?.tolerance;
   const maxPanels = fidelity?.maxPanels;
-  const folded = React.useMemo(
-    () => foldSvg(svg, { tolerance, maxPanels, preserveColors }),
-    [svg, tolerance, maxPanels, preserveColors],
+  const targets = React.useMemo(
+    () => [
+      standardTarget(startShape),
+      svgTarget(svg, { tolerance, maxPanels, preserveColors }, label),
+    ],
+    [svg, startShape, tolerance, maxPanels, preserveColors, label],
   );
-  const compiled = React.useMemo(
-    () =>
-      compileChain(
-        [
-          standardTarget(startShape),
-          svgTarget(svg, { tolerance, maxPanels, preserveColors }, label),
-        ],
-        { startShape, morphMode, surface, fidelity: { tolerance, maxPanels }, preserveColors },
-      ),
-    [svg, startShape, morphMode, surface, tolerance, maxPanels, preserveColors, label],
-  );
-
-  const report = React.useRef(onReport);
-  React.useEffect(() => {
-    report.current = onReport;
+  const { canvas, fold, step } = useFold({
+    targets,
+    startShape,
+    morphMode,
+    surface,
+    preset,
+    scene,
+    themed,
+    fidelity,
+    preserveColors,
+    view,
+    steps,
+    orbit,
+    autoplay: true,
+    onViewChange,
+    onReport: ({ warnings }) => {
+      if (!onReport) return;
+      const { report } = foldSvg(svg, { tolerance, maxPanels, preserveColors });
+      onReport({ ...report, warnings: [...new Set([...report.warnings, ...warnings])] });
+    },
   });
-  React.useEffect(() => {
-    const mergedWarnings = [...new Set([...folded.report.warnings, ...compiled.report.warnings])];
-    report.current?.({ ...folded.report, warnings: mergedWarnings });
-  }, [folded, compiled]);
-
-  const theme = React.useSyncExternalStore(
-    subscribeTheme,
-    () => (themed ? document.documentElement.dataset.theme ?? "" : ""),
-    () => "",
-  );
-  const sceneKey = JSON.stringify(scene ?? {});
-  const stepsKey = JSON.stringify(steps ?? []);
-  const stepList = React.useMemo(() => JSON.parse(stepsKey) as FoldStep[], [stepsKey]);
-  const viewAt = React.useMemo(() => stepView(compiled, stepList), [compiled, stepList]);
-  const value = React.useMemo<Scene>(
-    () => ({ ...presets[preset], ...JSON.parse(sceneKey), mode: "strip", morphMode }),
-    [preset, sceneKey, morphMode],
-  );
-
-  const canvasRef = React.useRef<HTMLCanvasElement>(null);
-  const engineRef = React.useRef<OrigamiChainEngine | null>(null);
-  const introduced = React.useRef(false);
-  const [formed, setFormed] = React.useState(true);
-  const { tilt, turn } = viewOf(view);
-  const [look] = React.useState(() => lookAround({ tilt, turn }));
-  const viewChange = React.useRef(onViewChange);
-  React.useEffect(() => {
-    viewChange.current = onViewChange;
-  });
-  /** Draws the paper again from a new view; while it moves, its next frame does that. */
-  const redraw = React.useCallback(() => {
-    const e = engineRef.current;
-    if (e && !e.animating) e.setProgress(e.progress);
-  }, []);
-
-  React.useEffect(() => {
-    const el = canvasRef.current;
-    if (!el) return;
-    const previous = engineRef.current?.progress;
-    let activeScene = value;
-    if (themed) {
-      const { face, back } = themePaper(el);
-      activeScene = { ...value, paper: face, back };
-    }
-    const e = new OrigamiChainEngine(compiled.maxProgress, {
-      damping: activeScene.damping,
-      response: activeScene.response,
-    });
-    const draw = chainRenderer(el, compiled, activeScene, stepList);
-    let shown = true;
-    e.onFrame = (progress, fade) => {
-      draw(progress, fade, look.home(), look.dragged());
-      const next = progress >= 0.5;
-      if (next !== shown) setFormed((shown = next));
-    };
-
-    const resize = new ResizeObserver(() => {
-      const { width, height } = el.getBoundingClientRect();
-      const w = Math.round(width * devicePixelRatio);
-      const h = Math.round(height * devicePixelRatio);
-      if (el.width !== w || el.height !== h) {
-        el.width = w;
-        el.height = h;
-      }
-      if (!e.animating) e.setProgress(e.progress);
-    });
-    resize.observe(el);
-
-    let intro: IntersectionObserver | undefined;
-    if (introduced.current) {
-      e.seek(previous ?? 1);
-    } else {
-      e.seek(0);
-      intro = new IntersectionObserver(
-        ([entry]) => {
-          if (!entry.isIntersecting) return;
-          introduced.current = true;
-          intro?.disconnect();
-          if (e.progress === 0 && !e.animating) e.play();
-        },
-        { threshold: 0.6 },
-      );
-      intro.observe(el);
-    }
-
-    const touch = () => {
-      introduced.current = true;
-      intro?.disconnect();
-    };
-    el.addEventListener("pointerdown", touch);
-    engineRef.current = e;
-
-    return () => {
-      el.removeEventListener("pointerdown", touch);
-      intro?.disconnect();
-      resize.disconnect();
-      e.pause();
-    };
-  }, [compiled, value, stepList, look, themed, theme]);
-
-  React.useEffect(() => {
-    if (look.place({ tilt, turn })) redraw();
-  }, [look, tilt, turn, redraw]);
-
-  React.useEffect(() => {
-    const el = canvasRef.current;
-    const e = engineRef.current;
-    if (!el || !e) return;
-    if (!orbit) return e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
-    return bindOrbit(el, {
-      ...look.steer(
-        (home) => viewAt(e.progress, home),
-        (next) => {
-          redraw();
-          viewChange.current?.(next);
-        },
-      ),
-      onTap: () => e.advance(),
-    });
-  }, [compiled, value, stepList, viewAt, look, themed, theme, orbit, redraw]);
-
-  const toggle = React.useCallback(() => {
-    const e = engineRef.current;
-    if (!e) return;
-    introduced.current = true;
-    const heading = e.animating && e.velocity !== 0 ? e.velocity > 0 : e.progress >= 0.5;
-    e.animateTo(heading ? 0 : 1);
-  }, []);
 
   return (
     <figure data-slot="origami-svg" className={className} {...props}>
       <canvas
-        ref={canvasRef}
+        ref={canvas}
         {...(orbit ? orbitProps(label) : { role: "img", "aria-label": label })}
         className={
           canvasClassName ??
@@ -260,11 +125,11 @@ export function OrigamiSvg({
           {caption}
           <button
             type="button"
-            onClick={toggle}
+            onClick={() => fold.current?.toggle()}
             data-slot="origami-svg-toggle"
             className={toggleClassName ?? "min-h-9 border px-3 font-medium"}
           >
-            {formed ? "Unfold" : "Fold"}
+            {step >= 1 ? "Unfold" : "Fold"}
           </button>
         </figcaption>
       )}

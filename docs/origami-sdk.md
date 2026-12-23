@@ -1,0 +1,323 @@
+# Origami SDK
+
+Folds any SVG, text or emoji from one uncut sheet of paper, on any web page, and lets you style the paper at every moment of the fold.
+
+This guide is complete on its own. If you are an agent: pick a way to use it, take the settings from [From a wish to settings](#from-a-wish-to-settings), and [check your work](#check-your-work) before you finish.
+
+## Install
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-sdk.json
+```
+
+This copies the TypeScript source into the project, by default under `lib/fold-ui/origami/`. It needs a bundler and has no React in it. There is no npm package and no ready-made script file. For the React components, add `origami-svg.json` or `origami-chain.json` instead.
+
+## Three ways to use it
+
+**An HTML element**, for any page or framework. Define it once, in the browser:
+
+```ts
+import { defineFoldOrigami } from "@/lib/fold-ui/origami/element";
+
+defineFoldOrigami();
+```
+
+```html
+<fold-origami label="Star" autoplay>
+  <svg viewBox="0 0 100 100"><path d="M50 5 61 38 96 38 68 59 79 93 50 72 21 93 32 59 4 38 39 38Z"/></svg>
+</fold-origami>
+```
+
+**A function**, for a canvas you already have:
+
+```ts
+import { createOrigami } from "@/lib/fold-ui/origami/sdk";
+
+const paper = createOrigami(canvas, { targets: "Hello", label: "Hello", autoplay: true });
+paper.stepTo(1);
+paper.update({ preset: "soft" });
+paper.destroy(); // when the canvas goes away
+```
+
+**React**, with `OrigamiSvg` for one drawing (`svg`) and `OrigamiChain` for several (`targets`). They take the same style options:
+
+```tsx
+<OrigamiSvg svg={markup} label="Star" preset="soft" steps={[{ at: "strip", scene: { back: "#c8553d" } }]} />
+```
+
+Give the canvas or element a size in CSS. `<fold-origami>` fills its container's width and is `14rem` high until you say otherwise.
+
+## From a wish to settings
+
+| Someone asks for | Do this |
+| :-- | :-- |
+| Other paper colours | Set `--fold-face` (the side the finished shape shows) and `--fold-back` (the other side) in CSS |
+| Colours that follow the site's theme | Point the properties at the theme: `--fold-face: var(--brand)` |
+| The drawing's own colours | `preserveColors: true`, or the `colors` attribute |
+| Flat and graphic | `preset: "plain"` |
+| Gentle and quiet | `preset: "soft"` |
+| Every fold visible | `preset: "crease-map"` |
+| Stronger creases | `shading` near `1`, `lines` on, `lineWidth` up to `1` |
+| Rougher, more handmade paper | `grain` around `0.15` |
+| Light from another side | `light` in degrees |
+| Folding on a table | `surface: "table"` with `view: { tilt: 45, turn: -20 }` |
+| Seen from an angle | `view`, with `tilt` up to `75` |
+| Letting people look around | `orbit: true` |
+| A colour change during the fold | `steps`, see [Styling each step](#styling-each-step) |
+| A camera move during the fold | `steps` with `view` |
+| Folding from one shape into another | A list in `targets`, or several drawings in the element |
+| Calm motion | `damping: 1`, `response: 0.95` |
+| Brisk motion | `damping: 1`, `response: 0.45` |
+| Springy motion | `damping: 0.72`, `response: 0.6` |
+| Folding as the page scrolls | Set `progress` from the scroll position |
+| Folding by itself when seen | `autoplay: true` |
+
+## Options
+
+For `createOrigami(canvas, options)`, and for the element's `options` property.
+
+| Option | Values | Meaning |
+| :-- | :-- | :-- |
+| `targets` | a shape or a list | Required. One shape folds from the start sheet. A list folds from each shape into the next, beginning at the first. |
+| `startShape` | `"square"` (default), `"strip"`, `"diamond"`, or one you registered | The sheet a fold starts from. |
+| `morphMode` | `"fold"` (default), `"cut"` | `"fold"` keeps one uncut sheet. `"cut"` may cut it; use it only when cuts are wanted. |
+| `surface` | `"none"` (default), `"table"` | A flat table the paper never passes through. Needs `morphMode` `"fold"`. |
+| `fidelity` | `{ tolerance, maxPanels }` | `tolerance`: how far a curve may stray, above `0` up to `0.05` (default `0.0025`). `maxPanels`: panels before a drawing is simplified (default `180`). |
+| `preserveColors` | boolean, default `false` | Prints a drawing's own colours on the paper that shows. |
+| `preset` | `"crisp"` (default), `"soft"`, `"plain"`, `"crease-map"` | The style to start from. |
+| `scene` | object | [Style settings](#style-settings) on top of the preset. |
+| `themed` | boolean, default `true` | Reads the `--fold-*` properties, which win over `scene`. |
+| `steps` | list | [Style and view at moments of the fold](#styling-each-step). |
+| `view` | `{ tilt, turn }` | `tilt`: `0` (straight above) to `75` degrees. `turn`: degrees clockwise. |
+| `orbit` | boolean, default `false` | Dragging looks around the paper instead of folding it. |
+| `autoplay` | boolean, default `false` | Folds once by itself when first seen. |
+| `start` | number, default `0` | Progress to begin at. |
+| `progress` | number | Progress set from outside. Dragging and tapping then no longer fold. |
+| `label` | text | Accessible name. Always set it: it also gives the canvas its role and keyboard control. |
+
+Callbacks: `onStep(step)`, `onProgress(progress)`, `onReport(report)`, `onViewChange(view)`.
+
+### Shapes
+
+A string that starts with `<` is SVG markup. Any other string is text, emoji included. Use an object for more:
+
+| Shape | Fields |
+| :-- | :-- |
+| `{ "type": "svg" }` | `svg`, and optionally `label` and `options` with `tolerance`, `maxPanels`, `preserveColors` |
+| `{ "type": "text" }` | `text`, and optionally `label`, `preserveColors` and `font` with `family`, `weight`, `style` |
+| `{ "type": "standard" }` | `shape`: a plain sheet, such as `"square"` |
+
+- A font must already be on the page, through `@font-face` or the system. The fold is redrawn when it arrives.
+- Text without a `font` uses the built-in letters where they exist.
+- Emoji and colour fonts keep their colours unless the text target says `"preserveColors": false`.
+
+### Progress
+
+Progress counts shapes. With one shape, `0` is the sheet and `1` the shape. With a list, `0` is the first shape and the last is the length of the list minus one.
+
+## Style settings
+
+Set these in `scene`, in CSS, or in a step. The more specific place wins: **preset, then `scene`, then CSS, then steps**.
+
+| In `scene` and steps | CSS property | Values | Meaning |
+| :-- | :-- | :-- | :-- |
+| `paper` | `--fold-face` | colour | The side the finished shape shows |
+| `back` | `--fold-back` | colour | The other side; the start sheet lies with it facing up |
+| `shading` | `--fold-shading` | `0` to `1` | Shading at creases |
+| `light` | `--fold-light` | `0` to `360` | Direction of the light, in degrees |
+| `ambient` | `--fold-ambient` | `0` to `1` | Light that reaches every face |
+| `shadow` | `--fold-shadow` | `0` to `1` | Shadow in valley folds |
+| `lines` | `--fold-lines` | true or false; in CSS `on` or `off` | Crease lines |
+| `lineWidth` | `--fold-line-width` | `0` to `4` | Width of crease lines |
+| `overlay` | `--fold-overlay` | true or false; in CSS `on` or `off` | Draws the crease map over the paper |
+| `thickness` | `--fold-thickness` | `0` to `4` | Light along the edge of the paper |
+| `grain` | `--fold-grain` | `0` to `0.2` | Fibres in the paper |
+
+These belong to the whole fold. Set them in `scene` only; CSS and steps cannot change them:
+
+| Setting | Values | Meaning |
+| :-- | :-- | :-- |
+| `angle` | `90` to `180` | How far each fold closes |
+| `seed` | whole number | Varies the paper's grain |
+| `damping` | `0.1` to `1` | `1` does not bounce |
+| `response` | `0.1` to `3` | Seconds the motion takes to settle, roughly |
+
+- In `scene` and in steps, colours are six hex digits: `#a62c37`. CSS and `<fold-step>` take any opaque CSS colour; `currentColor` and `light-dark()` work in CSS only.
+- In CSS, `0` to `1` settings also take percentages, and `--fold-light` takes `deg`.
+- If the page's theme sets `--fold-face`, it wins over `scene.paper`. Set the property closer to the element, or use `themed: false`.
+- With `preserveColors`, the drawing's colours replace `paper`.
+- `stripWidth`, `squash`, `stretch`, `stagger`, `order`, `connection`, `envelope`, `panelOrder`, `panelStagger` and `custom` belong to `OrigamiText`. They do nothing here, even when the playground exports them.
+
+### Presets
+
+| Preset | Paper and back | Look |
+| :-- | :-- | :-- |
+| `crisp` | `#24304b`, `#8999bf` | Clear creases, shading `0.7`, grain `0.1` |
+| `soft` | `#171b24`, `#8290aa` | No lines, shading `0.4`, light shadow |
+| `plain` | `#171b24`, `#8290aa` | Two flat colours, no light or texture |
+| `crease-map` | `#213ec3`, `#9baef7` | Like crisp, with the crease map on top |
+
+While `themed` is on, the colours come from the page or fold-ui's own default paper, not from the preset.
+
+### Styling from CSS
+
+```css
+fold-origami {
+  height: 20rem;
+  --fold-face: oklch(0.45 0.14 25);
+  --fold-back: #f3e9d2;
+  --fold-shading: 80%;
+}
+fold-origami:hover { --fold-back: #e8b04a; }
+@media (prefers-color-scheme: dark) {
+  fold-origami { --fold-face: #f3e9d2; --fold-back: #a62c37; }
+}
+fold-origami::part(canvas) { cursor: pointer; }
+```
+
+A change of theme on the page's root, or of the element's own `class` or `style`, shows at once. After any other change, such as `:hover` above or a class on a parent, call `refresh()`.
+
+## Styling each step
+
+`steps` work like CSS keyframes. Each one names a moment and the style or view there; everything in between is blended.
+
+```json
+{
+  "targets": "<svg viewBox='0 0 100 100'><path d='M50 5 61 38 96 38 68 59 79 93 50 72 21 93 32 59 4 38 39 38Z'/></svg>",
+  "label": "Star",
+  "surface": "table",
+  "steps": [
+    { "at": "sheet", "scene": { "back": "#f3e9d2" }, "view": { "tilt": 50, "turn": -30 } },
+    { "at": "strip", "scene": { "back": "#c8553d", "shading": 0.9 } },
+    { "at": "figure", "scene": { "paper": "#2d3047" }, "view": { "tilt": 0, "turn": 0 } }
+  ]
+}
+```
+
+| Field | Meaning |
+| :-- | :-- |
+| `at` | `"sheet"` (lying flat), `"strip"` (pleated into a narrow strip), `"figure"` (the finished shape), or a progress number |
+| `target` | Limits a named moment to the fold of one shape, by its number |
+| `scene` | Any setting from the first table above |
+| `view` | `tilt` and `turn` |
+
+| Fold | Sheet | Strip | Figure |
+| :-- | :-- | :-- | :-- |
+| Start sheet to a shape | `0` | `0.4` | `1` |
+| One shape to the next | `0.5` | `0.3` and `0.7` | `0` and `1` |
+| A shape back to the start sheet | `1` | `0.6` | `0` |
+
+- To colour the opening, set `back`. To colour the finished shape, set `paper`.
+- Name a setting in at least two steps to see it change. Where no step names it at an end of the chain, the base style holds there.
+- `turn` counts on: from `0` to `360` is a full spin. `light` swings the shorter way round.
+- `morphMode` `"cut"` has no strip, and a sheet only where the chain has a start sheet. Use numbers there.
+
+## The element
+
+The shapes are the `<svg>` children, or the `text` attribute, or `targets`. One drawing folds from the start sheet. With several, the sheet folds into the first, then each into the next. Until the script runs, the page shows the drawings.
+
+```html
+<fold-origami label="Heart" tilt="40" turn="-20" surface="table">
+  <svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13Z"/></svg>
+  <fold-step at="sheet" back="#f3e9d2"></fold-step>
+  <fold-step at="figure" paper="crimson" tilt="0" turn="0"></fold-step>
+</fold-origami>
+```
+
+| Attribute | Option |
+| :-- | :-- |
+| `label` | `label`; without it `aria-label`, the text, or the first drawing's `<title>` |
+| `text`, `font`, `font-weight` | A text shape, its font family and weight |
+| `targets` | `targets`, as JSON |
+| `start-shape` | `startShape` |
+| `mode` | `morphMode` |
+| `surface`, `preset` | The same options |
+| `tilt`, `turn` | `view` |
+| `orbit`, `autoplay` | On when present, off with `"false"` |
+| `colors` | `preserveColors` |
+| `tolerance`, `max-panels` | `fidelity` |
+| `progress` | `progress` |
+
+`<fold-step>` takes `at`, `target`, `tilt`, `turn` and the style settings: `paper`, `back`, `shading`, `light`, `ambient`, `shadow`, `lines`, `line-width`, `overlay`, `thickness`, `grain`. Write its closing tag; HTML has no self-closing elements.
+
+Paper settings are not attributes of `<fold-origami>` itself: use CSS. What attributes cannot say, such as `scene`, goes in the `options` property, which wins over attributes:
+
+```ts
+const el = document.querySelector("fold-origami")!;
+el.options = { scene: { damping: 0.72, response: 0.6 } };
+el.addEventListener("foldstep", (e) => console.log((e as CustomEvent).detail.step));
+```
+
+| | |
+| :-- | :-- |
+| Events | `foldstep` (`detail.step`), `foldreport` (the report), `foldview` (`detail.tilt`, `detail.turn`); all bubble |
+| Methods | `play()`, `reverse()`, `toggle()`, `stepTo(n)`, `seek(progress)`, `pause()`, `refresh()` |
+| Properties | `options`, `progress`, `maxProgress`, `animating`, `report`, `problems` |
+
+`createOrigami` returns the same methods, plus `update(change)` and `destroy()`. An option set to `undefined` in `update` goes back to its default.
+
+People can drag the paper to fold it, tap it, or press Enter or Space. With `orbit`, dragging and the arrow keys look around, and Home goes back. With reduced motion turned on in the system, folding fades instead of moving.
+
+## Examples
+
+A word in a font from the page, seen from an angle:
+
+```json
+{
+  "targets": { "type": "text", "text": "折り紙", "font": { "family": "Noto Serif JP, serif", "weight": 700 } },
+  "label": "Origami",
+  "preset": "soft",
+  "view": { "tilt": 35, "turn": 15 },
+  "autoplay": true
+}
+```
+
+A chain from an emoji to a word and back to the sheet, with a colour for one fold only:
+
+```json
+{
+  "targets": [{ "type": "standard", "shape": "square" }, "🦊", "FOX", { "type": "standard", "shape": "square" }],
+  "label": "Fox",
+  "steps": [
+    { "at": "strip", "target": 2, "scene": { "back": "#e8b04a" } },
+    { "at": "figure", "scene": { "back": "#d9d3c4" } }
+  ]
+}
+```
+
+Fixed colours that ignore the page's theme, with a springy fold:
+
+```json
+{
+  "targets": "<svg viewBox='0 0 100 100'><circle cx='50' cy='50' r='34' fill='none' stroke='#000' stroke-width='20'/></svg>",
+  "label": "Ring",
+  "themed": false,
+  "preset": "crisp",
+  "scene": { "paper": "#a62c37", "back": "#f3e9d2", "grain": 0.15, "damping": 0.72, "response": 0.6 }
+}
+```
+
+## Check your work
+
+Settings that cannot be used are left out without an error, so ask what is wrong:
+
+```ts
+import { checkOrigami } from "@/lib/fold-ui/origami/check";
+
+checkOrigami({ targets: "Hi", scene: { shadng: 1 } });
+// ["scene.shadng is not an option. Did you mean shading?"]
+```
+
+- An empty list means every setting has an effect.
+- For an element, read `element.problems`.
+- `optionsSchema` in the same file is a JSON Schema of the options, also at <https://fold-ui.cedrake.dev/origami.schema.json>.
+- `report.warnings` lists what could not be folded or had to be simplified.
+
+## Limits
+
+- `image`, `text`, `foreignObject`, filters and patterns inside an SVG are not folded; turn text into paths or use a text shape. Gradients become one colour. Soft masks get a hard edge.
+- A drawing keeps at most seven colours.
+- A drawing may have up to 400,000 characters, 2,000 shapes and 40,000 points.
+- Working out a complex drawing takes from half a second to several seconds and holds up the page meanwhile. Keep drawings simple, and avoid many of them on one page.
+- Holes come from folding alone, so a small gap can stay visible in them.
+- `OrigamiText`, the letter-by-letter React component, has no `view`, `surface` or `steps`. Use a text shape instead.

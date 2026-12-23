@@ -1,28 +1,15 @@
 "use client";
 
 import * as React from "react";
-import {
-  OrigamiChainEngine,
-  chainRenderer,
-  compileChain,
-  type ChainReport,
-} from "@/registry/fold-ui/lib/fold-ui/origami/chain";
-import { presets, type MorphMode, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
-import {
-  type OrigamiTarget,
-  type StandardShapeId,
-} from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
+import type { MorphMode, Scene, presets } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import type { OrigamiTarget, StandardShapeId } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import { orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import type { FoldStep } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import type { SvgOptions } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
-import {
-  bindOrbit,
-  lookAround,
-  orbitProps,
-} from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
-import { stepView, type FoldStep } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import type { Surface } from "@/registry/fold-ui/lib/fold-ui/origami/table";
-import { viewOf, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
-import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
-import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
+import { useFold } from "@/registry/fold-ui/lib/fold-ui/origami/use-fold";
+import type { View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 
 export type OrigamiChainProps = Omit<React.ComponentProps<"figure">, "children"> & {
   /** Ordered chain of targets `A -> B -> C -> ...` (letters, SVGs, or standard shapes). */
@@ -56,12 +43,6 @@ export type OrigamiChainProps = Omit<React.ComponentProps<"figure">, "children">
   onReport?: (report: ChainReport) => void;
 };
 
-function subscribeTheme(change: () => void) {
-  const observer = new MutationObserver(change);
-  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
-  return () => observer.disconnect();
-}
-
 /**
  * Morphs paper through an ordered chain of letters, SVGs, and standard shapes
  * (`progress` 0 .. n - 1). Drag sideways, flick, or use the controls; with
@@ -78,7 +59,7 @@ export function OrigamiChain({
   themed = true,
   fidelity,
   preserveColors = false,
-  progress: controlled,
+  progress,
   caption,
   className,
   canvasClassName,
@@ -90,139 +71,29 @@ export function OrigamiChain({
   onReport,
   ...props
 }: OrigamiChainProps) {
-  const canvasRef = React.useRef<HTMLCanvasElement>(null);
-  const engineRef = React.useRef<OrigamiChainEngine | null>(null);
-  const [step, setStep] = React.useState(0);
-  const { tilt, turn } = viewOf(view);
-  const [look] = React.useState(() => lookAround({ tilt, turn }));
-  const viewChange = React.useRef(onViewChange);
-  React.useEffect(() => {
-    viewChange.current = onViewChange;
+  const { canvas, fold, step } = useFold({
+    targets,
+    startShape,
+    morphMode,
+    surface,
+    preset,
+    scene,
+    themed,
+    fidelity,
+    preserveColors,
+    progress,
+    view,
+    steps,
+    orbit,
+    onViewChange,
+    onReport,
   });
-  /** Draws the paper again from a new view; while it moves, its next frame does that. */
-  const redraw = React.useCallback(() => {
-    const e = engineRef.current;
-    if (e && !e.animating) e.setProgress(e.progress);
-  }, []);
-
-  const theme = React.useSyncExternalStore(
-    subscribeTheme,
-    () => (themed ? document.documentElement.dataset.theme ?? "" : ""),
-    () => "",
-  );
-
-  const targetsKey = JSON.stringify(targets);
-  const fonts = useFonts(targets.flatMap((t) => (t.type === "text" ? [t] : [])));
-  const tolerance = fidelity?.tolerance;
-  const maxPanels = fidelity?.maxPanels;
-  const compiled = React.useMemo(
-    () => {
-      // Text traced before its font arrived has to be traced again.
-      void fonts;
-      return compileChain(JSON.parse(targetsKey) as OrigamiTarget[], {
-        startShape,
-        morphMode,
-        surface,
-        fidelity: { tolerance, maxPanels },
-        preserveColors,
-      });
-    },
-    [targetsKey, startShape, morphMode, surface, tolerance, maxPanels, preserveColors, fonts],
-  );
-
-  const reportRef = React.useRef(onReport);
-  React.useEffect(() => {
-    reportRef.current = onReport;
-  });
-  React.useEffect(() => reportRef.current?.(compiled.report), [compiled]);
-
-  const sceneKey = JSON.stringify(scene ?? {});
-  const stepsKey = JSON.stringify(steps ?? []);
-  const stepList = React.useMemo(() => JSON.parse(stepsKey) as FoldStep[], [stepsKey]);
-  const viewAt = React.useMemo(() => stepView(compiled, stepList), [compiled, stepList]);
-  const baseScene = React.useMemo<Scene>(
-    () => ({ ...presets[preset], ...JSON.parse(sceneKey), mode: "strip", morphMode }),
-    [preset, sceneKey, morphMode],
-  );
-
-  React.useEffect(() => {
-    const el = canvasRef.current;
-    if (!el) return;
-    const prev = engineRef.current?.progress;
-    let activeScene = baseScene;
-    if (themed) {
-      const { face, back } = themePaper(el);
-      activeScene = { ...baseScene, paper: face, back };
-    }
-    const e = new OrigamiChainEngine(compiled.maxProgress, {
-      damping: activeScene.damping,
-      response: activeScene.response,
-    });
-    const draw = chainRenderer(el, compiled, activeScene, stepList);
-    let shownStep = -1;
-    e.onFrame = (p, fade) => {
-      draw(p, fade, look.home(), look.dragged());
-      const rounded = Math.round(Math.min(compiled.maxProgress, Math.max(0, p)));
-      if (rounded !== shownStep) setStep((shownStep = rounded));
-    };
-
-    const resize = new ResizeObserver(() => {
-      const { width, height } = el.getBoundingClientRect();
-      const w = Math.round(width * devicePixelRatio);
-      const h = Math.round(height * devicePixelRatio);
-      if (el.width !== w || el.height !== h) {
-        el.width = w;
-        el.height = h;
-      }
-      if (!e.animating) e.setProgress(e.progress);
-    });
-    resize.observe(el);
-
-    engineRef.current = e;
-    e.seek(controlled ?? Math.min(compiled.maxProgress, prev ?? 0));
-
-    return () => {
-      resize.disconnect();
-      e.pause();
-    };
-  }, [compiled, baseScene, stepList, look, themed, theme, controlled]);
-
-  React.useEffect(() => {
-    if (look.place({ tilt, turn })) redraw();
-  }, [look, tilt, turn, redraw]);
-
-  React.useEffect(() => {
-    const el = canvasRef.current;
-    const e = engineRef.current;
-    if (!el || !e) return;
-    if (!orbit && controlled !== undefined) return;
-    if (!orbit) return e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
-    return bindOrbit(el, {
-      ...look.steer(
-        (home) => viewAt(e.progress, home),
-        (next) => {
-          redraw();
-          viewChange.current?.(next);
-        },
-      ),
-      onTap: () => {
-        if (controlled === undefined) e.advance();
-      },
-    });
-  }, [compiled, baseScene, stepList, viewAt, look, themed, theme, controlled, orbit, redraw]);
-
-  React.useEffect(() => {
-    if (controlled !== undefined && engineRef.current) {
-      engineRef.current.seek(controlled);
-    }
-  }, [controlled]);
-
-  const atEnd = step >= compiled.maxProgress;
+  const atEnd = step >= Math.max(0, targets.length - 1);
 
   return (
     <figure data-slot="origami-chain" className={className} {...props}>
       <canvas
-        ref={canvasRef}
+        ref={canvas}
         {...(orbit ? orbitProps(label) : { role: "img", "aria-label": label })}
         className={
           canvasClassName ??
@@ -234,7 +105,7 @@ export function OrigamiChain({
           {caption}
           <button
             type="button"
-            onClick={() => (atEnd ? engineRef.current?.reverse() : engineRef.current?.play())}
+            onClick={() => (atEnd ? fold.current?.reverse() : fold.current?.play())}
             data-slot="origami-chain-toggle"
             className={toggleClassName ?? "min-h-9 border px-3 font-medium"}
           >

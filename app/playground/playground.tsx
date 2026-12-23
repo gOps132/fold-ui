@@ -514,7 +514,8 @@ export function Playground() {
           <div className="leaf flex items-end lg:col-span-7">
             <p className="t-lead max-w-[44ch]">
               Fold text, paste any SVG, or chain letters and shapes together from one standard sheet. Choose a palette
-              to change both faces of the paper.
+              to change both faces of the paper. To use it in your own page, see the{" "}
+              <Link href="/sdk" className="underline underline-offset-4">SDK</Link>.
             </p>
           </div>
         </div>
