@@ -1,0 +1,176 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "fold-button",
+  "title": "Fold Button",
+  "description": "Sharp-edged paper button with tactile press feedback and a dog-ear corner revealing the sheet reverse colour on hover and focus.",
+  "files": [
+    {
+      "path": "registry/fold-ui/fold-button/fold-button.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldButtonVariant = \"primary\" | \"ink\" | \"indigo\" | \"secondary\" | \"ghost\";\n\nexport type FoldButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {\n  /** Visual role on cut paper. `\"indigo\"` is an alias for `\"ink\"`. */\n  variant?: FoldButtonVariant;\n};\n\n/**\n * Tactile cut-paper action button with sharp `0px` edges and a two-sided\n * dog-ear corner crease on hover and keyboard focus.\n */\nexport const FoldButton = React.forwardRef<HTMLButtonElement, FoldButtonProps>(\n  function FoldButton({ variant = \"primary\", className, type = \"button\", ...rest }, ref) {\n    return (\n      <button\n        ref={ref}\n        type={type}\n        data-fold-component=\"button\"\n        data-variant={variant}\n        className={cn(\"fold-btn min-w-0\", className)}\n        {...rest}\n      />\n    );\n  },\n);\n",
+      "type": "registry:ui"
+    }
+  ],
+  "cssVars": {
+    "light": {
+      "fold-face": "#a62c37",
+      "fold-back": "#a5c8d1",
+      "fold-on-back": "#111314"
+    },
+    "dark": {
+      "fold-face": "#d85a47",
+      "fold-back": "#86aba2",
+      "fold-on-back": "#111618"
+    }
+  },
+  "css": {
+    ":root": {
+      "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+      "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+      "--fold-ink": "var(--ink, var(--foreground, #111314))",
+      "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+      "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+      "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+      "--fold-accent": "var(--accent, #a62c37)",
+      "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+      "--fold-block-ink": "var(--block-1, #16202a)",
+      "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+      "--fold-block-2": "var(--block-2, #1f463d)",
+      "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+      "--fold-block-3": "var(--block-3, #c99b49)",
+      "--fold-on-block-3": "var(--on-block-3, #111314)",
+      "--fold-crease": "17 19 20",
+      "--fold-lit": "var(--lit, 255 252 244)",
+      "--fold-shade": "var(--shade, 22 32 42)",
+      "--fold-grain": "1",
+      "--fold-speed": "1",
+      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+      "--fold-seam": "var(--seam, 6px)",
+      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+    },
+    ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+      "--fold-surface": "#1b2026",
+      "--fold-stage": "#242b33",
+      "--fold-ink": "#efe7d8",
+      "--fold-ink-muted": "#b7afa0",
+      "--fold-rule": "#3e4752",
+      "--fold-rule-strong": "#efe7d8",
+      "--fold-accent": "#d85a47",
+      "--fold-accent-ink": "#14171a",
+      "--fold-block-ink": "#11151a",
+      "--fold-on-ink": "#efe7d8",
+      "--fold-block-2": "#244d43",
+      "--fold-on-block-2": "#efe7d8",
+      "--fold-block-3": "#cfa252",
+      "--fold-on-block-3": "#14171a",
+      "--fold-crease": "0 0 0",
+      "--fold-lit": "255 250 240",
+      "--fold-shade": "0 0 0"
+    },
+    "@layer components": {
+      ".fold-btn": {
+        "position": "relative",
+        "display": "inline-flex",
+        "align-items": "center",
+        "justify-content": "center",
+        "gap": "0.5rem",
+        "min-height": "2.75rem",
+        "padding": "0.625rem 1.25rem",
+        "border-radius": "0",
+        "border": "1px solid transparent",
+        "font-size": "0.9375rem",
+        "font-weight": "560",
+        "line-height": "1.2",
+        "cursor": "pointer",
+        "overflow": "hidden",
+        "user-select": "none",
+        "-webkit-tap-highlight-color": "transparent",
+        "transition": "transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 140ms ease, border-color 140ms ease, color 140ms ease"
+      },
+      ".fold-btn:not(:disabled):active": {
+        "transform": "translateY(1px)",
+        "transition-duration": "60ms"
+      },
+      ".fold-btn:disabled": {
+        "opacity": "0.5",
+        "cursor": "not-allowed"
+      },
+      ".fold-btn::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "top": "0",
+        "right": "0",
+        "width": "0.65rem",
+        "height": "0.65rem",
+        "background": "var(--btn-back, var(--fold-back))",
+        "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
+        "transform": "scale(0)",
+        "transform-origin": "100% 0",
+        "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
+        "pointer-events": "none"
+      },
+      ".fold-btn[data-variant=\"primary\"]": {
+        "background-color": "var(--fold-accent)",
+        "border-color": "var(--fold-accent)",
+        "color": "var(--fold-accent-ink)",
+        "--btn-back": "var(--fold-back)"
+      },
+      ".fold-btn[data-variant=\"ink\"], .fold-btn[data-variant=\"indigo\"]": {
+        "background-color": "var(--fold-block-ink)",
+        "border-color": "var(--fold-block-ink)",
+        "color": "var(--fold-on-ink)",
+        "--btn-back": "var(--fold-accent)"
+      },
+      ".fold-btn[data-variant=\"secondary\"]": {
+        "background-color": "transparent",
+        "border-color": "var(--sheet-fg, var(--fold-ink))",
+        "color": "var(--sheet-fg, var(--fold-ink))",
+        "--btn-back": "var(--fold-block-3)"
+      },
+      ".fold-btn[data-variant=\"ghost\"]": {
+        "background-color": "transparent",
+        "border-color": "transparent",
+        "color": "var(--sheet-fg, var(--fold-ink))",
+        "--btn-back": "var(--fold-back)"
+      },
+      ".fold-btn:focus-visible::after": {
+        "transform": "scale(1)"
+      }
+    },
+    "@media (hover: hover)": {
+      ".fold-btn:not(:disabled):hover::after": {
+        "transform": "scale(1)"
+      },
+      ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
+        "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
+        "border-color": "color-mix(in srgb, var(--fold-accent) 88%, black)"
+      },
+      ".fold-btn[data-variant=\"ink\"]:not(:disabled):hover, .fold-btn[data-variant=\"indigo\"]:not(:disabled):hover": {
+        "background-color": "color-mix(in srgb, var(--fold-block-ink) 88%, white)"
+      },
+      ".fold-btn[data-variant=\"secondary\"]:not(:disabled):hover, .fold-btn[data-variant=\"ghost\"]:not(:disabled):hover": {
+        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--fold-ink)) 8%, transparent)"
+      }
+    },
+    "@media (prefers-reduced-motion: reduce)": {
+      ".fold-btn, .fold-btn:not(:disabled):active": {
+        "transform": "none",
+        "transition": "opacity 160ms ease, background-color 140ms ease, border-color 140ms ease"
+      },
+      ".fold-btn::after": {
+        "transform": "none",
+        "opacity": "0",
+        "transition": "opacity 160ms ease"
+      },
+      ".fold-btn:is(:hover, :focus-visible)::after": {
+        "opacity": "1"
+      }
+    },
+    "@media (forced-colors: active)": {
+      ".fold-btn::after": {
+        "display": "none"
+      }
+    }
+  },
+  "type": "registry:ui"
+}
