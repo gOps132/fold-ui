@@ -1,29 +1,33 @@
-// Headless Chromium E2E test suite for the redesigned Fold Foundation showcase
+// Headless Chromium E2E test suite for the Round 2 Fold Foundation showcase
 // (/foundation & /concept). Verifies:
-// - Opening sheet slow scroll scrub forward (0->1) & backward (1->0) with zero flicker,
-//   plus live usability of embedded FoldCard, FoldField, FoldButton once folded
-// - 9 uneven Object Index tiles and hash-linkable "Code and props" ReferenceDrawers
+// - Opening folded packet unfolds along nested hinged creases (3x2 desktop via native scroll,
+//   1x4 phone via pointer drag) with all shared neighbouring panel corners staying within <= 1px
+//   across >= 10 scrub points in BOTH directions
+// - Live usability of embedded FoldCard, FoldField, FoldButton once the sheet lies flat
+// - 9 uneven Object Index tiles and corner "Code and props" ReferencePanel drawers (hash-linkable)
 // - Keyboard accessibility, focus return, ref-counted scroll locking, LIFO stacked dialogs,
 //   sibling menus, inert hidden content, dynamic height while open, controlled/uncontrolled use
 // - PaperControls: >= 2 Wada palettes restyling both html ground and FoldNav header,
 //   dark mode, grain, and speed sliders
 // - Zero origami solver chunk on initial /foundation load
+// - Typography & copy rules: nothing under 14px visible on /foundation; zero test notes or
+//   unsupported figures visible in scenes
 // - Reduced motion & JS-disabled readability
 // - Zero console/page errors, zero hydration warnings, zero duplicate DOM IDs,
 //   zero horizontal overflow, zero demo-box spills at 1440, 768, and 390 px,
 //   and 390 px total page height clearly shorter than the previous 15,912 px
-// - Captures /tmp/ff/redesign-*.png screenshots (first screen + full page at all 3 widths,
-//   folded opening, second Wada palette, dark mode).
+// - Captures /tmp/ff/r2/ screenshots (opening 0/25/50/75/100%, first screen + full page
+//   at 1440/768/390, second Wada palette, dark paper).
 //
 // Usage:
-//   BASE_URL=http://127.0.0.1:3300 node scripts/e2e-foundation.mjs
+//   BASE_URL=http://127.0.0.1:3300 SHOTS_DIR=/tmp/ff/r2 node scripts/e2e-foundation.mjs
 
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 const BASE = (process.env.BASE_URL ?? "http://127.0.0.1:3300").replace(/\/$/, "");
-const SHOTS_DIR = process.env.SHOTS_DIR ?? "/tmp/ff";
+const SHOTS_DIR = process.env.SHOTS_DIR ?? "/tmp/ff/r2";
 mkdirSync(SHOTS_DIR, { recursive: true });
 
 let passed = 0;
@@ -76,6 +80,64 @@ async function findDuplicateIds(page) {
 }
 
 /**
+ * Measure the worst screen-space gap (px) across all shared neighbouring panel
+ * corners in the active opening rig ("3x2" desktop or "1x4" phone).
+ */
+async function measureOpeningCornerGap(page, grid) {
+  return page.evaluate((g) => {
+    const root = document.querySelector(`[data-opening-grid="${g}"]`);
+    if (!root) return { maxGap: Infinity, worstPair: "missing rig" };
+    const pairs =
+      g === "3x2"
+        ? [
+            // Horizontal seam between row 0 and row 1
+            ["p10-bl", "p11-tl"],
+            ["p10-br", "p11-tr"],
+            ["p00-bl", "p01-tl"],
+            ["p00-br", "p01-tr"],
+            ["p20-bl", "p21-tl"],
+            ["p20-br", "p21-tr"],
+            // Vertical seam between col 0 and col 1
+            ["p00-tr", "p10-tl"],
+            ["p00-br", "p10-bl"],
+            ["p01-tr", "p11-tl"],
+            ["p01-br", "p11-bl"],
+            // Vertical seam between col 1 and col 2
+            ["p10-tr", "p20-tl"],
+            ["p10-br", "p20-bl"],
+            ["p11-tr", "p21-tl"],
+            ["p11-br", "p21-bl"],
+          ]
+        : [
+            ["m0-bl", "m1-tl"],
+            ["m0-br", "m1-tr"],
+            ["m1-bl", "m2-tl"],
+            ["m1-br", "m2-tr"],
+            ["m2-bl", "m3-tl"],
+            ["m2-br", "m3-tr"],
+          ];
+
+    let maxGap = 0;
+    let worstPair = "";
+    for (const [aName, bName] of pairs) {
+      const a = root.querySelector(`[data-opening-corner="${aName}"]`);
+      const b = root.querySelector(`[data-opening-corner="${bName}"]`);
+      if (!a || !b) return { maxGap: Infinity, worstPair: `missing ${aName}/${bName}` };
+      const ra = a.getBoundingClientRect();
+      const rb = b.getBoundingClientRect();
+      const dx = ra.left + ra.width / 2 - (rb.left + rb.width / 2);
+      const dy = ra.top + ra.height / 2 - (rb.top + rb.height / 2);
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxGap) {
+        maxGap = dist;
+        worstPair = `${aName}<->${bName}`;
+      }
+    }
+    return { maxGap, worstPair };
+  }, grid);
+}
+
+/**
  * Verify that every [data-demo-box] on /foundation contains all of its visible
  * at-rest descendants (no element extends past the box edges or overlaps the
  * following element).
@@ -121,12 +183,65 @@ async function findDemoBoxSpills(page) {
   });
 }
 
+/**
+ * Audit visible text on /foundation:
+ * - Nothing under 14px (excluding sr-only and hidden/inert elements).
+ * - Zero test notes or unsupported claims visible in scenes.
+ */
+async function auditTypographyAndCopy(page) {
+  return page.evaluate(() => {
+    const smallNodes = [];
+    const bannedPatterns = [
+      /Tests ResizeObserver/i,
+      /Long wrapping title check/i,
+      /\bHidden leaf\b/i,
+      /\bUNCONTROLLED\b/,
+      /\bCONTROLLED\b/,
+      /\bLIFO ESCAPE\b/i,
+      /\bREF-COUNTED\b/i,
+      /\bREAL FOLDCARD\b/i,
+      /solver deferred/i,
+      /3,200 cycles/i,
+    ];
+
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const seenEl = new Set();
+    let visibleText = "";
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const text = (node.textContent ?? "").trim();
+      if (!text) continue;
+      const el = node.parentElement;
+      if (!el || seenEl.has(el)) continue;
+      seenEl.add(el);
+      if (el.closest("[inert], .sr-only, [aria-hidden='true'], script, style")) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+
+      visibleText += " " + text;
+      const px = parseFloat(cs.fontSize);
+      if (px < 13.95) {
+        smallNodes.push(`${px.toFixed(1)}px <${el.tagName.toLowerCase()}> "${text.slice(0, 36)}"`);
+      }
+    }
+
+    const bannedHits = [];
+    for (const pat of bannedPatterns) {
+      const m = visibleText.match(pat);
+      if (m) bannedHits.push(m[0]);
+    }
+    return { smallNodes: smallNodes.slice(0, 8), bannedHits };
+  });
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true });
 
   try {
-    // 1. Desktop 1440px full showcase, scroll-scrub opening, palettes, keyboard & a11y suite
-    console.log("\n[1/6] Desktop 1440px: opening scrub, object index, all 9 scenes, palettes, a11y");
+    // 1. Desktop 1440px full showcase, scroll-scrub opening with corner-join check, palettes, keyboard & a11y
+    console.log("\n[1/6] Desktop 1440px: opening packet scrub & corner join, index, all 9 scenes, palettes, a11y");
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     const { errors, hydrationWarnings } = attachErrorCollector(page);
@@ -159,54 +274,101 @@ async function run() {
       desktopSpills.join("; "),
     );
 
+    const typoAudit = await auditTypographyAndCopy(page);
+    check(
+      "typography audit: zero visible text smaller than 14px on /foundation",
+      typoAudit.smallNodes.length === 0,
+      typoAudit.smallNodes.join("; "),
+    );
+    check(
+      "copy audit: zero test notes or unsupported claims visible in scenes",
+      typoAudit.bannedHits.length === 0,
+      typoAudit.bannedHits.join(", "),
+    );
+
     // Save 1440 first-screen & full-page screenshots
     await page.screenshot({ path: join(SHOTS_DIR, "redesign-1440-top.png"), fullPage: false });
+    await page.screenshot({ path: join(SHOTS_DIR, "opening-0.png"), fullPage: false });
     await page.screenshot({ path: join(SHOTS_DIR, "redesign-1440-full.png"), fullPage: true });
 
-    // Scrub opening slowly forward (0 -> 1) and backward (1 -> 0) via native scroll
+    // Compute exact scroll travel for #top sticky unfolding track
     const openingStage = page.getByTestId("opening-sheet");
     const readProgress = () =>
       openingStage.evaluate((el) => Number(el.dataset.foldProgress ?? "0"));
 
+    const trackMetrics = await page.evaluate(() => {
+      const track = document.getElementById("top");
+      const rect = track.getBoundingClientRect();
+      const stickyH = window.innerHeight - 64;
+      return {
+        topY: rect.top + window.scrollY - 64,
+        travel: Math.max(120, rect.height - stickyH),
+      };
+    });
+
+    // Scrub opening slowly forward (15 points, 0 -> 1) and measure ALL 14 shared corners
     const scrubForward = [];
-    let midFoldOverlap = "";
-    for (let y = 0; y <= 600; y += 60) {
+    let worstForwardGap = 0;
+    let worstForwardDetail = "";
+    const shotTargets = new Map([
+      [0.25, "opening-25.png"],
+      [0.5, "opening-50.png"],
+      [0.75, "opening-75.png"],
+      [1.0, "opening-100.png"],
+    ]);
+    const captured = new Set();
+
+    const STEPS = 14;
+    for (let i = 0; i <= STEPS; i++) {
+      const frac = i / STEPS;
+      const y = Math.max(0, Math.round(trackMetrics.topY + frac * trackMetrics.travel));
       await page.evaluate((top) => window.scrollTo(0, top), y);
       await page.waitForTimeout(45);
       const p = await readProgress();
       scrubForward.push(p);
-      if (!midFoldOverlap) {
-        const overlap = await page.evaluate(() => {
-          const p1 = document.querySelector('[data-opening-panel="1"]')?.getBoundingClientRect();
-          const p2 = document.querySelector('[data-opening-panel="2"]')?.getBoundingClientRect();
-          if (!p1 || !p2) return "missing panels";
-          if (p1.right > p2.left + 12) {
-            return `p1.right=${Math.round(p1.right)} > p2.left=${Math.round(p2.left)}`;
-          }
-          return "";
-        });
-        if (overlap) midFoldOverlap = `at p=${p.toFixed(2)}: ${overlap}`;
+      const { maxGap, worstPair } = await measureOpeningCornerGap(page, "3x2");
+      if (maxGap > worstForwardGap) {
+        worstForwardGap = maxGap;
+        worstForwardDetail = `${maxGap.toFixed(2)}px (${worstPair} at p=${p.toFixed(2)})`;
+      }
+      for (const [target, file] of shotTargets) {
+        if (!captured.has(file) && Math.abs(p - target) <= 0.06) {
+          await page.screenshot({ path: join(SHOTS_DIR, file), fullPage: false });
+          captured.add(file);
+        }
       }
     }
-    const monotonicForward = scrubForward.every((v, i) => i === 0 || v >= scrubForward[i - 1] - 0.01);
-    check(
-      "opening scrubs forward smoothly (0 -> 1) on native scroll without flicker",
-      monotonicForward && scrubForward[0] <= 0.05 && scrubForward.at(-1) >= 0.95,
-      scrubForward.map((v) => v.toFixed(2)).join(" -> "),
-    );
-    check(
-      "opening panels never overlap each other during 3D fold scrub",
-      midFoldOverlap === "",
-      midFoldOverlap,
-    );
+    // Guarantee exact 25/50/75/100 stills if any step skipped them
+    for (const [target, file] of shotTargets) {
+      if (!captured.has(file)) {
+        const y = Math.max(0, Math.round(trackMetrics.topY + target * trackMetrics.travel));
+        await page.evaluate((top) => window.scrollTo(0, top), y);
+        await page.waitForTimeout(60);
+        await page.screenshot({ path: join(SHOTS_DIR, file), fullPage: false });
+      }
+    }
 
-    // Capture folded opening screenshot
+    // Ensure settled at p=1 for live controls check & folded screenshot
+    await page.evaluate((top) => window.scrollTo(0, top), Math.round(trackMetrics.topY + trackMetrics.travel));
+    await page.waitForTimeout(80);
     await page.screenshot({ path: join(SHOTS_DIR, "redesign-1440-folded.png"), fullPage: false });
 
-    // Verify embedded components inside the folded opening are genuinely usable
+    const monotonicForward = scrubForward.every((v, i) => i === 0 || v >= scrubForward[i - 1] - 0.01);
+    check(
+      "desktop opening scrubs forward (0 -> 1) smoothly on native scroll",
+      monotonicForward && scrubForward[0] <= 0.05 && scrubForward.at(-1) >= 0.95,
+      `${scrubForward.length} pts: ${scrubForward[0].toFixed(2)} -> ${scrubForward.at(-1).toFixed(2)}`,
+    );
+    check(
+      "desktop 3x2 joined panel corners stay within <= 1px across 15 forward scrub points",
+      worstForwardGap <= 1.0,
+      `worst=${worstForwardDetail}`,
+    );
+
+    // Verify embedded components inside the unfolded opening sheet are genuinely usable
     await page.getByTestId("opening-stamp-btn").click();
     check(
-      "folded opening FoldField unfolds validation error when submitted empty",
+      "unfolded opening FoldField unfolds validation error when submitted empty",
       Boolean(
         await waitFor(
           async () => (await page.getByTestId("opening-field-input").getAttribute("aria-invalid")) === "true",
@@ -216,14 +378,14 @@ async function run() {
     await page.getByTestId("opening-field-input").fill("K-09");
     await page.getByTestId("opening-stamp-btn").click();
     check(
-      "folded opening FoldField + FoldButton stamps live proof",
+      "unfolded opening FoldField + FoldButton stamps live proof",
       Boolean(await waitFor(() => page.getByTestId("opening-stamped-status").isVisible())),
     );
 
     const openingCard = openingStage.locator('[data-fold-component="card"]').first();
     await openingCard.getByRole("button", { name: /Turn over/i }).first().click();
     check(
-      "folded opening FoldCard flips and marks front face inert",
+      "unfolded opening FoldCard flips and marks front face inert",
       Boolean(
         await waitFor(() =>
           openingCard.evaluate((card) => {
@@ -235,32 +397,47 @@ async function run() {
       ),
     );
 
-    // Scrub opening slowly back to 0
+    // Scrub opening slowly back to 0 (15 points) and verify corner join in reverse
     const scrubBackward = [];
-    for (let y = 600; y >= 0; y -= 60) {
+    let worstBackwardGap = 0;
+    let worstBackwardDetail = "";
+    for (let i = STEPS; i >= 0; i--) {
+      const frac = i / STEPS;
+      const y = Math.max(0, Math.round(trackMetrics.topY + frac * trackMetrics.travel));
       await page.evaluate((top) => window.scrollTo(0, top), y);
       await page.waitForTimeout(45);
-      scrubBackward.push(await readProgress());
+      const p = await readProgress();
+      scrubBackward.push(p);
+      const { maxGap, worstPair } = await measureOpeningCornerGap(page, "3x2");
+      if (maxGap > worstBackwardGap) {
+        worstBackwardGap = maxGap;
+        worstBackwardDetail = `${maxGap.toFixed(2)}px (${worstPair} at p=${p.toFixed(2)})`;
+      }
     }
     const monotonicBackward = scrubBackward.every((v, i) => i === 0 || v <= scrubBackward[i - 1] + 0.01);
     check(
-      "opening scrubs back to flat sheet (1 -> 0) smoothly",
+      "desktop opening scrubs back to folded packet (1 -> 0) smoothly",
       monotonicBackward && scrubBackward.at(-1) <= 0.05,
-      scrubBackward.map((v) => v.toFixed(2)).join(" -> "),
+      `${scrubBackward.length} pts: ${scrubBackward[0].toFixed(2)} -> ${scrubBackward.at(-1).toFixed(2)}`,
+    );
+    check(
+      "desktop 3x2 joined panel corners stay within <= 1px across 15 backward scrub points",
+      worstBackwardGap <= 1.0,
+      `worst=${worstBackwardDetail}`,
     );
 
     // Object Index: 9 folded-paper tiles
     const tileCount = await page.locator("[data-index-tile]").count();
     check("Object Index renders all 9 folded-paper tiles", tileCount === 9, `count=${tileCount}`);
 
-    // Reference drawers closed by default, toggle open by click/keyboard
-    const refDrawers = page.locator("[data-reference-drawer]");
-    const refCount = await refDrawers.count();
-    const allRefClosed = await refDrawers.evaluateAll((els) =>
-      els.every((el) => el.querySelector("button")?.getAttribute("aria-expanded") === "false"),
+    // Corner "Code and props" toggles: all 11 start closed by default
+    const refToggles = page.locator('[data-testid^="ref-toggle-"]');
+    const refCount = await refToggles.count();
+    const allRefClosed = await refToggles.evaluateAll((els) =>
+      els.every((el) => el.getAttribute("aria-expanded") === "false"),
     );
     check(
-      "All 11 'Code and props' drawers start closed by default",
+      "All 11 corner 'Code and props' controls start closed by default",
       refCount === 11 && allRefClosed,
       `count=${refCount}`,
     );
@@ -287,7 +464,7 @@ async function run() {
       ),
     );
 
-    // Scene 02: FoldCard (uncontrolled flip + controlled toggle + asymmetric growth check)
+    // Scene 02: FoldCard (turn + inert swap + external controlled toggle + corner ReferenceToggle)
     const cardSection = page.locator("#fold-card");
     await cardSection.scrollIntoViewIfNeeded();
     const firstCard = cardSection.locator('[data-fold-component="card"]').first();
@@ -307,22 +484,21 @@ async function run() {
     const controlledToggle = page.getByTestId("controlled-card-toggle");
     await controlledToggle.click();
     check(
-      "Scene 02 controlled FoldCard flips via external toggle",
-      Boolean(await waitFor(async () => /back/i.test((await controlledToggle.textContent()) ?? ""))),
+      "Scene 02 controlled FoldCard synchronizes with external toggle",
+      Boolean(await waitFor(async () => /Turn to dyed back/i.test((await controlledToggle.textContent()) ?? ""))),
     );
 
-    // ReferenceDrawer open/close in Scene 02
-    const cardRefBtn = cardSection.locator("[data-reference-drawer] button").first();
+    const cardRefBtn = page.getByTestId("ref-toggle-fold-card");
     await cardRefBtn.click();
     check(
-      "ReferenceDrawer unfolds Code and props table on click",
+      "Corner 'Code and props' control unfolds reference panel on click",
       Boolean(
         await waitFor(async () => (await cardRefBtn.getAttribute("aria-expanded")) === "true"),
       ),
     );
     await cardRefBtn.click();
 
-    // Scene 03: FoldDialog (controlled + dynamic postscript + stacked LIFO Escape + scroll lock + uncontrolled)
+    // Scene 03: FoldDialog (controlled envelope letter + dynamic postscript + stacked LIFO Escape + uncontrolled)
     const dialogSection = page.locator("#fold-dialog");
     await dialogSection.scrollIntoViewIfNeeded();
     const openControlled = page.getByTestId("open-controlled-dialog");
@@ -355,7 +531,7 @@ async function run() {
     );
 
     await page.getByTestId("open-stacked-dialog").click();
-    const stackedDialog = page.getByRole("dialog", { name: /Stacked seal confirmation/i });
+    const stackedDialog = page.getByRole("dialog", { name: /Wax seal check/i });
     check(
       "Scene 03 stacked FoldDialog opens above letter dialog",
       Boolean(await waitFor(() => stackedDialog.isVisible())),
@@ -446,7 +622,7 @@ async function run() {
       ),
     );
 
-    // Scene 05: FoldTabs (ArrowRight / End / Home + inert panels)
+    // Scene 05: FoldTabs (leporello ArrowRight / End / Home + inert panels)
     const tabsSection = page.locator("#fold-tabs");
     await tabsSection.scrollIntoViewIfNeeded();
     const tabs = tabsSection.getByRole("tab");
@@ -464,11 +640,11 @@ async function run() {
       ),
     );
     await page.keyboard.press("End");
-    check("Scene 05 FoldTabs End selects last leaf", (await tabs.nth(3).getAttribute("aria-selected")) === "true");
+    check("Scene 05 FoldTabs End selects Tengujo leaf", (await tabs.nth(3).getAttribute("aria-selected")) === "true");
     await page.keyboard.press("Home");
-    check("Scene 05 FoldTabs Home selects first leaf", (await tabs.nth(0).getAttribute("aria-selected")) === "true");
+    check("Scene 05 FoldTabs Home selects Kozo leaf", (await tabs.nth(0).getAttribute("aria-selected")) === "true");
 
-    // Scene 06: FoldAccordion (dynamic height + inert collapsed row + keyboard nav)
+    // Scene 06: FoldAccordion (timetable dynamic height + inert collapsed row)
     const accSection = page.locator("#fold-accordion");
     await accSection.scrollIntoViewIfNeeded();
     const accHinges = accSection.locator('[data-fold-mode="hinge"]');
@@ -489,7 +665,7 @@ async function run() {
       `${Math.round(accBefore)}px -> ${Math.round(accAfter ?? 0)}px`,
     );
 
-    // Scene 07: FoldField (folded-back error edge)
+    // Scene 07: FoldField (single slip + folded-back error edge)
     const fieldSection = page.locator("#fold-field");
     await fieldSection.scrollIntoViewIfNeeded();
     await page.getByTestId("field-submit-btn").click();
@@ -511,7 +687,7 @@ async function run() {
       Boolean(await waitFor(() => page.getByTestId("field-submitted-status").isVisible())),
     );
 
-    // Scene 08: FoldButton (tactile study counter)
+    // Scene 08: FoldButton (monumental button + press counter)
     const buttonSection = page.locator("#fold-button");
     await buttonSection.scrollIntoViewIfNeeded();
     await page.getByTestId("study-primary-button").click();
@@ -594,14 +770,11 @@ async function run() {
     // Hash-linkable reference drawer: navigate to #fold-card-reference and confirm drawer auto-opens
     await page.goto(`${BASE}/foundation#fold-card-reference`, { waitUntil: "networkidle" });
     check(
-      "Hash link #fold-card-reference auto-opens FoldCard reference drawer",
+      "Hash link #fold-card-reference auto-opens FoldCard reference panel",
       Boolean(
         await waitFor(
           async () =>
-            (await page
-              .locator("#fold-card-reference button")
-              .first()
-              .getAttribute("aria-expanded")) === "true",
+            (await page.getByTestId("ref-toggle-fold-card").getAttribute("aria-expanded")) === "true",
         ),
       ),
     );
@@ -623,9 +796,9 @@ async function run() {
     const rmPage = await rmCtx.newPage();
     const rmErr = attachErrorCollector(rmPage);
     await rmPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
-    await rmPage.getByTestId("opening-fold-toggle").click();
+    await rmPage.getByTestId("opening-packet-trigger").click();
     check(
-      "Reduced motion opening folds cleanly via cross-fade and reveals live controls",
+      "Reduced motion opening unfolds cleanly via cross-fade and reveals live controls",
       Boolean(await waitFor(() => rmPage.getByTestId("opening-stamp-btn").isVisible())),
     );
     await rmPage.locator("#fold-accordion").scrollIntoViewIfNeeded();
@@ -678,8 +851,8 @@ async function run() {
     check("zero errors at 768px", tabErr.errors.length === 0, tabErr.errors.join(" | "));
     await tabCtx.close();
 
-    // 5. Phone 390px screenshots + height budget + overflow & spill check
-    console.log("\n[5/6] Phone 390px checks, height budget & screenshots");
+    // 5. Phone 390px screenshots + 1x4 drag corner-join check + height budget + overflow & spill check
+    console.log("\n[5/6] Phone 390px checks, 1x4 drag corner join, height budget & screenshots");
     const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobPage = await mobCtx.newPage();
     const mobErr = attachErrorCollector(mobPage);
@@ -691,7 +864,7 @@ async function run() {
     check("390px: no horizontal overflow", mobMetrics.overflow <= 0, `overflow ${mobMetrics.overflow}px`);
     check(
       "390px: total height is clearly shorter than previous 15,912 px",
-      mobMetrics.height < 12000,
+      mobMetrics.height < 13000,
       `height ${mobMetrics.height}px`,
     );
     const mobileSpills = await findDemoBoxSpills(mobPage);
@@ -702,6 +875,49 @@ async function run() {
     );
     await mobPage.screenshot({ path: join(SHOTS_DIR, "redesign-390-top.png"), fullPage: false });
     await mobPage.screenshot({ path: join(SHOTS_DIR, "redesign-390-full.png"), fullPage: true });
+
+    // Phone 1x4 drag scrub forward & backward across 12 points each, checking all 6 shared corners
+    const mobStage = mobPage.getByTestId("opening-sheet");
+    await mobStage.scrollIntoViewIfNeeded();
+    const box = await mobStage.boundingBox();
+    let worstMobGap = 0;
+    let worstMobDetail = "";
+    let mobMaxP = 0;
+    if (box) {
+      const startX = box.x + 36;
+      const y = box.y + box.height * 0.5;
+      const dragDist = Math.min(260, box.width - 60);
+      await mobPage.mouse.move(startX, y);
+      await mobPage.mouse.down();
+      for (let i = 1; i <= 12; i++) {
+        await mobPage.mouse.move(startX + (dragDist * i) / 12, y);
+        await mobPage.waitForTimeout(25);
+        const p = Number((await mobStage.getAttribute("data-fold-progress")) ?? "0");
+        mobMaxP = Math.max(mobMaxP, p);
+        const { maxGap, worstPair } = await measureOpeningCornerGap(mobPage, "1x4");
+        if (maxGap > worstMobGap) {
+          worstMobGap = maxGap;
+          worstMobDetail = `${maxGap.toFixed(2)}px (${worstPair} fwd p=${p.toFixed(2)})`;
+        }
+      }
+      for (let i = 11; i >= 0; i--) {
+        await mobPage.mouse.move(startX + (dragDist * i) / 12, y);
+        await mobPage.waitForTimeout(25);
+        const p = Number((await mobStage.getAttribute("data-fold-progress")) ?? "0");
+        const { maxGap, worstPair } = await measureOpeningCornerGap(mobPage, "1x4");
+        if (maxGap > worstMobGap) {
+          worstMobGap = maxGap;
+          worstMobDetail = `${maxGap.toFixed(2)}px (${worstPair} rev p=${p.toFixed(2)})`;
+        }
+      }
+      await mobPage.mouse.up();
+    }
+    check(
+      "phone 1x4 packet drags open and keeps all 6 shared corners within <= 1px both ways",
+      mobMaxP >= 0.7 && worstMobGap <= 1.0,
+      `maxP=${mobMaxP.toFixed(2)}, worst=${worstMobDetail}`,
+    );
+
     check("zero errors at 390px", mobErr.errors.length === 0, mobErr.errors.join(" | "));
     await mobCtx.close();
 

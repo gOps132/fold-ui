@@ -320,9 +320,9 @@ export function ScenesC({ speed }: ScenesCProps) {
               />
             </div>
 
-            <div className="my-auto max-w-[24ch] py-6">
+            <div className="my-auto max-w-4xl py-6">
               <p
-                className="font-semibold tracking-[-0.035em] text-balance"
+                className="max-w-[22ch] font-semibold tracking-[-0.035em] text-balance"
                 style={{ fontSize: "clamp(2rem, 4.4vw, 3.75rem)", lineHeight: 1.04 }}
               >
                 Enters at ten degrees, settles flat on the page, and drops its transform at rest.

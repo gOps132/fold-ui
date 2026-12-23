@@ -871,9 +871,9 @@ export const FEATURES = [
       h.check("1440px: no horizontal overflow", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await h.shot(page, "hero");
 
-      // Opening sheet folds into live controls
-      await page.getByTestId("opening-fold-toggle").click();
-      h.check("Opening sheet folds into working controls", Boolean(await h.waitFor(async () =>
+      // Opening packet unfolds into live controls
+      await page.getByTestId("opening-packet-trigger").click();
+      h.check("Opening packet unfolds into working controls", Boolean(await h.waitFor(async () =>
         Number((await page.getByTestId("opening-sheet").getAttribute("data-fold-progress")) ?? "0") >= 0.998, { timeout: 4000 })));
       await h.shot(page, "folded");
 
@@ -896,7 +896,7 @@ export const FEATURES = [
       h.check("Dialog 1 opens and locks body scroll", Boolean(await h.waitFor(async () =>
         (await d1.isVisible()) && (await page.evaluate(() => document.body.style.overflow === "hidden")), { timeout: 4000 })));
       await page.getByTestId("open-stacked-dialog").click();
-      const d2 = page.getByRole("dialog", { name: /Stacked seal confirmation/i });
+      const d2 = page.getByRole("dialog", { name: /Wax seal check/i });
       h.check("Stacked Dialog 2 opens above Dialog 1", Boolean(await h.waitFor(() => d2.isVisible(), { timeout: 4000 })));
       await page.keyboard.press("Escape");
       h.check("First Escape closes Dialog 2 only and keeps body scroll locked", Boolean(await h.waitFor(async () =>

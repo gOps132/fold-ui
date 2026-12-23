@@ -275,9 +275,10 @@ export function ExtrasAndClosing({ speed, grain }: ExtrasAndClosingProps) {
           </div>
 
           {/* Complete working mini-page inside one sharp frame */}
-          <div
+          <Sheet
+            tone="stage"
             data-demo-box="closing-composite"
-            className="min-w-0 bg-[var(--paper)] text-ink"
+            className="min-w-0"
           >
             <FoldNav
               sticky={false}
@@ -385,13 +386,13 @@ export function ExtrasAndClosing({ speed, grain }: ExtrasAndClosingProps) {
               <form
                 onSubmit={handleSampleRequest}
                 noValidate
-                className="flex min-w-0 flex-col justify-between gap-5 border border-[var(--rule)] bg-[var(--sheet)] p-5 sm:p-6 lg:col-span-5"
+                className="flex min-w-0 flex-col justify-between gap-5 border border-[var(--fold-rule)] bg-[var(--fold-surface)] p-5 text-[var(--fold-ink)] sm:p-6 lg:col-span-5"
               >
                 <div className="space-y-1.5">
-                  <p className="text-sm text-ink-2">
+                  <p className="text-sm text-[var(--fold-ink-muted)]">
                     Edition {activeEdition === "autumn" ? "A · Autumn Swatch" : "B · Winter Heavy"}
                   </p>
-                  <p className="text-xl font-semibold tracking-[-0.02em] text-ink">
+                  <p className="text-xl font-semibold tracking-[-0.02em] text-[var(--fold-ink)]">
                     Send swatch manifest to your studio
                   </p>
                 </div>
@@ -448,7 +449,7 @@ export function ExtrasAndClosing({ speed, grain }: ExtrasAndClosingProps) {
                 network.
               </p>
             </FoldDialog>
-          </div>
+          </Sheet>
         </div>
 
         {/* Footer on contrasting --stage ground */}
