@@ -586,6 +586,71 @@ export const FEATURES = [
       h.check("the CSS examples look different", new Set(looks).size === 3);
       await h.shot(page, "css");
 
+      const turned = page.locator('[data-slot="sdk-scroll"] fold-origami');
+      /** Scrolls to a share of the tall section's way past, and reads the paper there. */
+      const passed = (share) =>
+        turned.evaluate(async (el, share) => {
+          const track = el.closest("[data-scroll-track]").getBoundingClientRect();
+          scrollTo({ top: scrollY + track.top + share * (track.height - innerHeight), behavior: "instant" });
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          return { progress: el.progress, top: Math.round(el.getBoundingClientRect().top) };
+        }, share);
+      const [open, half, done, back] = [await passed(0), await passed(0.5), await passed(1), await passed(0.25)];
+      h.check(
+        "scrolling folds the paper and unfolds it again",
+        open.progress < 0.01 && Math.abs(half.progress - 0.5) < 0.01 && done.progress > 0.99 && Math.abs(back.progress - 0.25) < 0.01,
+        [open, half, done, back].map((at) => at.progress.toFixed(3)).join(" "),
+      );
+      h.check("the paper stays still while it folds", open.top === half.top && half.top === done.top, `${open.top} ${half.top} ${done.top}`);
+      await turned.click();
+      await page.waitForTimeout(400);
+      h.check("tapping leaves the scrolled paper alone", Math.abs((await turned.evaluate((el) => el.progress)) - 0.25) < 0.01);
+      await passed(0.5);
+      await h.shot(page, "scrolled");
+
+      /** Puts a paper 2000 pixels down a scrolling box, and reads it before and after its way up. */
+      const scrolledIn = (where) =>
+        page.evaluate(async (where) => {
+          const paper = Object.assign(document.createElement("fold-origami"), { innerHTML: '<svg viewBox="0 0 10 10"><path d="M1 1H9V9H1Z"/></svg>' });
+          paper.setAttribute("scroll", "");
+          paper.style.cssText = "display:block;width:200px;height:200px";
+          const box = document.createElement("div");
+          box.style.cssText = "height:600px;overflow:auto";
+          box.innerHTML = '<div style="height:2000px"></div><slot></slot><div style="height:2000px"></div>';
+          const host = document.createElement("div");
+          let looks;
+          if (where === "body") {
+            looks = Object.assign(document.createElement("style"), { textContent: "html,body{height:100%!important;overflow-x:hidden!important}" });
+            document.head.append(looks);
+            box.style.cssText = "";
+            host.append(box);
+            box.querySelector("slot").replaceWith(paper);
+          } else {
+            host.attachShadow({ mode: "open" }).append(box);
+            if (where === "slotted") host.append(paper);
+            else box.querySelector("slot").replaceWith(paper);
+          }
+          document.body.append(host);
+          const scroller = where === "body" ? document.body : box;
+          const read = [];
+          const wait = () => new Promise((done) => setTimeout(done, 150));
+          await wait();
+          const middle = () => paper.getBoundingClientRect().top + 100 - (where === "body" ? 0 : box.getBoundingClientRect().top);
+          for (const away of [scroller.clientHeight, 0]) {
+            scroller.scrollTo({ top: scroller.scrollTop + middle() - scroller.clientHeight / 2 - away, behavior: "instant" });
+            await wait();
+            read.push(paper.progress);
+          }
+          host.remove();
+          looks?.remove();
+          return read;
+        }, where);
+      for (const where of ["inside", "slotted", "body"]) {
+        const [before, after] = await scrolledIn(where);
+        const names = { inside: "a scrolling box in a shadow root", slotted: "a scrolling box the paper is slotted into", body: "a body that scrolls by itself" };
+        h.check(`${names[where]} folds the paper`, before < 0.01 && after > 0.99, `${before} ${after}`);
+      }
+
       const guide = await page.request.get(new URL("/llms.txt", page.url()).href);
       const schema = await page.request.get(new URL("/origami.schema.json", page.url()).href);
       h.check("the guide is served as text", guide.ok() && /text\/plain/.test(guide.headers()["content-type"]) && /fold-origami/.test(await guide.text()));

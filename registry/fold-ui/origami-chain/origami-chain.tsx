@@ -29,6 +29,8 @@ export type OrigamiChainProps = Omit<React.ComponentProps<"figure">, "children">
   preserveColors?: boolean;
   /** Controlled progress in `0 .. targets.length - 1`. Omit for uncontrolled interactive play. */
   progress?: number;
+  /** Folds as the page scrolls; a CSS selector names the ancestor whose passing drives it. */
+  scroll?: boolean | string;
   caption?: React.ReactNode;
   canvasClassName?: string;
   toggleClassName?: string;
@@ -60,6 +62,7 @@ export function OrigamiChain({
   fidelity,
   preserveColors = false,
   progress,
+  scroll = false,
   caption,
   className,
   canvasClassName,
@@ -85,6 +88,7 @@ export function OrigamiChain({
     view,
     steps,
     orbit,
+    scroll,
     onViewChange,
     onReport,
   });
@@ -97,20 +101,24 @@ export function OrigamiChain({
         {...(orbit ? orbitProps(label) : { role: "img", "aria-label": label })}
         className={
           canvasClassName ??
-          "block h-56 w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
+          (scroll && !orbit
+            ? "block h-56 w-full"
+            : "block h-56 w-full cursor-grab touch-pan-y select-none active:cursor-grabbing")
         }
       />
-      {caption !== null && (
+      {caption !== null && !(scroll && !caption) && (
         <figcaption className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
           {caption}
-          <button
-            type="button"
-            onClick={() => (atEnd ? fold.current?.reverse() : fold.current?.play())}
-            data-slot="origami-chain-toggle"
-            className={toggleClassName ?? "min-h-9 border px-3 font-medium"}
-          >
-            {atEnd ? "Reverse" : "Play"}
-          </button>
+          {!scroll && (
+            <button
+              type="button"
+              onClick={() => (atEnd ? fold.current?.reverse() : fold.current?.play())}
+              data-slot="origami-chain-toggle"
+              className={toggleClassName ?? "min-h-9 border px-3 font-medium"}
+            >
+              {atEnd ? "Reverse" : "Play"}
+            </button>
+          )}
         </figcaption>
       )}
     </figure>

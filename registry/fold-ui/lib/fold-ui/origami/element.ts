@@ -11,6 +11,7 @@
 import { checkOrigami, closest } from "./check";
 import { cssProperty, readSetting } from "./css-style";
 import { textTarget } from "./morph";
+import { enclosing } from "./scroll";
 import { createOrigami, type OrigamiController, type OrigamiOptions } from "./sdk";
 import { STYLE, type FoldStep } from "./steps";
 
@@ -36,7 +37,7 @@ declare global {
 /** The attributes of `<fold-origami>`; the rest of its behaviour is set through `options`. */
 export const ATTRIBUTES = [
   "label", "text", "font", "font-weight", "targets", "start-shape", "mode", "surface", "preset",
-  "tilt", "turn", "orbit", "colors", "tolerance", "max-panels", "autoplay", "progress",
+  "tilt", "turn", "orbit", "colors", "tolerance", "max-panels", "autoplay", "scroll", "progress",
 ] as const;
 
 /** The attribute of `<fold-step>` for each style setting: `paper`, `line-width`. */
@@ -57,6 +58,9 @@ canvas:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 `;
 
 const isOn = (value: string | null) => value !== null && value.trim().toLowerCase() !== "false";
+/** A switch that can also name something: `scroll`, `scroll="section"`. */
+const isOnFor = (value: string | null) =>
+  !isOn(value) || !value?.trim() || value.trim().toLowerCase() === "true" ? isOn(value) : value.trim();
 const own = (el: Element, name: string) => [...el.children].filter((c) => c.localName === name);
 
 /** Reads one element's attributes, noting what cannot be used. */
@@ -163,6 +167,7 @@ function readElement(el: Element, problems: string[]): Partial<OrigamiOptions> {
     orbit: isOn(el.getAttribute("orbit")),
     preserveColors: isOn(el.getAttribute("colors")),
     autoplay: isOn(el.getAttribute("autoplay")),
+    scroll: isOnFor(el.getAttribute("scroll")),
     progress: number("progress"),
   };
 }
@@ -304,6 +309,9 @@ export function defineFoldOrigami(name = "fold-origami") {
       if (read.targets === undefined) {
         problems.push("There is nothing to fold; put an <svg> inside, or set text or targets.");
         read.targets = "?";
+      }
+      if (typeof read.scroll === "string" && read.scroll.trim() && !enclosing(this, read.scroll)) {
+        problems.push(`scroll is ${JSON.stringify(read.scroll)}, which matches no ancestor; use a CSS selector of one.`);
       }
       return [...problems, ...checkOrigami(read)];
     }

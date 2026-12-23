@@ -262,6 +262,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/sdk.ts",
           "type": "registry:lib"
         },
@@ -389,6 +393,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/sdk.ts",
           "type": "registry:lib"
         },
@@ -509,6 +517,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/css-style.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
           "type": "registry:lib"
         },
         {
@@ -662,6 +674,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/css-style.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
           "type": "registry:lib"
         },
         {

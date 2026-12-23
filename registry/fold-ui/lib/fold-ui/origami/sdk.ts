@@ -17,6 +17,7 @@ import { fontReady, loadFont } from "./glyph";
 import { standardTarget, svgTarget, textTarget, type OrigamiTarget, type StandardShapeId } from "./morph";
 import { bindOrbit, lookAround, orbitProps } from "./orbit";
 import { STYLE, stepView, usable, type FoldStep } from "./steps";
+import { scrolled, watchScroll } from "./scroll";
 import type { SvgOptions } from "./svg";
 import type { Surface } from "./table";
 import type { View } from "./view";
@@ -53,8 +54,13 @@ export type OrigamiOptions = {
   autoplay?: boolean;
   /** Progress the canvas is created with, 0 to the number of shapes to fold into (default 0). */
   start?: number;
-  /** Progress set from outside, such as by scrolling. Dragging and tapping then no longer fold. */
+  /** Progress set from outside. Dragging and tapping then no longer fold. */
   progress?: number;
+  /**
+   * Folds as the page scrolls: on the way up to the middle of the view, or, given a selector, while
+   * the closest ancestor that matches passes by (default false). `progress` wins over it.
+   */
+  scroll?: boolean | string;
   /**
    * Accessible name. With it the canvas gets a role and keyboard control; without it both are left
    * to the page.
@@ -160,7 +166,19 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
   const look = lookAround(options.view);
   const cleanups: (() => void)[] = [];
 
-  const controlled = () => options.progress !== undefined;
+  const scrolls = () => options.progress === undefined && !!options.scroll;
+  const controlled = () => options.progress !== undefined || scrolls();
+  /** The progress the page is scrolled to. Without motion only whole shapes are shown. */
+  const scrolledTo = () => {
+    const at = scrolled(canvas, typeof options.scroll === "string" ? options.scroll : undefined) * compiled.maxProgress;
+    const still = options.reducedMotion?.() ?? !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    return still ? Math.round(at) : at;
+  };
+  const followScroll = () => {
+    if (gone || !scrolls()) return;
+    const at = scrolledTo();
+    if (at !== engine.progress) engine.seek(at);
+  };
   const paint = () => draw(shown[0], shown[1], look.home(), look.dragged());
   /** Shows a change of style, view or size; while the paper moves, its next frame does that. */
   const redraw = () => {
@@ -209,7 +227,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
       }
       options.onProgress?.(progress);
     };
-    const at = options.progress ?? before?.progress ?? options.start ?? 0;
+    const at = options.progress ?? (scrolls() ? scrolledTo() : undefined) ?? before?.progress ?? options.start ?? 0;
     const [goal, velocity] = [before?.goal, before?.velocity];
     before?.pause();
     engine.seek(Number.isFinite(at) ? at : 0);
@@ -237,6 +255,10 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
     const { orbit = false, label } = options;
     const undo: (() => void)[] = [];
     unbind = () => undo.splice(0).forEach((fn) => fn());
+    if (scrolls()) {
+      undo.push(watchScroll(canvas, followScroll));
+      followScroll();
+    }
     if (orbit) {
       undo.push(
         bindOrbit(canvas, {
@@ -388,8 +410,9 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
         if (differs("progress") && Number.isFinite(options.progress)) engine.seek(options.progress!);
         else if (restyled || placed) redraw();
       }
-      const wasControlled = before.progress !== undefined;
-      if (rebuilt || differs("orbit", "label") || wasControlled !== controlled()) bind();
+      if (rebuilt || differs("orbit", "label", "scroll") || (before.progress === undefined) !== (options.progress === undefined)) {
+        bind();
+      }
       if (options.autoplay && !before.autoplay && !introduced) introduce();
     },
     play: () => move(() => engine.play()),

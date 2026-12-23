@@ -6,7 +6,7 @@ import { describeStyle } from "@/registry/fold-ui/lib/fold-ui/origami/check";
 import { cssProperty } from "@/registry/fold-ui/lib/fold-ui/origami/css-style";
 import { STYLE } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import { Editor } from "./editor";
-import { Paper } from "./paper";
+import { Paper, ScrollPaper } from "./paper";
 
 export const metadata: Metadata = {
   title: "Origami SDK: fold-ui",
@@ -26,6 +26,20 @@ const CSS = `fold-origami {
   --fold-back: #f3e9d2;
   --fold-shading: 80%;
 }`;
+
+const SCROLL = `<section class="track">
+  <fold-origami scroll=".track" label="Star">
+    <svg>…</svg>
+  </fold-origami>
+</section>
+
+<style>
+  .track { height: 250vh; }
+  .track fold-origami {
+    position: sticky;
+    top: 30vh;
+  }
+</style>`;
 
 /** One drawing, dressed three ways with nothing but CSS. */
 const DRESSES = [
@@ -93,6 +107,22 @@ export default function Page() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section aria-labelledby="scroll-title" data-slot="sdk-scroll" className="frame lg:grid-cols-12">
+          <div className="leaf min-w-0 lg:col-span-5">
+            <div className="grid content-start gap-4 lg:sticky lg:top-24">
+              <h2 id="scroll-title" className="t-name">Fold it by scrolling</h2>
+              <p className="max-w-[44ch] text-ink-2">
+                Add <code className="font-mono">scroll</code> and the page turns the fold, forwards and back. Name a tall
+                section to hold the paper still while it passes.
+              </p>
+              <Code code={SCROLL} file="index.html" />
+            </div>
+          </div>
+          <div className="leaf h-[220vh] min-w-0 lg:col-span-7" data-scroll-track="">
+            <ScrollPaper track="[data-scroll-track]" className="sticky top-[calc(50vh-11rem)] h-[22rem]" />
+          </div>
         </section>
 
         <section aria-labelledby="agent-title" className="frame lg:grid-cols-12">
