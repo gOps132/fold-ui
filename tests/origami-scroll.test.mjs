@@ -23,7 +23,7 @@ function fakePage({ top, height, track }) {
     set: () => true,
   });
   const canvas = {
-    width: 300, height: 200, clientWidth: 300, style: { removeProperty() {} },
+    width: 300, height: 200, clientWidth: 300, clientHeight: 200, style: { removeProperty() {} },
     parentElement: null, getRootNode: () => globalThis.document,
     closest: (selector) => (selector === ".track" && section) || null,
     getContext: () => ctx, getBoundingClientRect: box(top, 200),
@@ -81,6 +81,18 @@ test("scrolling folds and unfolds the paper until it is destroyed", () => {
     assert.equal(fold.progress, 0);
     fold.destroy();
     assert.equal(page.listening(), 0);
+  } finally {
+    page.close();
+  }
+});
+
+test("a canvas on a sheet that is mid-turn keeps its layout size", () => {
+  const page = fakePage({ top: 0, height: 5000 });
+  try {
+    page.canvas.getBoundingClientRect = () => ({ top: 0, width: 60, height: 290 });
+    const fold = createOrigami(page.canvas, { targets: SQUARE, preset: "plain", reducedMotion: () => false });
+    assert.deepEqual([page.canvas.width, page.canvas.height], [300, 200]);
+    fold.destroy();
   } finally {
     page.close();
   }

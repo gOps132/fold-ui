@@ -368,8 +368,8 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
   }
 
   function measure() {
-    const { width, height } = canvas.getBoundingClientRect();
-    const [w, h] = [width, height].map((v) => Math.round(v * devicePixelRatio));
+    // Layout size, not the on-screen box: a parent may be mid-turn in 3D.
+    const [w, h] = [canvas.clientWidth, canvas.clientHeight].map((v) => Math.round(v * devicePixelRatio));
     if (canvas.width === w && canvas.height === h) return redraw();
     // A new size wipes the canvas, so this frame is drawn even while the paper moves.
     canvas.width = w;
