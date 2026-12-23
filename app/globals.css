@@ -2,6 +2,7 @@
 
 @import "./theme.css";
 @import "./textiles.css";
+@import "../registry/fold-ui/lib/fold-ui/fold-foundation.css";
 
 :root {
   /* Preserve paper ink when the palette drawer opens inside a coloured leaf. */
