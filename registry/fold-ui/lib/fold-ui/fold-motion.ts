@@ -378,6 +378,7 @@ export function useFoldMotion({
 
       const isInteractiveChild = (target: EventTarget | null) => {
         if (!(target instanceof Element)) return false;
+        if (target.closest("[data-fold-drag-handle]")) return false;
         const interactive = target.closest(
           "a, button, input, select, textarea, [data-no-fold-drag]",
         );

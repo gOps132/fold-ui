@@ -185,7 +185,7 @@ export function FoldNav({
                     if (mobileOpen) setMobileOpen(false);
                     setDrawerOpen(!drawerOpen);
                   }}
-                  className="min-h-10 whitespace-nowrap px-3 text-sm"
+                  className="min-h-11 whitespace-nowrap px-3 text-sm"
                 >
                   <span>{drawerLabel}</span>
                   <ChevronDown

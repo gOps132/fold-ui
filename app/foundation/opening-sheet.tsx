@@ -17,7 +17,7 @@ export type OpeningSheetProps = {
 };
 
 type DesktopRigRefs = {
-  rig: HTMLDivElement | null;
+  p10: HTMLDivElement | null;
   p00: HTMLDivElement | null;
   p20: HTMLDivElement | null;
   p11: HTMLDivElement | null;
@@ -32,7 +32,7 @@ type DesktopRigRefs = {
 };
 
 type MobileRigRefs = {
-  rig: HTMLDivElement | null;
+  m0: HTMLDivElement | null;
   p1: HTMLDivElement | null;
   p2: HTMLDivElement | null;
   p3: HTMLDivElement | null;
@@ -113,13 +113,15 @@ function DyedBackFace({ rotateAxis, isCover, coverStackRef }: DyedBackFaceProps)
                 "3px 3px 0 0 var(--sheet), 4px 4px 0 0 var(--rule-strong), 7px 7px 0 0 var(--sheet), 8px 8px 0 0 var(--rule-strong), 11px 11px 0 0 var(--sheet), 12px 12px 0 0 var(--rule-strong)",
             }}
           />
-          {/* Turned top-right corner revealing the paper underside */}
+          {/* Turned top-right corner revealing the paper underside in a high-contrast theme token */}
           <span
+            data-packet-corner="true"
             className="pointer-events-none absolute top-0 right-0 h-8 w-8 sm:h-10 sm:w-10"
             style={{
               background:
-                "linear-gradient(45deg, var(--sheet) 49%, var(--stage) 51%)",
-              boxShadow: "-1px 1px 0 color-mix(in srgb, var(--on-block-1) 30%, transparent)",
+                "linear-gradient(45deg, var(--on-block-1) 49.2%, var(--stage) 50.8%)",
+              boxShadow:
+                "-1px 1px 0 color-mix(in srgb, var(--on-block-1) 45%, transparent)",
             }}
           />
           {/* Quiet vermilion/accent band marking the folded spine */}
@@ -172,7 +174,9 @@ function PaperTileFace({
           height: `${rows * 100}%`,
         }}
       >
-        {children}
+        <div className="flex h-full w-full flex-col border border-[var(--rule-strong)] bg-[var(--sheet)]">
+          {children}
+        </div>
       </div>
       {shadeRef && (
         <div
@@ -188,69 +192,132 @@ function PaperTileFace({
   );
 }
 
-type StaticSurfaceProps = {
+type OpeningSurfaceProps = {
+  interactive: boolean;
+  speed: number;
   heroNote: string;
   heroError?: string;
   heroStamped: boolean;
   heroNavSection: string;
+  heroCardFlipped: boolean;
+  onHeroNoteChange?: (value: string) => void;
+  onHeroSubmit?: (e: React.FormEvent) => void;
+  onHeroNavSectionChange?: (section: string) => void;
+  onHeroCardFlippedChange?: (flipped: boolean) => void;
+  onRefold?: () => void;
 };
 
 /**
- * Pixel-identical non-interactive visual mirror of the flat interface tiled
- * onto the unfolding paper panels so the handoff at p = 1 has zero jump.
+ * Shared surface rendered identically in both the live interactive sheet and
+ * the unfolding 3D paper panels so the flat handoff at p = 1 matches within
+ * sub-pixel precision (size, position, face colour, and icons).
  */
-function StaticSheetMirror({
+const OpeningSheetSurface = React.memo(function OpeningSheetSurface({
+  interactive,
+  speed,
   heroNote,
   heroError,
   heroStamped,
   heroNavSection,
-}: StaticSurfaceProps) {
+  heroCardFlipped,
+  onHeroNoteChange,
+  onHeroSubmit,
+  onHeroNavSectionChange,
+  onHeroCardFlippedChange,
+  onRefold,
+}: OpeningSurfaceProps) {
   return (
-    <div className="flex h-full w-full flex-col border border-[var(--rule-strong)] bg-[var(--sheet)] text-[var(--ink)]">
-      {/* Mirror of FoldNav bar */}
-      <div className="flex min-h-16 items-center justify-between gap-4 border-b border-[var(--rule)] bg-[var(--nav)] px-5 sm:px-7">
-        <span className="inline-flex items-center gap-2.5 text-base font-semibold tracking-[-0.02em]">
-          <span className="inline-block h-3 w-3 bg-[var(--fold-accent)]" />
-          <span>Kamo Press</span>
-        </span>
-        <div className="hidden items-center gap-6 text-sm text-ink-2 sm:flex">
-          <span>Masthead</span>
-          <span>Cards</span>
-          <span>Fields</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="hidden border border-[var(--ink)] px-3.5 py-1.5 text-sm font-medium text-ink sm:inline-flex">
-            {heroNavSection}
+    <>
+      <FoldNav
+        sticky={false}
+        speed={speed}
+        containerClassName="px-3 sm:px-7"
+        brand={
+          <span className="inline-flex items-center gap-2.5 text-base font-semibold tracking-[-0.02em]">
+            <span
+              className="inline-block h-3 w-3 bg-[var(--fold-accent)]"
+              aria-hidden="true"
+            />
+            <span>Kamo Press</span>
           </span>
-          <span className="border border-[var(--ink)] px-3.5 py-1.5 text-sm font-medium text-ink">
-            Fold packet
-          </span>
-        </div>
-      </div>
-
-      {/* Mirror of 2-column working interface body */}
-      <div className="grid flex-1 md:grid-cols-12">
-        <div className="flex flex-col justify-center border-b border-[var(--rule)] bg-[var(--stage)] p-5 md:col-span-7 md:border-r md:border-b-0 md:p-7">
-          <div className="fold-sheet border border-[var(--fold-rule)] p-5 sm:p-6">
-            <div className="space-y-3">
-              <p className="text-sm text-ink-2">Echizen kozo · 78 gsm</p>
-              <p className="text-2xl font-semibold tracking-[-0.025em] text-ink">
-                Two faces on one uncut stock
-              </p>
-              <p className="text-base text-ink-2">
-                Drag sideways or press Turn over to read the dyed reverse face.
-              </p>
-            </div>
-            <div className="fold-seam mt-6 flex items-center justify-between pt-3 text-sm">
-              <span className="text-ink-2">Drag sheet or turn</span>
-              <span className="inline-flex min-h-11 items-center border border-[var(--fold-rule-strong)] px-3.5 font-medium text-ink">
-                Turn over
-              </span>
+        }
+        items={[
+          { href: "#fold-nav", label: "Masthead" },
+          { href: "#fold-card", label: "Cards" },
+          { href: "#fold-field", label: "Fields" },
+        ]}
+        drawerLabel={heroNavSection}
+        drawerContent={
+          <div className="flex flex-wrap items-center justify-between gap-4 text-sm">
+            <p>
+              Active folio: <strong>{heroNavSection}</strong>.
+            </p>
+            <div className="flex gap-2">
+              {["Specimen", "Bindery", "Archive"].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={interactive ? () => onHeroNavSectionChange?.(s) : undefined}
+                  className="border border-current px-3 py-1.5 text-sm font-medium hover:opacity-80"
+                >
+                  {s}
+                </button>
+              ))}
             </div>
           </div>
+        }
+        utility={
+          <FoldButton
+            variant="secondary"
+            onClick={interactive ? onRefold : undefined}
+            data-testid={interactive ? "opening-fold-toggle" : undefined}
+            className="min-h-11 whitespace-nowrap px-3 text-sm sm:px-4"
+          >
+            Fold packet
+          </FoldButton>
+        }
+        className="border-b border-[var(--rule)]"
+      />
+
+      <div className="grid flex-1 md:grid-cols-12">
+        <div className="flex flex-col justify-center border-b border-[var(--rule)] bg-[var(--stage)] p-5 md:col-span-7 md:border-r md:border-b-0 md:p-7">
+          <FoldCard
+            title="Echizen kozo sheet"
+            frontTone="surface"
+            backTone="cypress"
+            speed={speed}
+            draggable={interactive}
+            flipped={heroCardFlipped}
+            onFlippedChange={interactive ? onHeroCardFlippedChange : undefined}
+            front={
+              <div className="space-y-3">
+                <p className="text-sm text-ink-2">Echizen kozo · 78 gsm</p>
+                <h2 className="text-2xl font-semibold tracking-[-0.025em] text-ink">
+                  Two faces on one uncut stock
+                </h2>
+                <p className="text-base text-ink-2">
+                  Drag sideways or press Turn over to read the dyed reverse face.
+                </p>
+              </div>
+            }
+            back={
+              <div className="space-y-3">
+                <p className="text-sm opacity-85">Dyed reverse stock</p>
+                <h2 className="text-2xl font-semibold tracking-[-0.025em]">
+                  Front face stays inert
+                </h2>
+                <p className="text-base opacity-90">
+                  Keyboard focus stays on this visible side while the front is turned away.
+                </p>
+              </div>
+            }
+          />
         </div>
 
-        <div className="flex flex-col justify-between gap-4 bg-[var(--sheet)] p-5 md:col-span-5 md:p-7">
+        <Sheet
+          tone="surface"
+          className="flex flex-col justify-between gap-4 p-5 md:col-span-5 md:p-7"
+        >
           <div className="space-y-2">
             <p className="text-lg font-semibold tracking-[-0.02em] text-ink">
               Stamp an edition slip
@@ -259,34 +326,55 @@ function StaticSheetMirror({
               Submit empty to unfold the contrasting error slip below the field.
             </p>
           </div>
-          <div className="space-y-3">
-            <div>
-              <span className="block text-base font-medium text-ink">Edition code *</span>
-              <div className="mt-1.5 flex min-h-11 items-center border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-3 text-sm text-ink-2">
-                {heroNote || "K-04"}
-              </div>
-              {heroError && (
-                <div className="mt-1 bg-[var(--fold-accent)] px-3 py-2 text-sm text-[var(--fold-accent-ink)]">
-                  {heroError}
-                </div>
+
+          <form
+            onSubmit={interactive ? onHeroSubmit : (e) => e.preventDefault()}
+            noValidate
+            className="space-y-3"
+          >
+            <FoldField label="Edition code" required error={heroError} speed={speed}>
+              {(aria) => (
+                <input
+                  {...aria}
+                  type="text"
+                  value={heroNote}
+                  readOnly={!interactive}
+                  tabIndex={interactive ? undefined : -1}
+                  onChange={
+                    interactive ? (e) => onHeroNoteChange?.(e.target.value) : undefined
+                  }
+                  placeholder="K-04"
+                  data-testid={interactive ? "opening-field-input" : undefined}
+                  className="min-h-11 w-full border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-3 text-sm text-[var(--fold-ink)]"
+                />
               )}
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex min-h-11 items-center bg-[var(--fold-accent)] px-5 text-sm font-medium text-[var(--fold-accent-ink)]">
+            </FoldField>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <FoldButton
+                type={interactive ? "submit" : "button"}
+                variant="primary"
+                data-testid={interactive ? "opening-stamp-btn" : undefined}
+                className="min-h-11 text-sm"
+              >
                 Stamp proof
-              </span>
+              </FoldButton>
               {heroStamped && (
-                <span className="text-sm font-medium text-[var(--fold-accent)]">
+                <span
+                  role={interactive ? "status" : undefined}
+                  data-testid={interactive ? "opening-stamped-status" : undefined}
+                  className="text-sm font-medium text-[var(--fold-accent)]"
+                >
                   Stamped {heroNote.trim()}
                 </span>
               )}
             </div>
-          </div>
-        </div>
+          </form>
+        </Sheet>
       </div>
-    </div>
+    </>
   );
-}
+});
 
 /**
  * Full-first-screen opening:
@@ -300,14 +388,16 @@ function StaticSheetMirror({
 export function OpeningSheet({ speed }: OpeningSheetProps) {
   const reduced = useReducedMotion();
   const trackRef = React.useRef<HTMLDivElement>(null);
+  const stickyRef = React.useRef<HTMLDivElement>(null);
   const sheetStageRef = React.useRef<HTMLDivElement>(null);
   const liveLayerRef = React.useRef<HTMLDivElement>(null);
   const rigWrapperRef = React.useRef<HTMLDivElement>(null);
   const packetButtonRef = React.useRef<HTMLButtonElement>(null);
   const reducedPacketRef = React.useRef<HTMLDivElement>(null);
+  const lastDragCommitRef = React.useRef(0);
 
   const desktopRef = React.useRef<DesktopRigRefs>({
-    rig: null,
+    p10: null,
     p00: null,
     p20: null,
     p11: null,
@@ -322,7 +412,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
   });
 
   const mobileRef = React.useRef<MobileRigRefs>({
-    rig: null,
+    m0: null,
     p1: null,
     p2: null,
     p3: null,
@@ -340,6 +430,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
   const [heroError, setHeroError] = React.useState<string | undefined>(undefined);
   const [heroStamped, setHeroStamped] = React.useState(false);
   const [heroNavSection, setHeroNavSection] = React.useState("Specimen");
+  const [heroCardFlipped, setHeroCardFlipped] = React.useState(false);
 
   const paintAll = React.useCallback((rawP: number, isReduced: boolean) => {
     const p = clamp01(rawP);
@@ -390,8 +481,9 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
     const f3 = 1 - clamp01((p - 0.3) / 0.62);
 
     const d = desktopRef.current;
-    if (d.rig) {
-      d.rig.style.transform = `translateY(${(25 * f1).toFixed(3)}%)`;
+    if (d.p10) {
+      // Translate anchor panel (h-1/2) by 50% of its own height (= 25% of stage) so the rig box never overflows.
+      d.p10.style.transform = `translateY(${(50 * f1).toFixed(3)}%)`;
     }
     if (d.p11) {
       const aX = 180 * f1;
@@ -431,18 +523,18 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
     if (d.shade00) d.shade00.style.opacity = s3;
     if (d.shade01) d.shade01.style.opacity = s3;
 
-    // Phone 1x4 concertina fold kinematics: P0 -> P1 -> P2 -> P3
-    // Phase 1 (0.00 -> 0.34): P3 opens down (+180 -> 0 deg)
-    // Phase 2 (0.33 -> 0.67): P2 opens (-180 -> 0 deg)
-    // Phase 3 (0.66 -> 0.98): P1 opens down (+180 -> 0 deg)
-    const mf3 = 1 - clamp01(p / 0.34);
+    // Phone 1x4 concertina fold kinematics: P0 -> P1 -> P2 -> P3 (unfolds top-to-bottom)
+    // Phase 1 (0.00 -> 0.34): P1 opens down (+180 -> 0 deg), carrying P2 & P3
+    // Phase 2 (0.33 -> 0.67): P2 opens down (-180 -> 0 deg), carrying P3
+    // Phase 3 (0.66 -> 0.98): P3 opens down (+180 -> 0 deg)
+    const mf1 = 1 - clamp01(p / 0.34);
     const mf2 = 1 - clamp01((p - 0.33) / 0.34);
-    const mf1 = 1 - clamp01((p - 0.66) / 0.32);
+    const mf3 = 1 - clamp01((p - 0.66) / 0.32);
 
     const m = mobileRef.current;
-    if (m.rig) {
-      // Closed 1x1 packet is 25% tall at top: 0; shift down 37.5% -> 0% to centre cleanly.
-      m.rig.style.transform = `translateY(${(37.5 * mf1).toFixed(3)}%)`;
+    if (m.m0) {
+      // Keep closed packet comfortably above the fold on 390x844 while unfolding strictly inside [0%, 100%].
+      m.m0.style.transform = `translateY(${(20 * mf1).toFixed(3)}%)`;
     }
     if (m.p1) {
       m.p1.style.transform = `translateZ(${(0.25 * mf1).toFixed(3)}px) rotateX(${(180 * mf1).toFixed(2)}deg)`;
@@ -454,7 +546,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
       m.p3.style.transform = `translateZ(${(0.25 * mf3).toFixed(3)}px) rotateX(${(180 * mf3).toFixed(2)}deg)`;
     }
     if (m.coverStack) {
-      m.coverStack.style.opacity = clamp01((mf3 - 0.82) / 0.18).toFixed(3);
+      m.coverStack.style.opacity = clamp01((mf1 - 0.82) / 0.18).toFixed(3);
     }
     if (m.shade1) m.shade1.style.opacity = (Math.sin(mf1 * Math.PI) * 0.6).toFixed(3);
     if (m.shade2) m.shade2.style.opacity = (Math.sin(mf2 * Math.PI) * 0.6).toFixed(3);
@@ -489,14 +581,16 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
     paintAll(motion.get(), reduced);
   }, [motion, paintAll, reduced]);
 
-  // 1:1 native scroll binding on desktop/tablet (zero scroll hijacking).
+  // 1:1 native scroll binding on desktop/tablet only (when sticky is active; zero scroll hijacking).
   React.useEffect(() => {
     const track = trackRef.current;
-    if (!track) return;
+    const sticky = stickyRef.current;
+    if (!track || !sticky) return;
 
     const readScroll = (): number | null => {
+      if (getComputedStyle(sticky).position !== "sticky") return null;
       const rect = track.getBoundingClientRect();
-      const stickyHeight = window.innerHeight - 64;
+      const stickyHeight = sticky.offsetHeight;
       const travel = rect.height - stickyHeight;
       if (travel < 120) return null;
       return clamp01((64 - rect.top) / travel);
@@ -522,35 +616,51 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
     return motion.bindDrag(el, {
       axis: "x",
       span: () => Math.max(180, el.clientWidth * 0.38),
+      onCommit: () => {
+        lastDragCommitRef.current = Date.now();
+      },
     });
   }, [motion]);
 
-  const handleUnfold = () => {
+  const handleUnfold = React.useCallback(() => {
+    if (Date.now() - lastDragCommitRef.current < 250) return;
     motion.to(1);
-  };
+  }, [motion]);
 
-  const handleRefold = () => {
+  const handleRefold = React.useCallback(() => {
     motion.to(0);
-  };
+  }, [motion]);
 
-  const handleHeroSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = heroNote.trim();
-    if (!cleaned) {
-      setHeroError("Enter an edition code such as K-04 to stamp this slip.");
-      setHeroStamped(false);
-      return;
-    }
-    setHeroError(undefined);
-    setHeroStamped(true);
-  };
+  const handleHeroNoteChange = React.useCallback((value: string) => {
+    setHeroNote(value);
+    if (value.trim()) setHeroError(undefined);
+    setHeroStamped(false);
+  }, []);
 
-  const staticMirror = (
-    <StaticSheetMirror
+  const handleHeroSubmit = React.useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      const cleaned = heroNote.trim();
+      if (!cleaned) {
+        setHeroError("Enter an edition code such as K-04 to stamp this slip.");
+        setHeroStamped(false);
+        return;
+      }
+      setHeroError(undefined);
+      setHeroStamped(true);
+    },
+    [heroNote],
+  );
+
+  const mirrorSurface = (
+    <OpeningSheetSurface
+      interactive={false}
+      speed={speed}
       heroNote={heroNote}
       heroError={heroError}
       heroStamped={heroStamped}
       heroNavSection={heroNavSection}
+      heroCardFlipped={heroCardFlipped}
     />
   );
 
@@ -561,7 +671,10 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
       aria-labelledby="opening-title"
       className="relative md:min-h-[210svh]"
     >
-      <div className="md:sticky md:top-16 md:flex md:min-h-[calc(100svh-4rem)] md:flex-col">
+      <div
+        ref={stickyRef}
+        className="md:sticky md:top-16 md:flex md:min-h-[calc(100svh-4rem)] md:flex-col"
+      >
         <div className="frame flex-1">
           <div className="leaf flex min-h-[calc(100svh-4rem)] flex-col justify-between gap-6 bg-[var(--stage)] px-5 py-7 sm:px-8 sm:py-8 lg:px-12 lg:py-9">
             {/* Editorial top: monumental display headline, one sentence, install command */}
@@ -600,13 +713,44 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                 data-fold-progress="0.000"
                 className="relative mx-auto w-full max-w-[70rem] touch-pan-y select-none sm:select-text"
               >
-                {/* Shared bounding frame: 3x2 on md+, 1x4 on mobile */}
-                <div className="relative h-[34rem] w-full md:h-[26.5rem] lg:h-[28.5rem]">
+                {/* Shared bounding frame: live sheet sits in normal flow and sets the exact height */}
+                <div className="relative w-full">
+                  {/* FLAT LIVE INTERACTIVE INTERFACE (in normal flow; inert until sheet is flat) */}
+                  <div
+                    ref={liveLayerRef}
+                    data-opening-live="true"
+                    aria-hidden={!isFlat || undefined}
+                    inert={!isFlat || undefined}
+                    className="relative z-10 flex w-full flex-col border border-[var(--rule-strong)] bg-[var(--sheet)]"
+                    style={{
+                      visibility: "hidden",
+                      opacity: 0,
+                      pointerEvents: "none",
+                    }}
+                  >
+                    <OpeningSheetSurface
+                      interactive
+                      speed={speed}
+                      heroNote={heroNote}
+                      heroError={heroError}
+                      heroStamped={heroStamped}
+                      heroNavSection={heroNavSection}
+                      heroCardFlipped={heroCardFlipped}
+                      onHeroNoteChange={handleHeroNoteChange}
+                      onHeroSubmit={handleHeroSubmit}
+                      onHeroNavSectionChange={setHeroNavSection}
+                      onHeroCardFlippedChange={setHeroCardFlipped}
+                      onRefold={handleRefold}
+                    />
+                  </div>
+
                   {/* 3D HINGED PANEL RIGS */}
                   <div
                     ref={rigWrapperRef}
                     data-opening-rig="true"
-                    className="absolute inset-0"
+                    aria-hidden="true"
+                    inert
+                    className="pointer-events-none absolute inset-0"
                   >
                     {/* DESKTOP / TABLET: 3 across x 2 down true nested hinged pocket map */}
                     <div
@@ -615,24 +759,24 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                       style={{ perspective: "3600px", perspectiveOrigin: "50% 50%" }}
                     >
                       <div
-                        ref={(el) => {
-                          desktopRef.current.rig = el;
-                        }}
                         className="relative h-full w-full"
-                        style={{
-                          transformStyle: "preserve-3d",
-                          transform: "translateY(25%)",
-                        }}
+                        style={{ transformStyle: "preserve-3d" }}
                       >
                         {/* ANCHOR PANEL P(1,0): top-center cell */}
                         <div
+                          ref={(el) => {
+                            desktopRef.current.p10 = el;
+                          }}
                           data-opening-panel="p10"
                           className="absolute top-0 left-1/3 h-1/2 w-1/3"
-                          style={{ transformStyle: "preserve-3d" }}
+                          style={{
+                            transformStyle: "preserve-3d",
+                            transform: "translateY(50%)",
+                          }}
                         >
                           <CornerMarkers prefix="p10" />
                           <PaperTileFace col={1} row={0} cols={3} rows={2}>
-                            {staticMirror}
+                            {mirrorSurface}
                           </PaperTileFace>
                           <DyedBackFace rotateAxis="x" />
 
@@ -659,7 +803,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                                 desktopRef.current.shade00 = el;
                               }}
                             >
-                              {staticMirror}
+                              {mirrorSurface}
                             </PaperTileFace>
                             <DyedBackFace rotateAxis="y" />
                           </div>
@@ -687,7 +831,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                                 desktopRef.current.shade20 = el;
                               }}
                             >
-                              {staticMirror}
+                              {mirrorSurface}
                             </PaperTileFace>
                             <DyedBackFace rotateAxis="y" />
                           </div>
@@ -715,7 +859,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                                 desktopRef.current.shade11 = el;
                               }}
                             >
-                              {staticMirror}
+                              {mirrorSurface}
                             </PaperTileFace>
                             <DyedBackFace
                               rotateAxis="x"
@@ -748,7 +892,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                                   desktopRef.current.shade01 = el;
                                 }}
                               >
-                                {staticMirror}
+                                {mirrorSurface}
                               </PaperTileFace>
                               <DyedBackFace rotateAxis="y" />
                             </div>
@@ -776,7 +920,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                                   desktopRef.current.shade21 = el;
                                 }}
                               >
-                                {staticMirror}
+                                {mirrorSurface}
                               </PaperTileFace>
                               <DyedBackFace rotateAxis="y" />
                             </div>
@@ -792,24 +936,24 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                       style={{ perspective: "1800px", perspectiveOrigin: "50% 50%" }}
                     >
                       <div
-                        ref={(el) => {
-                          mobileRef.current.rig = el;
-                        }}
                         className="relative h-full w-full"
-                        style={{
-                          transformStyle: "preserve-3d",
-                          transform: "translateY(37.5%)",
-                        }}
+                        style={{ transformStyle: "preserve-3d" }}
                       >
                         {/* P0 anchor (top quarter) */}
                         <div
+                          ref={(el) => {
+                            mobileRef.current.m0 = el;
+                          }}
                           data-opening-panel="m0"
                           className="absolute top-0 left-0 h-1/4 w-full"
-                          style={{ transformStyle: "preserve-3d" }}
+                          style={{
+                            transformStyle: "preserve-3d",
+                            transform: "translateY(20%)",
+                          }}
                         >
                           <CornerMarkers prefix="m0" />
                           <PaperTileFace col={0} row={0} cols={1} rows={4}>
-                            {staticMirror}
+                            {mirrorSurface}
                           </PaperTileFace>
                           <DyedBackFace rotateAxis="x" />
 
@@ -836,7 +980,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                                 mobileRef.current.shade1 = el;
                               }}
                             >
-                              {staticMirror}
+                              {mirrorSurface}
                             </PaperTileFace>
                             <DyedBackFace rotateAxis="x" />
 
@@ -863,7 +1007,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                                   mobileRef.current.shade2 = el;
                                 }}
                               >
-                                {staticMirror}
+                                {mirrorSurface}
                               </PaperTileFace>
                               <DyedBackFace rotateAxis="x" />
 
@@ -890,7 +1034,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                                     mobileRef.current.shade3 = el;
                                   }}
                                 >
-                                  {staticMirror}
+                                  {mirrorSurface}
                                 </PaperTileFace>
                                 <DyedBackFace
                                   rotateAxis="x"
@@ -911,10 +1055,10 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                   <div
                     ref={reducedPacketRef}
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 hidden items-center justify-center"
+                    className="pointer-events-none absolute inset-0 hidden items-start justify-center pt-[5%] md:items-center md:pt-0"
                   >
                     <div
-                      className="relative h-1/2 w-full max-w-[23rem] md:w-1/3 md:max-w-none"
+                      className="relative h-1/4 w-full max-w-[23rem] md:h-1/2 md:w-1/3 md:max-w-none"
                       style={{
                         backgroundColor: "var(--block-1)",
                         backgroundImage: "var(--kozo), var(--washi)",
@@ -923,10 +1067,13 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                       }}
                     >
                       <span
-                        className="absolute top-0 right-0 h-8 w-8"
+                        data-packet-corner="true"
+                        className="absolute top-0 right-0 h-8 w-8 sm:h-10 sm:w-10"
                         style={{
                           background:
-                            "linear-gradient(45deg, var(--fold-back) 50%, var(--stage) 50%)",
+                            "linear-gradient(45deg, var(--on-block-1) 49.2%, var(--stage) 50.8%)",
+                          boxShadow:
+                            "-1px 1px 0 color-mix(in srgb, var(--on-block-1) 45%, transparent)",
                         }}
                       />
                     </div>
@@ -937,168 +1084,11 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                     ref={packetButtonRef}
                     type="button"
                     onClick={handleUnfold}
+                    data-fold-drag-handle="true"
                     aria-label="Unfold paper packet into live interface"
                     data-testid="opening-packet-trigger"
-                    className="absolute top-[37.5%] left-0 z-20 h-1/4 w-full cursor-pointer bg-transparent md:top-1/4 md:left-1/3 md:h-1/2 md:w-1/3"
+                    className="absolute top-[5%] left-0 z-20 h-1/4 w-full cursor-pointer bg-transparent md:top-1/4 md:left-1/3 md:h-1/2 md:w-1/3"
                   />
-
-                  {/* FLAT LIVE INTERACTIVE INTERFACE (inert until sheet is flat) */}
-                  <div
-                    ref={liveLayerRef}
-                    data-opening-live="true"
-                    aria-hidden={!isFlat || undefined}
-                    inert={!isFlat || undefined}
-                    className="absolute inset-0 z-10 flex flex-col border border-[var(--rule-strong)] bg-[var(--sheet)]"
-                    style={{
-                      visibility: "hidden",
-                      opacity: 0,
-                      pointerEvents: "none",
-                    }}
-                  >
-                    <FoldNav
-                      sticky={false}
-                      speed={speed}
-                      containerClassName="px-5 sm:px-7"
-                      brand={
-                        <span className="inline-flex items-center gap-2.5 text-base font-semibold tracking-[-0.02em]">
-                          <span
-                            className="inline-block h-3 w-3 bg-[var(--fold-accent)]"
-                            aria-hidden="true"
-                          />
-                          <span>Kamo Press</span>
-                        </span>
-                      }
-                      items={[
-                        { href: "#fold-nav", label: "Masthead" },
-                        { href: "#fold-card", label: "Cards" },
-                        { href: "#fold-field", label: "Fields" },
-                      ]}
-                      drawerLabel={heroNavSection}
-                      drawerContent={
-                        <div className="flex flex-wrap items-center justify-between gap-4 text-sm">
-                          <p>
-                            Active folio: <strong>{heroNavSection}</strong>.
-                          </p>
-                          <div className="flex gap-2">
-                            {["Specimen", "Bindery", "Archive"].map((s) => (
-                              <button
-                                key={s}
-                                type="button"
-                                onClick={() => setHeroNavSection(s)}
-                                className="border border-current px-3 py-1.5 text-sm font-medium hover:opacity-80"
-                              >
-                                {s}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      }
-                      utility={
-                        <FoldButton
-                          variant="secondary"
-                          size="sm"
-                          onClick={handleRefold}
-                          data-testid="opening-fold-toggle"
-                        >
-                          Fold packet
-                        </FoldButton>
-                      }
-                      className="border-b border-[var(--rule)]"
-                    />
-
-                    <div className="grid flex-1 md:grid-cols-12">
-                      <div className="flex flex-col justify-center border-b border-[var(--rule)] bg-[var(--stage)] p-5 md:col-span-7 md:border-r md:border-b-0 md:p-7">
-                        <FoldCard
-                          title="Echizen kozo sheet"
-                          frontTone="surface"
-                          backTone="cypress"
-                          speed={speed}
-                          front={
-                            <div className="space-y-3">
-                              <p className="text-sm text-ink-2">Echizen kozo · 78 gsm</p>
-                              <h2 className="text-2xl font-semibold tracking-[-0.025em] text-ink">
-                                Two faces on one uncut stock
-                              </h2>
-                              <p className="text-base text-ink-2">
-                                Drag sideways or press Turn over to read the dyed reverse face.
-                              </p>
-                            </div>
-                          }
-                          back={
-                            <div className="space-y-3">
-                              <p className="text-sm opacity-85">Dyed reverse stock</p>
-                              <h2 className="text-2xl font-semibold tracking-[-0.025em]">
-                                Front face stays inert
-                              </h2>
-                              <p className="text-base opacity-90">
-                                Keyboard focus stays on this visible side while the front is turned
-                                away.
-                              </p>
-                            </div>
-                          }
-                        />
-                      </div>
-
-                      <Sheet
-                        tone="surface"
-                        className="flex flex-col justify-between gap-4 p-5 md:col-span-5 md:p-7"
-                      >
-                        <div className="space-y-2">
-                          <p className="text-lg font-semibold tracking-[-0.02em] text-ink">
-                            Stamp an edition slip
-                          </p>
-                          <p className="text-sm text-ink-2">
-                            Submit empty to unfold the contrasting error slip below the field.
-                          </p>
-                        </div>
-
-                        <form onSubmit={handleHeroSubmit} noValidate className="space-y-3">
-                          <FoldField
-                            label="Edition code"
-                            required
-                            error={heroError}
-                            speed={speed}
-                          >
-                            {(aria) => (
-                              <input
-                                {...aria}
-                                type="text"
-                                value={heroNote}
-                                onChange={(e) => {
-                                  setHeroNote(e.target.value);
-                                  if (heroError && e.target.value.trim()) setHeroError(undefined);
-                                  if (heroStamped) setHeroStamped(false);
-                                }}
-                                placeholder="K-04"
-                                data-testid="opening-field-input"
-                                className="min-h-11 w-full border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-3 text-sm text-[var(--fold-ink)]"
-                              />
-                            )}
-                          </FoldField>
-
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <FoldButton
-                              type="submit"
-                              variant="primary"
-                              size="sm"
-                              data-testid="opening-stamp-btn"
-                            >
-                              Stamp proof
-                            </FoldButton>
-                            {heroStamped && (
-                              <span
-                                role="status"
-                                data-testid="opening-stamped-status"
-                                className="text-sm font-medium text-[var(--fold-accent)]"
-                              >
-                                Stamped {heroNote.trim()}
-                              </span>
-                            )}
-                          </div>
-                        </form>
-                      </Sheet>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>

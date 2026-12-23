@@ -236,6 +236,285 @@ async function auditTypographyAndCopy(page) {
   });
 }
 
+function parseRgb(str) {
+  const m = (str ?? "").match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+  if (!m) return null;
+  return [Number(m[1]), Number(m[2]), Number(m[3])];
+}
+
+function contrastRatio(rgbA, rgbB) {
+  const lum = ([r, g, b]) => {
+    const ch = [r, g, b].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  };
+  const l1 = lum(rgbA);
+  const l2 = lum(rgbB);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+/**
+ * Check opening section (#top) containment against #index top:
+ * - No visible descendant of #top extends below #index top
+ * - Also inspects folded/hidden layers ([data-opening-live], [data-opening-rig]) so nothing
+ *   overflows #index even before unfolding (scroll 0)
+ * - No inner scrollbar on opening containers
+ */
+async function measureOpeningVsIndex(page) {
+  return page.evaluate(() => {
+    const topEl = document.getElementById("top");
+    const indexEl = document.getElementById("index");
+    if (!topEl || !indexEl) return { error: "missing #top or #index" };
+    const indexTop = indexEl.getBoundingClientRect().top;
+
+    let maxVisiblePast = 0;
+    let worstVisible = "";
+    let maxAnyPast = 0;
+    let worstAny = "";
+
+    const describeEl = (el) =>
+      el.dataset?.testid ||
+      el.getAttribute("aria-label") ||
+      (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 36) ||
+      el.tagName.toLowerCase();
+
+    for (const el of topEl.querySelectorAll("*")) {
+      if (!(el instanceof HTMLElement)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none") continue;
+      // Skip 3D-rotated invisible off-panel tile wrappers inside overflow:hidden PaperTileFace
+      if (el.closest('[data-panel-face="paper"] > div')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+
+      const past = r.bottom - indexTop;
+      const isVisible =
+        cs.visibility !== "hidden" &&
+        parseFloat(cs.opacity) > 0.01 &&
+        !el.closest('[aria-hidden="true"], [inert]');
+
+      if (past > maxAnyPast) {
+        maxAnyPast = past;
+        worstAny = `${describeEl(el)} (+${past.toFixed(1)}px)`;
+      }
+      if (isVisible && past > maxVisiblePast) {
+        maxVisiblePast = past;
+        worstVisible = `${describeEl(el)} (+${past.toFixed(1)}px)`;
+      }
+    }
+
+    // Check for inner vertical scrollbar inside opening
+    let hasInnerScroll = false;
+    for (const sel of ['#top', '[data-testid="opening-sheet"]', '[data-opening-live]']) {
+      const node = document.querySelector(sel);
+      if (!(node instanceof HTMLElement)) continue;
+      const cs = getComputedStyle(node);
+      if (
+        (cs.overflowY === "auto" || cs.overflowY === "scroll") &&
+        node.scrollHeight > node.clientHeight + 2
+      ) {
+        hasInnerScroll = true;
+      }
+    }
+
+    return {
+      indexTop,
+      maxVisiblePast,
+      worstVisible,
+      maxAnyPast,
+      worstAny,
+      hasInnerScroll,
+    };
+  });
+}
+
+/**
+ * Check that the opened sheet's border outline encloses all visible content and
+ * has an unclipped bottom border.
+ */
+async function measureOpeningOutline(page) {
+  return page.evaluate(() => {
+    const live = document.querySelector("[data-opening-live]");
+    if (!(live instanceof HTMLElement)) return { ok: false, detail: "missing [data-opening-live]" };
+    const lr = live.getBoundingClientRect();
+    const lcs = getComputedStyle(live);
+    const liveVisible = lcs.visibility !== "hidden" && parseFloat(lcs.opacity) > 0.5;
+    const bottomBorder = parseFloat(lcs.borderBottomWidth) || 0;
+
+    let maxOverBottom = 0;
+    let worstChild = "";
+    for (const el of live.querySelectorAll("*")) {
+      if (!(el instanceof HTMLElement)) continue;
+      if (el.closest("[inert]")) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) <= 0.01) {
+        continue;
+      }
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const over = r.bottom - lr.bottom;
+      if (over > maxOverBottom) {
+        maxOverBottom = over;
+        worstChild =
+          (el.dataset?.testid ||
+            (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 32) ||
+            el.tagName.toLowerCase()) + ` (+${over.toFixed(1)}px)`;
+      }
+    }
+
+    // Also confirm no ancestor clips the bottom edge of the outline
+    let clippedByAncestor = false;
+    let anc = live.parentElement;
+    while (anc && anc !== document.body) {
+      const acs = getComputedStyle(anc);
+      if (acs.overflowY === "hidden" || acs.overflowY === "clip") {
+        const ar = anc.getBoundingClientRect();
+        if (lr.bottom > ar.bottom + 0.5) {
+          clippedByAncestor = true;
+          break;
+        }
+      }
+      anc = anc.parentElement;
+    }
+
+    return {
+      ok: liveVisible && bottomBorder >= 1 && maxOverBottom <= 0.5 && !clippedByAncestor,
+      liveVisible,
+      bottomBorder,
+      maxOverBottom,
+      worstChild,
+      clippedByAncestor,
+      outlineHeight: lr.height,
+    };
+  });
+}
+
+/**
+ * Snapshot key element rects (relative to [data-testid="opening-sheet"]),
+ * card face background colour, and icon counts inside either the folding copy
+ * or the live interface.
+ */
+async function snapshotOpeningElements(page, source) {
+  return page.evaluate((src) => {
+    const stage = document.querySelector('[data-testid="opening-sheet"]');
+    if (!stage) return { error: "missing stage" };
+    const sr = stage.getBoundingClientRect();
+
+    let root = null;
+    if (src === "live") {
+      root = stage.querySelector("[data-opening-live]");
+    } else {
+      const panel = src === "mirror-3x2" ? "p10" : "m0";
+      root = stage.querySelector(`[data-opening-panel="${panel}"] [data-panel-face="paper"] > div`);
+    }
+    if (!root) return { error: `missing root for ${src}` };
+
+    const relRect = (el) => {
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        x: +(r.left - sr.left).toFixed(2),
+        y: +(r.top - sr.top).toFixed(2),
+        w: +r.width.toFixed(2),
+        h: +r.height.toFixed(2),
+      };
+    };
+
+    const findLeafByText = (exact) => {
+      const candidates = [];
+      for (const el of root.querySelectorAll("*")) {
+        if (!(el instanceof HTMLElement)) continue;
+        if (el.closest('[data-side="back"]')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === "none") continue;
+        const txt = (el.textContent ?? "").trim().replace(/\s+/g, " ");
+        if (txt === exact) candidates.push(el);
+      }
+      // Return innermost element whose text equals exact
+      return candidates.at(-1) ?? null;
+    };
+
+    const findControl = (label) => {
+      for (const el of root.querySelectorAll("button, a, span")) {
+        if (!(el instanceof HTMLElement)) continue;
+        if (el.closest('[data-side="back"]')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === "none") continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+        const txt = (el.textContent ?? "").trim().replace(/\s+/g, " ");
+        if (txt === label) {
+          // Prefer button over inner span
+          const btn = el.closest("button");
+          if (btn && root.contains(btn)) return btn;
+          return el;
+        }
+      }
+      return null;
+    };
+
+    const cardHeading = findLeafByText("Two faces on one uncut stock");
+    const cardSurface = cardHeading ? cardHeading.closest(".fold-sheet") : null;
+    const stampHeading = findLeafByText("Stamp an edition slip");
+    const brandHeading = findLeafByText("Kamo Press");
+
+    const turnOver = findControl("Turn over");
+    const stampBtn = findControl("Stamp proof");
+    const foldPacketBtn = findControl("Fold packet");
+    const specimenBtn = findControl("Specimen");
+
+    // Input field (live <input> or mirror placeholder box)
+    let fieldBox = root.querySelector("input");
+    if (!fieldBox) {
+      fieldBox = findLeafByText("K-04");
+    }
+
+    const iconCount = (el) => (el ? el.querySelectorAll("svg").length : 0);
+
+    return {
+      card: relRect(cardSurface),
+      cardBg: cardSurface ? getComputedStyle(cardSurface).backgroundColor : null,
+      cardHeading: relRect(cardHeading),
+      stampHeading: relRect(stampHeading),
+      brandHeading: relRect(brandHeading),
+      field: relRect(fieldBox),
+      turnOver: relRect(turnOver),
+      turnOverIcons: iconCount(turnOver),
+      stampBtn: relRect(stampBtn),
+      stampBtnIcons: iconCount(stampBtn),
+      foldPacketBtn: relRect(foldPacketBtn),
+      specimenBtn: relRect(specimenBtn),
+      specimenBtnIcons: iconCount(specimenBtn),
+    };
+  }, source);
+}
+
+function diffSnapshots(before, after, keys) {
+  const diffs = [];
+  for (const key of keys) {
+    const a = before[key];
+    const b = after[key];
+    if (!a && !b) continue;
+    if (!a || !b) {
+      diffs.push(`${key}: missing (${a ? "mirror ok" : "mirror null"} vs ${b ? "live ok" : "live null"})`);
+      continue;
+    }
+    const dx = Math.abs(a.x - b.x);
+    const dy = Math.abs(a.y - b.y);
+    const dw = Math.abs(a.w - b.w);
+    const dh = Math.abs(a.h - b.h);
+    const maxD = Math.max(dx, dy, dw, dh);
+    if (maxD > 0.5) {
+      diffs.push(
+        `${key}: mirror(${a.x},${a.y} ${a.w}x${a.h}) vs live(${b.x},${b.y} ${b.w}x${b.h}) maxDelta=${maxD.toFixed(2)}px`,
+      );
+    }
+  }
+  return diffs;
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true });
 
@@ -298,8 +577,9 @@ async function run() {
 
     const trackMetrics = await page.evaluate(() => {
       const track = document.getElementById("top");
+      const sticky = track?.firstElementChild;
       const rect = track.getBoundingClientRect();
-      const stickyH = window.innerHeight - 64;
+      const stickyH = sticky instanceof HTMLElement ? sticky.offsetHeight : window.innerHeight - 64;
       return {
         topY: rect.top + window.scrollY - 64,
         travel: Math.max(120, rect.height - stickyH),
@@ -939,6 +1219,361 @@ async function run() {
     );
     check("zero console/page errors on /concept", conErr.errors.length === 0, conErr.errors.join(" | "));
     await conCtx.close();
+
+    // 7. Opening containment across 6 widths, outline integrity, swap parity, & dark-theme lifted corner
+    console.log(
+      "\n[7/7] Opening vs #index containment (6 widths + error slip), outline integrity, swap parity & dark corner",
+    );
+
+    const SIX_VIEWPORTS = [
+      { name: "360x740", width: 360, height: 740, phone: true },
+      { name: "390x844", width: 390, height: 844, phone: true },
+      { name: "430x932", width: 430, height: 932, phone: true },
+      { name: "768x1024", width: 768, height: 1024, phone: false },
+      { name: "1024x768", width: 1024, height: 768, phone: false },
+      { name: "1440x900", width: 1440, height: 900, phone: false },
+    ];
+
+    for (const vp of SIX_VIEWPORTS) {
+      const vCtx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+      const vPage = await vCtx.newPage();
+      await vPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+      await vPage.getByTestId("opening-sheet").waitFor();
+
+      // Measure scroll 0 (closed) — including folded/hidden layers!
+      const atZero = await measureOpeningVsIndex(vPage);
+      check(
+        `${vp.name} scroll=0: no opening layer (visible or hidden/folded) passes top of #index`,
+        atZero.maxAnyPast <= 0.5 && !atZero.hasInnerScroll,
+        `visiblePast=${atZero.maxVisiblePast.toFixed(1)}px (${atZero.worstVisible || "none"}), anyPast=${atZero.maxAnyPast.toFixed(1)}px (${atZero.worstAny || "none"}), innerScroll=${atZero.hasInnerScroll}`,
+      );
+
+      // Walk every 300px of scroll through #top up to #index top
+      const scrollEnd = await vPage.evaluate(() => {
+        const idx = document.getElementById("index");
+        return idx ? Math.max(0, Math.round(idx.getBoundingClientRect().top + window.scrollY)) : 1200;
+      });
+      let worstScrollVisible = 0;
+      let worstScrollDetail = "";
+      let innerScrollSeen = false;
+      for (let y = 0; y <= scrollEnd; y += 300) {
+        await vPage.evaluate((pos) => window.scrollTo(0, pos), y);
+        await vPage.waitForTimeout(45);
+        const m = await measureOpeningVsIndex(vPage);
+        if (m.hasInnerScroll) innerScrollSeen = true;
+        if (m.maxVisiblePast > worstScrollVisible) {
+          worstScrollVisible = m.maxVisiblePast;
+          worstScrollDetail = `y=${y}: ${m.worstVisible}`;
+        }
+      }
+      check(
+        `${vp.name} every 300px through opening: no visible content passes top of #index`,
+        worstScrollVisible <= 0.5 && !innerScrollSeen,
+        `maxVisiblePast=${worstScrollVisible.toFixed(1)}px (${worstScrollDetail || "clean"}), innerScroll=${innerScrollSeen}`,
+      );
+
+      // Unfold the sheet completely and check containment + outline
+      if (vp.phone) {
+        const readP = async () =>
+          Number((await vPage.getByTestId("opening-sheet").getAttribute("data-fold-progress")) ?? "0");
+        if ((await readP()) < 0.995) {
+          const trig = vPage.getByTestId("opening-packet-trigger");
+          if (await trig.isVisible()) {
+            await trig.click({ force: true });
+            await waitFor(async () => (await readP()) >= 0.995, { timeout: 1500 });
+          }
+        }
+        if ((await readP()) < 0.995) {
+          const box = await vPage.getByTestId("opening-sheet").boundingBox();
+          if (box) {
+            const span = Math.max(180, box.width * 0.38);
+            const sx = box.x + 16;
+            const sy = box.y + Math.min(box.height * 0.5, 220);
+            await vPage.mouse.move(sx, sy);
+            await vPage.mouse.down();
+            await vPage.mouse.move(sx + span * 1.15, sy, { steps: 10 });
+            await vPage.mouse.up();
+          }
+          await waitFor(async () => (await readP()) >= 0.995, { timeout: 2000 });
+        }
+        await vPage.waitForTimeout(80);
+      } else {
+        const endScroll = await vPage.evaluate(() => {
+          const track = document.getElementById("top");
+          const sticky = track?.firstElementChild;
+          const rect = track.getBoundingClientRect();
+          const stickyH = sticky instanceof HTMLElement ? sticky.offsetHeight : window.innerHeight - 64;
+          const travel = Math.max(120, rect.height - stickyH);
+          return Math.max(0, Math.round(rect.top + window.scrollY - 64 + travel));
+        });
+        await vPage.evaluate((pos) => window.scrollTo(0, pos), endScroll);
+        await waitFor(
+          async () =>
+            Number((await vPage.getByTestId("opening-sheet").getAttribute("data-fold-progress")) ?? "0") >=
+            0.995,
+          { timeout: 3000 },
+        );
+        await vPage.waitForTimeout(80);
+      }
+
+      const openedMeasure = await measureOpeningVsIndex(vPage);
+      const horizOverflow = await vPage.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      );
+      check(
+        `${vp.name} opened sheet: stays above #index without inner scrollbar or horizontal overflow`,
+        openedMeasure.maxVisiblePast <= 0.5 && !openedMeasure.hasInnerScroll && horizOverflow <= 0,
+        `maxVisiblePast=${openedMeasure.maxVisiblePast.toFixed(1)}px (${openedMeasure.worstVisible || "clean"}), horizOverflow=${horizOverflow}px`,
+      );
+
+      const outline = await measureOpeningOutline(vPage);
+      check(
+        `${vp.name} opened sheet: outline encloses all content with bottom edge`,
+        outline.ok,
+        `borderBottom=${outline.bottomBorder}px, maxOver=${outline.maxOverBottom.toFixed(1)}px (${outline.worstChild || "none"}), clipped=${outline.clippedByAncestor}`,
+      );
+
+      // Tablet specific scroll=1300 check
+      if (vp.width === 768) {
+        await vPage.evaluate(() => window.scrollTo(0, 1300));
+        await vPage.waitForTimeout(80);
+        const tab1300 = await measureOpeningOutline(vPage);
+        check(
+          "768x1024 scroll=1300: opened sheet outline encloses form panel with bottom edge",
+          tab1300.ok,
+          `borderBottom=${tab1300.bottomBorder}px, maxOver=${tab1300.maxOverBottom.toFixed(1)}px (${tab1300.worstChild || "none"}), clipped=${tab1300.clippedByAncestor}`,
+        );
+        await vPage.screenshot({ path: join(SHOTS_DIR, "opened-768.png"), fullPage: false });
+      }
+
+      if (vp.width === 1440) {
+        await vPage.screenshot({ path: join(SHOTS_DIR, "opened-1440.png"), fullPage: false });
+      }
+
+      // Phone widths: open empty-field error slip and verify sheet still stays above #index & enclosed
+      if (vp.phone) {
+        if (vp.width === 390) {
+          // Scroll to show the opened sheet and the boundary with #index
+          const sheetTop = await vPage.evaluate(() => {
+            const s = document.querySelector('[data-testid="opening-sheet"]');
+            return s ? Math.max(0, Math.round(s.getBoundingClientRect().top + window.scrollY - 72)) : 0;
+          });
+          await vPage.evaluate((y) => window.scrollTo(0, y), sheetTop);
+          await vPage.waitForTimeout(60);
+          await vPage.screenshot({ path: join(SHOTS_DIR, "opened-390.png"), fullPage: false });
+        }
+
+        const stampBtn = vPage.getByTestId("opening-stamp-btn");
+        if (await stampBtn.isVisible()) {
+          await stampBtn.click();
+          await waitFor(
+            async () => (await vPage.getByTestId("opening-field-input").getAttribute("aria-invalid")) === "true",
+          );
+          await vPage.waitForTimeout(350);
+          const errMeasure = await measureOpeningVsIndex(vPage);
+          const errOutline = await measureOpeningOutline(vPage);
+          const phoneTypo = await auditTypographyAndCopy(vPage);
+          check(
+            `${vp.name} opened sheet with error slip: stays above #index, outline encloses all, text >= 14px`,
+            errMeasure.maxVisiblePast <= 0.5 &&
+              !errMeasure.hasInnerScroll &&
+              errOutline.ok &&
+              phoneTypo.smallNodes.length === 0,
+            `past=${errMeasure.maxVisiblePast.toFixed(1)}px (${errMeasure.worstVisible || "clean"}), outlineOver=${errOutline.maxOverBottom.toFixed(1)}px, smallText=${phoneTypo.smallNodes.length}`,
+          );
+        } else {
+          check(`${vp.name} opened sheet with error slip: stays above #index, outline encloses all, text >= 14px`, false, "stamp button not visible after unfold");
+        }
+      }
+
+      await vCtx.close();
+    }
+
+    // Swap parity check at 1440x900 (desktop 3x2)
+    {
+      const sCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const sPage = await sCtx.newPage();
+      await sPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+      const stage = sPage.getByTestId("opening-sheet");
+      await stage.waitFor();
+
+      const tm = await sPage.evaluate(() => {
+        const track = document.getElementById("top");
+        const sticky = track?.firstElementChild;
+        const rect = track.getBoundingClientRect();
+        const stickyH = sticky instanceof HTMLElement ? sticky.offsetHeight : window.innerHeight - 64;
+        return {
+          topY: rect.top + window.scrollY - 64,
+          travel: Math.max(120, rect.height - stickyH),
+        };
+      });
+
+      // Scroll to p ~ 0.96 (just before swap, all 3x2 panels at 0 deg)
+      await sPage.evaluate((y) => window.scrollTo(0, y), Math.round(tm.topY + tm.travel * 0.96));
+      await sPage.waitForTimeout(80);
+      const pBefore = Number((await stage.getAttribute("data-fold-progress")) ?? "0");
+      const beforeSnap = await snapshotOpeningElements(sPage, "mirror-3x2");
+
+      // Scroll to p = 1.0 (just after swap to live)
+      await sPage.evaluate((y) => window.scrollTo(0, y), Math.round(tm.topY + tm.travel));
+      await sPage.waitForTimeout(80);
+      const pAfter = Number((await stage.getAttribute("data-fold-progress")) ?? "0");
+      const afterSnap = await snapshotOpeningElements(sPage, "live");
+
+      const desktopKeys = [
+        "card",
+        "cardHeading",
+        "stampHeading",
+        "brandHeading",
+        "field",
+        "turnOver",
+        "stampBtn",
+        "foldPacketBtn",
+        "specimenBtn",
+      ];
+      const desktopDiffs = diffSnapshots(beforeSnap, afterSnap, desktopKeys);
+      const desktopBgMatch = Boolean(beforeSnap.cardBg && beforeSnap.cardBg === afterSnap.cardBg);
+      const desktopIconsMatch =
+        beforeSnap.turnOverIcons === afterSnap.turnOverIcons &&
+        afterSnap.turnOverIcons >= 1 &&
+        beforeSnap.specimenBtnIcons === afterSnap.specimenBtnIcons &&
+        afterSnap.specimenBtnIcons >= 1;
+      const desktopMin44 =
+        (afterSnap.turnOver?.h ?? 0) >= 44 &&
+        (afterSnap.stampBtn?.h ?? 0) >= 44 &&
+        (afterSnap.foldPacketBtn?.h ?? 0) >= 44 &&
+        (afterSnap.specimenBtn?.h ?? 0) >= 44 &&
+        (afterSnap.field?.h ?? 0) >= 44;
+
+      check(
+        `1440x900 swap parity (p=${pBefore.toFixed(3)} -> ${pAfter.toFixed(3)}): rects within <= 0.5px`,
+        desktopDiffs.length === 0,
+        desktopDiffs.length ? desktopDiffs.join("; ") : "all 9 elements <= 0.5px",
+      );
+      check(
+        "1440x900 swap parity: card face colour, icons (Turn over & Specimen), and live controls >= 44px match",
+        desktopBgMatch && desktopIconsMatch && desktopMin44,
+        `bg(${beforeSnap.cardBg} vs ${afterSnap.cardBg}), icons(turn=${beforeSnap.turnOverIcons}/${afterSnap.turnOverIcons}, spec=${beforeSnap.specimenBtnIcons}/${afterSnap.specimenBtnIcons}), heights(stamp=${afterSnap.stampBtn?.h}, turn=${afterSnap.turnOver?.h}, fold=${afterSnap.foldPacketBtn?.h}, spec=${afterSnap.specimenBtn?.h}, field=${afterSnap.field?.h})`,
+      );
+      await sCtx.close();
+    }
+
+    // Swap parity check at 390x844 (phone 1x4)
+    {
+      const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const mPage = await mCtx.newPage();
+      await mPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+      const stage = mPage.getByTestId("opening-sheet");
+      await stage.waitFor();
+      await stage.scrollIntoViewIfNeeded();
+
+      // Drag horizontally to p ~ 0.985 (all 1x4 panels flat at 0 deg, just before 0.992 swap)
+      const box = await stage.boundingBox();
+      let pBefore = 0;
+      let beforeSnap = null;
+      if (box) {
+        const span = Math.max(180, box.width * 0.38);
+        const startX = box.x + 24;
+        const y = box.y + Math.min(box.height * 0.5, 220);
+        await mPage.mouse.move(startX, y);
+        await mPage.mouse.down();
+        await mPage.mouse.move(startX + span * 0.985, y, { steps: 10 });
+        await mPage.waitForTimeout(40);
+        pBefore = Number((await stage.getAttribute("data-fold-progress")) ?? "0");
+        beforeSnap = await snapshotOpeningElements(mPage, "mirror-1x4");
+        await mPage.mouse.move(startX + span * 1.15, y, { steps: 4 });
+        await mPage.mouse.up();
+      }
+      await waitFor(
+        async () => Number((await stage.getAttribute("data-fold-progress")) ?? "0") >= 0.995,
+        { timeout: 3000 },
+      );
+      await mPage.waitForTimeout(80);
+      const pAfter = Number((await stage.getAttribute("data-fold-progress")) ?? "0");
+      const afterSnap = await snapshotOpeningElements(mPage, "live");
+
+      const mobileKeys = [
+        "card",
+        "cardHeading",
+        "stampHeading",
+        "brandHeading",
+        "field",
+        "turnOver",
+        "stampBtn",
+        "foldPacketBtn",
+      ];
+      const mobileDiffs = beforeSnap ? diffSnapshots(beforeSnap, afterSnap, mobileKeys) : ["drag failed"];
+      const mobileBgMatch = Boolean(beforeSnap?.cardBg && beforeSnap.cardBg === afterSnap.cardBg);
+      const mobileIconsMatch =
+        beforeSnap?.turnOverIcons === afterSnap.turnOverIcons && afterSnap.turnOverIcons >= 1;
+      const mobileMin44 =
+        (afterSnap.turnOver?.h ?? 0) >= 44 &&
+        (afterSnap.stampBtn?.h ?? 0) >= 44 &&
+        (afterSnap.foldPacketBtn?.h ?? 0) >= 44 &&
+        (afterSnap.field?.h ?? 0) >= 44;
+
+      check(
+        `390x844 swap parity (p=${pBefore.toFixed(3)} -> ${pAfter.toFixed(3)}): rects within <= 0.5px`,
+        pBefore >= 0.96 && pBefore < 0.992 && mobileDiffs.length === 0,
+        mobileDiffs.length ? mobileDiffs.join("; ") : "all 8 elements <= 0.5px",
+      );
+      check(
+        "390x844 swap parity: card face colour, Turn over icon, and live controls >= 44px match",
+        mobileBgMatch && mobileIconsMatch && mobileMin44,
+        `bg(${beforeSnap?.cardBg} vs ${afterSnap.cardBg}), turnIcons=${beforeSnap?.turnOverIcons}/${afterSnap.turnOverIcons}, heights(stamp=${afterSnap.stampBtn?.h}, turn=${afterSnap.turnOver?.h}, fold=${afterSnap.foldPacketBtn?.h}, field=${afterSnap.field?.h})`,
+      );
+      await mCtx.close();
+    }
+
+    // Dark theme lifted corner contrast & screenshots at 1440, 768, 390
+    for (const vp of [
+      { width: 1440, height: 900, file: "dark-1440.png", grid: "3x2", panel: "p11" },
+      { width: 768, height: 1024, file: "dark-768.png", grid: "3x2", panel: "p11" },
+      { width: 390, height: 844, file: "dark-390.png", grid: "1x4", panel: "m3" },
+    ]) {
+      const dCtx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+      const dPage = await dCtx.newPage();
+      await dPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+      await dPage.getByTestId("paper-controls-trigger").click();
+      await dPage.getByTestId("color-mode-toggle").click();
+      await dPage.keyboard.press("Escape");
+      await waitFor(
+        async () =>
+          (await dPage.getByTestId("paper-controls-trigger").getAttribute("aria-expanded")) === "false" &&
+          !(await dPage.getByTestId("paper-controls-panel").isVisible()),
+      );
+      await dPage.waitForTimeout(260);
+      await dPage.screenshot({ path: join(SHOTS_DIR, vp.file), fullPage: false });
+
+      if (vp.width === 1440) {
+        const cornerInfo = await dPage.evaluate((panel) => {
+          const cover = document.querySelector(`[data-opening-panel="${panel}"] [data-panel-face="dye"]`);
+          if (!cover) return { error: "missing cover" };
+          const bodyBg = getComputedStyle(cover).backgroundColor;
+          // Lifted top-right corner span
+          const corner =
+            cover.querySelector("[data-packet-corner]") ||
+            [...cover.querySelectorAll("span")].find((s) =>
+              getComputedStyle(s).backgroundImage.includes("linear-gradient"),
+            );
+          if (!corner) return { error: "missing corner" };
+          const bgImg = getComputedStyle(corner).backgroundImage;
+          // Extract first rgb(...) stop from the 45deg gradient (the lifted underside flap)
+          const matches = [...bgImg.matchAll(/rgba?\(\s*[\d.]+[,\s]+[\d.]+[,\s]+[\d.]+(?:\s*[,/]\s*[\d.]+)?\s*\)/g)];
+          const flapColor = matches[0]?.[0] ?? getComputedStyle(corner).backgroundColor;
+          return { bodyBg, flapColor, bgImg };
+        }, vp.panel);
+        const bodyRgb = parseRgb(cornerInfo.bodyBg);
+        const flapRgb = parseRgb(cornerInfo.flapColor);
+        const ratio = bodyRgb && flapRgb ? contrastRatio(bodyRgb, flapRgb) : 0;
+        check(
+          "Dark theme closed packet lifted corner is clearly readable (contrast >= 4.5:1)",
+          ratio >= 4.5,
+          `contrast=${ratio.toFixed(2)}:1 (body=${cornerInfo.bodyBg}, corner=${cornerInfo.flapColor})`,
+        );
+      }
+      await dCtx.close();
+    }
   } finally {
     await browser.close();
   }
