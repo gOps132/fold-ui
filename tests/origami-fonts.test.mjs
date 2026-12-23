@@ -4,7 +4,7 @@ import { compileChain } from "../registry/fold-ui/lib/fold-ui/origami/chain";
 import { presets, validate } from "../registry/fold-ui/lib/fold-ui/origami/engine";
 import { tracePixels } from "../registry/fold-ui/lib/fold-ui/origami/glyph";
 import { plan, planWord } from "../registry/fold-ui/lib/fold-ui/origami/layout";
-import { resolveLayers, ringSignedArea } from "../registry/fold-ui/lib/fold-ui/origami/mesh";
+import { buildMesh, resolveLayers, ringSignedArea } from "../registry/fold-ui/lib/fold-ui/origami/mesh";
 import { resolveTarget, standardTarget, textTarget } from "../registry/fold-ui/lib/fold-ui/origami/morph";
 import { configJSON, reactSnippet } from "../lib/playground-export";
 
@@ -72,6 +72,24 @@ test("a colour drawing keeps each colour, its area, and leaves no gap between th
   within(areas[0], 48 ** 2 * SCALE, 0.03);
   within(areas[1], (DISC - 48 ** 2) * SCALE, 0.03);
   within(areas[0] + areas[1], DISC * SCALE, 0.01);
+});
+
+test("a busy picture stays whole when its outlines are simplified to the panel budget", () => {
+  // A disc shaded in bands and flecked all over, as a turtle's shell is.
+  const shades = [[40, 90, 50], [80, 150, 70], [140, 200, 110], [230, 210, 90]];
+  const busy = raster(240, 240, (x, y) => {
+    const [u, v] = [x - 120, y - 120];
+    if (Math.hypot(u, v) > 110 + 5 * Math.sin(Math.atan2(v, u) * 9)) return undefined;
+    const wave = Math.sin(x / 6 + Math.sin(y / 9) * 2) + Math.cos(y / 7 + Math.sin(x / 11) * 2);
+    return shades[Math.min(3, Math.max(0, Math.floor(wave + 2)))];
+  });
+  const { layers } = tracePixels(busy);
+  const { regions } = resolveLayers(layers);
+  const mesh = buildMesh(layers, { maxPanels: 160 });
+  const panels = mesh.strips.flatMap((strip) => strip.panels);
+  // Panels do not overlap, so their area falls short by exactly the holes.
+  within(panels.reduce((sum, p) => sum + Math.abs(ringSignedArea(p)), 0), covered(regions), 0.03);
+  assert.ok(mesh.simplified && mesh.panels <= 160, `${mesh.panels} panels`);
 });
 
 test("nothing drawn traces to nothing", () => {
