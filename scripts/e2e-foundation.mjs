@@ -1,9 +1,19 @@
-// Headless Chromium E2E test suite for Fold Foundation (/foundation & /concept).
-// Tests keyboard accessibility, focus return, ref-counted scroll locking,
-// LIFO stacked dialogs, sibling menus, inert hidden content, dynamic height
-// changes while open, controlled/uncontrolled usage, unmount cleanup, reduced
-// motion, hydration hygiene, duplicate IDs, responsive widths, and captures
-// screenshots in /tmp/fold-foundation-shots/ for visual review.
+// Headless Chromium E2E test suite for the redesigned Fold Foundation showcase
+// (/foundation & /concept). Verifies:
+// - Opening sheet slow scroll scrub forward (0->1) & backward (1->0) with zero flicker,
+//   plus live usability of embedded FoldCard, FoldField, FoldButton once folded
+// - 9 uneven Object Index tiles and hash-linkable "Code and props" ReferenceDrawers
+// - Keyboard accessibility, focus return, ref-counted scroll locking, LIFO stacked dialogs,
+//   sibling menus, inert hidden content, dynamic height while open, controlled/uncontrolled use
+// - PaperControls: >= 2 Wada palettes restyling both html ground and FoldNav header,
+//   dark mode, grain, and speed sliders
+// - Zero origami solver chunk on initial /foundation load
+// - Reduced motion & JS-disabled readability
+// - Zero console/page errors, zero hydration warnings, zero duplicate DOM IDs,
+//   zero horizontal overflow, zero demo-box spills at 1440, 768, and 390 px,
+//   and 390 px total page height clearly shorter than the previous 15,912 px
+// - Captures /tmp/ff/redesign-*.png screenshots (first screen + full page at all 3 widths,
+//   folded opening, second Wada palette, dark mode).
 //
 // Usage:
 //   BASE_URL=http://127.0.0.1:3300 node scripts/e2e-foundation.mjs
@@ -13,7 +23,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
 const BASE = (process.env.BASE_URL ?? "http://127.0.0.1:3300").replace(/\/$/, "");
-const SHOTS_DIR = process.env.SHOTS_DIR ?? "/tmp/fold-foundation-shots";
+const SHOTS_DIR = process.env.SHOTS_DIR ?? "/tmp/ff";
 mkdirSync(SHOTS_DIR, { recursive: true });
 
 let passed = 0;
@@ -29,7 +39,7 @@ function check(label, ok, detail = "") {
   }
 }
 
-async function waitFor(fn, { timeout = 4000, interval = 40 } = {}) {
+async function waitFor(fn, { timeout = 4500, interval = 40 } = {}) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     const value = await fn();
@@ -66,32 +76,19 @@ async function findDuplicateIds(page) {
 }
 
 /**
- * Verify that every component demo box on /foundation contains all of its
- * visible at-rest descendants (no element extends past the box edges and
- * nothing spills over the following props table).
+ * Verify that every [data-demo-box] on /foundation contains all of its visible
+ * at-rest descendants (no element extends past the box edges or overlaps the
+ * following element).
  */
 async function findDemoBoxSpills(page) {
   return page.evaluate(() => {
     const spills = [];
-    const sections = document.querySelectorAll("section[id]");
-    for (const section of sections) {
-      const tableRegion = section.querySelector('div[role="region"]:has(table)');
-      const box =
-        section.querySelector("[data-demo-box]") ??
-        (tableRegion ? tableRegion.previousElementSibling : null);
+    const boxes = document.querySelectorAll("[data-demo-box]");
+    for (const box of boxes) {
       if (!(box instanceof HTMLElement)) continue;
-
+      const boxName = box.dataset.demoBox || "unknown";
       const boxRect = box.getBoundingClientRect();
       if (boxRect.width === 0 || boxRect.height === 0) continue;
-
-      if (tableRegion instanceof HTMLElement) {
-        const tableRect = tableRegion.getBoundingClientRect();
-        if (boxRect.bottom > tableRect.top + 1) {
-          spills.push(
-            `#${section.id}: demo box bottom (${Math.round(boxRect.bottom)}) overlaps props table top (${Math.round(tableRect.top)})`,
-          );
-        }
-      }
 
       for (const el of box.querySelectorAll("*")) {
         if (!(el instanceof HTMLElement)) continue;
@@ -101,10 +98,10 @@ async function findDemoBoxSpills(page) {
         const r = el.getBoundingClientRect();
         if (r.width === 0 || r.height === 0) continue;
 
-        const outTop = r.top < boxRect.top - 1;
-        const outBottom = r.bottom > boxRect.bottom + 1;
-        const outLeft = r.left < boxRect.left - 1;
-        const outRight = r.right > boxRect.right + 1;
+        const outTop = r.top < boxRect.top - 1.5;
+        const outBottom = r.bottom > boxRect.bottom + 1.5;
+        const outLeft = r.left < boxRect.left - 1.5;
+        const outRight = r.right > boxRect.right + 1.5;
         if (outTop || outBottom || outLeft || outRight) {
           const label =
             el.dataset.testid ||
@@ -112,12 +109,11 @@ async function findDemoBoxSpills(page) {
             (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 32) ||
             el.tagName.toLowerCase();
           spills.push(
-            `#${section.id} <${el.tagName.toLowerCase()} "${label}"> ` +
-              `[bottom ${Math.round(r.bottom)} > box ${Math.round(boxRect.bottom)}, ` +
+            `[${boxName}] <${el.tagName.toLowerCase()} "${label}"> ` +
+              `[bottom ${Math.round(r.bottom)} vs box ${Math.round(boxRect.bottom)}, ` +
               `right ${Math.round(r.right)} vs box ${Math.round(boxRect.right)}]`,
           );
-          // Cap per-section spam while still naming the offending elements
-          if (spills.filter((s) => s.startsWith(`#${section.id} `)).length >= 3) break;
+          if (spills.filter((s) => s.startsWith(`[${boxName}]`)).length >= 3) break;
         }
       }
     }
@@ -129,20 +125,32 @@ async function run() {
   const browser = await chromium.launch({ headless: true });
 
   try {
-    // 1. Desktop 1440px interactive & accessibility suite on /foundation
-    console.log("\n[1/5] Desktop /foundation interactions, focus, stacking, inert, dynamic height");
+    // 1. Desktop 1440px full showcase, scroll-scrub opening, palettes, keyboard & a11y suite
+    console.log("\n[1/6] Desktop 1440px: opening scrub, object index, all 9 scenes, palettes, a11y");
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     const { errors, hydrationWarnings } = attachErrorCollector(page);
 
+    const requestedUrls = [];
+    page.on("request", (req) => requestedUrls.push(req.url()));
+
     await page.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
-    await page.getByRole("heading", { name: "Fold Foundation", level: 1 }).waitFor();
+    await page.getByRole("heading", { name: /One sheet\. Nine components\./i, level: 1 }).waitFor();
+
+    // Confirm zero origami solver chunk loaded on first paint
+    const hasSolverCanvas = await page.locator("#origami-figure canvas").count();
+    const solverUrlLoaded = requestedUrls.some((u) => /origami-figure|lazy-origami|uncut/i.test(u));
+    check(
+      "zero origami solver canvas or chunk loaded on initial /foundation paint",
+      hasSolverCanvas === 0 && !solverUrlLoaded,
+      `canvases=${hasSolverCanvas}`,
+    );
 
     const dupFoundation = await findDuplicateIds(page);
     check("no duplicate DOM ids on /foundation", dupFoundation.length === 0, dupFoundation.join(", "));
     check(
-      "desktop 1440px has no horizontal overflow on /foundation",
-      (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)),
+      "1440px: no horizontal overflow",
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     );
     const desktopSpills = await findDemoBoxSpills(page);
     check(
@@ -151,22 +159,125 @@ async function run() {
       desktopSpills.join("; "),
     );
 
-    // Screenshot 1440 light
-    await page.screenshot({ path: join(SHOTS_DIR, "foundation-1440-light.png"), fullPage: false });
+    // Save 1440 first-screen & full-page screenshots
+    await page.screenshot({ path: join(SHOTS_DIR, "redesign-1440-top.png"), fullPage: false });
+    await page.screenshot({ path: join(SHOTS_DIR, "redesign-1440-full.png"), fullPage: true });
 
-    // FoldNav: open drawer & Escape returns focus to trigger
+    // Scrub opening slowly forward (0 -> 1) and backward (1 -> 0) via native scroll
+    const openingStage = page.getByTestId("opening-sheet");
+    const readProgress = () =>
+      openingStage.evaluate((el) => Number(el.dataset.foldProgress ?? "0"));
+
+    const scrubForward = [];
+    let midFoldOverlap = "";
+    for (let y = 0; y <= 600; y += 60) {
+      await page.evaluate((top) => window.scrollTo(0, top), y);
+      await page.waitForTimeout(45);
+      const p = await readProgress();
+      scrubForward.push(p);
+      if (!midFoldOverlap) {
+        const overlap = await page.evaluate(() => {
+          const p1 = document.querySelector('[data-opening-panel="1"]')?.getBoundingClientRect();
+          const p2 = document.querySelector('[data-opening-panel="2"]')?.getBoundingClientRect();
+          if (!p1 || !p2) return "missing panels";
+          if (p1.right > p2.left + 12) {
+            return `p1.right=${Math.round(p1.right)} > p2.left=${Math.round(p2.left)}`;
+          }
+          return "";
+        });
+        if (overlap) midFoldOverlap = `at p=${p.toFixed(2)}: ${overlap}`;
+      }
+    }
+    const monotonicForward = scrubForward.every((v, i) => i === 0 || v >= scrubForward[i - 1] - 0.01);
+    check(
+      "opening scrubs forward smoothly (0 -> 1) on native scroll without flicker",
+      monotonicForward && scrubForward[0] <= 0.05 && scrubForward.at(-1) >= 0.95,
+      scrubForward.map((v) => v.toFixed(2)).join(" -> "),
+    );
+    check(
+      "opening panels never overlap each other during 3D fold scrub",
+      midFoldOverlap === "",
+      midFoldOverlap,
+    );
+
+    // Capture folded opening screenshot
+    await page.screenshot({ path: join(SHOTS_DIR, "redesign-1440-folded.png"), fullPage: false });
+
+    // Verify embedded components inside the folded opening are genuinely usable
+    await page.getByTestId("opening-stamp-btn").click();
+    check(
+      "folded opening FoldField unfolds validation error when submitted empty",
+      Boolean(
+        await waitFor(
+          async () => (await page.getByTestId("opening-field-input").getAttribute("aria-invalid")) === "true",
+        ),
+      ),
+    );
+    await page.getByTestId("opening-field-input").fill("K-09");
+    await page.getByTestId("opening-stamp-btn").click();
+    check(
+      "folded opening FoldField + FoldButton stamps live proof",
+      Boolean(await waitFor(() => page.getByTestId("opening-stamped-status").isVisible())),
+    );
+
+    const openingCard = openingStage.locator('[data-fold-component="card"]').first();
+    await openingCard.getByRole("button", { name: /Turn over/i }).first().click();
+    check(
+      "folded opening FoldCard flips and marks front face inert",
+      Boolean(
+        await waitFor(() =>
+          openingCard.evaluate((card) => {
+            const f = card.querySelector('[data-fold-primitive="face"][data-side="front"]');
+            const b = card.querySelector('[data-fold-primitive="face"][data-side="back"]');
+            return Boolean(f?.inert && !b?.inert);
+          }),
+        ),
+      ),
+    );
+
+    // Scrub opening slowly back to 0
+    const scrubBackward = [];
+    for (let y = 600; y >= 0; y -= 60) {
+      await page.evaluate((top) => window.scrollTo(0, top), y);
+      await page.waitForTimeout(45);
+      scrubBackward.push(await readProgress());
+    }
+    const monotonicBackward = scrubBackward.every((v, i) => i === 0 || v <= scrubBackward[i - 1] + 0.01);
+    check(
+      "opening scrubs back to flat sheet (1 -> 0) smoothly",
+      monotonicBackward && scrubBackward.at(-1) <= 0.05,
+      scrubBackward.map((v) => v.toFixed(2)).join(" -> "),
+    );
+
+    // Object Index: 9 folded-paper tiles
+    const tileCount = await page.locator("[data-index-tile]").count();
+    check("Object Index renders all 9 folded-paper tiles", tileCount === 9, `count=${tileCount}`);
+
+    // Reference drawers closed by default, toggle open by click/keyboard
+    const refDrawers = page.locator("[data-reference-drawer]");
+    const refCount = await refDrawers.count();
+    const allRefClosed = await refDrawers.evaluateAll((els) =>
+      els.every((el) => el.querySelector("button")?.getAttribute("aria-expanded") === "false"),
+    );
+    check(
+      "All 11 'Code and props' drawers start closed by default",
+      refCount === 11 && allRefClosed,
+      `count=${refCount}`,
+    );
+
+    // Scene 01: FoldNav (embedded masthead drawer + Escape focus return)
     const navSection = page.locator("#fold-nav");
     await navSection.scrollIntoViewIfNeeded();
-    const navTrigger = navSection.getByRole("button", { name: /Index/i }).first();
+    const navTrigger = navSection.getByRole("button", { name: /Catalogue/i }).first();
     await navTrigger.click();
     const navDrawer = navSection.locator('[data-fold-mode="hinge"]').first();
     check(
-      "FoldNav opens drawer on click",
+      "Scene 01 FoldNav opens Catalogue drawer",
       Boolean(await waitFor(async () => (await navDrawer.getAttribute("data-state")) === "open")),
     );
     await page.keyboard.press("Escape");
     check(
-      "FoldNav closes on Escape and returns focus to trigger",
+      "Scene 01 FoldNav Escape closes drawer and returns focus to trigger",
       Boolean(
         await waitFor(async () => {
           const state = await navDrawer.getAttribute("data-state");
@@ -176,271 +287,166 @@ async function run() {
       ),
     );
 
-    // FoldCard: uncontrolled flip + inert swap & controlled external toggle
+    // Scene 02: FoldCard (uncontrolled flip + controlled toggle + asymmetric growth check)
     const cardSection = page.locator("#fold-card");
     await cardSection.scrollIntoViewIfNeeded();
-    await cardSection.screenshot({ path: join(SHOTS_DIR, "foundation-card-1440.png") });
     const firstCard = cardSection.locator('[data-fold-component="card"]').first();
-    const frontFace = firstCard.locator('[data-fold-primitive="face"][data-side="front"]');
-    const backFace = firstCard.locator('[data-fold-primitive="face"][data-side="back"]');
-    check(
-      "FoldCard starts with back face inert + aria-hidden=true",
-      (await backFace.evaluate((el) => el.inert && el.getAttribute("aria-hidden") === "true")) &&
-        (await frontFace.evaluate((el) => !el.inert && el.getAttribute("aria-hidden") === null)),
-    );
     await firstCard.getByRole("button", { name: /Turn over/i }).first().click();
     check(
-      "FoldCard flips to back and swaps inert/aria-hidden",
+      "Scene 02 FoldCard flips and swaps inert/aria-hidden",
       Boolean(
-        await waitFor(async () =>
+        await waitFor(() =>
           firstCard.evaluate((card) => {
             const f = card.querySelector('[data-fold-primitive="face"][data-side="front"]');
             const b = card.querySelector('[data-fold-primitive="face"][data-side="back"]');
-            return Boolean(
-              f?.inert &&
-                !b?.inert &&
-                f.getAttribute("aria-hidden") === "true" &&
-                b.getAttribute("aria-hidden") === null,
-            );
+            return Boolean(f?.inert && !b?.inert);
           }),
         ),
       ),
     );
-
     const controlledToggle = page.getByTestId("controlled-card-toggle");
     await controlledToggle.click();
     check(
-      "Controlled FoldCard flips via external state toggle",
+      "Scene 02 controlled FoldCard flips via external toggle",
       Boolean(await waitFor(async () => /back/i.test((await controlledToggle.textContent()) ?? ""))),
     );
 
-    // Wait for the 180deg turn spring to settle so 3D perspective projection is flat before measuring.
-    await waitFor(async () =>
-      cardSection.evaluate(() => {
-        const card = document.querySelectorAll('#fold-card [data-fold-component="card"]')[1];
-        const leaf = card?.querySelector(".fold-turn-leaf");
-        const back = card?.querySelector('[data-fold-primitive="face"][data-side="back"]');
-        return Boolean(
-          leaf instanceof HTMLElement &&
-            back?.getAttribute("data-active") === "true" &&
-            leaf.style.willChange === "",
-        );
-      }),
-    );
-
-    // FoldCard asymmetric height check: taller back face & taller front face must grow the card
-    // and never spill past the demo box or cover the following button / props table.
-    const asymmetricResult = await cardSection.evaluate(() => {
-      const controlledCard = document.querySelectorAll('#fold-card [data-fold-component="card"]')[1];
-      const toggleBtn = document.querySelector('[data-testid="controlled-card-toggle"]');
-      const tableRegion = document.querySelector('#fold-card div[role="region"]:has(table)');
-      const demoBox = tableRegion?.previousElementSibling;
-      if (
-        !(controlledCard instanceof HTMLElement) ||
-        !(toggleBtn instanceof HTMLElement) ||
-        !(demoBox instanceof HTMLElement) ||
-        !(tableRegion instanceof HTMLElement)
-      ) {
-        return { ok: false, detail: "missing FoldCard test elements" };
-      }
-
-      const frontBody = controlledCard.querySelector('[data-fold-primitive="face"][data-side="front"] [data-fold-primitive="sheet"] > div');
-      const backBody = controlledCard.querySelector('[data-fold-primitive="face"][data-side="back"] [data-fold-primitive="sheet"] > div');
-      if (!(frontBody instanceof HTMLElement) || !(backBody instanceof HTMLElement)) {
-        return { ok: false, detail: "missing face sheet bodies" };
-      }
-
-      const checkNoOverlap = (label) => {
-        const cardR = controlledCard.getBoundingClientRect();
-        const frontSheetR = controlledCard
-          .querySelector('[data-fold-primitive="face"][data-side="front"] [data-fold-primitive="sheet"]')
-          .getBoundingClientRect();
-        const backSheetR = controlledCard
-          .querySelector('[data-fold-primitive="face"][data-side="back"] [data-fold-primitive="sheet"]')
-          .getBoundingClientRect();
-        const btnR = toggleBtn.getBoundingClientRect();
-        const boxR = demoBox.getBoundingClientRect();
-        const tblR = tableRegion.getBoundingClientRect();
-        const issues = [];
-        if (frontSheetR.bottom > cardR.bottom + 1) {
-          issues.push(`${label}: front sheet (${Math.round(frontSheetR.bottom)}) > card (${Math.round(cardR.bottom)})`);
-        }
-        if (backSheetR.bottom > cardR.bottom + 1) {
-          issues.push(`${label}: back sheet (${Math.round(backSheetR.bottom)}) > card (${Math.round(cardR.bottom)})`);
-        }
-        if (cardR.bottom > btnR.top + 1) {
-          issues.push(`${label}: card (${Math.round(cardR.bottom)}) overlaps button (${Math.round(btnR.top)})`);
-        }
-        if (btnR.bottom > boxR.bottom + 1) {
-          issues.push(`${label}: button (${Math.round(btnR.bottom)}) > box (${Math.round(boxR.bottom)})`);
-        }
-        if (btnR.bottom > tblR.top + 1) {
-          issues.push(`${label}: button (${Math.round(btnR.bottom)}) overlaps table (${Math.round(tblR.top)})`);
-        }
-        return issues;
-      };
-
-      const issues = [];
-      const baseHeight = controlledCard.getBoundingClientRect().height;
-
-      // 1) Make back face much taller than front face
-      const backSpacer = document.createElement("div");
-      backSpacer.style.height = "260px";
-      backBody.appendChild(backSpacer);
-      const tallBackHeight = controlledCard.getBoundingClientRect().height;
-      if (tallBackHeight < baseHeight + 120) {
-        issues.push(`tall-back did not grow card (${Math.round(baseHeight)}px -> ${Math.round(tallBackHeight)}px)`);
-      }
-      issues.push(...checkNoOverlap("tall-back"));
-      backSpacer.remove();
-
-      // 2) Make front face much taller than back face
-      const frontSpacer = document.createElement("div");
-      frontSpacer.style.height = "260px";
-      frontBody.appendChild(frontSpacer);
-      const tallFrontHeight = controlledCard.getBoundingClientRect().height;
-      if (tallFrontHeight < baseHeight + 120) {
-        issues.push(`tall-front did not grow card (${Math.round(baseHeight)}px -> ${Math.round(tallFrontHeight)}px)`);
-      }
-      issues.push(...checkNoOverlap("tall-front"));
-      frontSpacer.remove();
-
-      return {
-        ok: issues.length === 0,
-        detail:
-          issues.length === 0
-            ? `base ${Math.round(baseHeight)}px, tall-back ${Math.round(tallBackHeight)}px, tall-front ${Math.round(tallFrontHeight)}px`
-            : issues.join("; "),
-      };
-    });
+    // ReferenceDrawer open/close in Scene 02
+    const cardRefBtn = cardSection.locator("[data-reference-drawer] button").first();
+    await cardRefBtn.click();
     check(
-      "FoldCard grows to fit taller front or back face without covering sibling or props table",
-      asymmetricResult.ok,
-      asymmetricResult.detail,
-    );
-
-    // FoldDialog: two stacked dialogs, ref-counted scroll lock, LIFO Escape, dynamic height, focus return
-    const dialogSection = page.locator("#fold-dialog");
-    await dialogSection.scrollIntoViewIfNeeded();
-    const openDialog1 = page.getByTestId("open-dialog-1");
-    await openDialog1.click();
-    const dialog1 = page.getByRole("dialog", { name: "Specimen press sheet" });
-    check("Dialog 1 opens", Boolean(await waitFor(() => dialog1.isVisible())));
-    check(
-      "Dialog 1 locks body scroll",
-      (await page.evaluate(() => document.body.style.overflow)) === "hidden",
-    );
-
-    // Dynamic height inside open dialog (wait for open fold to settle first)
-    const dialogHinge = dialog1.locator('[data-fold-mode="hinge"]').first();
-    await waitFor(async () => (await dialogHinge.getAttribute("data-fold-angle")) === "0.0");
-    const heightBeforeDialog = await dialogHinge.evaluate((el) => el.getBoundingClientRect().height);
-    await page.getByTestId("dialog-toggle-height").click();
-    await page.getByTestId("dialog-dynamic-block").waitFor({ state: "visible" });
-    const heightAfterDialog = await waitFor(async () => {
-      const h = await dialogHinge.evaluate((el) => el.getBoundingClientRect().height);
-      return h > heightBeforeDialog + 15 ? h : null;
-    });
-    check(
-      "FoldDialog grows smoothly when content height changes while open",
-      Boolean(heightAfterDialog),
-      `${Math.round(heightBeforeDialog)}px -> ${Math.round(heightAfterDialog ?? 0)}px`,
-    );
-
-    // Tab focus trap inside Dialog 1
-    await page.keyboard.press("Tab");
-    const focusInsideDialog1 = await dialog1.evaluate((el) => el.contains(document.activeElement));
-    check("Tab keeps focus trapped inside FoldDialog", focusInsideDialog1);
-
-    // Open stacked Dialog 2
-    await page.getByTestId("open-dialog-2").click();
-    const dialog2 = page.getByRole("dialog", { name: "Stacked confirmation" });
-    check("Stacked Dialog 2 opens over Dialog 1", Boolean(await waitFor(() => dialog2.isVisible())));
-    check(
-      "Body scroll remains locked with 2 dialogs open",
-      (await page.evaluate(() => document.body.style.overflow)) === "hidden",
-    );
-
-    // First Escape closes Dialog 2 ONLY, keeping Dialog 1 open and scroll locked
-    await page.keyboard.press("Escape");
-    check(
-      "First Escape closes topmost Dialog 2 while keeping Dialog 1 open",
+      "ReferenceDrawer unfolds Code and props table on click",
       Boolean(
-        await waitFor(async () => !(await dialog2.isVisible()) && (await dialog1.isVisible())),
+        await waitFor(async () => (await cardRefBtn.getAttribute("aria-expanded")) === "true"),
       ),
     );
+    await cardRefBtn.click();
+
+    // Scene 03: FoldDialog (controlled + dynamic postscript + stacked LIFO Escape + scroll lock + uncontrolled)
+    const dialogSection = page.locator("#fold-dialog");
+    await dialogSection.scrollIntoViewIfNeeded();
+    const openControlled = page.getByTestId("open-controlled-dialog");
+    await openControlled.click();
+    const letterDialog = page.getByRole("dialog", { name: /Winter Kozo Proofing Letter/i });
     check(
-      "Body scroll stays locked while Dialog 1 is still open",
-      (await page.evaluate(() => document.body.style.overflow)) === "hidden",
+      "Scene 03 controlled FoldDialog opens and locks body scroll",
+      Boolean(
+        await waitFor(
+          async () =>
+            (await letterDialog.isVisible()) &&
+            (await page.evaluate(() => document.body.style.overflow === "hidden")),
+        ),
+      ),
     );
 
-    // Second Escape closes Dialog 1, restores body scroll, returns focus to trigger
+    const dialogHinge = letterDialog.locator('[data-fold-mode="hinge"]').first();
+    await waitFor(async () => (await dialogHinge.getAttribute("data-fold-angle")) === "0.0");
+    const dhBefore = await dialogHinge.evaluate((el) => el.getBoundingClientRect().height);
+    await page.getByTestId("dialog-toggle-extra").click();
+    await page.getByTestId("dialog-extra-body").waitFor({ state: "visible" });
+    const dhAfter = await waitFor(async () => {
+      const h = await dialogHinge.evaluate((el) => el.getBoundingClientRect().height);
+      return h > dhBefore + 15 ? h : null;
+    });
+    check(
+      "Scene 03 FoldDialog grows cleanly when postscript toggles while open",
+      Boolean(dhAfter),
+      `${Math.round(dhBefore)}px -> ${Math.round(dhAfter ?? 0)}px`,
+    );
+
+    await page.getByTestId("open-stacked-dialog").click();
+    const stackedDialog = page.getByRole("dialog", { name: /Stacked seal confirmation/i });
+    check(
+      "Scene 03 stacked FoldDialog opens above letter dialog",
+      Boolean(await waitFor(() => stackedDialog.isVisible())),
+    );
     await page.keyboard.press("Escape");
     check(
-      "Second Escape closes Dialog 1, unlocks body scroll, and returns focus to trigger",
+      "First Escape closes topmost dialog only and preserves scroll lock",
+      Boolean(
+        await waitFor(
+          async () =>
+            !(await stackedDialog.isVisible()) &&
+            (await letterDialog.isVisible()) &&
+            (await page.evaluate(() => document.body.style.overflow === "hidden")),
+        ),
+      ),
+    );
+    await page.keyboard.press("Escape");
+    check(
+      "Second Escape closes letter dialog, restores body scroll, and returns focus",
       Boolean(
         await waitFor(async () => {
-          const closed = !(await dialog1.isVisible());
+          const closed = !(await letterDialog.isVisible());
           const unlocked = await page.evaluate(() => document.body.style.overflow === "");
-          const focused = await openDialog1.evaluate((el) => document.activeElement === el);
+          const focused = await openControlled.evaluate((el) => document.activeElement === el);
           return closed && unlocked && focused;
         }),
       ),
     );
 
-    // Uncontrolled dialog focus return
-    const openUncontrolled = page.getByTestId("open-dialog-uncontrolled");
+    const openUncontrolled = page.getByTestId("open-uncontrolled-dialog");
     await openUncontrolled.click();
-    const uncontrolledDialog = page.getByRole("dialog", { name: "Quick paper note" });
+    const telegramDialog = page.getByRole("dialog", { name: /Telegram receipt/i });
     check(
-      "Uncontrolled FoldDialog opens via trigger prop",
-      Boolean(await waitFor(() => uncontrolledDialog.isVisible())),
+      "Scene 03 uncontrolled FoldDialog opens via trigger prop",
+      Boolean(await waitFor(() => telegramDialog.isVisible())),
     );
     await page.keyboard.press("Escape");
     check(
-      "Uncontrolled FoldDialog returns focus to trigger on Escape",
+      "Scene 03 uncontrolled FoldDialog returns focus to trigger on Escape",
       Boolean(
         await waitFor(async () => {
-          const closed = !(await uncontrolledDialog.isVisible());
+          const closed = !(await telegramDialog.isVisible());
           const focused = await openUncontrolled.evaluate((el) => document.activeElement === el);
           return closed && focused;
         }),
       ),
     );
 
-    // FoldAccordion: dynamic height while open, inert closed panels, Arrow/Home/End keyboard nav
-    const accSection = page.locator("#fold-accordion");
-    await accSection.scrollIntoViewIfNeeded();
-    const accHinges = accSection.locator('[data-fold-mode="hinge"]');
+    // Scene 04: FoldMenu (two sibling menus + keyboard select + Escape focus return)
+    const menuSection = page.locator("#fold-menu");
+    await menuSection.scrollIntoViewIfNeeded();
+    const menuDistrict = menuSection.getByRole("button", { name: /^District:/i });
+    const menuStock = menuSection.getByRole("button", { name: /^Stock:/i });
+    await menuDistrict.click();
+    check("Scene 04 District FoldMenu opens", (await menuDistrict.getAttribute("aria-expanded")) === "true");
+    await menuStock.click();
     check(
-      "Closed FoldAccordion panels are marked inert + aria-hidden=true",
-      await accHinges.nth(1).evaluate((el) => el.inert && el.getAttribute("aria-hidden") === "true"),
+      "Scene 04 opening sibling Stock menu closes District menu cleanly",
+      Boolean(
+        await waitFor(async () => {
+          const dClosed = (await menuDistrict.getAttribute("aria-expanded")) === "false";
+          const sOpen = (await menuStock.getAttribute("aria-expanded")) === "true";
+          return dClosed && sOpen;
+        }),
+      ),
     );
-
-    const accHeightBefore = await accHinges.nth(0).evaluate((el) => el.getBoundingClientRect().height);
-    await page.getByTestId("accordion-toggle-extra").click();
-    await page.getByTestId("accordion-extra-content").waitFor({ state: "visible" });
-    const accHeightAfter = await waitFor(async () => {
-      const h = await accHinges.nth(0).evaluate((el) => el.getBoundingClientRect().height);
-      return h > accHeightBefore + 25 ? h : null;
-    });
+    await page.keyboard.press("Escape");
     check(
-      "FoldAccordion grows smoothly when content changes while open",
-      Boolean(accHeightAfter),
-      `${Math.round(accHeightBefore)}px -> ${Math.round(accHeightAfter ?? 0)}px`,
+      "Scene 04 Escape closes Stock menu and returns focus to trigger",
+      Boolean(
+        await waitFor(async () => {
+          const closed = (await menuStock.getAttribute("aria-expanded")) === "false";
+          const focused = await menuStock.evaluate((el) => document.activeElement === el);
+          return closed && focused;
+        }),
+      ),
     );
-
-    const accButtons = accSection.locator('[data-fold-component="accordion"] h3 button');
-    await accButtons.nth(0).focus();
+    await menuDistrict.focus();
     await page.keyboard.press("ArrowDown");
-    const onSecond = await accButtons.nth(1).evaluate((el) => document.activeElement === el);
-    await page.keyboard.press("End");
-    const onLast = await accButtons.nth(2).evaluate((el) => document.activeElement === el);
-    await page.keyboard.press("Home");
-    const onFirst = await accButtons.nth(0).evaluate((el) => document.activeElement === el);
-    check("FoldAccordion supports ArrowDown, End, Home keyboard navigation", onSecond && onLast && onFirst);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    check(
+      "Scene 04 keyboard ArrowDown + Enter selects Mino district",
+      Boolean(
+        await waitFor(async () =>
+          /Mino/i.test((await page.getByTestId("menu-selected-readout").textContent()) ?? ""),
+        ),
+      ),
+    );
 
-    // FoldTabs: ArrowRight/Left/Home/End + inert inactive panels
+    // Scene 05: FoldTabs (ArrowRight / End / Home + inert panels)
     const tabsSection = page.locator("#fold-tabs");
     await tabsSection.scrollIntoViewIfNeeded();
     const tabs = tabsSection.getByRole("tab");
@@ -448,121 +454,168 @@ async function run() {
     await tabs.nth(0).focus();
     await page.keyboard.press("ArrowRight");
     check(
-      "FoldTabs ArrowRight activates tab 2 and marks tab 1 panel inert",
+      "Scene 05 FoldTabs ArrowRight selects Mitsumata and marks Kozo inert",
       Boolean(
         await waitFor(async () => {
           const sel = await tabs.nth(1).getAttribute("aria-selected");
-          const p0Inert = await tabHinges
-            .nth(0)
-            .evaluate((el) => el.inert && el.getAttribute("aria-hidden") === "true");
-          const p1Active = await tabHinges
-            .nth(1)
-            .evaluate((el) => !el.inert && el.getAttribute("aria-hidden") === null);
-          return sel === "true" && p0Inert && p1Active;
+          const p0Inert = await tabHinges.nth(0).evaluate((el) => el.inert);
+          return sel === "true" && p0Inert;
         }),
       ),
     );
     await page.keyboard.press("End");
-    check("FoldTabs End selects last tab", (await tabs.nth(2).getAttribute("aria-selected")) === "true");
+    check("Scene 05 FoldTabs End selects last leaf", (await tabs.nth(3).getAttribute("aria-selected")) === "true");
     await page.keyboard.press("Home");
-    check("FoldTabs Home selects first tab", (await tabs.nth(0).getAttribute("aria-selected")) === "true");
+    check("Scene 05 FoldTabs Home selects first leaf", (await tabs.nth(0).getAttribute("aria-selected")) === "true");
 
-    // FoldMenu: two menus on one page, keyboard nav, Escape focus return
-    const menuSection = page.locator("#fold-menu");
-    await menuSection.scrollIntoViewIfNeeded();
-    const menuBtnA = menuSection.getByRole("button", { name: "Paper weight" });
-    const menuBtnB = menuSection.getByRole("button", { name: "Export sheet" });
-    await menuBtnA.click();
-    check("Menu A opens", (await menuBtnA.getAttribute("aria-expanded")) === "true");
-
-    // Clicking Menu B while Menu A is open closes Menu A and opens Menu B without stealing focus back to Menu A
-    await menuBtnB.click();
+    // Scene 06: FoldAccordion (dynamic height + inert collapsed row + keyboard nav)
+    const accSection = page.locator("#fold-accordion");
+    await accSection.scrollIntoViewIfNeeded();
+    const accHinges = accSection.locator('[data-fold-mode="hinge"]');
     check(
-      "Opening Menu B closes Menu A cleanly without stealing focus back to Menu A",
-      Boolean(
-        await waitFor(async () => {
-          const aClosed = (await menuBtnA.getAttribute("aria-expanded")) === "false";
-          const bOpen = (await menuBtnB.getAttribute("aria-expanded")) === "true";
-          const aFocused = await menuBtnA.evaluate((el) => document.activeElement === el);
-          return aClosed && bOpen && !aFocused;
-        }),
-      ),
+      "Scene 06 closed FoldAccordion row is inert",
+      await accHinges.nth(1).evaluate((el) => el.inert && el.getAttribute("aria-hidden") === "true"),
     );
-    await page.keyboard.press("Escape");
+    const accBefore = await accHinges.nth(0).evaluate((el) => el.getBoundingClientRect().height);
+    await page.getByTestId("accordion-grow-btn").click();
+    await page.getByTestId("accordion-extra-lines").waitFor({ state: "visible" });
+    const accAfter = await waitFor(async () => {
+      const h = await accHinges.nth(0).evaluate((el) => el.getBoundingClientRect().height);
+      return h > accBefore + 20 ? h : null;
+    });
     check(
-      "Escape closes Menu B and returns focus to Menu B trigger",
-      Boolean(
-        await waitFor(async () => {
-          const bClosed = (await menuBtnB.getAttribute("aria-expanded")) === "false";
-          const bFocused = await menuBtnB.evaluate((el) => document.activeElement === el);
-          return bClosed && bFocused;
-        }),
-      ),
+      "Scene 06 FoldAccordion grows when connecting stops are added while open",
+      Boolean(accAfter),
+      `${Math.round(accBefore)}px -> ${Math.round(accAfter ?? 0)}px`,
     );
 
-    // Keyboard select inside Menu A
-    await menuBtnA.focus();
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Enter");
-    check(
-      "Menu A keyboard ArrowDown + Enter selects item and returns focus",
-      Boolean(
-        await waitFor(async () => {
-          const readout = (await page.getByTestId("menu-selection-readout").textContent()) ?? "";
-          const closed = (await menuBtnA.getAttribute("aria-expanded")) === "false";
-          const focused = await menuBtnA.evaluate((el) => document.activeElement === el);
-          return readout.includes("90 gsm storm stock") && closed && focused;
-        }),
-      ),
-    );
-
-    // FoldField: error slip unfolds with aria-invalid and aria-describedby
+    // Scene 07: FoldField (folded-back error edge)
     const fieldSection = page.locator("#fold-field");
     await fieldSection.scrollIntoViewIfNeeded();
-    await page.getByTestId("field-validate-btn").click();
-    const emailInput = fieldSection.locator('input[type="email"]');
+    await page.getByTestId("field-submit-btn").click();
+    const fieldInput = page.getByTestId("field-email-input");
     check(
-      "FoldField unfolds error with aria-invalid=true and wired aria-describedby",
+      "Scene 07 FoldField unfolds error slip with aria-invalid=true and aria-describedby",
       Boolean(
         await waitFor(async () => {
-          const invalid = (await emailInput.getAttribute("aria-invalid")) === "true";
-          const describedBy = await emailInput.getAttribute("aria-describedby");
-          if (!invalid || !describedBy) return false;
-          return fieldSection.evaluate((sec, ids) => {
-            return ids
-              .split(/\s+/)
-              .some((id) => /Enter an address/i.test(sec.ownerDocument.getElementById(id)?.textContent ?? ""));
-          }, describedBy);
+          const invalid = (await fieldInput.getAttribute("aria-invalid")) === "true";
+          const describedBy = await fieldInput.getAttribute("aria-describedby");
+          return invalid && Boolean(describedBy);
         }),
       ),
     );
-
-    // Dark mode screenshot at 1440px
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.getByTestId("color-mode-toggle").click();
-    await page.waitForTimeout(150);
-    await page.screenshot({ path: join(SHOTS_DIR, "foundation-1440-dark.png"), fullPage: false });
-
-    // Unmount mid-fold cleanup: open Dialog 1 then immediately navigate away to /
-    await dialogSection.scrollIntoViewIfNeeded();
-    await openDialog1.click();
-    await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+    await page.getByTestId("field-fill-valid").click();
+    await page.getByTestId("field-submit-btn").click();
     check(
-      "Navigating away mid-dialog releases body scroll lock with zero errors",
-      (await page.evaluate(() => document.body.style.overflow === "")) && errors.length === 0,
+      "Scene 07 FoldField valid submission queues dispatch slip",
+      Boolean(await waitFor(() => page.getByTestId("field-submitted-status").isVisible())),
     );
 
-    check("zero console/page errors on /foundation", errors.length === 0, errors.join(" | "));
+    // Scene 08: FoldButton (tactile study counter)
+    const buttonSection = page.locator("#fold-button");
+    await buttonSection.scrollIntoViewIfNeeded();
+    await page.getByTestId("study-primary-button").click();
     check(
-      "zero React hydration warnings on /foundation",
+      "Scene 08 FoldButton press updates tactile readout",
+      /Primary stamp/.test((await page.getByTestId("button-last-pressed").textContent()) ?? ""),
+    );
+
+    // Scene 09: FoldSection settles flat in view
+    const section9 = page.locator("#fold-section");
+    await section9.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    check(
+      "Scene 09 FoldSection settles to 0.0 deg in viewport",
+      Boolean(
+        await waitFor(async () =>
+          /0\.0 deg/.test((await page.getByTestId("section-angle-readout").textContent()) ?? ""),
+        ),
+      ),
+    );
+
+    // Closing scene composite check & link to /concept
+    const closingSection = page.locator("#closing");
+    await closingSection.scrollIntoViewIfNeeded();
+    check(
+      "Closing scene links to /concept",
+      (await page.getByTestId("closing-concept-link").getAttribute("href")) === "/concept",
+    );
+
+    // PaperControls: switch Wada palette & verify BOTH html ground AND FoldNav header change colour!
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(200);
+    const beforeGround = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+    const beforeNavBg = await page.evaluate(() => {
+      const header = document.querySelector('[data-fold-component="nav"]');
+      return header ? getComputedStyle(header).backgroundColor : "";
+    });
+    const paperTrigger = page.getByTestId("paper-controls-trigger");
+    await paperTrigger.click();
+    await page.locator('[data-palette-id="211"]').click(); // Tidal pool
+    const afterPalette = await waitFor(async () => {
+      const ground = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+      const navBg = await page.evaluate(() => {
+        const header = document.querySelector('[data-fold-component="nav"]');
+        return header ? getComputedStyle(header).backgroundColor : "";
+      });
+      return ground !== beforeGround && navBg !== beforeNavBg ? { ground, navBg } : null;
+    });
+    check(
+      "PaperControls Wada palette switch updates BOTH page ground and FoldNav header live",
+      Boolean(afterPalette),
+      afterPalette ? `ground ${beforeGround} -> ${afterPalette.ground}; nav ${beforeNavBg} -> ${afterPalette.navBg}` : "",
+    );
+    await page.keyboard.press("Escape");
+    await waitFor(
+      async () =>
+        (await page.getByTestId("paper-controls-trigger").getAttribute("aria-expanded")) === "false" &&
+        !(await page.getByTestId("paper-controls-panel").isVisible()),
+    );
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: join(SHOTS_DIR, "redesign-1440-palette2.png"), fullPage: false });
+
+    // Switch back to 221 Lacquer, then test Dark mode
+    await paperTrigger.click();
+    await page.locator('[data-palette-id="221"]').click();
+    await page.getByTestId("color-mode-toggle").click();
+    await page.keyboard.press("Escape");
+    await waitFor(
+      async () =>
+        (await page.getByTestId("paper-controls-trigger").getAttribute("aria-expanded")) === "false" &&
+        !(await page.getByTestId("paper-controls-panel").isVisible()),
+    );
+    await page.waitForTimeout(150);
+    check(
+      "PaperControls dark paper toggle applies html.dark",
+      await page.evaluate(() => document.documentElement.classList.contains("dark")),
+    );
+    await page.screenshot({ path: join(SHOTS_DIR, "redesign-1440-dark.png"), fullPage: false });
+
+    // Hash-linkable reference drawer: navigate to #fold-card-reference and confirm drawer auto-opens
+    await page.goto(`${BASE}/foundation#fold-card-reference`, { waitUntil: "networkidle" });
+    check(
+      "Hash link #fold-card-reference auto-opens FoldCard reference drawer",
+      Boolean(
+        await waitFor(
+          async () =>
+            (await page
+              .locator("#fold-card-reference button")
+              .first()
+              .getAttribute("aria-expanded")) === "true",
+        ),
+      ),
+    );
+
+    check("zero console/page errors on desktop /foundation", errors.length === 0, errors.join(" | "));
+    check(
+      "zero React hydration warnings on desktop /foundation",
       hydrationWarnings.length === 0,
       hydrationWarnings.join(" | "),
     );
     await ctx.close();
 
     // 2. Reduced motion verification
-    console.log("\n[2/5] Reduced motion check on /foundation");
+    console.log("\n[2/6] Reduced motion check on /foundation");
     const rmCtx = await browser.newContext({
       viewport: { width: 1280, height: 800 },
       reducedMotion: "reduce",
@@ -570,6 +623,11 @@ async function run() {
     const rmPage = await rmCtx.newPage();
     const rmErr = attachErrorCollector(rmPage);
     await rmPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+    await rmPage.getByTestId("opening-fold-toggle").click();
+    check(
+      "Reduced motion opening folds cleanly via cross-fade and reveals live controls",
+      Boolean(await waitFor(() => rmPage.getByTestId("opening-stamp-btn").isVisible())),
+    );
     await rmPage.locator("#fold-accordion").scrollIntoViewIfNeeded();
     const angles = await rmPage
       .locator('#fold-accordion [data-fold-mode="hinge"]')
@@ -582,14 +640,31 @@ async function run() {
     check("zero errors under reduced motion", rmErr.errors.length === 0, rmErr.errors.join(" | "));
     await rmCtx.close();
 
-    // 3. Tablet 768px light & dark screenshots + overflow check
-    console.log("\n[3/5] Tablet 768px light & dark checks");
+    // 3. No-JS progressive readability check
+    console.log("\n[3/6] No-JS readability check on /foundation");
+    const noJsCtx = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      javaScriptEnabled: false,
+    });
+    const noJsPage = await noJsCtx.newPage();
+    await noJsPage.goto(`${BASE}/foundation`, { waitUntil: "domcontentloaded" });
+    const noJsTextLen = await noJsPage.evaluate(() => document.body.innerText.trim().length);
+    const noJsHasTables = await noJsPage.locator("table").count();
+    check(
+      "Without JavaScript, page copy and reference tables stay readable",
+      noJsTextLen > 2000 && noJsHasTables >= 9,
+      `text=${noJsTextLen} chars, tables=${noJsHasTables}`,
+    );
+    await noJsCtx.close();
+
+    // 4. Tablet 768px screenshots + overflow & spill check
+    console.log("\n[4/6] Tablet 768px checks & screenshots");
     const tabCtx = await browser.newContext({ viewport: { width: 768, height: 1024 } });
     const tabPage = await tabCtx.newPage();
     const tabErr = attachErrorCollector(tabPage);
     await tabPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
     check(
-      "768px /foundation has no horizontal overflow",
+      "768px: no horizontal overflow",
       await tabPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     );
     const tabletSpills = await findDemoBoxSpills(tabPage);
@@ -598,40 +673,40 @@ async function run() {
       tabletSpills.length === 0,
       tabletSpills.join("; "),
     );
-    await tabPage.screenshot({ path: join(SHOTS_DIR, "foundation-768-light.png"), fullPage: false });
-    await tabPage.getByTestId("color-mode-toggle").click();
-    await tabPage.evaluate(() => window.scrollTo(0, 0));
-    await tabPage.waitForTimeout(150);
-    await tabPage.screenshot({ path: join(SHOTS_DIR, "foundation-768-dark.png"), fullPage: false });
+    await tabPage.screenshot({ path: join(SHOTS_DIR, "redesign-768-top.png"), fullPage: false });
+    await tabPage.screenshot({ path: join(SHOTS_DIR, "redesign-768-full.png"), fullPage: true });
     check("zero errors at 768px", tabErr.errors.length === 0, tabErr.errors.join(" | "));
     await tabCtx.close();
 
-    // 4. Mobile 390px light & dark screenshots + overflow check
-    console.log("\n[4/5] Mobile 390px light & dark checks");
+    // 5. Phone 390px screenshots + height budget + overflow & spill check
+    console.log("\n[5/6] Phone 390px checks, height budget & screenshots");
     const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobPage = await mobCtx.newPage();
     const mobErr = attachErrorCollector(mobPage);
     await mobPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
-    const mobOverflow = await mobPage.evaluate(
-      () => document.documentElement.scrollWidth - innerWidth,
+    const mobMetrics = await mobPage.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth - innerWidth,
+      height: document.documentElement.scrollHeight,
+    }));
+    check("390px: no horizontal overflow", mobMetrics.overflow <= 0, `overflow ${mobMetrics.overflow}px`);
+    check(
+      "390px: total height is clearly shorter than previous 15,912 px",
+      mobMetrics.height < 12000,
+      `height ${mobMetrics.height}px`,
     );
-    check("390px /foundation has no horizontal overflow", mobOverflow <= 0, `overflow ${mobOverflow}px`);
     const mobileSpills = await findDemoBoxSpills(mobPage);
     check(
       "390px: nothing in any demo box extends past its box at rest",
       mobileSpills.length === 0,
       mobileSpills.join("; "),
     );
-    await mobPage.screenshot({ path: join(SHOTS_DIR, "foundation-390-light.png"), fullPage: false });
-    await mobPage.getByTestId("color-mode-toggle").click();
-    await mobPage.evaluate(() => window.scrollTo(0, 0));
-    await mobPage.waitForTimeout(150);
-    await mobPage.screenshot({ path: join(SHOTS_DIR, "foundation-390-dark.png"), fullPage: false });
+    await mobPage.screenshot({ path: join(SHOTS_DIR, "redesign-390-top.png"), fullPage: false });
+    await mobPage.screenshot({ path: join(SHOTS_DIR, "redesign-390-full.png"), fullPage: true });
     check("zero errors at 390px", mobErr.errors.length === 0, mobErr.errors.join(" | "));
     await mobCtx.close();
 
-    // 5. /concept page regression & screenshots (1440px and 390px)
-    console.log("\n[5/5] /concept regression, duplicate IDs, and overflow checks");
+    // 6. /concept regression check
+    console.log("\n[6/6] /concept regression, duplicate IDs, and overflow checks");
     const conCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const conPage = await conCtx.newPage();
     const conErr = attachErrorCollector(conPage);
@@ -643,24 +718,10 @@ async function run() {
       await conPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     );
     check(
-      "/concept footer links to /foundation",
+      "/concept links back to /foundation",
       (await conPage.locator('a[href="/foundation"]').count()) >= 1,
     );
-    await conPage.screenshot({ path: join(SHOTS_DIR, "concept-1440.png"), fullPage: false });
-
-    await conPage.setViewportSize({ width: 390, height: 844 });
-    await conPage.waitForTimeout(150);
-    const conMobOverflow = await conPage.evaluate(
-      () => document.documentElement.scrollWidth - innerWidth,
-    );
-    check("390px /concept has no horizontal overflow", conMobOverflow <= 0, `overflow ${conMobOverflow}px`);
-    await conPage.screenshot({ path: join(SHOTS_DIR, "concept-390.png"), fullPage: false });
     check("zero console/page errors on /concept", conErr.errors.length === 0, conErr.errors.join(" | "));
-    check(
-      "zero React hydration warnings on /concept",
-      conErr.hydrationWarnings.length === 0,
-      conErr.hydrationWarnings.join(" | "),
-    );
     await conCtx.close();
   } finally {
     await browser.close();

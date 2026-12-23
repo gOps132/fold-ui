@@ -834,27 +834,31 @@ export const FEATURES = [
   },
   {
     slug: "foundation",
-    title: "Fold Foundation: primitives, nine plain components, dark mode, llms.txt",
+    title: "Fold Foundation showcase: opening sheet, 9 scenes, palettes, llms.txt",
     async run(h) {
       const { page, errors } = await h.open("/foundation", { width: 1440, height: 900 });
-      await page.getByRole("heading", { name: "Fold Foundation", level: 1 }).waitFor();
+      await page.getByRole("heading", { name: /One sheet\. Nine components\./i, level: 1 }).waitFor();
 
       const ids = [
-        "primitives",
-        "fold-button",
+        "index",
         "fold-nav",
         "fold-card",
         "fold-dialog",
-        "fold-accordion",
-        "fold-tabs",
         "fold-menu",
+        "fold-tabs",
+        "fold-accordion",
         "fold-field",
+        "fold-button",
         "fold-section",
+        "primitives",
         "origami-figure",
+        "closing",
       ];
       for (const id of ids) {
         h.check(`section #${id} renders`, (await page.locator(`#${id}`).count()) === 1);
       }
+      h.check("object index has 9 folded-paper tiles", (await page.locator("[data-index-tile]").count()) === 9);
+      h.check("zero origami canvas on initial /foundation load", (await page.locator("#origami-figure canvas").count()) === 0);
 
       const dupIds = await page.evaluate(() => {
         const seen = new Map();
@@ -866,6 +870,12 @@ export const FEATURES = [
       h.check("no duplicate DOM ids on /foundation", dupIds.length === 0, dupIds.join(", "));
       h.check("1440px: no horizontal overflow", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await h.shot(page, "hero");
+
+      // Opening sheet folds into live controls
+      await page.getByTestId("opening-fold-toggle").click();
+      h.check("Opening sheet folds into working controls", Boolean(await h.waitFor(async () =>
+        Number((await page.getByTestId("opening-sheet").getAttribute("data-fold-progress")) ?? "0") >= 0.998, { timeout: 4000 })));
+      await h.shot(page, "folded");
 
       // FoldCard flip + inert handoff
       const card = page.locator('#fold-card [data-fold-component="card"]').first();
@@ -879,15 +889,14 @@ export const FEATURES = [
         }), { timeout: 4000 })));
 
       // FoldDialog stacked LIFO Escape + ref-counted scroll lock + focus return
-      const open1 = page.getByTestId("open-dialog-1");
+      const open1 = page.getByTestId("open-controlled-dialog");
       await open1.scrollIntoViewIfNeeded();
       await open1.click();
-      const d1 = page.getByRole("dialog", { name: "Specimen press sheet" });
+      const d1 = page.getByRole("dialog", { name: /Winter Kozo Proofing Letter/i });
       h.check("Dialog 1 opens and locks body scroll", Boolean(await h.waitFor(async () =>
         (await d1.isVisible()) && (await page.evaluate(() => document.body.style.overflow === "hidden")), { timeout: 4000 })));
-      await h.shot(page, "dialog-open");
-      await page.getByTestId("open-dialog-2").click();
-      const d2 = page.getByRole("dialog", { name: "Stacked confirmation" });
+      await page.getByTestId("open-stacked-dialog").click();
+      const d2 = page.getByRole("dialog", { name: /Stacked seal confirmation/i });
       h.check("Stacked Dialog 2 opens above Dialog 1", Boolean(await h.waitFor(() => d2.isVisible(), { timeout: 4000 })));
       await page.keyboard.press("Escape");
       h.check("First Escape closes Dialog 2 only and keeps body scroll locked", Boolean(await h.waitFor(async () =>
@@ -896,15 +905,17 @@ export const FEATURES = [
       h.check("Second Escape closes Dialog 1, unlocks scroll, and returns focus to trigger", Boolean(await h.waitFor(async () =>
         !(await d1.isVisible()) && (await page.evaluate(() => document.body.style.overflow === "")) && (await open1.evaluate((el) => document.activeElement === el)), { timeout: 4000 })));
 
-      // FoldAccordion dynamic height + inert closed row
-      const acc = page.locator("#fold-accordion");
-      await acc.scrollIntoViewIfNeeded();
-      const accHinge0 = acc.locator('[data-fold-mode="hinge"]').nth(0);
-      const accBefore = await accHinge0.evaluate((el) => el.getBoundingClientRect().height);
-      await page.getByTestId("accordion-toggle-extra").click();
-      h.check("FoldAccordion grows when content changes while open", Boolean(await h.waitFor(async () =>
-        (await accHinge0.evaluate((el) => el.getBoundingClientRect().height)) > accBefore + 20, { timeout: 4000 })));
-      h.check("Closed accordion row is inert", await acc.locator('[data-fold-mode="hinge"]').nth(1).evaluate((el) => el.inert));
+      // FoldMenu sibling switching + Escape focus return
+      const menuA = page.locator("#fold-menu").getByRole("button", { name: /^District:/i });
+      const menuB = page.locator("#fold-menu").getByRole("button", { name: /^Stock:/i });
+      await menuA.scrollIntoViewIfNeeded();
+      await menuA.click();
+      await menuB.click();
+      h.check("Opening Stock menu closes District menu cleanly", Boolean(await h.waitFor(async () =>
+        (await menuA.getAttribute("aria-expanded")) === "false" && (await menuB.getAttribute("aria-expanded")) === "true", { timeout: 4000 })));
+      await page.keyboard.press("Escape");
+      h.check("Escape closes Stock menu and returns focus to trigger", Boolean(await h.waitFor(async () =>
+        (await menuB.getAttribute("aria-expanded")) === "false" && (await menuB.evaluate((el) => document.activeElement === el)), { timeout: 4000 })));
 
       // FoldTabs keyboard + inert inactive panel
       const tabs = page.locator("#fold-tabs").getByRole("tab");
@@ -915,34 +926,34 @@ export const FEATURES = [
         (await tabs.nth(1).getAttribute("aria-selected")) === "true" &&
         (await page.locator('#fold-tabs [data-fold-mode="hinge"]').nth(0).evaluate((el) => el.inert)), { timeout: 4000 })));
 
-      // FoldMenu sibling switching + Escape focus return
-      const menuA = page.locator("#fold-menu").getByRole("button", { name: "Paper weight" });
-      const menuB = page.locator("#fold-menu").getByRole("button", { name: "Export sheet" });
-      await menuA.scrollIntoViewIfNeeded();
-      await menuA.click();
-      await menuB.click();
-      h.check("Opening Menu B closes Menu A cleanly", Boolean(await h.waitFor(async () =>
-        (await menuA.getAttribute("aria-expanded")) === "false" && (await menuB.getAttribute("aria-expanded")) === "true", { timeout: 4000 })));
-      await page.keyboard.press("Escape");
-      h.check("Escape closes Menu B and returns focus to Menu B trigger", Boolean(await h.waitFor(async () =>
-        (await menuB.getAttribute("aria-expanded")) === "false" && (await menuB.evaluate((el) => document.activeElement === el)), { timeout: 4000 })));
+      // FoldAccordion dynamic height + inert closed row
+      const acc = page.locator("#fold-accordion");
+      await acc.scrollIntoViewIfNeeded();
+      const accHinge0 = acc.locator('[data-fold-mode="hinge"]').nth(0);
+      const accBefore = await accHinge0.evaluate((el) => el.getBoundingClientRect().height);
+      await page.getByTestId("accordion-grow-btn").click();
+      h.check("FoldAccordion grows when content changes while open", Boolean(await h.waitFor(async () =>
+        (await accHinge0.evaluate((el) => el.getBoundingClientRect().height)) > accBefore + 20, { timeout: 4000 })));
+      h.check("Closed accordion row is inert", await acc.locator('[data-fold-mode="hinge"]').nth(1).evaluate((el) => el.inert));
 
       // FoldField validation slip
-      await page.getByTestId("field-validate-btn").scrollIntoViewIfNeeded();
-      await page.getByTestId("field-validate-btn").click();
+      await page.getByTestId("field-submit-btn").scrollIntoViewIfNeeded();
+      await page.getByTestId("field-submit-btn").click();
       h.check("FoldField unfolds validation error with aria-invalid=true", Boolean(await h.waitFor(async () =>
-        (await page.locator('#fold-field input[type="email"]').getAttribute("aria-invalid")) === "true", { timeout: 4000 })));
+        (await page.getByTestId("field-email-input").getAttribute("aria-invalid")) === "true", { timeout: 4000 })));
 
-      // Dark paper toggle
+      // PaperControls: Wada palette + Dark paper toggle
       await page.evaluate(() => window.scrollTo(0, 0));
-      const bgLight = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-      await page.getByTestId("color-mode-toggle").click();
-      const bgDark = await h.waitFor(async () => {
+      const bgBefore = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+      await page.getByTestId("paper-controls-trigger").click();
+      await page.locator('[data-palette-id="211"]').click();
+      const bgPalette = await h.waitFor(async () => {
         const bg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-        return bg !== bgLight ? bg : null;
+        return bg !== bgBefore ? bg : null;
       }, { timeout: 3000 });
-      h.check("Dark paper toggle updates html background", Boolean(bgDark), `${bgLight} -> ${bgDark}`);
-      await h.shot(page, "dark");
+      h.check("Wada palette switch updates html background", Boolean(bgPalette), `${bgBefore} -> ${bgPalette}`);
+      await page.keyboard.press("Escape");
+      await h.shot(page, "palette");
 
       // /llms.txt serves both SDK and Fold Foundation guides
       const guide = await page.request.get(new URL("/llms.txt", page.url()).href);
