@@ -2,11 +2,15 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { cacheLife } from "next/cache";
 
-/** Cached so the guide is written into the build and never read from disk on a request. */
+/** Cached so the guides are written into the build and never read from disk on a request. */
 async function guide() {
   "use cache";
   cacheLife("max");
-  return readFile(join(process.cwd(), "docs/origami-sdk.md"), "utf8");
+  const [sdk, foundation] = await Promise.all([
+    readFile(join(process.cwd(), "docs/origami-sdk.md"), "utf8"),
+    readFile(join(process.cwd(), "docs/fold-foundation.md"), "utf8"),
+  ]);
+  return `${sdk.trimEnd()}\n\n---\n\n${foundation}`;
 }
 
 /** The styling guide, at the address where agents look for one. */

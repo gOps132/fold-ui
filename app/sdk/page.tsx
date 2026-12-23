@@ -66,11 +66,21 @@ export default function Page() {
   return (
     <>
       <header className="playground-header">
-        <div className="wrap grid grid-cols-[auto_1fr] items-center">
-          <Link href="/" className="target -ml-1 flex h-14 items-center px-1 font-semibold tracking-[-0.02em]">
+        <div className="wrap flex flex-wrap items-center gap-x-4 gap-y-1 py-1 sm:py-0">
+          <Link href="/" className="target -ml-1 flex h-12 items-center px-1 font-semibold tracking-[-0.02em] sm:h-14">
             fold-ui
           </Link>
-          <ThemeSwitch inline className="contents" />
+          <nav aria-label="Site pages" className="flex items-center gap-3 t-small text-ink-2">
+            <Link href="/foundation" className="target flex min-h-9 items-center hover:text-ink">
+              Foundation
+            </Link>
+            <Link href="/playground" className="target flex min-h-9 items-center hover:text-ink">
+              Playground
+            </Link>
+          </nav>
+          <div className="ml-auto flex items-center">
+            <ThemeSwitch inline />
+          </div>
         </div>
       </header>
 
