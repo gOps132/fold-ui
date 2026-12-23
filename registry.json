@@ -178,6 +178,18 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/answers.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/solver.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/solver-worker.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/band.ts",
           "type": "registry:lib"
         },
@@ -309,6 +321,18 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/answers.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/solver.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/solver-worker.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/band.ts",
           "type": "registry:lib"
         },
@@ -433,6 +457,18 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/uncut.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/answers.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/solver.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/solver-worker.ts",
           "type": "registry:lib"
         },
         {
@@ -594,6 +630,18 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/uncut.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/answers.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/solver.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/solver-worker.ts",
           "type": "registry:lib"
         },
         {

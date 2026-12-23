@@ -26,6 +26,12 @@ const check = (ok, message) => {
 
 const browser = await chromium.launch();
 
+/** Waits `ms`, then until no shape is still being worked out in the background. */
+async function settled(page, ms) {
+  await page.waitForTimeout(ms);
+  await page.getByText("Working out the folds…").first().waitFor({ state: "hidden", timeout: 20000 });
+}
+
 async function openPlayground(width, { reduced = false, height = 900 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -37,7 +43,7 @@ async function openPlayground(width, { reduced = false, height = 900 } = {}) {
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`${BASE}/playground`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "SVG", exact: true }).click();
-  await page.waitForTimeout(300);
+  await settled(page, 300);
   return { page, errors, context };
 }
 
@@ -45,7 +51,7 @@ async function openPlayground(width, { reduced = false, height = 900 } = {}) {
 for (const width of [375, 1280]) {
   const { page, errors, context } = await openPlayground(width, { reduced: true });
   await page.locator("#svg").fill(SVG_FIXTURES.apple);
-  await page.waitForTimeout(400);
+  await settled(page, 400);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - innerWidth,
   );
@@ -80,7 +86,7 @@ for (const width of [375, 1280]) {
       el.value = String(v);
       el.dispatchEvent(new Event("input", { bubbles: true }));
     }, val);
-    await page.waitForTimeout(200);
+    await settled(page, 200);
   };
 
   const measureIoU = async (svgMarkup) =>
@@ -157,7 +163,7 @@ for (const width of [375, 1280]) {
   //    holes, so there is nothing to warn about.
   for (const name of ["circle", "heart", "apple", "letter-a"]) {
     await textarea.fill(SVG_FIXTURES[name]);
-    await page.waitForTimeout(250);
+    await settled(page, 250);
     await seekTo(1);
     const iou = await measureIoU(SVG_FIXTURES[name]);
     check(iou >= 0.95, `fold mode ${name}: uncut silhouette IoU ${iou.toFixed(4)} >= 0.95`);
@@ -167,11 +173,11 @@ for (const width of [375, 1280]) {
 
   // 2. Explicit opt-in Cut mode: exact IoU >= 0.95 across all 6 fixtures including multi-island & holes.
   await page.getByRole("button", { name: "Cut", exact: true }).click();
-  await page.waitForTimeout(200);
+  await settled(page, 200);
 
   for (const [name, svg] of Object.entries(SVG_FIXTURES)) {
     await textarea.fill(svg);
-    await page.waitForTimeout(300);
+    await settled(page, 300);
 
     await seekTo(0);
     if (SHOTS) await preview.screenshot({ path: `${SHOTS}/after-${name}-start.png` });
@@ -189,7 +195,7 @@ for (const width of [375, 1280]) {
   // Test "Keep SVG colours" toggle on apple fixture (Cut mode preserves separate green leaf + red body).
   await textarea.fill(SVG_FIXTURES.apple);
   await page.getByLabel("Keep SVG colours").check();
-  await page.waitForTimeout(300);
+  await settled(page, 300);
   await seekTo(1);
   if (SHOTS) await preview.screenshot({ path: `${SHOTS}/after-apple-colors.png` });
   const hasGreenAndRed = await page.evaluate(() => {
@@ -208,13 +214,13 @@ for (const width of [375, 1280]) {
 
   // Switch back to default Fold mode for remaining warning checks.
   await page.getByRole("button", { name: "Fold", exact: true }).click();
-  await page.waitForTimeout(200);
+  await settled(page, 200);
 
   // Test honest warnings for unsupported features.
   await textarea.fill(
     `<svg viewBox="0 0 100 100"><defs><linearGradient id="g"><stop stop-color="#f00"/><stop stop-color="#00f"/></linearGradient><filter id="f"/></defs><rect x="10" y="10" width="80" height="80" fill="url(#g)" filter="url(#f)"/><text x="10" y="50">Hi</text><image href="x.png" width="10" height="10"/></svg>`,
   );
-  await page.waitForTimeout(300);
+  await settled(page, 300);
   const warningsText = await page.locator("[data-slot=svg-warnings]").innerText();
   check(/gradient/i.test(warningsText), "playground reports flattened gradient in plain text");
   check(/filter/i.test(warningsText), "playground reports unsupported filter in plain text");

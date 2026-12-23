@@ -262,7 +262,11 @@ export function compileChain(
       onTable
         ? programs.map((program) => [
             program,
-            holdOnTable((t) => evaluateProgram(program, t, undefined, true), axis ? faceDown(axis.across) : undefined),
+            holdOnTable(
+              (t) => evaluateProgram(program, t, undefined, true),
+              axis ? faceDown(axis.across) : undefined,
+              program.fold,
+            ),
           ])
         : [],
     );
@@ -444,6 +448,8 @@ export class OrigamiChainEngine {
   private fading?: ChainFade;
   private samples: [number, number][] = [];
   private base = 0;
+  /** The pointer that holds the paper: where it went down and was last, and how far it strayed. */
+  private hand?: { id: number; x: number; y: number; t: number; at: number; moved: number };
   onFrame?: (progress: number, fade?: ChainFade) => void;
 
   constructor(maxProgress: number, options: ChainEngineOptions = {}) {
@@ -508,6 +514,27 @@ export class OrigamiChainEngine {
       this.show(this.position);
     }
     this.target = undefined;
+  }
+
+  /**
+   * Takes the paper over from another engine, which stops: where it was, how fast it went to `goal`
+   * and the pointer that holds it. `bind` this one to the same element for the pointer to go on.
+   */
+  take(before: OrigamiChainEngine, goal = before.goal) {
+    const { position, speed, hand, samples, heading } = before;
+    before.pause();
+    before.hand = undefined;
+    this.stop();
+    this.speed = 0;
+    this.show(before.maxProgress === this.maxProgress ? position : this.clamp(position));
+    if (hand) {
+      const span = Math.max(1, this.maxProgress);
+      this.hand = { ...hand, x: hand.at };
+      this.base = unband(this.position / span) * span;
+      this.samples = samples;
+      this.heading = heading;
+    }
+    if (goal !== position) this.animateTo(goal, { velocity: speed });
   }
 
   /** Play forward through the chain toward `maxProgress`. */
@@ -622,25 +649,31 @@ export class OrigamiChainEngine {
     el: HTMLElement,
     { span = () => el.clientWidth / 2 }: { span?: () => number } = {},
   ) {
-    let active: { id: number; x: number; y: number; t: number } | undefined;
-    let moved = 0;
+    // Let go while nothing listened.
+    if (this.hand && !el.hasPointerCapture(this.hand.id)) {
+      this.hand = undefined;
+      this.release();
+    }
     const down = (e: PointerEvent) => {
-      if (active || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if (this.hand || (e.pointerType === "mouse" && e.button !== 0)) return;
       el.setPointerCapture(e.pointerId);
-      active = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
-      moved = 0;
+      const { pointerId: id, clientX: x, clientY: y, timeStamp: t } = e;
+      this.hand = { id, x, y, t, at: x, moved: 0 };
       this.grab(e.timeStamp);
     };
     const move = (e: PointerEvent) => {
-      if (e.pointerId !== active?.id) return;
-      moved = Math.max(moved, Math.hypot(e.clientX - active.x, e.clientY - active.y));
+      const hand = this.hand;
+      if (e.pointerId !== hand?.id) return;
+      hand.moved = Math.max(hand.moved, Math.hypot(e.clientX - hand.x, e.clientY - hand.y));
+      hand.at = e.clientX;
       const stepSpan = Math.max(1, span() / Math.max(1, Math.min(this.maxProgress, 2.5)));
-      this.drag(this.base + (e.clientX - active.x) / stepSpan, e.timeStamp);
+      this.drag(this.base + (e.clientX - hand.x) / stepSpan, e.timeStamp);
     };
     const up = (e: PointerEvent) => {
-      if (e.pointerId !== active?.id) return;
-      const tap = moved < 6 && e.timeStamp - active.t < 300;
-      active = undefined;
+      const hand = this.hand;
+      if (e.pointerId !== hand?.id) return;
+      const tap = hand.moved < 6 && e.timeStamp - hand.t < 300;
+      this.hand = undefined;
       if (tap && e.type === "pointerup") {
         this.advance(this.heading ?? this.base);
       } else {

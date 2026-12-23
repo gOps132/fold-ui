@@ -12,7 +12,7 @@ import {
 import {
   OrigamiChainEngine,
   chainRenderer,
-  compileChain,
+  type CompiledChain,
 } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
 import { bindOrbit, lookAround, orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
@@ -39,8 +39,10 @@ import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
 import { EmojiRow, FontPicker } from "./fonts";
 import { DEFAULT, PRESETS } from "./presets";
 import { Save } from "./save";
+import { useChain, type ChainWork } from "./use-chain";
 
 const MAX = 24;
+const WORKING = "Working out the folds…";
 const LABELS: Record<string, string> = {
   strip: "Strip",
   blob: "Blob",
@@ -118,7 +120,7 @@ function usePrinted() {
 }
 
 function describeChain(
-  report: ReturnType<typeof compileChain>["report"] | undefined,
+  report: CompiledChain["report"] | undefined,
   singleSvg: boolean,
 ) {
   if (!report) return "";
@@ -134,7 +136,9 @@ function describeChain(
 }
 
 function DecompositionReport({ markup }: { markup: string }) {
-  const report = React.useMemo(() => decompose(markup), [markup]);
+  // Takes a tenth of a second for a busy drawing, so typing goes first.
+  const shown = React.useDeferredValue(markup);
+  const report = React.useMemo(() => decompose(shown), [shown]);
   if (!markup.trim()) return null;
   return (
     <div data-slot="decomposition" className="grid gap-1 border-l-2 border-rule pl-3 t-small text-ink-2">
@@ -262,22 +266,26 @@ export function Playground() {
         : [],
   );
 
-  const compiledChain = React.useMemo(
+  const work = React.useMemo<ChainWork | null>(
     () => {
       void fonts;
       return effectiveTargets
-        ? compileChain(effectiveTargets, {
-            startShape,
-            morphMode,
-            surface: table ? "table" : "none",
-            stretch: stretch && morphMode === "fold",
-            fidelity: { tolerance: svgOptions.tolerance, maxPanels: svgOptions.maxPanels },
-            preserveColors,
-          })
+        ? {
+            targets: effectiveTargets,
+            options: {
+              startShape,
+              morphMode,
+              surface: table ? "table" : "none",
+              stretch: stretch && morphMode === "fold",
+              fidelity: { tolerance: svgOptions.tolerance, maxPanels: svgOptions.maxPanels },
+              preserveColors,
+            },
+          }
         : null;
     },
     [effectiveTargets, fonts, startShape, morphMode, table, stretch, svgOptions.tolerance, svgOptions.maxPanels, preserveColors],
   );
+  const { chain: compiledChain, ready, blank } = useChain(work);
 
   const scene = React.useMemo<Scene>(
     () => ({
@@ -321,7 +329,7 @@ export function Playground() {
 
     if (compiledChain) {
       textEngine.current = null;
-      const prev = chainEngine.current?.progress;
+      const before = chainEngine.current;
       const e = new OrigamiChainEngine(compiledChain.maxProgress, {
         damping: scene.damping,
         response: scene.response,
@@ -330,7 +338,7 @@ export function Playground() {
       e.onFrame = (progress, fade) => {
         draw(progress, fade, look.home(), look.dragged());
         const clamped = Math.min(compiledChain.maxProgress, Math.max(0, progress));
-        if (clamped >= 1) introduced.current = true;
+        if (clamped >= 1 && !blank) introduced.current = true;
         if (scrub.current) scrub.current.value = String(clamped);
         if (percent.current) {
           percent.current.value =
@@ -352,27 +360,24 @@ export function Playground() {
       });
       resize.observe(el);
       chainEngine.current = e;
-      const touch = () => (introduced.current = true);
+      const touch = () => {
+        if (!blank) introduced.current = true;
+      };
       el.addEventListener("pointerdown", touch);
-      const initial =
-        prev !== undefined
-          ? Math.min(compiledChain.maxProgress, Math.max(0, prev))
-          : isSvgMode
-            ? 1
-            : 0;
-      if (introduced.current) e.seek(initial);
+      if (introduced.current && before) e.take(before);
       else {
-        e.seek(0);
-        e.play();
+        before?.pause();
+        e.seek(introduced.current && isSvgMode ? 1 : 0);
+        if (!introduced.current && !blank) e.play();
       }
       return () => {
         el.removeEventListener("pointerdown", touch);
         resize.disconnect();
-        e.pause();
       };
     }
 
     // Classic text mode (unchanged OrigamiEngine).
+    chainEngine.current?.pause();
     chainEngine.current = null;
     const previous = textEngine.current?.progress;
     const e = new OrigamiEngine(scene);
@@ -411,7 +416,9 @@ export function Playground() {
       resize.disconnect();
       e.pause();
     };
-  }, [scene, compiledChain, steps, look, isSvgMode, fonts]);
+  }, [scene, compiledChain, blank, steps, look, isSvgMode, fonts]);
+  // An engine runs on until the next one takes over, or until the page is left.
+  React.useEffect(() => () => chainEngine.current?.pause(), []);
 
   /** Looks at the folded paper from another side, without folding it. */
   const showView = React.useCallback(() => {
@@ -425,30 +432,44 @@ export function Playground() {
   };
 
   React.useEffect(() => {
-    const el = canvas.current;
-    const e = chainEngine.current;
-    if (!el || !e || !viewAt) return;
-    if (!orbit) return e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
-    return bindOrbit(el, {
-      ...look.steer((home) => viewAt(e.progress, home), showView),
+    if (blank || orbit) return;
+    const el = canvas.current!;
+    return chainEngine.current?.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
+  }, [scene, compiledChain, blank, steps, isSvgMode, orbit, look, fonts]);
+
+  const viewNow = React.useRef(viewAt);
+  React.useEffect(() => {
+    viewNow.current = viewAt;
+  }, [viewAt]);
+  const looking = orbit && !blank && !!viewAt;
+  // Bound once, so that new paper does not end a drag.
+  React.useEffect(() => {
+    if (!looking) return;
+    const at = (home: View) => viewNow.current?.(chainEngine.current?.progress ?? 0, home) ?? home;
+    return bindOrbit(canvas.current!, {
+      ...look.steer(at, showView),
       // Here Home also drops the angle set with the sliders, back to straight above.
       home: () => {
         look.set(OVERHEAD);
-        return viewAt(e.progress, OVERHEAD);
+        return at(OVERHEAD);
       },
-      onTap: () => e.advance(),
+      onTap: () => chainEngine.current?.advance(),
     });
-  }, [scene, compiledChain, steps, viewAt, isSvgMode, orbit, look, showView]);
+  }, [looking, look, showView]);
 
   const handlePlay = () => {
-    if (usesMorphEngine) chainEngine.current?.play();
+    // The flat stand-in has nothing to fold; the real paper folds by itself once it is there.
+    if (blank) introduced.current = false;
+    else if (usesMorphEngine) chainEngine.current?.play();
     else textEngine.current?.play();
   };
   const handleReverse = () => {
+    if (!blank) introduced.current = true;
     if (usesMorphEngine) chainEngine.current?.reverse();
     else textEngine.current?.reverse();
   };
   const handleSeek = (val: number) => {
+    if (!blank) introduced.current = true;
     if (usesMorphEngine) chainEngine.current?.seek(val);
     else textEngine.current?.seek(val);
   };
@@ -466,6 +487,7 @@ export function Playground() {
     if (moment !== picked) setPicked(moment);
   };
   const handleStepTo = (idx: number) => {
+    if (!blank) introduced.current = true;
     chainEngine.current?.stepTo(idx);
   };
 
@@ -486,8 +508,8 @@ export function Playground() {
   };
 
   const mergedWarnings = React.useMemo(
-    () => compiledChain?.report.warnings ?? [],
-    [compiledChain],
+    () => (ready ? (compiledChain?.report.warnings ?? []) : []),
+    [compiledChain, ready],
   );
 
   const label = isChainMode
@@ -574,7 +596,9 @@ export function Playground() {
               <div className="h-0" aria-hidden="true" />
             )}
             <p className="t-small text-ink-2">
-              {usesMorphEngine && orbit
+              {!ready
+                ? WORKING
+                : usesMorphEngine && orbit
                 ? "Drag to look around the paper. A tap folds or unfolds it."
                 : isChainMode
                 ? "Drag sideways to scrub through the chain, flick to advance, or click any stop."
@@ -675,7 +699,7 @@ export function Playground() {
                   />
                 </Field>
                 <div aria-live="polite" className="grid gap-1.5 t-small text-ink-2">
-                  <p>{describeChain(compiledChain?.report, true)}</p>
+                  <p>{ready ? describeChain(compiledChain?.report, true) : WORKING}</p>
                   <DecompositionReport markup={markup} />
                   {mergedWarnings.length ? (
                     <ul data-slot="svg-warnings" className="grid gap-1 border-l-2 border-rule-strong pl-3 text-ink">
@@ -1063,7 +1087,7 @@ export function Playground() {
             title="Save"
             note="A picture of the moment shown, with nothing behind the paper, or a video of the whole fold."
           >
-            <Save canvas={canvas} player={() => chainEngine.current ?? textEngine.current} />
+            <Save canvas={canvas} ready={ready} player={() => chainEngine.current ?? textEngine.current} />
           </Group>
         </div>
 

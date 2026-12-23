@@ -458,6 +458,9 @@ export const FEATURES = [
       const canvas = 'section[aria-label="Preview"] canvas';
       const snippet = async () => (await react.textContent()) ?? "";
       h.check("the React output has no view while looking from straight above", !/view=|orbit/.test(await snippet()));
+      const working = preview.getByText("Working out the folds…");
+      await working.waitFor({ state: "hidden", timeout: 20000 });
+      await settleCanvas(page, canvas);
       const above = await canvasHash(page, canvas);
       await views.getByRole("slider", { name: /^Tilt/ }).fill("50");
       h.check("Tilt changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== above, { timeout: 3000 })));
@@ -468,6 +471,63 @@ export const FEATURES = [
       h.check("Fold on a table changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== inAir, { timeout: 5000 })));
       h.check("the React output carries the surface", / surface="table"/.test(await snippet()));
       await h.shot(page, "on-a-table");
+
+      // Thirty dots take seconds to work out. The page has to keep running meanwhile.
+      await page.evaluate(() => {
+        window.blocked = [];
+        new PerformanceObserver((list) => list.getEntries().forEach((e) => window.blocked.push(e.duration))).observe({ type: "longtask" });
+      });
+      const field = page.locator("#svg");
+      const drawing = await field.inputValue();
+      const dots = Array.from({ length: 30 }, (_, i) => `<circle cx="${10 + (i % 6) * 16}" cy="${12 + Math.floor(i / 6) * 18}" r="${4 + (i % 4)}"/>`);
+      await field.fill(`<svg viewBox="0 0 100 100">${dots.join("")}</svg>`);
+      h.check("a complex drawing says it is being worked out", await working.waitFor({ timeout: 3000 }).then(() => true, () => false));
+      h.check("saving waits for it", await page.getByRole("button", { name: "Save picture" }).isDisabled());
+      h.check("a complex drawing is folded", await working.waitFor({ state: "hidden", timeout: 40000 }).then(() => true, () => false));
+
+      // What is done to the paper meanwhile goes on when the new fold arrives.
+      const seekBar = preview.getByRole("slider");
+      const at = async () => Number(await seekBar.inputValue());
+      const more = (n) => `<svg viewBox="0 0 100 100">${dots.slice(0, n).join("")}</svg>`;
+      const arrived = () => working.waitFor({ state: "hidden", timeout: 40000 });
+      await seekBar.fill("0.2");
+      await field.fill(more(11));
+      await working.waitFor({ timeout: 3000 });
+      const waiting = await at();
+      await preview.getByRole("button", { name: "Play", exact: true }).click();
+      await arrived();
+      h.check("Play pressed while it is worked out reaches the end", waiting < 0.5 && Boolean(await h.waitFor(async () => (await at()) > 0.99, { timeout: 5000 })), `from ${waiting} to ${await at()}`);
+
+      await seekBar.fill("0.2");
+      await page.locator(canvas).scrollIntoViewIfNeeded();
+      const paper = await page.locator(canvas).boundingBox();
+      const [left, middle] = [paper.x + paper.width * 0.3, paper.y + paper.height / 2];
+      await field.fill(more(12));
+      await working.waitFor({ timeout: 3000 });
+      await page.mouse.move(left, middle);
+      await page.mouse.down();
+      await page.mouse.move(left + 60, middle, { steps: 4 });
+      const held = await at();
+      h.check("the paper follows a drag while it is worked out", held > 0.2 && (await working.isVisible()), `${held}`);
+      await arrived();
+      await page.waitForTimeout(200);
+      const kept = await at();
+      await page.mouse.move(left + 120, middle, { steps: 4 });
+      const further = await at();
+      await page.mouse.up();
+      h.check("the drag goes on with the new fold", Math.abs(kept - held) < 0.02 && further > kept + 0.05, `${held}, ${kept}, ${further}`);
+      h.check("let go, it comes to rest", Boolean(await h.waitFor(async () => [0, 1].includes(await at()), { timeout: 5000 })), `${await at()}`);
+
+      // A square beside a dot is folded another way than most drawings.
+      await field.fill('<svg viewBox="0 0 100 100"><rect x="5" y="30" width="30" height="30"/><circle cx="70" cy="60" r="20"/></svg>');
+      await page.waitForTimeout(300);
+      await arrived();
+      const longest = Math.round(await page.evaluate(() => Math.max(0, ...window.blocked)));
+      h.check("the page is never held up for half a second", longest < 500, `${longest} ms`);
+      await h.shot(page, "complex");
+      await field.fill(drawing);
+      await page.waitForTimeout(300);
+      await working.waitFor({ state: "hidden", timeout: 20000 });
       await views.getByText("Fold on a table", { exact: true }).click();
       h.check("the React output drops the surface again", !/surface=/.test(await snippet()));
 

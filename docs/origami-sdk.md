@@ -276,11 +276,21 @@ el.addEventListener("foldstep", (e) => console.log((e as CustomEvent).detail.ste
 | :-- | :-- |
 | Events | `foldstep` (`detail.step`), `foldreport` (the report), `foldview` (`detail.tilt`, `detail.turn`); all bubble |
 | Methods | `play()`, `reverse()`, `toggle()`, `stepTo(n)`, `seek(progress)`, `pause()`, `refresh()` |
-| Properties | `options`, `progress`, `maxProgress`, `animating`, `report`, `problems` |
+| Properties | `options`, `progress`, `maxProgress`, `animating`, `ready`, `report`, `problems` |
 
 `createOrigami` returns the same methods, plus `update(change)` and `destroy()`. An option set to `undefined` in `update` goes back to its default.
 
 People can drag the paper to fold it, tap it, or press Enter or Space. With `orbit`, dragging and the arrow keys look around, and Home goes back. With reduced motion turned on in the system, folding fades instead of moving.
+
+### While shapes are worked out
+
+Shapes not seen before are worked out in a background thread, so the page keeps running. Until they are there:
+
+- `ready` is `false`. A flat start sheet is shown, or after a change the paper from before.
+- `play()`, `reverse()`, `toggle()`, `stepTo()`, a tap and `autoplay` are remembered and done once the shapes are there. `seek()` and `pause()` act at once.
+- `report` is `undefined` while the flat sheet stands in. `onReport` (`foldreport`) is called when the real shapes are there.
+
+The thread is a file of its own, `solver-worker.ts`, which Next.js, Vite and webpack 5 bundle by themselves. A page with a content security policy has to allow it, usually with `worker-src 'self'`. Where it cannot start, the page does the work itself and is held up meanwhile.
 
 ## Examples
 
@@ -342,6 +352,7 @@ checkOrigami({ targets: "Hi", scene: { shadng: 1 } });
 - `image`, `text`, `foreignObject`, filters and patterns inside an SVG are not folded; turn text into paths or use a text shape. Gradients become one colour. Soft masks get a hard edge.
 - A drawing keeps at most seven colours.
 - A drawing may have up to 400,000 characters, 2,000 shapes and 40,000 points.
-- Working out a complex drawing takes from half a second to several seconds and holds up the page meanwhile. Keep drawings simple, and avoid many of them on one page.
+- Working out a drawing takes from half a second to several seconds, and very busy ones, such as dozens of crossing lines, can take minutes. This happens [in the background](#while-shapes-are-worked-out), one shape after another, so many complex drawings on one page wait for each other.
 - Holes come from folding alone, so a small gap can stay visible in them.
+- Separate parts of a drawing are joined by paper that is edge-on from straight above, so each part lies at its own depth. `tilt` shows that: the parts move apart, and a drawing with many of them, such as a grid of dots, is hard to recognise. Keep `tilt: 0` for those.
 - `OrigamiText`, the letter-by-letter React component, has no `view`, `surface` or `steps`. Use a text shape instead.

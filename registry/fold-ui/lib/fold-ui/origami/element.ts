@@ -16,12 +16,10 @@ import { createOrigami, type OrigamiController, type OrigamiOptions } from "./sd
 import { STYLE, type FoldStep } from "./steps";
 
 export type FoldOrigamiElement = HTMLElement &
-  Omit<OrigamiController, "progress" | "report" | "update" | "destroy"> & {
+  Omit<OrigamiController, "progress" | "update" | "destroy"> & {
     /** Live progress. Setting it is setting the `progress` attribute; null hands folding back. */
     get progress(): number;
     set progress(value: number | null);
-    /** How well the shapes could be folded, once they have been. */
-    readonly report: OrigamiController["report"] | undefined;
     /** What attributes cannot say, such as `scene` or callbacks. These win over attributes. */
     options: Partial<OrigamiOptions>;
     /** Everything wrong with the attributes, steps and options, one plain sentence each. */
@@ -299,6 +297,9 @@ export function defineFoldOrigami(name = "fold-origami") {
     }
     get animating() {
       return this.#ready()?.animating ?? false;
+    }
+    get ready() {
+      return this.#ready()?.ready ?? false;
     }
     get report() {
       return this.#ready()?.report;

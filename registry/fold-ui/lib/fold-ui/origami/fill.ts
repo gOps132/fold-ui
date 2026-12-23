@@ -93,6 +93,8 @@ function inset(rings: Point[][], by: number): Point[][] {
 
 // ---- Laps ------------------------------------------------------------------
 
+type Stop = { s: number; p: Point; d: Point };
+
 class Lap {
   readonly pts: Point[];
   readonly acc: number[] = [0];
@@ -152,6 +154,13 @@ class Lap {
     }
     const skip = Math.ceil(out.length / 90);
     return out.filter((_, i) => i % skip === 0);
+  }
+  private stopped?: { step: number; stops: Stop[] };
+  /** The samples with their place and direction, kept for the next lookup. */
+  stops(step: number): Stop[] {
+    if (this.stopped?.step !== step)
+      this.stopped = { step, stops: this.samples(step).map((s) => ({ s, p: this.at(s), d: this.dir(s) })) };
+    return this.stopped.stops;
   }
 }
 
@@ -215,22 +224,27 @@ const boxGap = (a: Lap["box"], b: Lap["box"]) =>
 function stepBetween(a: Lap, b: Lap, room: Point[][], w: number, bound = Infinity): Step {
   let best: Step = { from: 0, to: 0, cost: bound };
   if (boxGap(a.box, b.box) >= bound) return best;
-  const sa = a.samples(w * 0.4).map((s) => ({ s, p: a.at(s), d: a.dir(s) }));
-  const sb = b.samples(w * 0.4).map((s) => ({ s, p: b.at(s), d: b.dir(s) }));
-  for (const { s, p, d } of sa) {
-    for (const { s: t, p: q, d: e } of sb) {
+  const ends = b.stops(w * 0.4);
+  for (const { s, p, d } of a.stops(w * 0.4)) {
+    // A step never costs less than its length, so most pairs are out on distance alone.
+    let reach = best.cost * best.cost * (1 + 1e-9);
+    for (const { s: t, p: q, d: e } of ends) {
+      const dx = q[0] - p[0];
+      const dy = q[1] - p[1];
+      if (dx * dx + dy * dy > reach) continue;
       const l = dist(p, q);
-      if (l > best.cost) continue;
       const v = sub(q, p);
       const [t1, t2] = [Math.abs(turnOf(d, v)), Math.abs(turnOf(v, e))];
       if (Math.max(t1, t2) > 2.6) continue;
-      let cost = l + w * 0.35 * (t1 * t1 + t2 * t2) * 0.6;
+      const cost = l + w * 0.35 * (t1 * t1 + t2 * t2) * 0.6;
       if (cost >= best.cost) continue;
       const n = Math.max(2, Math.ceil(l / (w * 0.3)));
+      const withOut = (out: number) => cost + (out / n) * l * 20;
       let out = 0;
-      for (let k = 1; k < n; k++) if (!insideRings(lerp(p, q, k / n), room)) out++;
-      cost += (out / n) * l * 20;
-      if (cost < best.cost) best = { from: s, to: t, cost };
+      for (let k = 1; k < n && withOut(out) < best.cost; k++) if (!insideRings(lerp(p, q, k / n), room)) out++;
+      if (withOut(out) >= best.cost) continue;
+      best = { from: s, to: t, cost: withOut(out) };
+      reach = best.cost * best.cost * (1 + 1e-9);
     }
   }
   return best;

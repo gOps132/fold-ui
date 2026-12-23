@@ -21,6 +21,12 @@ const check = (ok, message) => {
 
 const browser = await chromium.launch();
 
+/** Waits `ms`, then until no shape is still being worked out in the background. */
+async function settled(page, ms) {
+  await page.waitForTimeout(ms);
+  await page.getByText("Working out the folds…").first().waitFor({ state: "hidden", timeout: 20000 });
+}
+
 async function openMode(width, mode, { reduced = false, height = 900 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -32,7 +38,7 @@ async function openMode(width, mode, { reduced = false, height = 900 } = {}) {
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`${BASE}/playground`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: mode, exact: true }).click();
-  await page.waitForTimeout(350);
+  await settled(page, 350);
   return { page, errors, context };
 }
 
@@ -42,7 +48,7 @@ const seekSlider = async (page, val) => {
     el.value = String(v);
     el.dispatchEvent(new Event("input", { bubbles: true }));
   }, val);
-  await page.waitForTimeout(220);
+  await settled(page, 220);
 };
 
 // ---- 1. Layout, overflow, console, and axe in Chain mode at 375 & 1280px ----
@@ -100,7 +106,7 @@ for (const width of [375, 1280]) {
     ["Letter strip", "strip"],
   ]) {
     await page.getByRole("button", { name: startLabel, exact: true }).click();
-    await page.waitForTimeout(250);
+    await settled(page, 250);
 
     const boxes = [];
     for (const [name, svg] of [
@@ -109,7 +115,7 @@ for (const width of [375, 1280]) {
       ["square", '<svg viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80"/></svg>'],
     ]) {
       await textarea.fill(svg);
-      await page.waitForTimeout(300);
+      await settled(page, 300);
       await seekSlider(page, 0);
       boxes.push({ name, ...(await sampleCanvasHash()) });
       if (SHOTS) {
@@ -139,7 +145,7 @@ for (const width of [375, 1280]) {
   const preview = page.locator("section[aria-label=Preview]");
 
   await page.getByLabel("Keep SVG colours").check();
-  await page.waitForTimeout(250);
+  await settled(page, 250);
 
   // Capture chain stops & mid-folds in Fold mode.
   const stops = [
@@ -163,16 +169,16 @@ for (const width of [375, 1280]) {
 
   // Toggle Cut mode and capture a direct edge-cut mid-frame (Apple -> Letter A at 1.5).
   await page.getByRole("button", { name: "Cut", exact: true }).click();
-  await page.waitForTimeout(300);
+  await settled(page, 300);
   await seekSlider(page, 1.5);
   if (SHOTS) await preview.screenshot({ path: `${SHOTS}/chain-cut-15-apple-to-a.png` });
 
   // Switch back to Fold mode, add a custom letter target ("F") to the chain, and verify maxProgress = 5!
   await page.getByRole("button", { name: "Fold", exact: true }).click();
-  await page.waitForTimeout(250);
+  await settled(page, 250);
   const initialCount = await page.locator("[data-slot=chain-list] li").count();
   await page.getByRole("button", { name: "Add text", exact: true }).click();
-  await page.waitForTimeout(250);
+  await settled(page, 250);
   const nextCount = await page.locator("[data-slot=chain-list] li").count();
   check(nextCount === initialCount + 1, `adding letter target increments chain length (${initialCount} -> ${nextCount})`);
 
@@ -184,7 +190,7 @@ for (const width of [375, 1280]) {
   // Play button runs without errors.
   await seekSlider(page, 0);
   await page.getByRole("button", { name: "Play", exact: true }).click();
-  await page.waitForTimeout(500);
+  await settled(page, 500);
   const movedVal = await page
     .locator("section[aria-label=Preview] input[type=range]")
     .evaluate((el) => Number(el.value));

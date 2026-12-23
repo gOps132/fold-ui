@@ -97,6 +97,47 @@ test("pressed faces go by layer", () => {
   assert.deepEqual(paintOrder([face(2), face(0), face(1)]), [1, 2, 0]);
 });
 
+test("deep stacks that share outlines go by height, and by layer where they are pressed", () => {
+  // Two crossing strips, a triangle beside their crossing, and a square clear of all of them.
+  const outlines = [
+    [[0, 40], [100, 40], [100, 60], [0, 60]],
+    [[40, 0], [60, 0], [60, 100], [40, 100]],
+    [[62, 62], [98, 62], [62, 98]],
+    [[200, 0], [240, 0], [240, 40], [200, 40]],
+  ];
+  const spots = { "0,0": [50, 50], "1,1": [50, 50], "0,1": [50, 50], "2,2": [70, 70], "3,3": [220, 20] };
+  for (const slope of [0, 0.4, 3]) {
+    // Sheets on eight levels a hair apart, dealt out of order; each level holds several layers.
+    const faces = Array.from({ length: 96 }, (_, i) => {
+      const [kind, level] = [i % 4, (i * 5) % 8];
+      const shape = outlines[kind];
+      const heights = shape.map(([x, y]) => slope * (x - y / 2) + level * 1e-3);
+      return { shape, heights, kind, level, layer: (i * 37) % 96 };
+    });
+    const place = [];
+    paintOrder(faces).forEach((face, at) => (place[face] = at));
+    let pairs = 0;
+    faces.forEach((a, i) =>
+      faces.forEach((b, j) => {
+        if (i === j || !spots[`${a.kind},${b.kind}`]) return;
+        const above = a.level - b.level || a.layer - b.layer;
+        if (above <= 0) return;
+        pairs++;
+        assert.ok(place[i] > place[j], `slope ${slope}: face ${i} lies on face ${j}`);
+      }),
+    );
+    assert.ok(pairs > 1000);
+  }
+});
+
+test("strips that cross at a slant go by the height where they cross, not at their middles", () => {
+  // The first strip climbs to the right. Its middle is above the second strip, the crossing below.
+  const rising = { shape: [[0, 40], [100, 40], [100, 60], [0, 60]], heights: [0, 100, 100, 0], layer: 1 };
+  const flat = { shape: [[5, 0], [15, 0], [15, 100], [5, 100]], heights: [30, 30, 30, 30], layer: 0 };
+  assert.deepEqual(paintOrder([rising, flat]), [0, 1]);
+  assert.deepEqual(paintOrder([flat, rising]), [1, 0]);
+});
+
 test("pleats too fine for the pixels share one tone, wide ones keep their own", () => {
   const row = (width) =>
     Array.from({ length: 21 }, (_, i) => ({

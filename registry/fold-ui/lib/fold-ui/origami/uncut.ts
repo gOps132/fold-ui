@@ -427,6 +427,16 @@ export class FoldableSheet {
     ];
   }
 
+  /** Everything the sheet is made of, as plain data for `restore`. */
+  plain(): object {
+    return { ...this, waveCache: null };
+  }
+
+  /** A sheet of its own from `plain` data, which stays as it is. */
+  static restore(data: object): FoldableSheet {
+    return Object.assign(Object.create(FoldableSheet.prototype), structuredClone(data));
+  }
+
   buildAdjacency(): {
     adj: { to: number; curEdge: Joint; sheetEdge: Joint }[][];
     interiorEdges: InteriorHinge[];
