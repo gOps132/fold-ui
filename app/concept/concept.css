@@ -1,8 +1,8 @@
 /*
- * ORIHON — Scoped design system for /concept.
- * Wada-inspired 6-colour palette (Kōzo Ivory, Sumi Indigo, Hanko Vermilion,
- * Celadon Glaze, Deep Cypress, Ochre Brass). Cut-paper 0px geometry, single
- * top-left directional light source, subtle washi fibre grain, sharp creases.
+ * ORIHON — Scoped palette and editorial typography for the /concept example page.
+ * Maps a bespoke 6-colour Wada-inspired palette (Kōzo Ivory, Sumi Indigo, Hanko
+ * Vermilion, Celadon Glaze, Deep Cypress, Ochre Brass) onto the portable
+ * `--fold-*` tokens shipped by fold-foundation.css.
  */
 
 .orihon-root {
@@ -19,20 +19,44 @@
   --c-rule: #bdb196;
   --c-rule-strong: #16202a;
 
-  /* Paper & lighting tokens shared with <OrigamiFigure> and <Crease>. */
-  --paper-face: var(--c-vermilion);
-  --paper-back: var(--c-celadon);
-  --fold-face: #b83b2a;
-  --fold-back: #a8c2b9;
-  --fold-crease: 22 32 42;
-  --paper-light-lit: 255 252 244;
-  --paper-light-shade: 22 32 42;
   --orihon-seam: 6px;
   --orihon-pad: clamp(1.25rem, 2.8vw, 2.5rem);
   --orihon-gutter: clamp(1rem, 3.5vw, 2.75rem);
 
   --orihon-washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E");
   --orihon-kozo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3Cpath d='M165 132q-36 -18 -72 -32' stroke='black'/%3E%3Cpath d='M310 112q28 -9 54 -20' stroke='white'/%3E%3C/svg%3E");
+
+  /* Map ORIHON palette onto portable fold-foundation tokens. */
+  --fold-surface: var(--c-sheet);
+  --fold-stage: var(--c-stage);
+  --fold-ink: var(--c-indigo);
+  --fold-ink-muted: var(--c-ink-muted);
+  --fold-rule: var(--c-rule);
+  --fold-rule-strong: var(--c-indigo);
+  --fold-accent: var(--c-vermilion);
+  --fold-accent-ink: var(--c-sheet);
+  --fold-face: var(--c-vermilion);
+  --fold-back: var(--c-celadon);
+  --fold-on-back: var(--c-indigo);
+  --fold-block-ink: var(--c-indigo);
+  --fold-on-ink: var(--c-sheet);
+  --fold-block-2: var(--c-cypress);
+  --fold-on-block-2: var(--c-sheet);
+  --fold-block-3: var(--c-ochre);
+  --fold-on-block-3: var(--c-indigo);
+  --fold-crease: 22 32 42;
+  --fold-lit: 255 252 244;
+  --fold-shade: 22 32 42;
+  --fold-pad: var(--orihon-pad);
+  --fold-seam: var(--orihon-seam);
+  --fold-washi: var(--orihon-washi);
+  --fold-kozo: var(--orihon-kozo);
+
+  /* Paper & lighting tokens shared with <OrigamiFigure>. */
+  --paper-face: var(--c-vermilion);
+  --paper-back: var(--c-celadon);
+  --paper-light-lit: 255 252 244;
+  --paper-light-shade: 22 32 42;
 
   min-height: 100dvh;
   background-color: var(--c-ground);
@@ -52,92 +76,6 @@
 .orihon-grid {
   display: grid;
   gap: var(--orihon-seam);
-}
-
-/* Sheet primitive: flat cut paper with subtle directional crease & fibre grain. */
-.fold-sheet {
-  --sheet-bg: var(--c-sheet);
-  --sheet-fg: var(--c-ink);
-  --sheet-muted: var(--c-ink-muted);
-  --sheet-rule: var(--c-rule);
-  --sheet-dip: rgb(var(--paper-light-shade) / 0.065);
-  --sheet-ridge: rgb(var(--paper-light-lit) / 0.36);
-  --sheet-glint: rgb(var(--paper-light-lit) / 0.08);
-  --sheet-crease-angle: 94deg;
-  --sheet-crease-at: 62%;
-  position: relative;
-  min-width: 0;
-  border-radius: 0;
-  background-color: var(--sheet-bg);
-  background-image:
-    linear-gradient(
-      var(--sheet-crease-angle),
-      transparent calc(var(--sheet-crease-at) - 5.5rem),
-      var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px),
-      var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px),
-      var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px),
-      transparent calc(var(--sheet-crease-at) + 7rem)
-    ),
-    var(--orihon-kozo),
-    var(--orihon-washi);
-  color: var(--sheet-fg);
-  box-shadow:
-    inset 1px 1px 0 rgb(var(--paper-light-lit) / 0.34),
-    inset -1px -1px 0 rgb(var(--paper-light-shade) / 0.14),
-    0 1px 2px rgb(var(--paper-light-shade) / 0.12);
-}
-
-.fold-sheet[data-tone="stage"] {
-  --sheet-bg: var(--c-stage);
-  --sheet-fg: var(--c-ink);
-  --sheet-muted: var(--c-ink-muted);
-  --sheet-rule: #afa285;
-}
-
-.fold-sheet[data-tone="indigo"] {
-  --sheet-bg: var(--c-indigo);
-  --sheet-fg: var(--c-sheet);
-  --sheet-muted: #c7d0cc;
-  --sheet-rule: rgb(248 243 230 / 0.24);
-  --sheet-dip: rgb(0 0 0 / 0.22);
-  --sheet-ridge: rgb(255 252 244 / 0.14);
-  --sheet-glint: transparent;
-}
-
-.fold-sheet[data-tone="vermilion"] {
-  --sheet-bg: var(--c-vermilion);
-  --sheet-fg: var(--c-sheet);
-  --sheet-muted: #f7dfd4;
-  --sheet-rule: rgb(248 243 230 / 0.3);
-  --sheet-dip: rgb(22 32 42 / 0.18);
-  --sheet-ridge: rgb(255 252 244 / 0.18);
-  --sheet-glint: transparent;
-}
-
-.fold-sheet[data-tone="cypress"] {
-  --sheet-bg: var(--c-cypress);
-  --sheet-fg: var(--c-sheet);
-  --sheet-muted: #cbe0d8;
-  --sheet-rule: rgb(248 243 230 / 0.26);
-  --sheet-dip: rgb(0 0 0 / 0.2);
-  --sheet-ridge: rgb(255 252 244 / 0.14);
-  --sheet-glint: transparent;
-}
-
-.fold-sheet[data-tone="celadon"] {
-  --sheet-bg: var(--c-celadon);
-  --sheet-fg: var(--c-indigo);
-  --sheet-muted: #293836;
-  --sheet-rule: rgb(22 32 42 / 0.28);
-  --sheet-dip: rgb(22 32 42 / 0.08);
-  --sheet-ridge: rgb(255 252 244 / 0.28);
-}
-
-.fold-sheet[data-tone="ochre"] {
-  --sheet-bg: var(--c-ochre);
-  --sheet-fg: var(--c-indigo);
-  --sheet-muted: #2d2618;
-  --sheet-rule: rgb(22 32 42 / 0.28);
 }
 
 /* Typography scale: optical sizing, tighter tracking on display, clear hierarchy. */
@@ -179,159 +117,14 @@
   text-transform: uppercase;
 }
 
-/* Folded corner button: tactile press on pointerdown, dog-ear back colour on hover/focus. */
-.fold-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 2.75rem;
-  padding: 0.625rem 1.25rem;
-  border-radius: 0;
-  border: 1px solid transparent;
-  font-size: 0.9375rem;
-  font-weight: 560;
-  line-height: 1.2;
-  cursor: pointer;
-  overflow: hidden;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
-}
-
-.fold-btn:not(:disabled):active {
-  transform: scale(0.96);
-  transition-duration: 60ms;
-}
-
-.fold-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.fold-btn::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 0.65rem;
-  height: 0.65rem;
-  background: var(--btn-back, var(--c-celadon));
-  clip-path: polygon(0 0, 0 100%, 100% 100%);
-  transform: scale(0);
-  transform-origin: 100% 0;
-  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
-  pointer-events: none;
-}
-
-.fold-btn[data-variant="primary"] {
-  background-color: var(--c-vermilion);
-  border-color: var(--c-vermilion);
-  color: var(--c-sheet);
-  --btn-back: var(--c-celadon);
-}
-
-.fold-btn[data-variant="indigo"] {
-  background-color: var(--c-indigo);
-  border-color: var(--c-indigo);
-  color: var(--c-sheet);
-  --btn-back: var(--c-vermilion);
-}
-
-.fold-btn[data-variant="secondary"] {
-  background-color: transparent;
-  border-color: var(--sheet-fg, var(--c-indigo));
-  color: var(--sheet-fg, var(--c-indigo));
-  --btn-back: var(--c-ochre);
-}
-
-.fold-btn[data-variant="ghost"] {
-  background-color: transparent;
-  border-color: transparent;
-  color: var(--sheet-fg, var(--c-indigo));
-  --btn-back: var(--c-celadon);
-}
-
-@media (hover: hover) {
-  .fold-btn:not(:disabled):hover::after {
-    transform: scale(1);
-  }
-  .fold-btn[data-variant="primary"]:not(:disabled):hover {
-    background-color: #a33223;
-    border-color: #a33223;
-  }
-  .fold-btn[data-variant="indigo"]:not(:disabled):hover {
-    background-color: #21303f;
-  }
-  .fold-btn[data-variant="secondary"]:not(:disabled):hover {
-    background-color: rgb(22 32 42 / 0.06);
-  }
-  .fold-btn[data-variant="ghost"]:not(:disabled):hover {
-    background-color: rgb(22 32 42 / 0.06);
-  }
-}
-
-.fold-btn:focus-visible::after {
-  transform: scale(1);
-}
-
 .orihon-root :is(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--c-vermilion);
   outline-offset: 2px;
 }
 
-.fold-sheet[data-tone="vermilion"] :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+.orihon-root .fold-sheet[data-tone="vermilion"] :is(a, button, input, select, textarea, [tabindex]):focus-visible,
+.orihon-root .fold-sheet[data-tone="accent"] :is(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline-color: var(--c-sheet);
-}
-
-/* Crease seam divider: valley rule + lit paper ridge. */
-.fold-seam {
-  border-top: 1px solid var(--sheet-rule, var(--c-rule));
-  box-shadow: inset 0 1px 0 rgb(var(--paper-light-lit) / 0.35);
-}
-
-/* Turned leaf 3D face setup. */
-.fold-turn-stage {
-  position: relative;
-  perspective: 1100px;
-}
-
-.fold-turn-leaf {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-}
-
-.fold-face {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-.fold-face[data-side="back"] {
-  position: absolute;
-  inset: 0;
-}
-
-.fold-face[data-axis="y"][data-side="back"] {
-  transform: rotateY(180deg);
-}
-
-.fold-face[data-axis="x"][data-side="back"] {
-  transform: rotateX(180deg);
-}
-
-/* Scroll containment for overlays & menus. */
-.fold-overlay-scroll {
-  overscroll-behavior: contain;
 }
 
 /* Subtle cartographic contour background for specimen cards. */
@@ -351,37 +144,4 @@
       rgb(22 32 42 / 0.055) 31px,
       rgb(22 32 42 / 0.055) 32px
     );
-}
-
-/* Reduced motion: disable 3D scale/press and keep crisp opacity fades. */
-@media (prefers-reduced-motion: reduce) {
-  .fold-btn,
-  .fold-btn:not(:disabled):active {
-    transform: none;
-    transition: opacity 160ms ease, background-color 140ms ease, border-color 140ms ease;
-  }
-
-  .fold-btn::after {
-    transform: none;
-    opacity: 0;
-    transition: opacity 160ms ease;
-  }
-
-  .fold-btn:is(:hover, :focus-visible)::after {
-    opacity: 1;
-  }
-}
-
-@media (prefers-contrast: more), (forced-colors: active) {
-  .fold-sheet {
-    background-image: none;
-    box-shadow: none;
-    border: 1px solid var(--sheet-rule, CanvasText);
-  }
-}
-
-@media (forced-colors: active) {
-  .fold-btn::after {
-    display: none;
-  }
 }

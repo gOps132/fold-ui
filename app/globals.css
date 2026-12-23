@@ -424,3 +424,41 @@ html,
     opacity: 0;
   }
 }
+
+/* Tidal Pool (211) uses a deep indigo back colour; keep reverse text high-contrast. */
+:root[data-theme="211"] {
+  --fold-on-back: #e7f6f6;
+}
+
+/* Dark paper mode for site-wide light/dark inspection and consumer `.dark` parity. */
+:root.dark,
+:root[data-color-mode="dark"] {
+  --paper: #121519;
+  --nav: #171c22;
+  --nav-dye: #24333b;
+  --stitch: #86aba2;
+  --sheet: #1b2026;
+  --stage: #242b33;
+  --ink: #efe7d8;
+  --ink-2: #b7afa0;
+  --rule: #3e4752;
+  --rule-strong: #efe7d8;
+  --accent: #d85a47;
+  --accent-ink: #14171a;
+  --code-string: #d6a49a;
+  --block-1: #0e1217;
+  --on-block-1: #efe7d8;
+  --thread-1: #232a33;
+  --block-2: #8c2d25;
+  --on-block-2: #f8f0df;
+  --thread-2: #5b1b15;
+  --block-3: #2a343d;
+  --on-block-3: #efe7d8;
+  --thread-3: #43505c;
+  --fold-face: #d85a47;
+  --fold-back: #86aba2;
+  --fold-on-back: #111618;
+  --fold-crease: 0 0 0;
+  --lit: 255 250 240;
+  --shade: 0 0 0;
+}

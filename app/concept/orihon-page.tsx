@@ -1,26 +1,25 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Compass, Layers, MapPin, RotateCw } from "lucide-react";
 import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { standardTarget, type OrigamiTarget } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import type { FoldStep } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
+import { Crease, Face, Sheet } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 import {
-  Crease,
-  Face,
-  FoldAccordion,
-  FoldButton,
-  FoldCard,
-  FoldDialog,
-  FoldField,
-  FoldMenu,
-  FoldNav,
-  FoldSection,
-  FoldTabs,
   OrigamiFigure,
-  Sheet,
   type OrigamiFigureHandle,
-} from "./fold";
+} from "@/registry/fold-ui/origami-figure/origami-figure";
+import { FoldAccordion } from "@/registry/fold-ui/fold-accordion/fold-accordion";
+import { FoldButton } from "@/registry/fold-ui/fold-button/fold-button";
+import { FoldCard } from "@/registry/fold-ui/fold-card/fold-card";
+import { FoldDialog } from "@/registry/fold-ui/fold-dialog/fold-dialog";
+import { FoldField } from "@/registry/fold-ui/fold-field/fold-field";
+import { FoldMenu } from "@/registry/fold-ui/fold-menu/fold-menu";
+import { FoldNav } from "@/registry/fold-ui/fold-nav/fold-nav";
+import { FoldSection } from "@/registry/fold-ui/fold-section/fold-section";
+import { FoldTabs } from "@/registry/fold-ui/fold-tabs/fold-tabs";
 import {
   COMPASS_SVG,
   FOLD_SYSTEMS,
@@ -378,7 +377,12 @@ export function OrihonPage() {
   );
 
   return (
-    <Sheet face="#b83b2a" back="#a8c2b9" grain={0.5} className="bg-transparent shadow-none" style={{ backgroundImage: "none", boxShadow: "none" }}>
+    <Sheet
+      face="#b83b2a"
+      back="#a8c2b9"
+      className="bg-transparent shadow-none before:hidden"
+      style={{ backgroundImage: "none", boxShadow: "none" }}
+    >
       {/* Skip link for keyboard visitors */}
       <a
         href="#main-content"
@@ -402,6 +406,9 @@ export function OrihonPage() {
         }
         subtitle="Uncut-sheet field maps · Kyoto / Basel"
         items={NAV_ITEMS}
+        containerClassName="orihon-wrap"
+        drawerTone="indigo"
+        mobileTone="cream"
         drawerLabel="Sheet Index"
         drawerContent={
           <div className="grid gap-6 md:grid-cols-3">
@@ -1225,9 +1232,13 @@ export function OrihonPage() {
 
           <div className="fold-seam mt-8 flex flex-wrap items-center justify-between gap-3 pt-5 text-xs text-[#c7d0cc]">
             <span>© ORIHON Cartography Press · All sheets printed uncut recto-verso.</span>
-            <span className="font-mono text-[0.7rem] text-[var(--c-celadon)]">
-              Built on the /concept folding foundation draft
-            </span>
+            <Link
+              href="/foundation"
+              className="inline-flex items-center gap-1 font-mono text-[0.7rem] text-[var(--c-celadon)] underline decoration-[var(--c-celadon)]/60 underline-offset-4 hover:text-[var(--c-sheet)]"
+            >
+              <span>Built with fold-ui Foundation</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
           </div>
         </Sheet>
       </footer>
@@ -1240,6 +1251,8 @@ export function OrihonPage() {
         }}
         kicker={dossierEdition ? `${dossierEdition.code} · ${dossierEdition.region}` : undefined}
         title={dossierEdition?.title ?? "Edition dossier"}
+        closeLabel="Fold dossier shut"
+        tone="cream"
       >
         {dossierEdition && (
           <div className="space-y-5">

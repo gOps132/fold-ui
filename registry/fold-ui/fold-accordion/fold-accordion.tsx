@@ -1,0 +1,164 @@
+"use client";
+
+import * as React from "react";
+import { ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Crease, Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
+
+export type FoldAccordionItem = {
+  id: string;
+  code?: string;
+  title: string;
+  summary?: string;
+  content: React.ReactNode;
+};
+
+export type FoldAccordionProps = {
+  items: readonly FoldAccordionItem[];
+  /** Controlled open item IDs. */
+  openIds?: readonly string[];
+  /** Initial open item ID in uncontrolled mode. */
+  defaultOpenId?: string;
+  /** Initial open item IDs in uncontrolled mode (for `allowMultiple`). */
+  defaultOpenIds?: readonly string[];
+  onOpenIdsChange?: (ids: string[]) => void;
+  allowMultiple?: boolean;
+  tone?: SheetTone;
+  /** Paper fibre grain opacity (0 to 1). */
+  grain?: number;
+  /** Spring speed multiplier (0.25 to 4). */
+  speed?: number;
+  className?: string;
+};
+
+/**
+ * Pleated concertina accordion sharing one `<Sheet>`. Supports controlled and
+ * uncontrolled modes, ArrowUp/ArrowDown/Home/End keyboard navigation, unique
+ * instance IDs, and dynamic content height changes while open.
+ */
+export function FoldAccordion({
+  items,
+  openIds: controlledOpenIds,
+  defaultOpenId,
+  defaultOpenIds,
+  onOpenIdsChange,
+  allowMultiple = false,
+  tone = "surface",
+  grain,
+  speed,
+  className,
+}: FoldAccordionProps) {
+  const [internalOpenIds, setInternalOpenIds] = React.useState<string[]>(() => {
+    if (defaultOpenIds) return [...defaultOpenIds];
+    return defaultOpenId ? [defaultOpenId] : [];
+  });
+
+  const openIds = controlledOpenIds ?? internalOpenIds;
+  const triggerRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const baseId = React.useId();
+
+  const toggle = (id: string) => {
+    const exists = openIds.includes(id);
+    const next = allowMultiple
+      ? exists
+        ? openIds.filter((item) => item !== id)
+        : [...openIds, id]
+      : exists
+        ? []
+        : [id];
+
+    if (controlledOpenIds === undefined) {
+      setInternalOpenIds(next);
+    }
+    onOpenIdsChange?.(next);
+  };
+
+  const onHeaderKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {
+    if (!items.length) return;
+    let next = -1;
+    if (e.key === "ArrowDown") next = (idx + 1) % items.length;
+    else if (e.key === "ArrowUp") next = (idx - 1 + items.length) % items.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = items.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      triggerRefs.current[next]?.focus();
+    }
+  };
+
+  return (
+    <Sheet
+      tone={tone}
+      grain={grain}
+      speed={speed}
+      data-fold-component="accordion"
+      className={cn("divide-y divide-[var(--sheet-rule,var(--fold-rule))]", className)}
+    >
+      {items.map((item, idx) => {
+        const isOpen = openIds.includes(item.id);
+        const headingId = `${baseId}-head-${item.id}`;
+        const panelId = `${baseId}-panel-${item.id}`;
+        return (
+          <div key={item.id} data-state={isOpen ? "open" : "closed"}>
+            <h3>
+              <button
+                ref={(el) => {
+                  triggerRefs.current[idx] = el;
+                }}
+                id={headingId}
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                onClick={() => toggle(item.id)}
+                onKeyDown={(e) => onHeaderKeyDown(e, idx)}
+                className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[var(--fold-stage)]/60 sm:px-6"
+              >
+                <span className="flex min-w-0 items-baseline gap-3">
+                  {item.code && (
+                    <span className="shrink-0 font-mono text-xs uppercase tracking-[0.04em] text-[var(--fold-accent)]">
+                      {item.code}
+                    </span>
+                  )}
+                  <span className="min-w-0 break-words text-base font-semibold text-[var(--sheet-fg,var(--fold-ink))] sm:text-lg">
+                    {item.title}
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-3">
+                  {item.summary && (
+                    <span className="hidden font-mono text-xs text-[var(--sheet-muted,var(--fold-ink-muted))] sm:inline">
+                      {item.summary}
+                    </span>
+                  )}
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={cn(
+                      "h-4 w-4 text-[var(--sheet-fg,var(--fold-ink))] transition-transform duration-200",
+                      isOpen && "rotate-180",
+                    )}
+                  />
+                </span>
+              </button>
+            </h3>
+            <Crease
+              mode="hinge"
+              edge="top"
+              open={isOpen}
+              speed={speed}
+              spring={{ damping: 1, response: 0.36 }}
+              creaseOpacity={0.28}
+            >
+              <div
+                id={panelId}
+                role="region"
+                aria-labelledby={headingId}
+                className="min-w-0 break-words border-t border-[var(--sheet-rule,var(--fold-rule))] bg-[var(--fold-stage)]/55 px-5 py-5 text-[0.95rem] leading-relaxed text-[var(--sheet-fg,var(--fold-ink))] sm:px-6"
+              >
+                {item.content}
+              </div>
+            </Crease>
+          </div>
+        );
+      })}
+    </Sheet>
+  );
+}

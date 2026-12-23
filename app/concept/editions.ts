@@ -1,4 +1,4 @@
-import type { SheetTone } from "./fold";
+import type { SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 
 /**
  * Low-vertex closed single-contour geometric SVG marks (5–8 vertices each).

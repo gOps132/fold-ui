@@ -41,8 +41,11 @@
   );
 }
 
+:root.dark,
 .dark,
+:root[data-theme="dark"],
 [data-theme="dark"],
+:root[data-color-mode="dark"],
 [data-color-mode="dark"] {
   --fold-surface: #1b2026;
   --fold-stage: #242b33;
