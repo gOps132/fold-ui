@@ -162,6 +162,8 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
   let blank = false;
   /** Where the paper was sent while the shapes were being worked out. */
   let wish: number | "last" | undefined;
+  /** Set from a press on the stand-in until its click, as the shapes may arrive in between. */
+  let tapping = false;
   let callOff = () => {};
   let engine: OrigamiChainEngine;
   let scene: Scene;
@@ -179,6 +181,8 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
   const cleanups: (() => void)[] = [];
 
   const scrolls = () => options.progress === undefined && !!options.scroll;
+  /** Whether a drag folds the paper, so a new engine has to be bound. */
+  const held = () => !options.orbit && !controlled();
   const controlled = () => options.progress !== undefined || scrolls();
   /** The progress the page is scrolled to. Without motion only whole shapes are shown. */
   const scrolledTo = () => {
@@ -244,7 +248,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
     ready = false;
     callOff = chainLater(...work, (late) => {
       show(late);
-      bind();
+      if (held()) bind();
     });
     if (!engine || blank) show(flatChain(...work), true);
   }
@@ -271,14 +275,12 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
       }
       options.onProgress?.(progress);
     };
-    const at = options.progress ?? (scrolls() ? scrolledTo() : undefined) ?? before?.progress ?? options.start ?? 0;
     const goal = standIn || wish === undefined ? before?.goal : stopOf(wish);
-    const velocity = before?.velocity;
-    before?.pause();
-    engine.seek(Number.isFinite(at) ? at : 0);
-    // Still on its way somewhere: carry on from here.
-    if (before && goal !== undefined && goal !== before.progress && !controlled()) {
-      engine.animateTo(goal, { velocity });
+    const at = options.progress ?? (scrolls() ? scrolledTo() : undefined) ?? options.start ?? 0;
+    if (before && !controlled()) engine.take(before, goal);
+    else {
+      before?.pause();
+      engine.seek(Number.isFinite(at) ? at : 0);
     }
     if (standIn) return;
     wish = undefined;
@@ -293,7 +295,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
     void Promise.all(missing.map(({ font, text }) => loadFont(font, text))).then(() => {
       if (gone || wanted !== compileKey) return;
       build();
-      bind();
+      if (held()) bind();
     });
   }
 
@@ -321,10 +323,15 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
           },
         }),
       );
-    } else if (!controlled() && blank) {
-      canvas.addEventListener("click", advance);
-      undo.push(() => canvas.removeEventListener("click", advance));
     } else if (!controlled()) {
+      const click = () => {
+        if (blank || tapping) advance();
+        tapping = false;
+      };
+      canvas.addEventListener("click", click);
+      undo.push(() => canvas.removeEventListener("click", click));
+    }
+    if (held() && !blank) {
       undo.push(engine.bind(canvas, { span: () => Math.min(canvas.clientWidth * 0.6, 520) }));
       // Without this a finger moving sideways scrolls the page and the browser ends the drag.
       if (globalThis.getComputedStyle?.(canvas).touchAction === "auto") {
@@ -403,6 +410,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
   awaitFonts();
   const pressed = () => {
     touched();
+    tapping = blank;
     // Taken in hand, the paper goes where the hand leaves it.
     if (!blank && !options.orbit && !controlled()) wish = undefined;
   };
@@ -468,7 +476,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
         if (differs("progress") && Number.isFinite(options.progress)) engine.seek(options.progress!);
         else if (restyled || placed) redraw();
       }
-      if (rebuilt || differs("orbit", "label", "scroll") || (before.progress === undefined) !== (options.progress === undefined)) {
+      if ((rebuilt && held()) || differs("orbit", "label", "scroll") || (before.progress === undefined) !== (options.progress === undefined)) {
         bind();
       }
       if (options.autoplay && !before.autoplay && !introduced) introduce();

@@ -61,6 +61,21 @@ test("answers worked out elsewhere give the same paper", () => {
   assert.deepEqual(ask(() => compileChain(...job)).report, own.report);
 });
 
+test("a drawing that folds best directly is known too", () => {
+  // A square beside a dot: the plain folds beat the band here.
+  const svg = `<svg viewBox="0 0 100 100"><rect x="5" y="30" width="30" height="30"/><circle cx="70" cy="60" r="20"/></svg>`;
+  const job = work(svg);
+  let own;
+  const answers = structuredClone(answersOf(() => (own = compileChain(...job))));
+  const direct = answers.find(([key]) => key.startsWith('["direct"'));
+  assert.ok(direct?.[1]?.sheet, "the direct fold won, and is kept whole");
+  const kept = structuredClone(direct[1]);
+  const drawn = (chain) => JSON.stringify([chain.report, [0, 0.3, 0.7, 1].map((t) => chain.evaluate(t))]);
+  const first = drawn(own);
+  for (let i = 0; i < 2; i++) assert.equal(drawn(ask(() => compileChain(...job))), first);
+  assert.deepEqual(structuredClone(answersOf(() => compileChain(...job)).find(([key]) => key === direct[0])[1]), kept, "drawing leaves the answer as it was");
+});
+
 test("without background threads the chain is there at once", async () => {
   const { chainNow } = await withThreads();
   delete globalThis.Worker;
@@ -230,6 +245,84 @@ test("a change keeps the paper from before until the new shapes are there", asyn
   fold.toggle();
   run(400);
   assert.equal(fold.progress, 0);
+  fold.destroy();
+});
+
+/** A pointer on the paper; each event comes 50 ms after the last. */
+function pointer(send) {
+  let timeStamp = 0;
+  return (type, clientX, clientY = 0) =>
+    send(type, { pointerId: 1, pointerType: "mouse", button: 0, clientX, clientY, timeStamp: (timeStamp += 50) });
+}
+
+test("a drag goes on when the new shapes arrive under it", async () => {
+  const { fold, run, send, arrive } = onPage();
+  await arrive();
+  fold.update({ targets: [standardTarget("square"), shape(), shape()] });
+  const at = pointer(send);
+  at("pointerdown", 0);
+  at("pointermove", 60);
+  const before = fold.progress;
+  assert.ok(before > 0.1);
+  await arrive();
+  assert.equal(fold.ready, true);
+  assert.equal(fold.progress, before, "the paper stays where it was held");
+  at("pointermove", 60);
+  assert.ok(Math.abs(fold.progress - before) < 1e-9);
+  at("pointermove", 90);
+  assert.ok(Math.abs(fold.progress - before * 1.5) < 0.02, `${fold.progress} after ${before}`);
+  at("pointerup", 90);
+  run(400);
+  assert.equal(fold.progress, Math.round(fold.progress), "let go, it comes to rest");
+  at("pointerdown", 0);
+  at("pointerup", 0);
+  run(400);
+  assert.ok(fold.progress === 1 || fold.progress === 2, "and takes the next press");
+  fold.destroy();
+});
+
+test("play goes on when the new shapes arrive", async () => {
+  const { fold, run, arrive } = onPage();
+  await arrive();
+  fold.update({ targets: [standardTarget("square"), shape(), shape()] });
+  fold.play();
+  run(8);
+  const before = fold.progress;
+  assert.ok(before > 0 && before < 2);
+  await arrive();
+  assert.equal(fold.progress, before);
+  run(400);
+  assert.equal(fold.progress, 2);
+  fold.destroy();
+});
+
+test("a drag to look around goes on when the new shapes arrive", async () => {
+  const views = [];
+  const { fold, send, arrive } = onPage({ orbit: true, onViewChange: (view) => views.push(view) });
+  await arrive();
+  fold.update({ targets: [standardTarget("square"), shape(), shape()] });
+  const at = pointer(send);
+  at("pointerdown", 0);
+  at("pointermove", 20);
+  await arrive();
+  const { turn } = views.at(-1);
+  at("pointermove", 40);
+  assert.ok(Math.abs(views.at(-1).turn - 2 * turn) < 1e-6, `${views.at(-1).turn} after ${turn}`);
+  fold.destroy();
+});
+
+test("a press on the flat sheet counts though the shapes arrive before it ends", async () => {
+  const { fold, run, send, arrive } = onPage();
+  const at = pointer(send);
+  at("pointerdown", 0);
+  await arrive();
+  at("pointerup", 0);
+  send("click", {});
+  run(400);
+  assert.equal(fold.progress, 1);
+  send("click", {});
+  run(400);
+  assert.equal(fold.progress, 1, "only that once");
   fold.destroy();
 });
 

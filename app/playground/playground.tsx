@@ -329,7 +329,7 @@ export function Playground() {
 
     if (compiledChain) {
       textEngine.current = null;
-      const prev = chainEngine.current?.progress;
+      const before = chainEngine.current;
       const e = new OrigamiChainEngine(compiledChain.maxProgress, {
         damping: scene.damping,
         response: scene.response,
@@ -364,25 +364,20 @@ export function Playground() {
         if (!blank) introduced.current = true;
       };
       el.addEventListener("pointerdown", touch);
-      const initial =
-        prev !== undefined
-          ? Math.min(compiledChain.maxProgress, Math.max(0, prev))
-          : isSvgMode
-            ? 1
-            : 0;
-      if (blank || introduced.current) e.seek(blank && !introduced.current ? 0 : initial);
+      if (introduced.current && before) e.take(before);
       else {
-        e.seek(0);
-        e.play();
+        before?.pause();
+        e.seek(introduced.current && isSvgMode ? 1 : 0);
+        if (!introduced.current && !blank) e.play();
       }
       return () => {
         el.removeEventListener("pointerdown", touch);
         resize.disconnect();
-        e.pause();
       };
     }
 
     // Classic text mode (unchanged OrigamiEngine).
+    chainEngine.current?.pause();
     chainEngine.current = null;
     const previous = textEngine.current?.progress;
     const e = new OrigamiEngine(scene);
@@ -422,6 +417,8 @@ export function Playground() {
       e.pause();
     };
   }, [scene, compiledChain, blank, steps, look, isSvgMode, fonts]);
+  // An engine runs on until the next one takes over, or until the page is left.
+  React.useEffect(() => () => chainEngine.current?.pause(), []);
 
   /** Looks at the folded paper from another side, without folding it. */
   const showView = React.useCallback(() => {
@@ -435,20 +432,30 @@ export function Playground() {
   };
 
   React.useEffect(() => {
-    const el = canvas.current;
-    const e = chainEngine.current;
-    if (!el || !e || !viewAt || blank) return;
-    if (!orbit) return e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
-    return bindOrbit(el, {
-      ...look.steer((home) => viewAt(e.progress, home), showView),
+    if (blank || orbit) return;
+    const el = canvas.current!;
+    return chainEngine.current?.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
+  }, [scene, compiledChain, blank, steps, isSvgMode, orbit, look, fonts]);
+
+  const viewNow = React.useRef(viewAt);
+  React.useEffect(() => {
+    viewNow.current = viewAt;
+  }, [viewAt]);
+  const looking = orbit && !blank && !!viewAt;
+  // Bound once, so that new paper does not end a drag.
+  React.useEffect(() => {
+    if (!looking) return;
+    const at = (home: View) => viewNow.current?.(chainEngine.current?.progress ?? 0, home) ?? home;
+    return bindOrbit(canvas.current!, {
+      ...look.steer(at, showView),
       // Here Home also drops the angle set with the sliders, back to straight above.
       home: () => {
         look.set(OVERHEAD);
-        return viewAt(e.progress, OVERHEAD);
+        return at(OVERHEAD);
       },
-      onTap: () => e.advance(),
+      onTap: () => chainEngine.current?.advance(),
     });
-  }, [scene, compiledChain, blank, steps, viewAt, isSvgMode, orbit, look, showView]);
+  }, [looking, look, showView]);
 
   const handlePlay = () => {
     // The flat stand-in has nothing to fold; the real paper folds by itself once it is there.
@@ -457,10 +464,12 @@ export function Playground() {
     else textEngine.current?.play();
   };
   const handleReverse = () => {
+    if (!blank) introduced.current = true;
     if (usesMorphEngine) chainEngine.current?.reverse();
     else textEngine.current?.reverse();
   };
   const handleSeek = (val: number) => {
+    if (!blank) introduced.current = true;
     if (usesMorphEngine) chainEngine.current?.seek(val);
     else textEngine.current?.seek(val);
   };
@@ -478,6 +487,7 @@ export function Playground() {
     if (moment !== picked) setPicked(moment);
   };
   const handleStepTo = (idx: number) => {
+    if (!blank) introduced.current = true;
     chainEngine.current?.stepTo(idx);
   };
 

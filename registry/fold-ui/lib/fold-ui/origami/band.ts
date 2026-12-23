@@ -1455,31 +1455,47 @@ export function compileFoldTarget(
 ): UncutCompileResult {
   const band = regions.length ? solveBand(sheetPoly, regions) : null;
   const outline = options.coarse?.regions ?? regions;
-  let folded: UncutCompileResult | undefined;
+  const preserveColors = Boolean(options.preserveColors);
   const directly = () => {
-    if (folded) return folded;
-    folded = compileUncutTarget(sheetPoly, outline, options);
-    if (options.coarse?.simplified)
-      folded.warnings.push("Simplified complex target outline to stay smooth at 60fps");
-    return folded;
+    const { nativeStrip, safeBox } = options;
+    const { sheet, ...rest } = compileUncutTarget(sheetPoly, outline, { nativeStrip, safeBox, preserveColors });
+    return { sheet, rest };
   };
+  const finish = (sheet: FoldableSheet, { warnings, ...rest }: Omit<UncutCompileResult, "sheet">) => ({
+    ...rest,
+    sheet,
+    warnings: [
+      ...(options.warnings ?? []),
+      ...warnings,
+      ...(options.coarse?.simplified ? ["Simplified complex target outline to stay smooth at 60fps"] : []),
+    ],
+  });
   const approximate = (match: number) =>
     match < HONEST_IOU
       ? [
           `Fold mode approximates this shape with one uncut sheet (about ${Math.round(match * 100)}% match). Use cut mode for an exact outline`,
         ]
       : [];
-  if (!regions.length) return directly();
-  const direct = answer(["direct", sheetPoly, regions, outline, options.nativeStrip, options.safeBox], () =>
-    fittedIoU(directly().sheet, silhouette(regions)),
+  if (!regions.length) {
+    const { sheet, rest } = directly();
+    return finish(sheet, rest);
+  }
+  /** The direct fold where it is the better one, as plain data; null where the band is. */
+  const direct = answer(
+    ["direct", sheetPoly, regions, outline, options.nativeStrip, options.safeBox, preserveColors],
+    () => {
+      const { sheet, rest } = directly();
+      const match = fittedIoU(sheet, silhouette(regions));
+      return !band || match >= band.iou - NEAR_TIE ? { match, rest, sheet: sheet.plain() } : null;
+    },
   );
-  if (!band || direct >= band.iou - NEAR_TIE) {
-    const other = directly();
-    if (!other.warnings.some((w) => /approximat/i.test(w))) other.warnings.push(...approximate(direct));
+  if (direct) {
+    const other = finish(FoldableSheet.restore(direct.sheet), direct.rest);
+    if (!other.warnings.some((w) => /approximat/i.test(w))) other.warnings.push(...approximate(direct.match));
     return other;
   }
+  if (!band) throw new Error("No fold for this shape");
   const warnings = [...(options.warnings ?? []), ...approximate(band.iou)];
-  const preserveColors = Boolean(options.preserveColors);
   assignFaceColors(band.sheet, band.effectiveTargetRegions, preserveColors);
   return {
     sheet: band.sheet,

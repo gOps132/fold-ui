@@ -43,8 +43,8 @@ function planeOf({ shape, heights }: PaintFace): Plane {
   return { at: a, h: heights[0], gx, gy, low: Math.min(...heights), high: Math.max(...heights) };
 }
 
-const heightAt = (p: Plane, [x, y]: Point) =>
-  Math.min(p.high, Math.max(p.low, p.h + (x - p.at[0]) * p.gx + (y - p.at[1]) * p.gy));
+const rise = (p: Plane, x: number, y: number) => p.h + (x - p.at[0]) * p.gx + (y - p.at[1]) * p.gy;
+const heightAt = (p: Plane, [x, y]: Point) => Math.min(p.high, Math.max(p.low, rise(p, x, y)));
 
 export const signedArea = (shape: Point[]) => {
   let twice = 0;
@@ -81,6 +81,17 @@ function overlap(a: Point[], b: Point[], turn: number): Point[] {
   return out;
 }
 
+/** Numbers the outlines, the same for faces that lie exactly on each other, as in a deep stack. */
+function outlineIds(faces: PaintFace[]) {
+  const ids = new Map<string, number>();
+  const outline = faces.map(({ shape }) => {
+    const key = shape.map(([x, y]) => `${Math.round(x * 1e8)},${Math.round(y * 1e8)}`).sort().join(" ");
+    if (!ids.has(key)) ids.set(key, ids.size);
+    return ids.get(key)!;
+  });
+  return { outline, distinct: ids.size };
+}
+
 /** Indices of `faces`, farthest first. */
 export function paintOrder(faces: PaintFace[]): number[] {
   const n = faces.length;
@@ -97,6 +108,10 @@ export function paintOrder(faces: PaintFace[]): number[] {
     return [x0, y0, x1, y1];
   });
 
+  const { outline, distinct } = outlineIds(faces);
+  /** For each pair of outlines whether they overlap: 1 for yes, -1 for no, 0 when not asked yet. */
+  const known: Int8Array[] = [];
+
   // What lies directly or indirectly under each face, found by sweeping across the screen.
   const under: number[][] = faces.map(() => []);
   const sweep = faces.map((_, i) => i).filter((i) => Math.abs(areas[i]) > SPECK);
@@ -107,12 +122,26 @@ export function paintOrder(faces: PaintFace[]): number[] {
     open = open.filter((j) => boxes[j][2] > box[0]);
     for (const j of open) {
       if (boxes[j][1] >= box[3] || boxes[j][3] <= box[1]) continue;
-      const shared = overlap(faces[i].shape, faces[j].shape, areas[j]);
-      if (shared.length < 3 || Math.abs(signedArea(shared)) < SPECK) continue;
-      let lead = 0;
-      for (const p of shared) {
-        const d = heightAt(planes[i], p) - heightAt(planes[j], p);
-        if (Math.abs(d) > Math.abs(lead)) lead = d;
+      const row = (known[outline[i]] ??= new Int8Array(distinct));
+      if (row[outline[j]] < 0) continue;
+      // How far the one is above the other, first in the middle of the box both reach into.
+      const [x0, x1] = [Math.max(box[0], boxes[j][0]), Math.min(box[2], boxes[j][2])];
+      const [y0, y1] = [Math.max(box[1], boxes[j][1]), Math.min(box[3], boxes[j][3])];
+      const [p, q] = [planes[i], planes[j]];
+      let lead = rise(p, (x0 + x1) / 2, (y0 + y1) / 2) - rise(q, (x0 + x1) / 2, (y0 + y1) / 2);
+      const vary = (Math.abs(p.gx - q.gx) * (x1 - x0) + Math.abs(p.gy - q.gy) * (y1 - y0)) / 2;
+      // Pressed together all over, or clear of each other all over: no need to look closer.
+      const settled = Math.abs(lead) + vary < PRESSED || Math.abs(lead) - vary >= PRESSED;
+      if (!settled || !row[outline[j]]) {
+        const shared = overlap(faces[i].shape, faces[j].shape, areas[j]);
+        const meet = shared.length > 2 && Math.abs(signedArea(shared)) >= SPECK;
+        row[outline[j]] = meet ? 1 : -1;
+        if (!meet) continue;
+        if (!settled) lead = 0;
+        for (const at of settled ? [] : shared) {
+          const d = heightAt(p, at) - heightAt(q, at);
+          if (Math.abs(d) > Math.abs(lead)) lead = d;
+        }
       }
       if (Math.abs(lead) < PRESSED) lead = faces[i].layer - faces[j].layer || i - j;
       if (lead > 0) under[i].push(j);
