@@ -13,11 +13,11 @@ import { buildFigureCssVars, type FigureStyleConfig } from "./style-snippet";
  * Stable module-level target pair so changing CSS variables or viewing angles
  * repaints the existing solved geometry immediately without re-solving.
  * `preserveColors: false` allows `--fold-face` and `--fold-back` to dye the
- * folded emoji paper directly.
+ * folded heart paper directly.
  */
 const SQUARE = standardTarget("square");
-const DYED_FOX = textTarget("🦊", "Fox", { preserveColors: false });
-const TARGETS: readonly OrigamiTarget[] = [SQUARE, DYED_FOX];
+const DYED_HEART = textTarget("❤️", "Heart", { preserveColors: false });
+const TARGETS: readonly OrigamiTarget[] = [SQUARE, DYED_HEART];
 
 export type MomentStyleFigureProps = {
   config: FigureStyleConfig;
@@ -65,8 +65,8 @@ export function MomentStyleFigure({ config }: MomentStyleFigureProps) {
         progress={1}
         view={view}
         caption={null}
-        label="Styled folded fox"
-        className="h-[144%] w-[144%] shrink-0"
+        label="Styled folded heart"
+        className="h-[164%] w-[164%] shrink-0"
         canvasClassName="block h-full w-full"
       />
     </div>

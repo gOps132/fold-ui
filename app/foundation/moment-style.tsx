@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 import {
   DEFAULT_FIGURE_STYLE,
   FIGURE_PALETTES,
+  FIGURE_TILT_RANGE,
+  FIGURE_TURN_RANGE,
   buildFigureStyleSnippet,
   resolveFigurePalette,
   type FigureStyleConfig,
@@ -28,7 +30,7 @@ const DynamicStyleFigure = dynamic(
 );
 
 /**
- * Moment 5: Live styling of one single folded emoji figure (palette, shading,
+ * Moment 5: Live styling of one single folded heart (palette, shading,
  * paper texture, crease lines, viewing angle), paired with the exact copyable
  * CSS + props that reproduce what is shown. Never touches the page palette.
  */
@@ -64,10 +66,10 @@ export function MomentStyle() {
       <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 id="moment-5-heading" className="t-title">
-            Style one folded figure.
+            Style one folded heart.
           </h2>
           <p className="mt-1 text-sm">
-            These controls style only this fox. The rest of the page stays on your chosen paper palette.
+            These controls style only this heart. The rest of the page stays on your chosen paper palette.
           </p>
         </div>
       </div>
@@ -83,11 +85,11 @@ export function MomentStyle() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 p-4 sm:grid-cols-2 sm:p-6">
-            {/* Figure palette swatches */}
+            {/* Heart palette swatches */}
             <div className="sm:col-span-2">
               <div className="mb-2 flex items-baseline justify-between gap-2">
                 <span className="text-sm font-semibold">
-                  Figure palette (this fox only)
+                  Heart palette (this heart only)
                 </span>
                 <span className="font-mono text-xs text-[var(--fold-ink-muted)]">
                   {activePalette.name}
@@ -95,7 +97,7 @@ export function MomentStyle() {
               </div>
               <div
                 role="group"
-                aria-label="Figure palette for this fox only"
+                aria-label="Heart palette for this heart only"
                 className="flex flex-wrap gap-2"
               >
                 {FIGURE_PALETTES.map((palette) => {
@@ -139,10 +141,10 @@ export function MomentStyle() {
               </div>
             </div>
 
-            {/* Figure shading */}
+            {/* Heart shading */}
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="flex items-baseline justify-between gap-2 font-semibold">
-                <span>Figure shading</span>
+                <span>Heart shading</span>
                 <span className="font-mono text-xs text-[var(--fold-ink-muted)]">
                   {config.shading.toFixed(2)}
                 </span>
@@ -154,7 +156,7 @@ export function MomentStyle() {
                 step={0.02}
                 value={config.shading}
                 data-testid="figure-shading"
-                aria-label="Figure shading"
+                aria-label="Heart shading"
                 onChange={(e) =>
                   setConfig((prev) => ({
                     ...prev,
@@ -165,10 +167,10 @@ export function MomentStyle() {
               />
             </label>
 
-            {/* Figure paper texture */}
+            {/* Heart paper texture */}
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="flex items-baseline justify-between gap-2 font-semibold">
-                <span>Figure paper texture</span>
+                <span>Heart paper texture</span>
                 <span className="font-mono text-xs text-[var(--fold-ink-muted)]">
                   {config.grain.toFixed(2)}
                 </span>
@@ -180,7 +182,7 @@ export function MomentStyle() {
                 step={0.01}
                 value={config.grain}
                 data-testid="figure-grain"
-                aria-label="Figure paper texture"
+                aria-label="Heart paper texture"
                 onChange={(e) =>
                   setConfig((prev) => ({
                     ...prev,
@@ -191,22 +193,22 @@ export function MomentStyle() {
               />
             </label>
 
-            {/* Figure viewing angle: tilt */}
+            {/* Heart viewing angle: tilt */}
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="flex items-baseline justify-between gap-2 font-semibold">
-                <span>Figure view tilt</span>
+                <span>Heart view tilt</span>
                 <span className="font-mono text-xs text-[var(--fold-ink-muted)]">
                   {config.tilt} deg
                 </span>
               </span>
               <input
                 type="range"
-                min={-45}
-                max={55}
+                min={FIGURE_TILT_RANGE.min}
+                max={FIGURE_TILT_RANGE.max}
                 step={1}
                 value={config.tilt}
                 data-testid="figure-tilt"
-                aria-label="Figure view tilt"
+                aria-label="Heart view tilt"
                 onChange={(e) =>
                   setConfig((prev) => ({
                     ...prev,
@@ -217,22 +219,22 @@ export function MomentStyle() {
               />
             </label>
 
-            {/* Figure viewing angle: turn */}
+            {/* Heart viewing angle: turn */}
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="flex items-baseline justify-between gap-2 font-semibold">
-                <span>Figure view turn</span>
+                <span>Heart view turn</span>
                 <span className="font-mono text-xs text-[var(--fold-ink-muted)]">
                   {config.turn} deg
                 </span>
               </span>
               <input
                 type="range"
-                min={-55}
-                max={55}
+                min={FIGURE_TURN_RANGE.min}
+                max={FIGURE_TURN_RANGE.max}
                 step={1}
                 value={config.turn}
                 data-testid="figure-turn"
-                aria-label="Figure view turn"
+                aria-label="Heart view turn"
                 onChange={(e) =>
                   setConfig((prev) => ({
                     ...prev,
@@ -243,12 +245,13 @@ export function MomentStyle() {
               />
             </label>
 
-            {/* Figure crease lines */}
+            {/* Heart crease lines */}
             <div className="flex items-center justify-between gap-3 border-t border-[var(--fold-rule)] pt-4 sm:col-span-2">
-              <span className="text-sm font-semibold">Figure crease lines</span>
+              <span className="text-sm font-semibold">Heart crease lines</span>
               <button
                 type="button"
                 data-testid="figure-lines"
+                aria-label="Toggle heart crease lines"
                 aria-pressed={config.lines}
                 onClick={() =>
                   setConfig((prev) => ({ ...prev, lines: !prev.lines }))
@@ -265,14 +268,14 @@ export function MomentStyle() {
         <div className="flex flex-col bg-[var(--fold-surface)] text-[var(--fold-ink)] lg:col-span-5">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--fold-rule)] bg-[var(--fold-stage)] px-4 py-3 sm:px-5">
             <span className="font-mono text-xs font-semibold uppercase tracking-[0.12em]">
-              CSS and props for this fox
+              CSS and props for this heart
             </span>
             <button
               type="button"
               data-testid="style-copy-btn"
               onClick={handleCopy}
               aria-label={
-                copied ? "Copied figure CSS and props" : "Copy figure CSS and props"
+                copied ? "Copied heart CSS and props" : "Copy heart CSS and props"
               }
               className="press inline-flex min-h-9 shrink-0 items-center gap-1.5 border border-[var(--fold-rule-strong)] bg-[var(--fold-surface)] px-3 text-xs font-semibold text-[var(--fold-ink)] hover:bg-[var(--fold-stage)]"
             >

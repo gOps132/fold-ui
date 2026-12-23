@@ -20,7 +20,10 @@ import {
   submitDispatchOrder,
 } from "../app/foundation/dispatch-state.ts";
 import {
+  DEFAULT_FIGURE_STYLE,
   FIGURE_PALETTES,
+  FIGURE_TILT_RANGE,
+  FIGURE_TURN_RANGE,
   buildFigureCssVars,
   buildFigureStyleSnippet,
   parseFigureStyleSnippet,
@@ -309,15 +312,28 @@ test("Moment 4 dispatch workflow validates inputs and produces a complete paper 
 });
 
 // ---------------------------------------------------------------------------
-// Checkpoint 2 — Moment 5: Copied CSS & props reproduce exact figure state
+// Checkpoint 2 — Moment 5: Copied CSS & props reproduce exact folded heart state
 // ---------------------------------------------------------------------------
-test("Moment 5 copied CSS and props reproduce the exact styled figure state", () => {
+test("Moment 5 copied CSS and props reproduce the exact styled folded heart state", () => {
+  assert.ok(
+    Math.abs(DEFAULT_FIGURE_STYLE.turn) <= 10,
+    `expected subtle default turn, got ${DEFAULT_FIGURE_STYLE.turn}`,
+  );
+  assert.ok(
+    DEFAULT_FIGURE_STYLE.tilt >= FIGURE_TILT_RANGE.min &&
+      DEFAULT_FIGURE_STYLE.tilt <= FIGURE_TILT_RANGE.max,
+  );
+  assert.ok(
+    DEFAULT_FIGURE_STYLE.turn >= FIGURE_TURN_RANGE.min &&
+      DEFAULT_FIGURE_STYLE.turn <= FIGURE_TURN_RANGE.max,
+  );
+
   const config = {
     paletteId: FIGURE_PALETTES[2].id,
     shading: 0.64,
     grain: 0.12,
     lines: false,
-    tilt: 28,
+    tilt: 24,
     turn: -18,
   };
 
@@ -325,10 +341,22 @@ test("Moment 5 copied CSS and props reproduce the exact styled figure state", ()
   const snippet = buildFigureStyleSnippet(config);
   const parsed = parseFigureStyleSnippet(snippet);
 
+  assert.ok(snippet.includes(".folded-heart {"));
+  assert.ok(snippet.includes('textTarget("❤️", "Heart"'));
+  assert.ok(snippet.includes('label="Styled folded heart"'));
   assert.equal(parsed.cssVars["--fold-face"], cssVars["--fold-face"]);
   assert.equal(parsed.cssVars["--fold-back"], cssVars["--fold-back"]);
   assert.equal(parsed.cssVars["--fold-shading"], cssVars["--fold-shading"]);
   assert.equal(parsed.cssVars["--fold-grain"], cssVars["--fold-grain"]);
   assert.equal(parsed.cssVars["--fold-lines"], cssVars["--fold-lines"]);
-  assert.deepEqual(parsed.view, { tilt: 28, turn: -18 });
+  assert.deepEqual(parsed.view, { tilt: 24, turn: -18 });
+
+  // Extreme tilt/turn clamp cleanly inside recognisable ranges
+  const clamped = parseFigureStyleSnippet(
+    buildFigureStyleSnippet({ ...config, tilt: 90, turn: -90 }),
+  );
+  assert.deepEqual(clamped.view, {
+    tilt: FIGURE_TILT_RANGE.max,
+    turn: FIGURE_TURN_RANGE.min,
+  });
 });

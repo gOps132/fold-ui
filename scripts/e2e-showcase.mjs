@@ -516,11 +516,22 @@ async function main() {
     await setColorMode(page, "light");
 
     // -------------------------------------------------------------------------
-    // Moment 5: Style one folded figure (live change + page untouched + copied code matches 1:1)
+    // Moment 5: Style one folded heart (live change + >=65% fill + page untouched + copied code matches 1:1)
     // -------------------------------------------------------------------------
     const m5 = page.getByTestId("moment-5-style");
     await m5.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(1600); // Allow initial dyed fox to solve & paint
+    await page.waitForTimeout(1600); // Allow initial dyed heart to solve & paint
+
+    const m5FillDesktop = await measureCanvasFill(
+      page,
+      '[data-testid="moment-5-stage"]',
+      '[data-testid="moment-5-stage"] canvas',
+    );
+    check(
+      "Moment 5 (1440x900): folded heart fills >= 65% of stage height",
+      m5FillDesktop.heightPct >= 65,
+      JSON.stringify(m5FillDesktop),
+    );
 
     const rootFaceBefore = await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue("--fold-face").trim(),
@@ -534,14 +545,19 @@ async function main() {
       return `${c.width}x${c.height}:${sum}`;
     });
 
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="moment-5-style"]');
+      if (el) el.scrollIntoView({ block: "start" });
+    });
+    await page.waitForTimeout(200);
     await page.screenshot({ path: join(SHOTS, "m5-1440-light-default.png"), fullPage: false });
 
     // Change palette, shading, texture, viewing angle, and crease lines
     await page.getByTestId("figure-palette-tidal-pool").click();
     await page.getByTestId("figure-shading").fill("0.80");
     await page.getByTestId("figure-grain").fill("0.20");
-    await page.getByTestId("figure-tilt").fill("28");
-    await page.getByTestId("figure-turn").fill("22");
+    await page.getByTestId("figure-tilt").fill("24");
+    await page.getByTestId("figure-turn").fill("20");
     await page.getByTestId("figure-lines").click();
     await page.waitForTimeout(450);
 
@@ -582,6 +598,9 @@ async function main() {
     });
 
     const snippetMatchesComputed =
+      m5Check.snippet.includes(".folded-heart {") &&
+      m5Check.snippet.includes('textTarget("❤️", "Heart"') &&
+      m5Check.snippet.includes('label="Styled folded heart"') &&
       m5Check.snippet.includes(`--fold-face: ${m5Check.computedFace};`) &&
       m5Check.snippet.includes(`--fold-back: ${m5Check.computedBack};`) &&
       m5Check.snippet.includes(`--fold-shading: ${m5Check.computedShading};`) &&
@@ -592,7 +611,7 @@ async function main() {
       m5Check.computedBack === "#17304d";
 
     check(
-      "Moment 5: figure responds immediately (including live colour repaint), page palette untouched, and copied CSS/props match computed state 1:1",
+      "Moment 5: folded heart responds immediately (including live colour repaint), page palette untouched, and copied CSS/props match computed state 1:1",
       m5Check.sig !== canvasSigBefore &&
         m5Check.orangePixels > 200 &&
         m5Check.rootFace === rootFaceBefore &&
@@ -984,10 +1003,20 @@ async function main() {
     await pMob.screenshot({ path: join(SHOTS, "m4-390-dark-completed.png"), fullPage: false });
     await setColorMode(pMob, "light");
 
-    // Phone Moment 5 (light + dark)
+    // Phone Moment 5 (light + dark + >=65% height fill)
     const mobM5 = pMob.getByTestId("moment-5-style");
     await mobM5.scrollIntoViewIfNeeded();
     await pMob.waitForTimeout(1400);
+    const m5FillPhone = await measureCanvasFill(
+      pMob,
+      '[data-testid="moment-5-stage"]',
+      '[data-testid="moment-5-stage"] canvas',
+    );
+    check(
+      "Moment 5 (390x844): folded heart fills >= 65% of stage height",
+      m5FillPhone.heightPct >= 65,
+      JSON.stringify(m5FillPhone),
+    );
     await pMob.screenshot({ path: join(SHOTS, "m5-390-light.png"), fullPage: false });
     await setColorMode(pMob, "dark");
     await pMob.screenshot({ path: join(SHOTS, "m5-390-dark.png"), fullPage: false });

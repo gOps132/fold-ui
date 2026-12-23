@@ -1,6 +1,6 @@
 /**
  * Pure style state, CSS variable builder, code generator, and round-trip parser
- * for Moment 5 (styling one single folded emoji figure).
+ * for Moment 5 (styling one single folded heart).
  */
 
 export type FigurePalette = {
@@ -33,13 +33,16 @@ export type FigureStyleConfig = {
   turn: number;
 };
 
+export const FIGURE_TILT_RANGE = { min: -30, max: 35 } as const;
+export const FIGURE_TURN_RANGE = { min: -30, max: 30 } as const;
+
 export const DEFAULT_FIGURE_STYLE: FigureStyleConfig = {
   paletteId: "lacquer",
   shading: 0.56,
   grain: 0.08,
   lines: true,
-  tilt: 14,
-  turn: -16,
+  tilt: 12,
+  turn: -6,
 };
 
 export type FigureCssVars = {
@@ -70,16 +73,16 @@ export function buildFigureCssVars(config: FigureStyleConfig): FigureCssVars {
 
 /**
  * Generates the exact scoped CSS + OrigamiChain JSX that reproduces the
- * currently displayed folded emoji figure.
+ * currently displayed folded heart.
  */
 export function buildFigureStyleSnippet(config: FigureStyleConfig): string {
   const vars = buildFigureCssVars(config);
-  const tilt = Math.round(clamp(config.tilt, -60, 60));
-  const turn = Math.round(clamp(config.turn, -60, 60));
+  const tilt = Math.round(clamp(config.tilt, FIGURE_TILT_RANGE.min, FIGURE_TILT_RANGE.max));
+  const turn = Math.round(clamp(config.turn, FIGURE_TURN_RANGE.min, FIGURE_TURN_RANGE.max));
 
   return [
-    "/* Scoped paper style for this figure */",
-    ".folded-fox {",
+    "/* Scoped paper style for this heart */",
+    ".folded-heart {",
     `  --fold-face: ${vars["--fold-face"]};`,
     `  --fold-back: ${vars["--fold-back"]};`,
     `  --fold-shading: ${vars["--fold-shading"]};`,
@@ -88,17 +91,17 @@ export function buildFigureStyleSnippet(config: FigureStyleConfig): string {
     "}",
     "",
     "<OrigamiChain",
-    '  className="folded-fox"',
+    '  className="folded-heart"',
     "  targets={[",
     '    standardTarget("square"),',
-    '    textTarget("🦊", "Fox", {',
+    '    textTarget("❤️", "Heart", {',
     "      preserveColors: false,",
     "    }),",
     "  ]}",
     "  progress={1}",
     "  themed",
     `  view={{ tilt: ${tilt}, turn: ${turn} }}`,
-    '  label="Styled folded fox"',
+    '  label="Styled folded heart"',
     "/>",
   ].join("\n");
 }
