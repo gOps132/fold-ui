@@ -873,8 +873,8 @@ export const FEATURES = [
       await card.getByRole("button", { name: /Turn over/i }).first().click();
       h.check("FoldCard flips and swaps inert between front and back faces", Boolean(await h.waitFor(async () =>
         card.evaluate((el) => {
-          const f = el.querySelector('[data-fold-face="front"]');
-          const b = el.querySelector('[data-fold-face="back"]');
+          const f = el.querySelector('[data-fold-primitive="face"][data-side="front"]');
+          const b = el.querySelector('[data-fold-primitive="face"][data-side="back"]');
           return Boolean(f?.inert && !b?.inert);
         }), { timeout: 4000 })));
 
@@ -883,11 +883,12 @@ export const FEATURES = [
       await open1.scrollIntoViewIfNeeded();
       await open1.click();
       const d1 = page.getByRole("dialog", { name: "Specimen press sheet" });
-      h.check("Dialog 1 opens and locks body scroll", (await d1.isVisible()) && (await page.evaluate(() => document.body.style.overflow === "hidden")));
+      h.check("Dialog 1 opens and locks body scroll", Boolean(await h.waitFor(async () =>
+        (await d1.isVisible()) && (await page.evaluate(() => document.body.style.overflow === "hidden")), { timeout: 4000 })));
       await h.shot(page, "dialog-open");
       await page.getByTestId("open-dialog-2").click();
       const d2 = page.getByRole("dialog", { name: "Stacked confirmation" });
-      h.check("Stacked Dialog 2 opens above Dialog 1", await d2.isVisible());
+      h.check("Stacked Dialog 2 opens above Dialog 1", Boolean(await h.waitFor(() => d2.isVisible(), { timeout: 4000 })));
       await page.keyboard.press("Escape");
       h.check("First Escape closes Dialog 2 only and keeps body scroll locked", Boolean(await h.waitFor(async () =>
         !(await d2.isVisible()) && (await d1.isVisible()) && (await page.evaluate(() => document.body.style.overflow === "hidden")), { timeout: 4000 })));
@@ -898,12 +899,12 @@ export const FEATURES = [
       // FoldAccordion dynamic height + inert closed row
       const acc = page.locator("#fold-accordion");
       await acc.scrollIntoViewIfNeeded();
-      const accHinge0 = acc.locator('[data-fold-crease="hinge"]').nth(0);
+      const accHinge0 = acc.locator('[data-fold-mode="hinge"]').nth(0);
       const accBefore = await accHinge0.evaluate((el) => el.getBoundingClientRect().height);
       await page.getByTestId("accordion-toggle-extra").click();
       h.check("FoldAccordion grows when content changes while open", Boolean(await h.waitFor(async () =>
         (await accHinge0.evaluate((el) => el.getBoundingClientRect().height)) > accBefore + 20, { timeout: 4000 })));
-      h.check("Closed accordion row is inert", await acc.locator('[data-fold-crease="hinge"]').nth(1).evaluate((el) => el.inert));
+      h.check("Closed accordion row is inert", await acc.locator('[data-fold-mode="hinge"]').nth(1).evaluate((el) => el.inert));
 
       // FoldTabs keyboard + inert inactive panel
       const tabs = page.locator("#fold-tabs").getByRole("tab");
@@ -912,7 +913,7 @@ export const FEATURES = [
       await page.keyboard.press("ArrowRight");
       h.check("FoldTabs ArrowRight selects second tab and marks first panel inert", Boolean(await h.waitFor(async () =>
         (await tabs.nth(1).getAttribute("aria-selected")) === "true" &&
-        (await page.locator('#fold-tabs [role="tabpanel"]').nth(0).evaluate((el) => el.inert)), { timeout: 4000 })));
+        (await page.locator('#fold-tabs [data-fold-mode="hinge"]').nth(0).evaluate((el) => el.inert)), { timeout: 4000 })));
 
       // FoldMenu sibling switching + Escape focus return
       const menuA = page.locator("#fold-menu").getByRole("button", { name: "Paper weight" });

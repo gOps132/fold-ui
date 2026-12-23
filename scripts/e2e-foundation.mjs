@@ -93,19 +93,19 @@ async function run() {
     await navSection.scrollIntoViewIfNeeded();
     const navTrigger = navSection.getByRole("button", { name: /Index/i }).first();
     await navTrigger.click();
-    const navDrawer = navSection.locator('[data-fold-crease="hinge"]').first();
+    const navDrawer = navSection.locator('[data-fold-mode="hinge"]').first();
     check(
       "FoldNav opens drawer on click",
-      Boolean(await waitFor(async () => (await navDrawer.getAttribute("data-fold-open")) === "true")),
+      Boolean(await waitFor(async () => (await navDrawer.getAttribute("data-state")) === "open")),
     );
     await page.keyboard.press("Escape");
     check(
       "FoldNav closes on Escape and returns focus to trigger",
       Boolean(
         await waitFor(async () => {
-          const open = await navDrawer.getAttribute("data-fold-open");
+          const state = await navDrawer.getAttribute("data-state");
           const focused = await navTrigger.evaluate((el) => document.activeElement === el);
-          return open === "false" && focused;
+          return state === "closed" && focused;
         }),
       ),
     );
@@ -114,12 +114,12 @@ async function run() {
     const cardSection = page.locator("#fold-card");
     await cardSection.scrollIntoViewIfNeeded();
     const firstCard = cardSection.locator('[data-fold-component="card"]').first();
-    const frontFace = firstCard.locator('[data-fold-face="front"]');
-    const backFace = firstCard.locator('[data-fold-face="back"]');
+    const frontFace = firstCard.locator('[data-fold-primitive="face"][data-side="front"]');
+    const backFace = firstCard.locator('[data-fold-primitive="face"][data-side="back"]');
     check(
       "FoldCard starts with back face inert + aria-hidden=true",
       (await backFace.evaluate((el) => el.inert && el.getAttribute("aria-hidden") === "true")) &&
-        (await frontFace.evaluate((el) => !el.inert && el.getAttribute("aria-hidden") === "false")),
+        (await frontFace.evaluate((el) => !el.inert && el.getAttribute("aria-hidden") === null)),
     );
     await firstCard.getByRole("button", { name: /Turn over/i }).first().click();
     check(
@@ -127,9 +127,14 @@ async function run() {
       Boolean(
         await waitFor(async () =>
           firstCard.evaluate((card) => {
-            const f = card.querySelector('[data-fold-face="front"]');
-            const b = card.querySelector('[data-fold-face="back"]');
-            return Boolean(f?.inert && !b?.inert && f.getAttribute("aria-hidden") === "true" && b.getAttribute("aria-hidden") === "false");
+            const f = card.querySelector('[data-fold-primitive="face"][data-side="front"]');
+            const b = card.querySelector('[data-fold-primitive="face"][data-side="back"]');
+            return Boolean(
+              f?.inert &&
+                !b?.inert &&
+                f.getAttribute("aria-hidden") === "true" &&
+                b.getAttribute("aria-hidden") === null,
+            );
           }),
         ),
       ),
@@ -148,14 +153,15 @@ async function run() {
     const openDialog1 = page.getByTestId("open-dialog-1");
     await openDialog1.click();
     const dialog1 = page.getByRole("dialog", { name: "Specimen press sheet" });
-    check("Dialog 1 opens", await dialog1.isVisible());
+    check("Dialog 1 opens", Boolean(await waitFor(() => dialog1.isVisible())));
     check(
       "Dialog 1 locks body scroll",
       (await page.evaluate(() => document.body.style.overflow)) === "hidden",
     );
 
-    // Dynamic height inside open dialog
-    const dialogHinge = dialog1.locator('[data-fold-crease="hinge"]').first();
+    // Dynamic height inside open dialog (wait for open fold to settle first)
+    const dialogHinge = dialog1.locator('[data-fold-mode="hinge"]').first();
+    await waitFor(async () => (await dialogHinge.getAttribute("data-fold-angle")) === "0.0");
     const heightBeforeDialog = await dialogHinge.evaluate((el) => el.getBoundingClientRect().height);
     await page.getByTestId("dialog-toggle-height").click();
     await page.getByTestId("dialog-dynamic-block").waitFor({ state: "visible" });
@@ -177,7 +183,7 @@ async function run() {
     // Open stacked Dialog 2
     await page.getByTestId("open-dialog-2").click();
     const dialog2 = page.getByRole("dialog", { name: "Stacked confirmation" });
-    check("Stacked Dialog 2 opens over Dialog 1", await dialog2.isVisible());
+    check("Stacked Dialog 2 opens over Dialog 1", Boolean(await waitFor(() => dialog2.isVisible())));
     check(
       "Body scroll remains locked with 2 dialogs open",
       (await page.evaluate(() => document.body.style.overflow)) === "hidden",
@@ -214,7 +220,10 @@ async function run() {
     const openUncontrolled = page.getByTestId("open-dialog-uncontrolled");
     await openUncontrolled.click();
     const uncontrolledDialog = page.getByRole("dialog", { name: "Quick paper note" });
-    check("Uncontrolled FoldDialog opens via trigger prop", await uncontrolledDialog.isVisible());
+    check(
+      "Uncontrolled FoldDialog opens via trigger prop",
+      Boolean(await waitFor(() => uncontrolledDialog.isVisible())),
+    );
     await page.keyboard.press("Escape");
     check(
       "Uncontrolled FoldDialog returns focus to trigger on Escape",
@@ -230,7 +239,7 @@ async function run() {
     // FoldAccordion: dynamic height while open, inert closed panels, Arrow/Home/End keyboard nav
     const accSection = page.locator("#fold-accordion");
     await accSection.scrollIntoViewIfNeeded();
-    const accHinges = accSection.locator('[data-fold-crease="hinge"]');
+    const accHinges = accSection.locator('[data-fold-mode="hinge"]');
     check(
       "Closed FoldAccordion panels are marked inert + aria-hidden=true",
       await accHinges.nth(1).evaluate((el) => el.inert && el.getAttribute("aria-hidden") === "true"),
@@ -263,6 +272,7 @@ async function run() {
     const tabsSection = page.locator("#fold-tabs");
     await tabsSection.scrollIntoViewIfNeeded();
     const tabs = tabsSection.getByRole("tab");
+    const tabHinges = tabsSection.locator('[data-fold-mode="hinge"]');
     await tabs.nth(0).focus();
     await page.keyboard.press("ArrowRight");
     check(
@@ -270,14 +280,12 @@ async function run() {
       Boolean(
         await waitFor(async () => {
           const sel = await tabs.nth(1).getAttribute("aria-selected");
-          const p0Inert = await tabsSection
-            .locator('[role="tabpanel"]')
+          const p0Inert = await tabHinges
             .nth(0)
             .evaluate((el) => el.inert && el.getAttribute("aria-hidden") === "true");
-          const p1Active = await tabsSection
-            .locator('[role="tabpanel"]')
+          const p1Active = await tabHinges
             .nth(1)
-            .evaluate((el) => !el.inert && el.getAttribute("aria-hidden") === "false");
+            .evaluate((el) => !el.inert && el.getAttribute("aria-hidden") === null);
           return sel === "true" && p0Inert && p1Active;
         }),
       ),
@@ -352,7 +360,7 @@ async function run() {
           return fieldSection.evaluate((sec, ids) => {
             return ids
               .split(/\s+/)
-              .some((id) => /Enter an email/i.test(sec.ownerDocument.getElementById(id)?.textContent ?? ""));
+              .some((id) => /Enter an address/i.test(sec.ownerDocument.getElementById(id)?.textContent ?? ""));
           }, describedBy);
         }),
       ),
@@ -392,7 +400,7 @@ async function run() {
     await rmPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
     await rmPage.locator("#fold-accordion").scrollIntoViewIfNeeded();
     const angles = await rmPage
-      .locator('#fold-accordion [data-fold-crease="hinge"]')
+      .locator('#fold-accordion [data-fold-mode="hinge"]')
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-fold-angle")));
     check(
       "prefers-reduced-motion keeps hinge data-fold-angle at 0",
@@ -414,6 +422,7 @@ async function run() {
     );
     await tabPage.screenshot({ path: join(SHOTS_DIR, "foundation-768-light.png"), fullPage: false });
     await tabPage.getByTestId("color-mode-toggle").click();
+    await tabPage.evaluate(() => window.scrollTo(0, 0));
     await tabPage.waitForTimeout(150);
     await tabPage.screenshot({ path: join(SHOTS_DIR, "foundation-768-dark.png"), fullPage: false });
     check("zero errors at 768px", tabErr.errors.length === 0, tabErr.errors.join(" | "));
@@ -431,6 +440,7 @@ async function run() {
     check("390px /foundation has no horizontal overflow", mobOverflow <= 0, `overflow ${mobOverflow}px`);
     await mobPage.screenshot({ path: join(SHOTS_DIR, "foundation-390-light.png"), fullPage: false });
     await mobPage.getByTestId("color-mode-toggle").click();
+    await mobPage.evaluate(() => window.scrollTo(0, 0));
     await mobPage.waitForTimeout(150);
     await mobPage.screenshot({ path: join(SHOTS_DIR, "foundation-390-dark.png"), fullPage: false });
     check("zero errors at 390px", mobErr.errors.length === 0, mobErr.errors.join(" | "));

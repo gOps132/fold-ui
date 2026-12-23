@@ -45,12 +45,12 @@ function PropsTable({ id, rows }: { id: string; rows: readonly PropRow[] }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.prop} className="border-b border-rule last:border-0">
-              <td className="whitespace-nowrap py-2 pr-4 font-mono text-[0.8rem]">{r.prop}</td>
-              <td className="py-2 pr-4 font-mono text-[0.75rem] text-ink-2">{r.type}</td>
-              <td className="whitespace-nowrap py-2 pr-4 font-mono text-[0.75rem] text-ink-2">
+              <td className="py-2 pr-3 align-top font-mono text-[0.78rem]">{r.prop}</td>
+              <td className="py-2 pr-3 align-top font-mono text-[0.72rem] text-ink-2">{r.type}</td>
+              <td className="py-2 pr-3 align-top font-mono text-[0.72rem] text-ink-2">
                 {r.defaultVal}
               </td>
-              <td className="min-w-[14rem] py-2 text-ink-2">{r.note}</td>
+              <td className="py-2 align-top text-ink-2">{r.note}</td>
             </tr>
           ))}
         </tbody>
