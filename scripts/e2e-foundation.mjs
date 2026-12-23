@@ -529,6 +529,34 @@ const STOCK = {
   dark: `--background:oklch(0.145 0 0);--foreground:oklch(0.985 0 0);--card:oklch(0.205 0 0);--primary:oklch(0.922 0 0);--primary-foreground:oklch(0.205 0 0);--accent:oklch(0.269 0 0);--muted:oklch(0.269 0 0);--muted-foreground:oklch(0.708 0 0);--border:oklch(1 0 0 / 10%);`,
 };
 
+async function runSheetTokenChecks(browser) {
+  console.log("\n[fix-2] Registry CSS leaves shadcn tokens alone and draws no blurred shadow");
+  const css = readFileSync(new URL("../registry/fold-ui/lib/fold-ui/fold-foundation.css", import.meta.url), "utf8");
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await page.setContent(`<!doctype html><html><head><style>
+    :root{--accent:rgb(1, 2, 3);--fold-accent:rgb(9, 8, 7)}
+    ${css}
+    </style></head><body>
+    <div class="fold-sheet" id="s"><div class="fold-sheet" data-tone="accent" id="s2"><span id="in">x</span></div></div>
+    </body></html>`);
+  const got = await page.evaluate(() => ({
+    outer: getComputedStyle(document.getElementById("s")).getPropertyValue("--accent").trim(),
+    tone: getComputedStyle(document.getElementById("s2")).getPropertyValue("--accent").trim(),
+    inner: getComputedStyle(document.getElementById("in")).getPropertyValue("--accent").trim(),
+  }));
+  check("Sheet does not redefine the user's --accent", got.outer === "rgb(1, 2, 3)" && got.tone === "rgb(1, 2, 3)" && got.inner === "rgb(1, 2, 3)", JSON.stringify(got));
+  check("Registry CSS declares no shadcn colour token", !/^\s*--(accent|accent-foreground|primary|primary-foreground|background|foreground|border|muted|card)\s*:/m.test(css));
+  const blurs = [...css.matchAll(/box-shadow\s*:([^;]*);/g)].filter(([, v]) => v.split(",").some((layer) => {
+    const nums = layer.replace(/rgb\([^)]*\)/g, "").trim().split(/\s+/).filter((t) => /^-?[\d.]+(px|rem|em)?$/.test(t));
+    return nums.length >= 3 && parseFloat(nums[2]) !== 0;
+  }));
+  check("No box-shadow in the registry CSS has a non-zero blur", blurs.length === 0, blurs.map((m) => m[1].trim()).join(" | "));
+  const sheetShadow = await page.evaluate(() => getComputedStyle(document.getElementById("s")).boxShadow);
+  check("Sheet box-shadow keeps two inset edges only", (sheetShadow.match(/inset/g) || []).length === 2 && !/\)\s+0px 1px 2px/.test(sheetShadow), sheetShadow);
+  await ctx.close();
+}
+
 async function runStockContrast(browser) {
   console.log("\n[fix-1] Item 1: accent contrast on stock shadcn light + dark themes");
   const css = readFileSync(new URL("../registry/fold-ui/lib/fold-ui/fold-foundation.css", import.meta.url), "utf8");
@@ -731,6 +759,7 @@ async function run() {
   try {
     if (process.env.FIX_ONLY) {
       await runStockContrast(browser);
+      await runSheetTokenChecks(browser);
       await runFixtureChecks(browser);
       console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
       await browser.close();
@@ -1792,6 +1821,7 @@ async function run() {
       await dCtx.close();
     }
     await runStockContrast(browser);
+    await runSheetTokenChecks(browser);
     await runFixtureChecks(browser);
   } finally {
     await browser.close();

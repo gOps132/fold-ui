@@ -192,6 +192,11 @@ html,
 }
 
 @layer components {
+  /* The registry CSS never writes shadcn --accent; the site wants it re-pinned inside every Sheet. */
+  .fold-sheet {
+    --accent: var(--fold-accent);
+  }
+
 /*
  * The sheet. As on the cover of Wada's dictionary, the page is one frame
  * partitioned into flat blocks of different sizes, with thin even gutters
