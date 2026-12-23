@@ -51,3 +51,16 @@ test("the SDK is installed together with its guide", () => {
     "run pnpm registry:build",
   );
 });
+
+for (const item of items.filter((i) => i.css?.["@layer components"]?.[".fold-sheet"])) {
+  test(`${item.name} ships a Sheet that leaves shadcn --accent alone and has no blurred shadow`, () => {
+    for (const rule of [item.css["@layer components"][".fold-sheet"]]) {
+      assert.equal(rule["--accent"], undefined, "--accent is shadcn's token");
+      const layers = String(rule["box-shadow"]).split(/,(?![^(]*\))/).map((l) => l.trim().split(/\s+(?![^(]*\))/));
+      for (const layer of layers) {
+        const lengths = layer.filter((t) => /^-?[\d.]+(px)?$/.test(t));
+        assert.ok(lengths.length < 3 || Number.parseFloat(lengths[2]) === 0, `blurred layer: ${layer.join(" ")}`);
+      }
+    }
+  });
+}

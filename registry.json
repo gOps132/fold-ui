@@ -676,7 +676,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -691,7 +690,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -1196,7 +1195,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -1211,7 +1209,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -1540,7 +1538,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -1555,7 +1552,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -1881,7 +1878,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -1896,7 +1892,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -2221,7 +2217,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -2236,7 +2231,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -2558,7 +2553,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -2573,7 +2567,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -2902,7 +2896,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -2917,7 +2910,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -3239,7 +3232,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -3254,7 +3246,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -3572,7 +3564,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -3587,7 +3578,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -4017,7 +4008,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -4032,7 +4022,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -4390,7 +4380,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -4405,7 +4394,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
@@ -4921,7 +4910,6 @@
             "--sheet-rule": "var(--fold-rule)",
             "--ink": "var(--fold-ink)",
             "--ink-2": "var(--fold-ink-muted)",
-            "--accent": "var(--fold-accent)",
             "--rule": "var(--fold-rule)",
             "--rule-strong": "var(--fold-rule-strong)",
             "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
@@ -4936,7 +4924,7 @@
             "background-color": "var(--sheet-bg)",
             "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
             "color": "var(--sheet-fg)",
-            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14), 0 1px 2px rgb(var(--fold-shade) / 0.12)"
+            "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
           },
           ".fold-sheet::before": {
             "content": "\"\"",
