@@ -103,14 +103,22 @@ export const smoothStep = (x: number) => {
 function makeVertexIndexer() {
   const CELL = 1e-7;
   const TOL2 = 1e-8 * 1e-8;
+  /** Share of a cell from its border within which the neighbour may hold a match: the reach, twice. */
+  const NEAR = 0.2;
   const verts: Point[] = [];
-  const grid = new Map<string, number[]>();
+  const columns = new Map<number, Map<number, number[]>>();
   const getId = (p: Point): number => {
-    const ix = Math.floor(p[0] / CELL);
-    const iy = Math.floor(p[1] / CELL);
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        const bucket = grid.get(`${ix + dx},${iy + dy}`);
+    const [cx, cy] = [p[0] / CELL, p[1] / CELL];
+    const ix = Math.floor(cx);
+    const iy = Math.floor(cy);
+    const [fx, fy] = [cx - ix, cy - iy];
+    const [x0, x1] = [fx < NEAR ? ix - 1 : ix, fx > 1 - NEAR ? ix + 1 : ix];
+    const [y0, y1] = [fy < NEAR ? iy - 1 : iy, fy > 1 - NEAR ? iy + 1 : iy];
+    for (let x = x0; x <= x1; x++) {
+      const column = columns.get(x);
+      if (!column) continue;
+      for (let y = y0; y <= y1; y++) {
+        const bucket = column.get(y);
         if (!bucket) continue;
         for (const id of bucket) {
           const v = verts[id];
@@ -122,19 +130,18 @@ function makeVertexIndexer() {
     }
     const id = verts.length;
     verts.push(p);
-    const key = `${ix},${iy}`;
-    let bucket = grid.get(key);
-    if (!bucket) {
-      bucket = [];
-      grid.set(key, bucket);
-    }
-    bucket.push(id);
+    let column = columns.get(ix);
+    if (!column) columns.set(ix, (column = new Map()));
+    const bucket = column.get(iy);
+    if (bucket) bucket.push(id);
+    else column.set(iy, [id]);
     return id;
   };
-  const edgeKey = (a: Point, b: Point): string => {
+  /** The same number for an edge seen from either end. */
+  const edgeKey = (a: Point, b: Point): number => {
     const ia = getId(a);
     const ib = getId(b);
-    return ia < ib ? `${ia}|${ib}` : `${ib}|${ia}`;
+    return Math.min(ia, ib) * 2 ** 26 + Math.max(ia, ib);
   };
   return { getId, edgeKey };
 }
@@ -448,7 +455,7 @@ export class FoldableSheet {
       () => [],
     );
     const edgeMap = new Map<
-      string,
+      number,
       { face: number; sheetEdge: Joint; curEdge: Joint }[]
     >();
 
@@ -1110,7 +1117,7 @@ export type UncutAudit = ManifoldAudit;
 
 export function auditUncutSheet(sheet: FoldableSheet, sampleCount = 10): ManifoldAudit {
   const n = sheet.faces.length;
-  const edgeMap = new Map<string, { faces: number[]; edge: Joint }>();
+  const edgeMap = new Map<number, { faces: number[]; edge: Joint }>();
   let totalArea = 0;
 
   const { edgeKey } = makeVertexIndexer();
