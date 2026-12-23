@@ -3,11 +3,11 @@
  * takes long; otherwise `chainLater` has a background thread do the work. Where there are no
  * background threads, `chainNow` always answers.
  */
-import { ask, learn, type Answer } from "./answers";
+import { ask, learn } from "./answers";
 import { compileChain, type ChainOptions, type CompiledChain } from "./chain";
 import { drawText as drawOnPage, drawingKey, type Drawing } from "./glyph";
 import { listStandardShapes, resolveTarget, standardTarget, type OrigamiTarget } from "./morph";
-import type { SolveRequest } from "./solver-worker";
+import type { FromThread, SolveRequest, ToThread } from "./solver-worker";
 
 type Job = { key: string; request: SolveRequest; waiting: Set<() => void> };
 
@@ -17,6 +17,35 @@ let alone = false;
 /** The first is being worked on while `busy`. */
 const jobs: Job[] = [];
 let busy = false;
+
+/** Threads that help the first one with a fold that takes long. */
+let helpers: Worker[] = [];
+let most: number | undefined;
+/** Set when helpers failed once; folds are then worked out by one thread. */
+let unaided = false;
+let idle: ReturnType<typeof setTimeout> | undefined;
+/** Helpers left idle this long are let go, with the thread they help. */
+const REST = 10_000;
+
+export type OptimizeOptions = {
+  /**
+   * How many background threads may share a fold that takes long; the fold is the same with any
+   * number (default: one fewer than the computer has cores, at most 4). With 1 nothing is shared.
+   */
+  threads?: number;
+};
+
+/** How hard the computer may work on new folds, for the whole page. */
+export function optimize({ threads }: OptimizeOptions) {
+  most = threads;
+}
+
+function helpersWanted(): number {
+  if (unaided) return 0;
+  const cores = typeof navigator === "undefined" ? 1 : (navigator.hardwareConcurrency ?? 1);
+  const count = most !== undefined && most >= 0 ? Math.min(16, Math.floor(most)) : Math.min(4, cores - 1);
+  return Math.max(0, count - 1);
+}
 
 /** The chain, or undefined when working it out would hold up the page. */
 export function chainNow(targets: readonly OrigamiTarget[], options: ChainOptions = {}): CompiledChain | undefined {
@@ -66,21 +95,29 @@ function requestOf(targets: readonly OrigamiTarget[], { drawText, ...options }: 
 }
 
 function next() {
-  if (busy || !jobs.length) return;
+  clearTimeout(idle);
+  if (busy) return;
+  if (!jobs.length) {
+    if (helpers.length) idle = setTimeout(stop, REST);
+    return;
+  }
   if (alone) return jobs.splice(0).forEach(settle);
   busy = true;
   try {
     thread ??= start();
-    thread.postMessage(jobs[0].request);
+    send(thread, { ...jobs[0].request, helpers: helpersWanted() > 0 });
   } catch {
     giveUp();
   }
 }
 
-function start() {
+const send = (to: Worker, message: ToThread, ports: MessagePort[] = []) => to.postMessage(message, ports);
+
+function start(): Worker {
   const made = new Worker(new URL("./solver-worker.ts", import.meta.url), { type: "module" });
-  made.addEventListener("message", ({ data }: MessageEvent<Answer[]>) => {
+  made.addEventListener("message", ({ data }: MessageEvent<FromThread>) => {
     if (made !== thread) return;
+    if (data === "help") return bringHelpers(made);
     learn(data);
     const job = jobs.shift();
     busy = false;
@@ -91,8 +128,31 @@ function start() {
   made.addEventListener("error", (event) => {
     event.preventDefault();
     if (made === thread) giveUp();
+    else if (helpers.includes(made)) goUnaided();
   });
   return made;
+}
+
+function bringHelpers(lead: Worker) {
+  try {
+    const ports = Array.from({ length: Math.max(1, helpersWanted()) }, () => {
+      const { port1, port2 } = new MessageChannel();
+      const helper = start();
+      helpers.push(helper);
+      send(helper, { lead: port1 }, [port1]);
+      return port2;
+    });
+    send(lead, { ports }, ports);
+  } catch {
+    goUnaided();
+  }
+}
+
+/** Starts the job again without helpers. */
+function goUnaided() {
+  unaided = true;
+  stop();
+  next();
 }
 
 /** Each in a task of its own, so one that fails does not keep the others from their paper. */
@@ -105,8 +165,9 @@ function giveUp() {
 }
 
 function stop() {
-  thread?.terminate();
+  for (const each of [thread, ...helpers]) each?.terminate();
   thread = undefined;
+  helpers = [];
   busy = false;
 }
 

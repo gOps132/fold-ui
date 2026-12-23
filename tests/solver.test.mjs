@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
-import { answersOf, ask } from "../registry/fold-ui/lib/fold-ui/origami/answers.ts";
+import { answer, answersOf, ask } from "../registry/fold-ui/lib/fold-ui/origami/answers.ts";
 import { compileChain } from "../registry/fold-ui/lib/fold-ui/origami/chain.ts";
 import { registerStandardShape, standardTarget, svgTarget, textTarget } from "../registry/fold-ui/lib/fold-ui/origami/morph.ts";
 import { createOrigami } from "../registry/fold-ui/lib/fold-ui/origami/sdk.ts";
-import { solve } from "../registry/fold-ui/lib/fold-ui/origami/solver-worker.ts";
+import { help, solve, solveShared } from "../registry/fold-ui/lib/fold-ui/origami/solver-worker.ts";
 import { fakeCanvas, fakeClock } from "./fixtures/page.mjs";
 
 globalThis.devicePixelRatio ??= 1;
@@ -29,8 +29,8 @@ class FakeWorker {
   addEventListener(type, fn) {
     this.listeners[type] = fn;
   }
-  postMessage(request) {
-    this.posted.push(structuredClone(request));
+  postMessage(request, transfer) {
+    this.posted.push(structuredClone(request, { transfer }));
   }
   terminate() {
     this.ended = true;
@@ -157,6 +157,67 @@ test("text is drawn by the page, and start sheets it added are sent along", asyn
   FakeWorker.all[0].answer(answers);
   await wait(50);
   assert.equal(got.maxProgress, 1);
+});
+
+test("a fold shared by helpers is the same fold", async () => {
+  const request = () => ({ targets: work(`<svg viewBox="0 0 100 100"><path d="M10 10H90V40H55V90H40V40H10Z"/><circle cx="80" cy="75" r="${12 + ++made / 50}"/></svg>`)[0], options: {}, drawings: [], sheets: [] });
+  // Two shapes, so that two sweeps are shared one after the other.
+  const [a, b] = [request(), request()];
+  const both = { ...a, targets: [...a.targets, b.targets[1]] };
+  const channels = [];
+  let calls = 0;
+  const helpers = async () => {
+    calls++;
+    if (!channels.length)
+      for (let i = 0; i < 3; i++) {
+        channels.push(new MessageChannel());
+        help(channels[i].port1);
+      }
+    return channels.map(({ port2 }) => port2);
+  };
+  const shared = await solveShared(both, helpers, 0);
+  channels.forEach(({ port1 }) => port1.close());
+  assert.equal(calls, 2);
+  // Forget them, so they are worked out again.
+  for (let i = 0; i < 400; i++) answer(["forget", i], () => i);
+  assert.deepEqual(shared, solve(both));
+});
+
+test("helpers start only when called for, and end with the job or when they fail", async () => {
+  const { chainLater, optimize } = await withThreads();
+  optimize({ threads: 3 });
+  let got = 0;
+  const off = chainLater(...work(), () => got++);
+  await wait(5);
+  const [lead] = FakeWorker.all;
+  assert.equal(lead.posted[0].helpers, true);
+  assert.equal(FakeWorker.all.length, 1);
+  lead.answer("help");
+  assert.equal(FakeWorker.all.length, 3);
+  assert.equal(lead.posted[1].ports.length, 2);
+  off();
+  await wait(5);
+  assert.ok(FakeWorker.all.every((each) => each.ended));
+
+  FakeWorker.all = [];
+  chainLater(...work(), () => got++);
+  await wait(5);
+  FakeWorker.all[0].answer("help");
+  FakeWorker.all[2].listeners.error({ preventDefault() {} });
+  assert.ok(FakeWorker.all.slice(0, 3).every((each) => each.ended));
+  const again = FakeWorker.all[3];
+  assert.equal(again.posted[0].helpers, false, "one thread does it alone");
+  again.answer();
+  await wait(20);
+  assert.equal(got, 1);
+});
+
+test("one thread shares nothing", async () => {
+  const { chainLater, optimize } = await withThreads();
+  optimize({ threads: 1 });
+  chainLater(...work(), () => {});
+  await wait(5);
+  assert.equal(FakeWorker.all[0].posted[0].helpers, false);
 });
 
 /** Paper on a page with threads, whose shapes are not there yet. */

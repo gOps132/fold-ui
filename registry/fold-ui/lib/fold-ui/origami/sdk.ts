@@ -23,6 +23,8 @@ import type { SvgOptions } from "./svg";
 import type { Surface } from "./table";
 import type { View } from "./view";
 
+export { optimize, type OptimizeOptions } from "./solver";
+
 /** A shape to fold: SVG markup, text, or a target with its own settings. */
 export type FoldInput = string | OrigamiTarget;
 

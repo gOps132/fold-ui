@@ -292,6 +292,14 @@ Shapes not seen before are worked out in a background thread, so the page keeps 
 
 The thread is a file of its own, `solver-worker.ts`, which Next.js, Vite and webpack 5 bundle by themselves. A page with a content security policy has to allow it, usually with `worker-src 'self'`. Where it cannot start, the page does the work itself and is held up meanwhile.
 
+A shape that takes long is shared by several threads, one fewer than the computer has cores and at most 4. They are started only for such a shape and let go when idle. The fold is the same with any number. To set the number for the whole page, before the first paper is made:
+
+```ts
+import { optimize } from "@/lib/fold-ui/origami/sdk";
+
+optimize({ threads: 8 }); // or 1 to share nothing
+```
+
 ## Examples
 
 A word in a font from the page, seen from an angle:

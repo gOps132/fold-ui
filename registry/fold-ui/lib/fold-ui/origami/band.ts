@@ -1106,6 +1106,13 @@ const STRAY = 3;
 /** How many ordinary mismatched cells one stray cell counts for. */
 const STRAY_COST = 3;
 
+/** Number of bits set in a 32-bit word. */
+function ones(v: number): number {
+  v -= (v >>> 1) & 0x55555555;
+  v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+  return Math.imul((v + (v >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
+}
+
 /**
  * Fast repeated scoring: the target is rasterised once, convex pieces are scan-filled into a stamp.
  * The score is IoU with stray corners counted `STRAY_COST` extra times.
@@ -1141,10 +1148,18 @@ function scorer(rings: Point[][], width: number, strayCost = STRAY_COST, N = 200
     for (let y = Math.max(0, r - STRAY); y <= Math.min(N - 1, r + STRAY); y++)
       near.fill(1, y * N + Math.max(0, c - STRAY), y * N + Math.min(N - 1, c + STRAY) + 1);
   }
-  const stamp = new Int32Array(N * N);
-  let turn = 0;
+  // Cells as bits, 32 to a word, so that a run of cells is counted in a few steps.
+  const words = Math.ceil(N / 32);
+  const pack = (cells: Uint8Array) => {
+    const bits = new Int32Array(N * words);
+    for (let i = 0; i < cells.length; i++)
+      if (cells[i]) bits[Math.floor(i / N) * words + ((i % N) >> 5)] |= 1 << (i % N & 31);
+    return bits;
+  };
+  const [wanted, nearby] = [pack(want), pack(near)];
+  const seen = new Int32Array(N * words);
   return (pieces: Point[][]): number => {
-    turn++;
+    seen.fill(0);
     let both = 0;
     let got = 0;
     let stray = 0;
@@ -1164,17 +1179,23 @@ function scorer(rings: Point[][], width: number, strayCost = STRAY_COST, N = 200
           const [bx, by] = q[i];
           if (ay <= y === by <= y) continue;
           const x = ax + ((y - ay) / (by - ay)) * (bx - ax);
-          a = Math.min(a, x);
-          b = Math.max(b, x);
+          if (x < a) a = x;
+          if (x > b) b = x;
         }
         const end = Math.min(N - 1, Math.floor((b - x0) / cell - 0.5));
-        for (let c = Math.max(0, Math.ceil((a - x0) / cell - 0.5)); c <= end; c++) {
-          const i = r * N + c;
-          if (stamp[i] === turn) continue;
-          stamp[i] = turn;
-          got++;
-          both += want[i];
-          stray += 1 - near[i];
+        const start = Math.max(0, Math.ceil((a - x0) / cell - 0.5));
+        if (start > end) continue;
+        for (let c = start >> 5; c <= end >> 5; c++) {
+          let run = -1;
+          if (c === start >> 5) run &= -1 << (start & 31);
+          if (c === end >> 5) run &= -1 >>> (31 - (end & 31));
+          const i = r * words + c;
+          const fresh = run & ~seen[i];
+          if (!fresh) continue;
+          seen[i] |= fresh;
+          got += ones(fresh);
+          both += ones(fresh & wanted[i]);
+          stray += ones(fresh & ~nearby[i]);
         }
       }
     }
@@ -1284,46 +1305,109 @@ const FINALISTS = 6;
 /** Widths still tried after a good one: a slimmer band is now and then the shorter one. */
 const AFTER_GOOD = 2;
 
+/** What one width gives: a band, "over" when it takes too many pieces, null when nothing fits. */
+export type Tried = { plan: BandPlan; score: number; good: boolean } | "over" | null;
+
 /**
  * Cover the whole silhouette with one band. Every width gives a valid fold, so sweep them:
  * wide bands keep the figure large, slim ones reach into details. Near ties go to the larger figure.
+ * No width needs another one's result, so several threads can share them.
  */
-export function fillPlan(rings: Point[][]): { plan: BandPlan; score: number } | null {
+export function sweepOf(rings: Point[][]) {
   const xs = rings.flat().map((p) => p[0]);
   const ys = rings.flat().map((p) => p[1]);
   const box = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
   const score = scorer(rings, box * 0.1);
-  const found: { plan: BandPlan; score: number }[] = [];
   const match = matcher(rings);
-  let over = 0;
-  let good = 0;
-  for (let k = 0.5; k > 0.012 && over < 4 && good <= AFTER_GOOD; k *= 0.94) {
-    if (good) good++;
-    const width = box * k;
-    const walk = fillWalk(rings, width);
-    if (!walk || walk.points.length < 2) continue;
-    // Every corner needs two creases at least; repairing drops some corners.
-    if (!foldable({ length: pathLength(walk.points), width }, walk.points.length * 1.4)) {
-      over++;
-      continue;
-    }
-    const route = repairRoute({ ...walk, flips: walk.points.map(() => false), width, closed: false });
-    const plan = route && planCreases(route);
-    if (!plan) continue;
-    if (!foldable(plan, plan.isos.length)) continue;
-    const pieces = bandPieces(plan);
-    // A lost or overshooting tip hardly changes the area, but it changes the figure.
-    const quick = score(pieces) - boxMiss(pieces, rings);
-    found.push({ plan, score: quick });
-    if (!good && quick > 0.93 && match(pieces) >= PLENTY) good = 1;
+  const widths: number[] = [];
+  for (let k = 0.5; k > 0.012; k *= 0.94) widths.push(box * k);
+
+  return {
+    widths: widths.length,
+    /** Tries one width. Whether it is a good one only has to be known until there is one. */
+    at(index: number, judge: boolean): Tried {
+      const width = widths[index];
+      const walk = fillWalk(rings, width);
+      if (!walk || walk.points.length < 2) return null;
+      // Every corner needs two creases at least; repairing drops some corners.
+      if (!foldable({ length: pathLength(walk.points), width }, walk.points.length * 1.4)) return "over";
+      const route = repairRoute({ ...walk, flips: walk.points.map(() => false), width, closed: false });
+      const plan = route && planCreases(route);
+      if (!plan || !foldable(plan, plan.isos.length)) return null;
+      const pieces = bandPieces(plan);
+      // A lost or overshooting tip hardly changes the area, but it changes the figure.
+      const quick = score(pieces) - boxMiss(pieces, rings);
+      return { plan, score: quick, good: judge && quick > 0.93 && match(pieces) >= PLENTY };
+    },
+    /** How many of the widths tried so far count; undefined while more have to be tried. */
+    enough(tried: readonly (Tried | undefined)[]): number | undefined {
+      let over = 0;
+      let good = 0;
+      for (let i = 0; i < widths.length; i++) {
+        if (over >= 4 || good > AFTER_GOOD) return i;
+        const one = tried[i];
+        if (one === undefined) return undefined;
+        if (good) good++;
+        else if (one && one !== "over" && one.good) good = 1;
+        if (one === "over") over++;
+      }
+      return widths.length;
+    },
+    best(tried: readonly Tried[]): { plan: BandPlan; score: number } | null {
+      const found = tried.filter((one) => one !== null && one !== "over");
+      if (!found.length) return null;
+      // The quick score picks the finalists, the match a viewer sees picks among them.
+      const finals = found
+        .sort((a, b) => b.score - a.score)
+        .slice(0, FINALISTS)
+        .map((f) => ({ ...f, score: match(bandPieces(f.plan)) }));
+      return largest(finals, (f) => f.score);
+    },
+  };
+}
+
+/** Thrown when a sweep takes long and others could help. */
+export class Slow extends Error {
+  readonly rings: Point[][];
+  readonly tried: Tried[];
+  constructor(rings: Point[][], tried: Tried[]) {
+    super("This fold takes long");
+    this.rings = rings;
+    this.tried = tried;
   }
-  if (!found.length) return null;
-  // The quick score picks the finalists, the match a viewer sees picks among them.
-  const finals = [...found]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, FINALISTS)
-    .map((f) => ({ ...f, score: match(bandPieces(f.plan)) }));
-  return largest(finals, (f) => f.score);
+}
+let patience = Infinity;
+let given: Helped | undefined;
+
+/** Widths tried elsewhere, by silhouette. */
+export type Helped = ReadonlyMap<string, readonly Tried[]>;
+export const helpedKey = (rings: Point[][]) => JSON.stringify(rings);
+
+/**
+ * Runs `work`, but throws `Slow` once a sweep has taken `ms`. Run it again with the widths others
+ * have tried since, and it goes on from there.
+ */
+export function hurried<T>(ms: number, helped: Helped, work: () => T): T {
+  patience = ms;
+  given = helped;
+  try {
+    return work();
+  } finally {
+    patience = Infinity;
+    given = undefined;
+  }
+}
+
+function fillPlan(rings: Point[][]): { plan: BandPlan; score: number } | null {
+  const sweep = sweepOf(rings);
+  const tried = [...(given?.get(helpedKey(rings)) ?? [])];
+  const start = performance.now();
+  let count: number | undefined;
+  while ((count = sweep.enough(tried)) === undefined) {
+    if (performance.now() - start > patience) throw new Slow(rings, tried);
+    tried.push(sweep.at(tried.length, !tried.some((one) => one && one !== "over" && one.good)));
+  }
+  return sweep.best(tried.slice(0, count));
 }
 
 /** Move and scale polygons so that their common box is centred and one unit in size. */
@@ -1398,10 +1482,12 @@ function rectOf(poly: Point[]): Rect | null {
 
 /** The band that covers the figure best, and how well; null when no band fits. */
 function bestBand(regions: PolygonRegion[], rings: Point[][]): { plan: BandPlan; iou: number } | null {
+  // First, as it may have to stop and start again.
+  const filled = fillPlan(rings)?.plan;
   // Strokes make the largest figure; laps cover everything else.
   const strokes = strokesOf(regions);
   const walk = strokes && planWalk(strokes);
-  const plans = [walk && refineRoute(routeOf(strokes, walk), strokes.rings), fillPlan(rings)?.plan]
+  const plans = [walk && refineRoute(routeOf(strokes, walk), strokes.rings), filled]
     .filter((p): p is BandPlan => !!p && foldable(p, p.isos.length))
     .map((plan) => ({ plan, iou: fittedMatch(bandPieces(plan), rings) }));
   return plans.length ? largest(plans, (c) => c.iou) : null;
