@@ -13,7 +13,12 @@ import {
   type StandardShapeId,
 } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import type { SvgOptions } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
-import { bindOrbit, orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import {
+  bindOrbit,
+  lookAround,
+  orbitProps,
+} from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import { stepView, type FoldStep } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import type { Surface } from "@/registry/fold-ui/lib/fold-ui/origami/table";
 import { viewOf, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
@@ -41,6 +46,8 @@ export type OrigamiChainProps = Omit<React.ComponentProps<"figure">, "children">
   toggleClassName?: string;
   /** Where the paper is seen from, in degrees; straight above when left out. */
   view?: Partial<View>;
+  /** Style and view at moments of the fold, blended in between like CSS keyframes. */
+  steps?: readonly FoldStep[];
   /** Dragging looks around the paper instead of folding it; a tap still folds. */
   orbit?: boolean;
   /** The view after each change made by dragging or with the arrow keys. */
@@ -76,6 +83,7 @@ export function OrigamiChain({
   canvasClassName,
   toggleClassName,
   view,
+  steps,
   orbit = false,
   onViewChange,
   onReport,
@@ -85,8 +93,7 @@ export function OrigamiChain({
   const engineRef = React.useRef<OrigamiChainEngine | null>(null);
   const [step, setStep] = React.useState(0);
   const { tilt, turn } = viewOf(view);
-  const viewRef = React.useRef<View>({ tilt, turn });
-  const homeRef = React.useRef<View>({ tilt, turn });
+  const [look] = React.useState(() => lookAround({ tilt, turn }));
   const viewChange = React.useRef(onViewChange);
   React.useEffect(() => {
     viewChange.current = onViewChange;
@@ -125,6 +132,9 @@ export function OrigamiChain({
   React.useEffect(() => reportRef.current?.(compiled.report), [compiled]);
 
   const sceneKey = JSON.stringify(scene ?? {});
+  const stepsKey = JSON.stringify(steps ?? []);
+  const stepList = React.useMemo(() => JSON.parse(stepsKey) as FoldStep[], [stepsKey]);
+  const viewAt = React.useMemo(() => stepView(compiled, stepList), [compiled, stepList]);
   const baseScene = React.useMemo<Scene>(
     () => ({ ...presets[preset], ...JSON.parse(sceneKey), mode: "strip", morphMode }),
     [preset, sceneKey, morphMode],
@@ -143,10 +153,10 @@ export function OrigamiChain({
       damping: activeScene.damping,
       response: activeScene.response,
     });
-    const draw = chainRenderer(el, compiled, activeScene);
+    const draw = chainRenderer(el, compiled, activeScene, stepList);
     let shownStep = -1;
     e.onFrame = (p, fade) => {
-      draw(p, fade, viewRef.current);
+      draw(p, fade, look.home(), look.dragged());
       const rounded = Math.round(Math.min(compiled.maxProgress, Math.max(0, p)));
       if (rounded !== shownStep) setStep((shownStep = rounded));
     };
@@ -170,14 +180,11 @@ export function OrigamiChain({
       resize.disconnect();
       e.pause();
     };
-  }, [compiled, baseScene, themed, theme, controlled]);
+  }, [compiled, baseScene, stepList, look, themed, theme, controlled]);
 
   React.useEffect(() => {
-    // A view that comes back from `onViewChange` is already on screen and is not a new home.
-    if (viewRef.current.tilt === tilt && viewRef.current.turn === turn) return;
-    viewRef.current = homeRef.current = { tilt, turn };
-    redraw();
-  }, [tilt, turn, redraw]);
+    if (look.place({ tilt, turn })) redraw();
+  }, [look, tilt, turn, redraw]);
 
   React.useEffect(() => {
     const el = canvasRef.current;
@@ -186,18 +193,18 @@ export function OrigamiChain({
     if (!orbit && controlled !== undefined) return;
     if (!orbit) return e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
     return bindOrbit(el, {
-      view: () => viewRef.current,
-      onView: (next) => {
-        viewRef.current = next;
-        redraw();
-        viewChange.current?.(next);
-      },
+      ...look.steer(
+        (home) => viewAt(e.progress, home),
+        (next) => {
+          redraw();
+          viewChange.current?.(next);
+        },
+      ),
       onTap: () => {
         if (controlled === undefined) e.advance();
       },
-      home: () => homeRef.current,
     });
-  }, [compiled, baseScene, themed, theme, controlled, orbit, redraw]);
+  }, [compiled, baseScene, stepList, viewAt, look, themed, theme, controlled, orbit, redraw]);
 
   React.useEffect(() => {
     if (controlled !== undefined && engineRef.current) {

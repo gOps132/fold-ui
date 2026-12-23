@@ -198,6 +198,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/steps.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/view.ts",
           "type": "registry:lib"
         },
@@ -302,6 +306,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/table.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/steps.ts",
           "type": "registry:lib"
         },
         {
@@ -425,6 +433,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/table.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/steps.ts",
           "type": "registry:lib"
         },
         {

@@ -15,8 +15,9 @@ import {
   compileChain,
 } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
-import { bindOrbit, orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
-import { MAX_TILT, OVERHEAD, viewOf, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
+import { bindOrbit, lookAround, orbitProps } from "@/registry/fold-ui/lib/fold-ui/origami/orbit";
+import { stepView, type FoldStep, type Moment } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
+import { MAX_TILT, OVERHEAD, addView, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import {
   AREA_NORMALIZATION_RULE,
   listStandardShapes,
@@ -177,6 +178,24 @@ function targetLabel(t: OrigamiTarget, index: number) {
   return `SVG ${index + 1}`;
 }
 
+const MOMENTS: Record<Moment, string> = { sheet: "Sheet", strip: "Strip", figure: "Figure" };
+type StepLook = { paper?: string; back?: string; shading?: number; light?: number; tilt?: number; turn?: number };
+
+/** The controls of each moment as steps, without the moments and settings nobody touched. */
+function stepsOf(looks: Partial<Record<Moment, StepLook>>, moments: readonly Moment[]): FoldStep[] {
+  return moments.flatMap((at) => {
+    const set = Object.entries(looks[at] ?? {}).filter(([, value]) => value !== undefined);
+    const { tilt, turn, ...scene } = Object.fromEntries(set) as StepLook;
+    const view = { ...(tilt === undefined ? {} : { tilt }), ...(turn === undefined ? {} : { turn }) };
+    const step: FoldStep = {
+      at,
+      ...(Object.keys(scene).length ? { scene } : {}),
+      ...(Object.keys(view).length ? { view } : {}),
+    };
+    return step.scene || step.view ? [step] : [];
+  });
+}
+
 export function Playground() {
   const [settings, setSettings] = React.useState<Scene>(DEFAULT);
   const set = (changes: Partial<Scene>) => setSettings((s) => ({ ...s, ...changes }));
@@ -194,7 +213,9 @@ export function Playground() {
   const [newSvg, setNewSvg] = React.useState<string>("");
   const [view, setView] = React.useState<View>(OVERHEAD);
   const [orbit, setOrbit] = React.useState<boolean>(false);
-  const viewRef = React.useRef<View>(OVERHEAD);
+  const [look] = React.useState(() => lookAround());
+  const [picked, setPicked] = React.useState<Moment>("sheet");
+  const [looks, setLooks] = React.useState<Partial<Record<Moment, StepLook>>>({});
   const [activeProgress, setActiveProgress] = React.useState<number>(0);
 
   const svg = React.useDeferredValue(markup);
@@ -253,6 +274,19 @@ export function Playground() {
     [settings, morphMode, printed, source],
   );
 
+  const stages = compiledChain?.stages;
+  const moments = React.useMemo(
+    () => (Object.keys(MOMENTS) as Moment[]).filter((m) => stages?.some((s) => s.moment === m)),
+    [stages],
+  );
+  const moment = moments.includes(picked) ? picked : (moments[0] ?? picked);
+  const styled = looks[moment] ?? {};
+  const steps = React.useMemo(() => stepsOf(looks, moments), [looks, moments]);
+  const viewAt = React.useMemo(
+    () => (compiledChain ? stepView(compiledChain, steps) : undefined),
+    [compiledChain, steps],
+  );
+
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const textEngine = React.useRef<OrigamiEngine | null>(null);
   const chainEngine = React.useRef<OrigamiChainEngine | null>(null);
@@ -276,9 +310,9 @@ export function Playground() {
         damping: scene.damping,
         response: scene.response,
       });
-      const draw = chainRenderer(el, compiledChain, scene);
+      const draw = chainRenderer(el, compiledChain, scene, steps);
       e.onFrame = (progress, fade) => {
-        draw(progress, fade, viewRef.current);
+        draw(progress, fade, look.home(), look.dragged());
         const clamped = Math.min(compiledChain.maxProgress, Math.max(0, progress));
         if (clamped >= 1) introduced.current = true;
         if (scrub.current) scrub.current.value = String(clamped);
@@ -361,23 +395,34 @@ export function Playground() {
       resize.disconnect();
       e.pause();
     };
-  }, [scene, compiledChain, isSvgMode]);
+  }, [scene, compiledChain, steps, look, isSvgMode]);
 
   /** Looks at the folded paper from another side, without folding it. */
-  const lookAt = React.useCallback((next: View) => {
-    viewRef.current = next;
-    setView(next);
+  const showView = React.useCallback(() => {
+    setView(addView(look.home(), look.dragged()));
     const e = chainEngine.current;
     if (e && !e.animating) e.setProgress(e.progress);
-  }, []);
+  }, [look]);
+  const lookAt = (next: View) => {
+    look.set(next);
+    showView();
+  };
 
   React.useEffect(() => {
     const el = canvas.current;
     const e = chainEngine.current;
-    if (!el || !e) return;
+    if (!el || !e || !viewAt) return;
     if (!orbit) return e.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
-    return bindOrbit(el, { view: () => viewRef.current, onView: lookAt, onTap: () => e.advance() });
-  }, [scene, compiledChain, isSvgMode, orbit, lookAt]);
+    return bindOrbit(el, {
+      ...look.steer((home) => viewAt(e.progress, home), showView),
+      // Here Home also drops the angle set with the sliders, back to straight above.
+      home: () => {
+        look.set(OVERHEAD);
+        return viewAt(e.progress, OVERHEAD);
+      },
+      onTap: () => e.advance(),
+    });
+  }, [scene, compiledChain, steps, viewAt, isSvgMode, orbit, look, showView]);
 
   const handlePlay = () => {
     if (usesMorphEngine) chainEngine.current?.play();
@@ -390,6 +435,19 @@ export function Playground() {
   const handleSeek = (val: number) => {
     if (usesMorphEngine) chainEngine.current?.seek(val);
     else textEngine.current?.seek(val);
+  };
+  /** Shows the moment being styled: the nearest one of its kind. */
+  const pickMoment = (next: Moment) => {
+    setPicked(next);
+    const now = chainEngine.current?.progress ?? 0;
+    const spots = (stages ?? []).filter((s) => s.moment === next).map((s) => s.at);
+    if (!spots.length) return;
+    introduced.current = true;
+    handleSeek(spots.reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a)));
+  };
+  const restyle = (changes: StepLook) => {
+    setLooks((all) => ({ ...all, [moment]: { ...all[moment], ...changes } }));
+    if (moment !== picked) setPicked(moment);
   };
   const handleStepTo = (idx: number) => {
     chainEngine.current?.stepTo(idx);
@@ -449,7 +507,7 @@ export function Playground() {
         <div className="frame lg:grid-cols-12">
           <section
             aria-label="Preview"
-            className={`leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 ${usesMorphEngine ? "lg:row-span-7" : "lg:row-span-6"} lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto_auto] lg:self-start`}
+            className={`leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 ${usesMorphEngine ? "lg:row-span-8" : "lg:row-span-6"} lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto_auto] lg:self-start`}
           >
             <div className="relative h-[clamp(9rem,26svh,20rem)] lg:h-auto lg:min-h-48">
               <canvas
@@ -906,7 +964,7 @@ export function Playground() {
                 min={0}
                 max={MAX_TILT}
                 step={1}
-                onChange={(tilt) => lookAt(viewOf({ ...viewRef.current, tilt }))}
+                onChange={(tilt) => lookAt({ ...view, tilt })}
               />
               <Range
                 label="Turn"
@@ -915,7 +973,7 @@ export function Playground() {
                 min={-179}
                 max={180}
                 step={1}
-                onChange={(turn) => lookAt(viewOf({ ...viewRef.current, turn }))}
+                onChange={(turn) => lookAt({ ...view, turn })}
               />
               <div className="grid gap-1">
                 <Toggle label="Drag to look around" checked={orbit} onChange={setOrbit} />
@@ -927,6 +985,40 @@ export function Playground() {
                 className="press target min-h-9 justify-self-start border border-rule px-3.5 t-small hover:border-rule-strong"
               >
                 Straight above
+              </button>
+            </Group>
+          ) : null}
+
+          {usesMorphEngine ? (
+            <Group
+              className="lg:col-span-5 lg:col-start-8"
+              title="Steps"
+              note="Style one moment of the fold. The paper blends from each moment to the next. The sheet starts with its back facing up."
+            >
+              <Choice label="Moment" options={moments} names={MOMENTS} value={moment} onChange={pickMoment} />
+              <Swatches
+                label="Front of the paper"
+                colours={bookColours(printed.id)}
+                value={styled.paper}
+                onChange={(paper) => restyle({ paper })}
+              />
+              <Swatches
+                label="Back of the paper"
+                colours={bookColours(printed.id)}
+                value={styled.back}
+                onChange={(back) => restyle({ back })}
+              />
+              <Range label="Step shading" value={styled.shading ?? settings.shading} min={0} max={1} step={0.01} onChange={(shading) => restyle({ shading })} />
+              <Range label="Step light" unit="°" value={styled.light ?? settings.light} min={0} max={360} step={1} onChange={(light) => restyle({ light })} />
+              <Range label="Step tilt" unit="°" value={styled.tilt ?? Math.round(view.tilt)} min={0} max={MAX_TILT} step={1} onChange={(tilt) => restyle({ tilt })} />
+              <Range label="Step turn" unit="°" value={styled.turn ?? Math.round(view.turn)} min={-360} max={360} step={1} onChange={(turn) => restyle({ turn })} />
+              <button
+                type="button"
+                disabled={!steps.some((s) => s.at === moment)}
+                onClick={() => setLooks((all) => ({ ...all, [moment]: undefined }))}
+                className="press target min-h-9 justify-self-start border border-rule px-3.5 t-small hover:border-rule-strong disabled:opacity-40"
+              >
+                Clear this moment
               </button>
             </Group>
           ) : null}
@@ -953,6 +1045,7 @@ export function Playground() {
               chain: isChainMode ? chainTargets : undefined,
               view: usesMorphEngine ? view : undefined,
               orbit: usesMorphEngine && orbit,
+              steps: usesMorphEngine ? steps : undefined,
             })}
           />
           <Output
@@ -969,6 +1062,7 @@ export function Playground() {
               chain: isChainMode ? chainTargets : undefined,
               view: usesMorphEngine ? view : undefined,
               orbit: usesMorphEngine && orbit,
+              steps: usesMorphEngine ? steps : undefined,
             })}
           />
         </div>
@@ -1048,6 +1142,39 @@ function Choice<T extends string>({
           >
             {names[option] ?? option}
           </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Colours of the combination in use. Pressing the chosen one again lets it go. */
+function Swatches({
+  label,
+  colours,
+  value,
+  onChange,
+}: {
+  label: string;
+  colours: readonly { name: string; hex: string }[];
+  value?: string;
+  onChange: (hex?: string) => void;
+}) {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="t-small mb-2 text-ink-2">{label}</legend>
+      <div className="flex flex-wrap gap-2">
+        {colours.map(({ name, hex }) => (
+          <button
+            key={name}
+            type="button"
+            aria-label={`${label}: ${name}`}
+            aria-pressed={value === hex}
+            title={name}
+            onClick={() => onChange(value === hex ? undefined : hex)}
+            style={{ backgroundColor: hex }}
+            className="press target size-9 border border-rule-strong aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-ink"
+          />
         ))}
       </div>
     </fieldset>

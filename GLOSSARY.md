@@ -69,3 +69,11 @@ How far the paper is turned clockwise on the table, in degrees. The lamp stays w
 
 **Orbit**
 Changing the view by dragging. It is off unless asked for.
+
+**Moment**
+A recognisable state of the paper while it folds: the sheet, the strip, or the figure.
+_Avoid_: phase, stage
+
+**Step**
+A moment of the fold with the style and view the paper has there. In between steps they blend.
+_Avoid_: keyframe

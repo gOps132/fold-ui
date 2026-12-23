@@ -694,7 +694,7 @@ const mulPose = (a: Pose, b: Pose): Pose => {
   return [v(b[0]), v(b[1]), v(b[2]), [o[0] + a[3][0], o[1] + a[3][1], o[2] + a[3][2]]];
 };
 /** Share of the timeline spent pleating the square into the band. */
-const PLEAT_SHARE = 0.4;
+export const PLEAT_SHARE = 0.4;
 
 /** Eased progress of the pleats and of the turns. */
 const progress = (u: number): [number, number] => [
