@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pictureSize, savePicture, videoType, wholeFold } from "../lib/save-fold.ts";
+import { pictureSize, record, savePicture, videoType, wholeFold } from "../lib/save-fold.ts";
 
 test("a picture is enlarged to 2048 pixels on its longer side and keeps its shape", () => {
   assert.deepEqual(pictureSize(512, 256), [2048, 1024]);
@@ -90,4 +90,94 @@ test("a setting changed while filming hands the fold to the new engine", () => {
   player = fakePlayer();
   assert.equal(scene.moving(10), true);
   assert.deepEqual(player.told, ["play"]);
+});
+
+/** Films with a browser whose frames, looks and visibility the test decides. */
+function filming(t) {
+  const log = [];
+  const page = { hidden: false, frame: null, look: null, tell: null, cleared: false };
+  const media = { state: "inactive" };
+  const fakes = {
+    document: {
+      get hidden() {
+        return page.hidden;
+      },
+      createElement: () => ({
+        getContext: () => ({ fillRect() {}, drawImage() {} }),
+        captureStream: () => ({ getTracks: () => [] }),
+      }),
+      addEventListener: (_, fn) => (page.tell = fn),
+      removeEventListener: () => (page.tell = null),
+    },
+    MediaRecorder: class {
+      constructor() {
+        return Object.assign(media, {
+          start: () => (media.state = "recording"),
+          pause: () => (log.push("pause"), (media.state = "paused")),
+          resume: () => (log.push("resume"), (media.state = "recording")),
+          stop: () => {
+            media.state = "inactive";
+            media.ondataavailable({ data: new Blob(["film"]) });
+            media.onstop();
+          },
+        });
+      }
+    },
+    requestAnimationFrame: (fn) => (page.frame = fn),
+    cancelAnimationFrame: () => {},
+    setInterval: (fn) => (page.look = fn),
+    clearInterval: () => (page.cleared = true),
+  };
+  for (const [name, value] of Object.entries(fakes)) {
+    const had = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+    t.after(() => (had ? Object.defineProperty(globalThis, name, had) : delete globalThis[name]));
+  }
+  const seen = [];
+  const scene = { more: true, moving: (filmed) => (seen.push(filmed), scene.more), rest: () => log.push("rest") };
+  const made = record({ width: 10, height: 10 }, { type: "video/webm", ground: "#fff", scene, hold: 100 });
+  return { log, page, seen, scene, made };
+}
+
+test("a recording waits when no frames come, though the page is not hidden", async (t) => {
+  const { log, page, seen, scene, made } = filming(t);
+  page.frame(0);
+  page.frame(16);
+  for (let i = 0; i < 20; i++) page.look();
+  assert.deepEqual(log, ["pause", "rest"], "it waits once");
+  page.frame(5000);
+  page.frame(5016);
+  assert.deepEqual(log, ["pause", "rest", "resume"]);
+  assert.deepEqual(seen, [0, 16, 16, 32], "the time away is not filmed");
+  scene.more = false;
+  page.frame(5032);
+  page.frame(5132);
+  assert.equal((await made.video).type, "video/webm");
+  assert.ok(page.cleared);
+});
+
+test("slow frames do not make a recording wait", (t) => {
+  const { log, page } = filming(t);
+  for (let now = 0; now < 5000; now += 500) {
+    page.frame(now);
+    page.look();
+    page.look();
+  }
+  assert.deepEqual(log, []);
+});
+
+test("a hidden page holds a recording at once, and only the first frame back lets it go on", (t) => {
+  const { log, page, seen } = filming(t);
+  page.frame(0);
+  page.hidden = true;
+  page.tell();
+  for (let i = 0; i < 5; i++) page.look();
+  page.frame(900);
+  assert.deepEqual(log, ["pause", "rest"]);
+  page.hidden = false;
+  page.tell();
+  assert.deepEqual(log, ["pause", "rest"]);
+  page.frame(2000);
+  assert.deepEqual(log, ["pause", "rest", "resume"]);
+  assert.deepEqual(seen, [0, 0]);
 });
