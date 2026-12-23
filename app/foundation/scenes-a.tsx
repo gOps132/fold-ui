@@ -7,7 +7,6 @@ import { FoldCard } from "@/registry/fold-ui/fold-card/fold-card";
 import { FoldNav } from "@/registry/fold-ui/fold-nav/fold-nav";
 import { COMPONENT_SPECS } from "./data";
 import {
-  ReferenceDrawer,
   ReferencePanel,
   ReferenceToggle,
   useReferenceDrawer,
@@ -20,9 +19,10 @@ export type ScenesAProps = {
 };
 
 /**
- * First two scenes for the redesign:
- * - Scene 01 (FoldNav): full-width top-band architectural masthead tied to the page's own header.
- * - Scene 02 (FoldCard): asymmetric 4/8 split with two-sided Seto ferry ticket & Echizen seed packet.
+ * Scenes 01 & 02:
+ * - Scene 01 (FoldNav): full-frame bright sheet (--sheet) with a real-scale masthead whose
+ *   drawer unfolds over most of the block.
+ * - Scene 02 (FoldCard): full-frame dyed block (leaf-1) with one large Seto ferry ticket.
  */
 export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAProps) {
   const [controlledFlip, setControlledFlip] = React.useState(false);
@@ -30,119 +30,128 @@ export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAPr
 
   const navSpec = COMPONENT_SPECS["fold-nav"];
   const cardSpec = COMPONENT_SPECS["fold-card"];
+  const navRef = useReferenceDrawer(navSpec.id);
   const cardRef = useReferenceDrawer(cardSpec.id);
 
   return (
     <>
-      {/* SCENE 01: FoldNav — Full-width architectural band tied to the page's own header */}
+      {/* SCENE 01: FoldNav — Full-width real-size header whose drawer unfolds over the block */}
       <section id="fold-nav" aria-labelledby="fold-nav-title" className="frame scroll-mt-20">
-        <div className="leaf grid min-w-0 gap-3.5 p-4 sm:gap-5 sm:p-[var(--pad)]">
-          <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
-            <div className="max-w-[54ch]">
-              <p className="font-mono text-[0.72rem] uppercase tracking-[0.06em] text-ink-2">
-                {navSpec.number} · {navSpec.verb}
-              </p>
-              <h2 id="fold-nav-title" className="t-title mt-1">
+        <div className="leaf flex min-w-0 flex-col justify-between gap-8 px-5 py-8 sm:px-8 sm:py-12 lg:min-h-[82svh] lg:px-14 lg:py-14">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-[46ch] space-y-2">
+              <h2
+                id="fold-nav-title"
+                className="font-semibold tracking-[-0.035em] text-ink"
+                style={{ fontSize: "clamp(2rem, 3.8vw, 3.25rem)", lineHeight: 1.04 }}
+              >
                 {navSpec.name}
               </h2>
-              <p className="mt-2 text-ink-2">{navSpec.summary}</p>
+              <p className="text-base text-ink-2 sm:text-lg">{navSpec.summary}</p>
             </div>
-            <FoldButton
-              variant="ink"
-              size="sm"
-              onClick={onTogglePageDrawer}
-              aria-pressed={pageDrawerOpen}
-              data-testid="scene-toggle-page-nav"
-              className="text-xs"
-            >
-              <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>
-                {pageDrawerOpen ? "Close this page's header drawer" : "Open this page's header drawer"}
-              </span>
-            </FoldButton>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <FoldButton
+                variant="ink"
+                size="sm"
+                onClick={onTogglePageDrawer}
+                aria-pressed={pageDrawerOpen}
+                data-testid="scene-toggle-page-nav"
+                className="text-sm"
+              >
+                <Compass className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {pageDrawerOpen ? "Close page header" : "Open page header"}
+                </span>
+              </FoldButton>
+              <ReferenceToggle
+                specId={navSpec.id}
+                open={navRef.open}
+                panelId={navRef.panelId}
+                onToggle={navRef.toggle}
+              />
+            </div>
           </div>
 
-          {/* Large 12-col live stage (>65% scene area) */}
-          <div
-            data-demo-box="fold-nav"
-            className="min-w-0 border border-[var(--rule-strong)] bg-[var(--stage)] p-3 sm:p-6"
-          >
-            <div className="border border-[var(--rule)] bg-[var(--paper)]">
+          {/* Real-scale embedded masthead directly on the block (no nested outer box) */}
+          <div data-demo-box="fold-nav" className="min-w-0">
+            <div className="border-y border-[var(--rule-strong)] bg-[var(--paper)]">
               <FoldNav
                 sticky={false}
                 speed={speed}
                 containerClassName="px-4 sm:px-6"
+                drawerClassName="min-h-[19rem] py-8 sm:min-h-[22rem] sm:py-10"
                 brand={
-                  <span className="inline-flex items-center gap-2 font-semibold tracking-[-0.02em]">
-                    <span className="inline-block h-3 w-3 bg-[var(--fold-accent)]" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-2.5 text-base font-semibold tracking-[-0.02em]">
+                    <span className="inline-block h-3.5 w-3.5 bg-[var(--fold-accent)]" aria-hidden="true" />
                     <span>SHIKOKU PRESS</span>
                   </span>
                 }
-                subtitle="Quarterly Paper Monograph"
+                subtitle="Quarterly Monograph"
                 items={[
-                  { href: "#fold-nav", label: "Dispatches", code: "01" },
-                  { href: "#fold-card", label: "Specimens", code: "02" },
-                  { href: "#fold-dialog", label: "Letters", code: "03" },
-                  { href: "#fold-tabs", label: "Archive", code: "05" },
+                  { href: "#fold-nav", label: "Dispatches" },
+                  { href: "#fold-card", label: "Specimens" },
+                  { href: "#fold-dialog", label: "Letters" },
+                  { href: "#fold-tabs", label: "Archive" },
                 ]}
                 drawerLabel="Catalogue"
                 drawerContent={
-                  <div className="grid gap-4 sm:grid-cols-3 t-small">
+                  <div className="grid gap-5 sm:grid-cols-3">
                     {[
-                      { code: "ISSUE 04", title: "Seto Ferries", stock: "78 gsm kozo" },
-                      { code: "ISSUE 03", title: "Echizen Mills", stock: "92 gsm mitsumata" },
-                      { code: "ISSUE 02", title: "Inland Post", stock: "68 gsm gampi" },
+                      { code: "Issue 04", title: "Seto Ferries", stock: "78 gsm unbleached kozo" },
+                      { code: "Issue 03", title: "Echizen Mills", stock: "92 gsm satin mitsumata" },
+                      { code: "Issue 02", title: "Inland Post", stock: "68 gsm glazed gampi" },
                     ].map((issue) => (
                       <button
                         key={issue.code}
                         type="button"
                         onClick={() => setIssueChoice(`${issue.code} · ${issue.title}`)}
-                        className="border border-current/25 p-3 text-left transition-colors hover:border-current"
+                        className="border border-current/25 p-5 text-left transition-colors hover:border-current"
                       >
-                        <p className="font-mono text-[0.68rem] uppercase opacity-75">{issue.code}</p>
-                        <p className="mt-1 font-semibold">{issue.title}</p>
-                        <p className="mt-0.5 text-xs opacity-80">{issue.stock}</p>
+                        <p className="text-sm opacity-75">{issue.code}</p>
+                        <p className="mt-2 text-xl font-semibold tracking-[-0.02em]">{issue.title}</p>
+                        <p className="mt-2 text-sm opacity-80">{issue.stock}</p>
                       </button>
                     ))}
                   </div>
                 }
                 action={
-                  <FoldButton variant="primary" size="sm" className="text-xs">
+                  <FoldButton variant="primary" size="sm" className="text-sm">
                     Subscribe
                   </FoldButton>
                 }
               />
 
-              <div className="grid gap-2.5 p-3.5 sm:grid-cols-12 sm:gap-3 sm:p-6">
-                <div className="sm:col-span-8">
-                  <p className="font-mono text-[0.7rem] uppercase tracking-[0.05em] text-ink-2">
-                    Live embedded masthead
-                  </p>
-                  <p className="mt-0.5 text-base font-semibold tracking-[-0.02em] text-ink sm:mt-1 sm:text-lg">
-                    {issueChoice}
-                  </p>
-                  <p className="mt-1 t-small text-ink-2">
-                    Open Catalogue above or resize to phone width to test the hinged flap. Both use
-                    opaque paper stock tinted by the active Wada palette&apos;s nav dye.
-                  </p>
-                </div>
-                <div className="hidden items-end sm:col-span-4 sm:flex sm:justify-end">
-                  <span className="border border-[var(--rule)] bg-[var(--sheet)] px-3 py-1.5 font-mono text-[0.7rem] text-ink-2">
-                    Escape returns focus to trigger
-                  </span>
-                </div>
+              <div className="flex flex-col justify-between gap-4 px-5 py-10 sm:px-8 sm:py-14 lg:min-h-[18rem]">
+                <p
+                  className="max-w-[20ch] font-semibold tracking-[-0.03em] text-ink"
+                  style={{ fontSize: "clamp(1.75rem, 3.2vw, 2.75rem)", lineHeight: 1.08 }}
+                >
+                  {issueChoice}
+                </p>
+                <p className="max-w-[50ch] text-base text-ink-2">
+                  Open Catalogue above to drop the dyed index flap across this sheet, or toggle this
+                  page&apos;s own header drawer at the top right.
+                </p>
               </div>
             </div>
           </div>
 
-          <ReferenceDrawer spec={navSpec} speed={speed} />
+          <ReferencePanel
+            spec={navSpec}
+            open={navRef.open}
+            hashId={navRef.hashId}
+            panelId={navRef.panelId}
+            anchorRef={navRef.anchorRef}
+            onOpen={() => navRef.setOpen(true)}
+            speed={speed}
+          />
         </div>
       </section>
 
       {/* SCENE 02: FoldCard — One full-frame dyed block, one large two-sided ferry ticket */}
       <section id="fold-card" aria-labelledby="fold-card-title" className="frame scroll-mt-20">
         <div className="leaf leaf-1 flex min-w-0 flex-col justify-between gap-8 px-5 py-8 sm:px-8 sm:py-12 lg:min-h-[84svh] lg:px-14 lg:py-14">
-          {/* Scene header + corner reference trigger */}
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="max-w-[46ch] space-y-2">
               <h2
@@ -162,7 +171,7 @@ export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAPr
             />
           </div>
 
-          {/* Dominant single object: ~62% frame width on desktop, no outer demo box */}
+          {/* Dominant single object: ~64% frame width on desktop, no outer demo box */}
           <div
             data-demo-box="fold-card"
             className="mx-auto flex w-full max-w-[50rem] flex-col items-center gap-5 py-2 lg:w-[64%]"

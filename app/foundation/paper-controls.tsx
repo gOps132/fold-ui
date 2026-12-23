@@ -122,16 +122,16 @@ export function PaperControls({
         aria-label={`Paper controls (${activeTheme.name})`}
         data-testid="paper-controls-trigger"
         onClick={() => setOpen((v) => !v)}
-        className="press inline-flex min-h-11 items-center gap-2 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2.5 text-xs font-medium text-[var(--fold-ink)] hover:border-[var(--fold-rule-strong)] sm:min-h-10 sm:px-3"
+        className="press inline-flex min-h-11 items-center gap-2 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-3 text-sm font-medium text-[var(--fold-ink)] hover:border-[var(--fold-rule-strong)] sm:min-h-10"
       >
         <SwatchBar id={themeId} />
         <span className="hidden sm:inline">Paper</span>
-        <SlidersHorizontal className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
+        <SlidersHorizontal className="h-4 w-4 opacity-75" aria-hidden="true" />
       </button>
 
       <div
         id={panelId}
-        className="absolute right-0 top-[calc(100%+4px)] z-50 w-[min(21rem,calc(100vw-1.5rem))]"
+        className="absolute right-0 top-[calc(100%+4px)] z-50 w-[min(22rem,calc(100vw-1.5rem))]"
       >
         <Crease
           mode="hinge"
@@ -143,24 +143,22 @@ export function PaperControls({
         >
           <Sheet
             tone="surface"
-            className="fold-overlay-scroll max-h-[min(32rem,75svh)] overflow-y-auto border border-[var(--fold-rule-strong)] p-4"
+            className="fold-overlay-scroll max-h-[min(34rem,75svh)] overflow-y-auto border border-[var(--fold-rule-strong)] p-4"
             data-testid="paper-controls-panel"
           >
             <div className="flex items-center justify-between gap-2 pb-3">
-              <p className="font-mono text-[0.7rem] uppercase tracking-[0.06em] text-[var(--sheet-muted)]">
-                Wada palettes
-              </p>
+              <p className="text-sm font-semibold text-[var(--fold-ink)]">Wada palettes</p>
               <button
                 type="button"
                 onClick={toggleDark}
                 aria-pressed={dark}
                 data-testid="color-mode-toggle"
-                className="press inline-flex min-h-9 items-center gap-1.5 border border-[var(--fold-rule)] bg-[var(--fold-stage)] px-2.5 text-xs font-medium text-[var(--fold-ink)] hover:border-[var(--fold-rule-strong)]"
+                className="press inline-flex min-h-10 items-center gap-1.5 border border-[var(--fold-rule)] bg-[var(--fold-stage)] px-3 text-sm font-medium text-[var(--fold-ink)] hover:border-[var(--fold-rule-strong)]"
               >
                 {dark ? (
-                  <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Sun className="h-4 w-4" aria-hidden="true" />
                 ) : (
-                  <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Moon className="h-4 w-4" aria-hidden="true" />
                 )}
                 <span>{dark ? "Light paper" : "Dark paper"}</span>
               </button>
@@ -178,34 +176,31 @@ export function PaperControls({
                     data-palette-id={t.id}
                     onClick={() => applyTheme(t.id)}
                     className={cn(
-                      "flex min-h-10 w-full items-center justify-between gap-2 border px-2.5 text-left text-xs transition-colors",
+                      "flex min-h-10 w-full items-center justify-between gap-2 border px-3 text-left text-sm transition-colors",
                       selected
                         ? "border-[var(--fold-rule-strong)] bg-[var(--fold-stage)] font-semibold text-[var(--fold-ink)]"
                         : "border-transparent text-[var(--fold-ink)] hover:border-[var(--fold-rule)] hover:bg-[var(--fold-stage)]/60",
                     )}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
+                    <span className="flex min-w-0 items-center gap-2.5">
                       <SwatchBar id={t.id} />
                       <span className="truncate">{t.name}</span>
                     </span>
-                    <span className="flex shrink-0 items-center gap-1.5 font-mono text-[0.68rem] text-[var(--sheet-muted)]">
-                      <span>
-                        {t.id}+{t.companion}
-                      </span>
-                      {selected && <Check className="h-3.5 w-3.5 text-[var(--fold-accent)]" aria-hidden="true" />}
+                    <span className="flex shrink-0 items-center gap-1.5 text-sm text-[var(--sheet-muted)]">
+                      {selected && (
+                        <Check className="h-4 w-4 text-[var(--fold-accent)]" aria-hidden="true" />
+                      )}
                     </span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="fold-seam mt-4 grid gap-3 pt-4">
-              <label className="grid gap-1 text-xs">
+            <div className="fold-seam mt-4 grid gap-3.5 pt-4">
+              <label className="grid gap-1.5 text-sm">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[0.72rem] text-[var(--sheet-muted)]">
-                    --fold-grain
-                  </span>
-                  <span className="font-mono text-[0.72rem] font-medium text-[var(--fold-ink)]">
+                  <span className="text-[var(--sheet-muted)]">Paper grain</span>
+                  <span className="font-mono tabular-nums font-medium text-[var(--fold-ink)]">
                     {grain.toFixed(2)}
                   </span>
                 </span>
@@ -221,12 +216,10 @@ export function PaperControls({
                 />
               </label>
 
-              <label className="grid gap-1 text-xs">
+              <label className="grid gap-1.5 text-sm">
                 <span className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[0.72rem] text-[var(--sheet-muted)]">
-                    --fold-speed
-                  </span>
-                  <span className="font-mono text-[0.72rem] font-medium text-[var(--fold-ink)]">
+                  <span className="text-[var(--sheet-muted)]">Spring speed</span>
+                  <span className="font-mono tabular-nums font-medium text-[var(--fold-ink)]">
                     {speed.toFixed(2)}x
                   </span>
                 </span>

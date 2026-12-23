@@ -216,37 +216,3 @@ export function ReferencePanel({
     </div>
   );
 }
-
-export type ReferenceDrawerProps = {
-  spec: ComponentSpec;
-  speed?: number;
-  className?: string;
-};
-
-/**
- * Convenience wrapper combining the corner trigger and collapsible reference folio.
- */
-export function ReferenceDrawer({ spec, speed, className }: ReferenceDrawerProps) {
-  const refDrawer = useReferenceDrawer(spec.id);
-  return (
-    <div className={className}>
-      <div className="flex justify-end">
-        <ReferenceToggle
-          specId={spec.id}
-          open={refDrawer.open}
-          panelId={refDrawer.panelId}
-          onToggle={refDrawer.toggle}
-        />
-      </div>
-      <ReferencePanel
-        spec={spec}
-        open={refDrawer.open}
-        hashId={refDrawer.hashId}
-        panelId={refDrawer.panelId}
-        anchorRef={refDrawer.anchorRef}
-        onOpen={() => refDrawer.setOpen(true)}
-        speed={speed}
-      />
-    </div>
-  );
-}

@@ -11,159 +11,169 @@ type TileLayout = {
 };
 
 /**
- * Uneven 12-column desktop partition (5+4+3, 3+5+4, 4+3+5) modeled on Wada
- * book-cover blocks and Teenage Engineering object grids. On phones (390px)
- * the nine tiles pack into a compact 2-column touch grid with the ninth tile
- * spanning full width so there is no awkward empty cell.
+ * Uneven 12-column desktop partition (5+4+3, 3+5+4, 4+3+5) rotating Wada dyes
+ * and paper tones so no adjacent tiles share a ground. Each tile displays a
+ * large folded-paper object and only the component name.
  */
 const TILE_LAYOUT: readonly TileLayout[] = [
-  { id: "fold-nav", spanClass: "col-span-1 sm:col-span-3 lg:col-span-5", toneClass: "" },
+  { id: "fold-nav", spanClass: "col-span-1 sm:col-span-3 lg:col-span-5", toneClass: "leaf-1" },
   { id: "fold-card", spanClass: "col-span-1 sm:col-span-3 lg:col-span-4", toneClass: "bg-[var(--stage)]" },
-  { id: "fold-dialog", spanClass: "col-span-1 sm:col-span-2 lg:col-span-3", toneClass: "" },
-  { id: "fold-menu", spanClass: "col-span-1 sm:col-span-2 lg:col-span-3", toneClass: "bg-[var(--stage)]" },
+  { id: "fold-dialog", spanClass: "col-span-1 sm:col-span-2 lg:col-span-3", toneClass: "leaf-3" },
+  { id: "fold-menu", spanClass: "col-span-1 sm:col-span-2 lg:col-span-3", toneClass: "leaf-2" },
   { id: "fold-tabs", spanClass: "col-span-1 sm:col-span-2 lg:col-span-5", toneClass: "" },
-  { id: "fold-accordion", spanClass: "col-span-1 sm:col-span-3 lg:col-span-4", toneClass: "bg-[var(--stage)]" },
-  { id: "fold-field", spanClass: "col-span-1 sm:col-span-3 lg:col-span-4", toneClass: "" },
-  { id: "fold-button", spanClass: "col-span-1 sm:col-span-2 lg:col-span-3", toneClass: "leaf-1" },
-  { id: "fold-section", spanClass: "col-span-2 sm:col-span-4 lg:col-span-5", toneClass: "" },
+  { id: "fold-accordion", spanClass: "col-span-1 sm:col-span-3 lg:col-span-4", toneClass: "leaf-1" },
+  { id: "fold-field", spanClass: "col-span-1 sm:col-span-3 lg:col-span-4", toneClass: "leaf-3" },
+  { id: "fold-button", spanClass: "col-span-1 sm:col-span-2 lg:col-span-3", toneClass: "bg-[var(--stage)]" },
+  { id: "fold-section", spanClass: "col-span-2 sm:col-span-4 lg:col-span-5", toneClass: "leaf-2" },
 ];
 
 /**
- * Geometric folded-paper still object representing each component's physical
- * fold geometry. Uses only active Wada tokens and crisp sharp edges.
+ * Oversized folded-paper architectural still objects filling each index tile.
+ * Uses active Wada paper and dye tokens with sharp square geometry.
  */
 function FoldObjectGlyph({ id }: { id: (typeof SCENE_ORDER)[number] }) {
   switch (id) {
     case "fold-nav":
       return (
-        <svg viewBox="0 0 220 96" className="h-20 w-full max-w-[14rem] sm:h-24" aria-hidden="true">
-          {/* Masthead bar */}
-          <rect x="12" y="10" width="196" height="22" fill="var(--nav)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <rect x="22" y="18" width="28" height="6" fill="var(--ink)" />
-          <rect x="164" y="16" width="34" height="10" fill="var(--accent)" />
-          {/* Hinged flap hanging below crease */}
-          <polygon points="16,32 204,32 192,82 28,82" fill="var(--block-1)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <line x1="16" y1="32" x2="204" y2="32" stroke="var(--accent)" strokeWidth="2" />
-          <line x1="46" y1="50" x2="112" y2="50" stroke="var(--on-block-1)" strokeOpacity="0.7" strokeWidth="1.5" />
-          <line x1="46" y1="64" x2="156" y2="64" stroke="var(--on-block-1)" strokeOpacity="0.45" strokeWidth="1.5" />
+        <svg viewBox="0 0 280 150" className="h-36 w-full sm:h-48" aria-hidden="true">
+          {/* Masthead strip */}
+          <rect x="12" y="14" width="256" height="32" fill="var(--sheet)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="26" y="26" width="44" height="8" fill="var(--ink)" />
+          <rect x="208" y="22" width="46" height="16" fill="var(--accent)" />
+          {/* Hinged flap hanging downward */}
+          <polygon points="18,46 262,46 246,134 34,134" fill="var(--stage)" stroke="var(--ink)" strokeWidth="1.5" />
+          <line x1="18" y1="46" x2="262" y2="46" stroke="var(--accent)" strokeWidth="3" />
+          <rect x="48" y="70" width="94" height="8" fill="var(--ink)" fillOpacity="0.72" />
+          <rect x="48" y="92" width="152" height="6" fill="var(--ink)" fillOpacity="0.35" />
+          <rect x="48" y="108" width="120" height="6" fill="var(--ink)" fillOpacity="0.28" />
         </svg>
       );
     case "fold-card":
       return (
-        <svg viewBox="0 0 200 96" className="h-20 w-full max-w-[13rem] sm:h-24" aria-hidden="true">
-          {/* Back reverse face */}
-          <polygon points="104,16 178,24 178,84 104,76" fill="var(--fold-back)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          {/* Front face mid-turn */}
-          <polygon points="22,22 104,12 104,78 22,86" fill="var(--sheet)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          {/* Vertical turn axis */}
-          <line x1="104" y1="8" x2="104" y2="88" stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="3 3" />
-          <line x1="36" y1="42" x2="86" y2="37" stroke="var(--ink)" strokeWidth="1.5" />
-          <line x1="36" y1="56" x2="78" y2="52" stroke="var(--ink-2)" strokeWidth="1.2" />
+        <svg viewBox="0 0 260 150" className="h-36 w-full sm:h-48" aria-hidden="true">
+          {/* Dyed reverse face */}
+          <polygon points="134,20 242,32 242,134 134,122" fill="var(--block-1)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="154" y="54" width="60" height="7" fill="var(--on-block-1)" fillOpacity="0.75" />
+          <rect x="154" y="72" width="48" height="5" fill="var(--on-block-1)" fillOpacity="0.4" />
+          {/* Front paper face mid-turn */}
+          <polygon points="18,30 134,14 134,124 18,138" fill="var(--sheet)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="36" y="56" width="74" height="8" fill="var(--ink)" />
+          <rect x="36" y="76" width="58" height="6" fill="var(--ink-2)" fillOpacity="0.6" />
+          <rect x="36" y="102" width="32" height="6" fill="var(--accent)" />
+          {/* Central hinge line */}
+          <line x1="134" y1="8" x2="134" y2="142" stroke="var(--accent)" strokeWidth="2" />
         </svg>
       );
     case "fold-dialog":
       return (
-        <svg viewBox="0 0 180 96" className="h-20 w-full max-w-[11rem] sm:h-24" aria-hidden="true">
-          {/* Envelope pocket */}
-          <rect x="24" y="42" width="132" height="44" fill="var(--stage)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          {/* Unfolding letter sheet rising out */}
-          <polygon points="36,12 144,12 144,58 36,58" fill="var(--sheet)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <line x1="50" y1="26" x2="108" y2="26" stroke="var(--ink)" strokeWidth="1.5" />
-          <line x1="50" y1="38" x2="128" y2="38" stroke="var(--ink-2)" strokeWidth="1.2" />
-          {/* Front envelope flap */}
-          <polygon points="24,42 90,68 156,42 156,86 24,86" fill="var(--fold-back)" fillOpacity="0.88" stroke="var(--rule-strong)" strokeWidth="1.2" />
+        <svg viewBox="0 0 240 150" className="h-36 w-full sm:h-48" aria-hidden="true">
+          {/* Envelope back */}
+          <rect x="20" y="60" width="200" height="78" fill="var(--stage)" stroke="var(--ink)" strokeWidth="1.5" />
+          {/* Unfolding letter rising from pocket */}
+          <polygon points="36,12 204,12 204,96 36,96" fill="var(--sheet)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="54" y="30" width="92" height="8" fill="var(--ink)" />
+          <rect x="54" y="48" width="128" height="5" fill="var(--ink-2)" fillOpacity="0.65" />
+          <rect x="54" y="62" width="108" height="5" fill="var(--ink-2)" fillOpacity="0.5" />
+          {/* Front folded envelope flaps */}
+          <polygon points="20,60 120,104 220,60 220,138 20,138" fill="var(--block-1)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="106" y="96" width="28" height="14" fill="var(--accent)" />
         </svg>
       );
     case "fold-menu":
       return (
-        <svg viewBox="0 0 180 96" className="h-20 w-full max-w-[11rem] sm:h-24" aria-hidden="true">
-          {/* Trigger tab */}
-          <rect x="22" y="10" width="66" height="18" fill="var(--block-1)" />
-          <line x1="32" y1="19" x2="74" y2="19" stroke="var(--on-block-1)" strokeWidth="1.5" />
+        <svg viewBox="0 0 240 150" className="h-36 w-full sm:h-48" aria-hidden="true">
+          {/* Trigger bar */}
+          <rect x="20" y="12" width="96" height="26" fill="var(--block-1)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="34" y="22" width="54" height="6" fill="var(--on-block-1)" />
           {/* Pocket map 4-panel unfold */}
-          <polygon points="22,28 84,28 84,84 22,84" fill="var(--sheet)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <polygon points="84,28 148,34 148,88 84,84" fill="var(--stage)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <line x1="22" y1="56" x2="84" y2="56" stroke="var(--rule)" strokeWidth="1" />
-          <line x1="84" y1="56" x2="148" y2="61" stroke="var(--rule)" strokeWidth="1" />
-          <rect x="34" y="38" width="32" height="4" fill="var(--accent)" />
+          <polygon points="20,38 118,38 118,134 20,134" fill="var(--sheet)" stroke="var(--ink)" strokeWidth="1.5" />
+          <polygon points="118,38 220,48 220,142 118,134" fill="var(--stage)" stroke="var(--ink)" strokeWidth="1.5" />
+          <line x1="20" y1="86" x2="118" y2="86" stroke="var(--rule-strong)" strokeWidth="1.2" />
+          <line x1="118" y1="86" x2="220" y2="95" stroke="var(--rule-strong)" strokeWidth="1.2" />
+          <rect x="36" y="54" width="56" height="8" fill="var(--accent)" />
+          <rect x="36" y="102" width="64" height="6" fill="var(--ink)" fillOpacity="0.6" />
+          <rect x="136" y="68" width="58" height="6" fill="var(--ink)" fillOpacity="0.45" />
         </svg>
       );
     case "fold-tabs":
       return (
-        <svg viewBox="0 0 220 96" className="h-20 w-full max-w-[14rem] sm:h-24" aria-hidden="true">
+        <svg viewBox="0 0 280 150" className="h-36 w-full sm:h-48" aria-hidden="true">
           {/* 4-leaf zig-zag leporello */}
-          <polygon points="14,22 64,14 64,78 14,86" fill="var(--sheet)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <polygon points="64,14 112,24 112,86 64,78" fill="var(--fold-back)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <polygon points="112,24 162,14 162,78 112,86" fill="var(--sheet)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <polygon points="162,14 206,24 206,86 162,78" fill="var(--stage)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <rect x="14" y="12" width="32" height="10" fill="var(--accent)" />
+          <polygon points="12,30 78,16 78,124 12,138" fill="var(--sheet)" stroke="var(--ink)" strokeWidth="1.5" />
+          <polygon points="78,16 142,32 142,138 78,124" fill="var(--block-3)" stroke="var(--ink)" strokeWidth="1.5" />
+          <polygon points="142,32 208,16 208,124 142,138" fill="var(--stage)" stroke="var(--ink)" strokeWidth="1.5" />
+          <polygon points="208,16 268,32 268,138 208,124" fill="var(--block-1)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="12" y="14" width="44" height="16" fill="var(--accent)" />
+          <rect x="24" y="56" width="38" height="6" fill="var(--ink)" />
+          <rect x="156" y="56" width="38" height="6" fill="var(--ink)" fillOpacity="0.65" />
         </svg>
       );
     case "fold-accordion":
       return (
-        <svg viewBox="0 0 200 96" className="h-20 w-full max-w-[13rem] sm:h-24" aria-hidden="true">
-          {/* Pleated rows */}
-          <rect x="18" y="10" width="164" height="14" fill="var(--sheet)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <polygon points="18,24 182,24 174,56 26,56" fill="var(--fold-back)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <rect x="18" y="56" width="164" height="14" fill="var(--sheet)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <rect x="18" y="70" width="164" height="14" fill="var(--stage)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <line x1="36" y1="38" x2="124" y2="38" stroke="var(--fold-on-back)" strokeWidth="1.5" />
+        <svg viewBox="0 0 260 150" className="h-36 w-full sm:h-48" aria-hidden="true">
+          {/* Concertina pleated stack */}
+          <rect x="16" y="12" width="228" height="22" fill="var(--sheet)" stroke="var(--ink)" strokeWidth="1.5" />
+          <polygon points="16,34 244,34 232,86 28,86" fill="var(--block-2)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="16" y="86" width="228" height="24" fill="var(--sheet)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="16" y="110" width="228" height="26" fill="var(--stage)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="34" y="20" width="54" height="6" fill="var(--ink)" />
+          <rect x="44" y="54" width="136" height="8" fill="var(--on-block-2)" fillOpacity="0.85" />
+          <rect x="34" y="95" width="76" height="6" fill="var(--ink)" />
+          <rect x="34" y="120" width="64" height="6" fill="var(--ink-2)" />
         </svg>
       );
     case "fold-field":
       return (
-        <svg viewBox="0 0 200 96" className="h-20 w-full max-w-[13rem] sm:h-24" aria-hidden="true">
-          {/* Form slip */}
-          <rect x="18" y="16" width="164" height="34" fill="var(--sheet)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <line x1="30" y1="33" x2="112" y2="33" stroke="var(--ink)" strokeWidth="1.5" />
-          {/* Folded-back contrasting error edge */}
-          <polygon points="18,50 182,50 174,78 26,78" fill="var(--accent)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <line x1="34" y1="64" x2="132" y2="64" stroke="var(--accent-ink)" strokeWidth="1.5" />
+        <svg viewBox="0 0 260 150" className="h-36 w-full sm:h-48" aria-hidden="true">
+          {/* Input slip */}
+          <rect x="16" y="22" width="228" height="54" fill="var(--sheet)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="34" y="45" width="132" height="8" fill="var(--ink)" />
+          {/* Contrasting error flap folded below */}
+          <polygon points="16,76 244,76 232,126 28,126" fill="var(--accent)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="40" y="97" width="154" height="8" fill="var(--accent-ink)" />
         </svg>
       );
     case "fold-button":
       return (
-        <svg viewBox="0 0 180 96" className="h-20 w-full max-w-[11rem] sm:h-24" aria-hidden="true">
-          {/* Square cut-paper button with large dog-ear corner turned back */}
-          <polygon points="22,22 132,22 158,48 158,76 22,76" fill="var(--accent)" stroke="var(--on-block-1)" strokeWidth="1.2" />
-          <polygon points="132,22 132,48 158,48" fill="var(--fold-back)" stroke="var(--on-block-1)" strokeWidth="1.2" />
-          <line x1="40" y1="50" x2="108" y2="50" stroke="var(--accent-ink)" strokeWidth="2" />
+        <svg viewBox="0 0 240 150" className="h-36 w-full sm:h-48" aria-hidden="true">
+          {/* Cut square button with large turned dog-ear */}
+          <polygon points="18,32 174,32 222,80 222,120 18,120" fill="var(--block-1)" stroke="var(--ink)" strokeWidth="1.5" />
+          <polygon points="174,32 174,80 222,80" fill="var(--accent)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="42" y="72" width="102" height="10" fill="var(--on-block-1)" />
         </svg>
       );
     case "fold-section":
       return (
-        <svg viewBox="0 0 220 96" className="h-20 w-full max-w-[14rem] sm:h-24" aria-hidden="true">
-          {/* Baseline surface */}
-          <line x1="12" y1="82" x2="208" y2="82" stroke="var(--rule-strong)" strokeWidth="1.5" />
-          {/* Sheet settling from entry tilt to flat */}
-          <polygon points="26,20 194,20 208,76 12,76" fill="var(--sheet)" stroke="var(--rule-strong)" strokeWidth="1.2" />
-          <line x1="38" y1="42" x2="138" y2="42" stroke="var(--ink)" strokeWidth="1.6" />
-          <line x1="38" y1="56" x2="172" y2="56" stroke="var(--ink-2)" strokeWidth="1.2" />
-          <path d="M196 14 Q206 36 202 64" fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeDasharray="3 3" />
+        <svg viewBox="0 0 280 150" className="h-36 w-full sm:h-48" aria-hidden="true">
+          {/* Ground plane */}
+          <line x1="12" y1="132" x2="268" y2="132" stroke="currentColor" strokeOpacity="0.6" strokeWidth="2" />
+          {/* Full panel tilting forward to flat */}
+          <polygon points="34,22 246,22 268,122 12,122" fill="var(--sheet)" stroke="var(--ink)" strokeWidth="1.5" />
+          <rect x="52" y="54" width="136" height="10" fill="var(--ink)" />
+          <rect x="52" y="78" width="176" height="7" fill="var(--ink-2)" fillOpacity="0.65" />
+          <rect x="52" y="96" width="112" height="7" fill="var(--accent)" />
         </svg>
       );
   }
 }
 
 /**
- * Nine large folded-paper object tiles on an uneven 12-column grid.
- * Hover or keyboard focus lifts a corner; activating jumps to that scene.
+ * Nine oversized folded-paper tiles on an uneven 12-column grid.
+ * Hover or focus lifts a corner; activating jumps straight to that scene.
  */
 export function ObjectIndex() {
   return (
     <section id="index" aria-labelledby="index-title" className="frame scroll-mt-20">
-      <div className="leaf flex flex-wrap items-baseline justify-between gap-2 p-4 sm:py-4">
-        <div>
-          <p className="font-mono text-[0.72rem] uppercase tracking-[0.06em] text-ink-2">
-            Index as objects
-          </p>
-          <h2 id="index-title" className="t-title mt-1">
-            Nine folds, one material
-          </h2>
-        </div>
-        <p className="t-small max-w-[38ch] text-ink-2">
-          <span className="sm:hidden">Swipe across the 9 paper objects or tap any tile to jump.</span>
-          <span className="hidden sm:inline">Pick any paper object to jump straight to its live scene.</span>
+      <div className="leaf flex flex-wrap items-baseline justify-between gap-3 px-5 py-6 sm:px-8 lg:px-14">
+        <h2
+          id="index-title"
+          className="font-semibold tracking-[-0.03em] text-ink"
+          style={{ fontSize: "clamp(1.65rem, 2.8vw, 2.25rem)", lineHeight: 1.08 }}
+        >
+          Nine folds
+        </h2>
+        <p className="text-sm text-ink-2 sm:text-base">
+          Select any folded object to jump to its scene.
         </p>
       </div>
 
@@ -179,27 +189,18 @@ export function ObjectIndex() {
               href={`#${id}`}
               data-index-tile={id}
               className={cn(
-                "leaf fold-corner group flex min-h-[10rem] w-[66vw] shrink-0 snap-start flex-col justify-between gap-2.5 p-3.5 transition-colors sm:min-h-[13.5rem] sm:w-auto sm:gap-3 sm:p-5",
+                "leaf fold-corner group flex min-h-[14.5rem] w-[72vw] shrink-0 snap-start flex-col justify-between gap-4 p-5 transition-colors sm:min-h-[18.5rem] sm:w-auto sm:p-6 lg:min-h-[20rem] lg:p-7",
                 spanClass,
                 toneClass,
               )}
             >
-              <div className="flex items-baseline gap-2 pr-10 font-mono text-[0.7rem] uppercase tracking-[0.05em] opacity-75">
-                <span className="shrink-0">{spec.number}</span>
-                <span aria-hidden="true" className="opacity-45">
-                  /
-                </span>
-                <span className="truncate">{spec.verb}</span>
-              </div>
-
-              <div className="my-auto flex items-center justify-center py-1 transition-transform duration-200 group-hover:-translate-y-0.5">
+              <div className="my-auto flex items-center justify-center transition-transform duration-200 group-hover:-translate-y-1">
                 <FoldObjectGlyph id={id} />
               </div>
 
-              <div className="border-t border-current/20 pt-2.5">
-                <p className="text-base font-semibold tracking-[-0.02em]">{spec.name}</p>
-                <p className="mt-0.5 text-xs opacity-80">{spec.tileRole}</p>
-              </div>
+              <p className="pt-2 text-lg font-semibold tracking-[-0.02em] sm:text-xl">
+                {spec.name}
+              </p>
             </a>
           );
         })}
