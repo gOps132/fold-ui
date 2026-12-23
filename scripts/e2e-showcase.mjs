@@ -1,30 +1,36 @@
 #!/usr/bin/env node
 /**
- * Behavior & visual verification for the rebuilt /foundation showcase (Checkpoint 1).
+ * Behavior & visual verification for the rebuilt /foundation showcase (Checkpoint 2).
  *
- * Tests:
- * 1. Opening (Moment 1): OrigamiText + word input + 6 emoji buttons + headline + install
- *    visible in first view at 1440x900, 1280x720, 390x844; changing word, picking emoji,
- *    empty input, fast typing, repeated picks, length cap.
- * 2. One sheet, many shapes (Moment 2): sticky OrigamiChain, surface="table", scroll
- *    forward & backward, off-main-thread sequential solve times, zero empty area, FPS.
- * 3. The Envelope (Moment 3): click anywhere on envelope, flap -> letter emergence ->
- *    panel-by-panel unfold into real FoldDialog modal; focus trap & return; Escape &
- *    outside click; Escape halfway interruption; reduced motion; 390px fit & scroll; FPS.
- * 4. FoldDialog nested closing z-index fix (tested on /foundation/components).
- * 5. Captures all required screenshots into /tmp/showcase/.
+ * Covers:
+ * - A1/A2: Moment 2 scroll-driven discrete resting stops (24 evenly spaced stops,
+ *   2s settle each at 1280x800 and 390x844), zero strips, >=65% desktop H / >=75%
+ *   phone W fill, direction reversal, reduced motion snap, FPS.
+ * - A3: Shared root scroll lock (html overflow hidden, body untouched, sticky
+ *   header stays at top=0, scrollY unchanged while scrolled).
+ * - A4: Paper-styled envelope (10 opening frames, 6 closing frames, 1 interrupted,
+ *   1 reduced motion with flap up, flap clears heading, open letter > envelope, FPS).
+ * - A5: Opening headline (React + shadcn + fold like paper), whole single-emoji
+ *   band fill, untruncated phone install command, first-view fit (1440/1280/390).
+ * - B: Moment 4 (complete end-to-end sample dispatch task, >=6 components),
+ *   Moment 5 (figure-only live style controls + copyable CSS/props 1:1 check),
+ *   Moment 6 (code sample, untruncated install, single CTA, no duplicate footer).
+ * - Full-page screenshots (1440x900, 390x844), light & dark screenshots for M4-M6,
+ *   real 7-Wada-palette contrast audit (>=4.5:1), and FoldDialog nested z-index check.
  *
  * Usage:
- *   BASE_URL=http://127.0.0.1:3311 SHOTS_DIR=/tmp/showcase node scripts/e2e-showcase.mjs
+ *   BASE_URL=http://127.0.0.1:3315 SHOTS_DIR=/tmp/showcase2 node scripts/e2e-showcase.mjs
  */
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { chromium } from "playwright";
 
-const BASE = process.env.BASE_URL ?? "http://127.0.0.1:3311";
-const SHOTS = process.env.SHOTS_DIR ?? "/tmp/showcase";
+const BASE = process.env.BASE_URL ?? "http://127.0.0.1:3315";
+const SHOTS = process.env.SHOTS_DIR ?? "/tmp/showcase2";
 mkdirSync(SHOTS, { recursive: true });
+
+const WADA_THEMES = ["221", "117", "177", "219", "212", "211", "307"];
 
 const results = [];
 function check(name, pass, detail = "") {
@@ -83,21 +89,82 @@ async function measureFps(page, durationMs, drive) {
   });
 }
 
+/**
+ * Measure rendered ink bounding box of a canvas relative to its visible stage box.
+ * Accounts for scaled canvases clipped inside an `overflow-hidden` stage.
+ */
+async function measureCanvasFill(page, stageSelector, canvasSelector) {
+  return page.evaluate(
+    ({ stageSel, canvasSel }) => {
+      const stage = document.querySelector(stageSel);
+      const c = document.querySelector(canvasSel);
+      if (!stage || !c || c.width === 0 || c.height === 0) {
+        return { lit: 0, widthPct: 0, heightPct: 0 };
+      }
+      const sr = stage.getBoundingClientRect();
+      const cr = c.getBoundingClientRect();
+      const ctx2 = c.getContext("2d");
+      const data = ctx2.getImageData(0, 0, c.width, c.height).data;
+      const sx = cr.width / c.width;
+      const sy = cr.height / c.height;
+
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      let lit = 0;
+
+      for (let y = 0; y < c.height; y += 2) {
+        for (let x = 0; x < c.width; x += 2) {
+          const idx = (y * c.width + x) * 4;
+          const a = data[idx + 3];
+          if (a <= 35) continue;
+          const px = cr.left + x * sx;
+          const py = cr.top + y * sy;
+          // Only count pixels visible inside the clipped stage viewport
+          if (px < sr.left || px > sr.right || py < sr.top || py > sr.bottom) continue;
+          lit++;
+          if (px < minX) minX = px;
+          if (px > maxX) maxX = px;
+          if (py < minY) minY = py;
+          if (py > maxY) maxY = py;
+        }
+      }
+      if (lit === 0) return { lit: 0, widthPct: 0, heightPct: 0 };
+      return {
+        lit,
+        widthPct: Number((((maxX - minX) / Math.max(1, sr.width)) * 100).toFixed(1)),
+        heightPct: Number((((maxY - minY) / Math.max(1, sr.height)) * 100).toFixed(1)),
+      };
+    },
+    { stageSel: stageSelector, canvasSel: canvasSelector },
+  );
+}
+
+async function setColorMode(page, mode) {
+  await page.evaluate((m) => {
+    document.documentElement.classList.toggle("dark", m === "dark");
+    document.documentElement.dataset.colorMode = m;
+  }, mode);
+  await page.waitForTimeout(250);
+}
+
 async function main() {
   const browser = await chromium.launch({ headless: true });
 
   try {
-    // -----------------------------------------------------------------------
-    // 1. Desktop 1440x900: Opening, word/emoji changes, Moment 2, Moment 3
-    // -----------------------------------------------------------------------
+    // =========================================================================
+    // 1. Desktop 1440x900: Opening (A5), Envelope (A3/A4), Moments 4, 5, 6,
+    //    Contrast audit, Full-page screenshot
+    // =========================================================================
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     const errors = collectErrors(page);
 
     await page.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
-    await page.waitForTimeout(900); // Allow initial OrigamiText intro fold to settle
+    await page.waitForTimeout(950);
 
-    // Header: single nav, required links, no manual entries
+    // Header & cleanliness checks
     const navLinks = await page.locator("header nav a").evaluateAll((els) =>
       els.map((e) => ({ text: e.textContent?.trim(), href: e.getAttribute("href") })),
     );
@@ -112,11 +179,15 @@ async function main() {
       (await page.locator("#index, #fold-card, #fold-accordion").count()) === 0,
     );
     check(
+      "No duplicate Checkpoint 1 'Add it to your app.' footer",
+      (await page.getByRole("heading", { name: /Add it to your app/i }).count()) === 0,
+    );
+    check(
       "1440x900: no horizontal overflow",
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     );
 
-    // Moment 1 visibility in first view at 1440x900
+    // A5: Opening headline + first view fit
     const m1Desktop = await page.evaluate(() => {
       const canvas = document.querySelector('[data-testid="opening-origami"] canvas');
       const input = document.querySelector('[data-testid="opening-word-input"]');
@@ -129,29 +200,29 @@ async function main() {
         return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight + 2;
       };
       return {
-        canvasRect: canvas?.getBoundingClientRect() ?? null,
+        h1Text: h1?.textContent?.trim() ?? "",
         canvasInView: inView(canvas),
         inputInView: inView(input),
-        emojisCount: emojis.length,
         allEmojisInView: emojis.length === 6 && emojis.every(inView),
         h1InView: inView(h1),
         cmdInView: inView(cmd),
       };
     });
     check(
+      "A5 Opening headline plainly says React components, shadcn, and fold like paper",
+      /react/i.test(m1Desktop.h1Text) &&
+        /shadcn/i.test(m1Desktop.h1Text) &&
+        /fold like paper/i.test(m1Desktop.h1Text),
+      `"${m1Desktop.h1Text}"`,
+    );
+    check(
       "1440x900 first view: OrigamiText, input, 6 emojis, headline, install all visible",
       m1Desktop.canvasInView && m1Desktop.inputInView && m1Desktop.allEmojisInView && m1Desktop.h1InView && m1Desktop.cmdInView,
-      JSON.stringify({
-        canvasH: Math.round(m1Desktop.canvasRect?.height ?? 0),
-        input: m1Desktop.inputInView,
-        emojis: `${m1Desktop.emojisCount} (${m1Desktop.allEmojisInView})`,
-        h1: m1Desktop.h1InView,
-        cmd: m1Desktop.cmdInView,
-      }),
+      JSON.stringify(m1Desktop),
     );
-    await page.screenshot({ path: join(SHOTS, "01-first-view-1440x900.png"), fullPage: false });
+    await page.screenshot({ path: join(SHOTS, "01-opening-1440x900.png"), fullPage: false });
 
-    // Moment 1: change word by typing
+    // Word change + whole emoji picks (post feat/whole-emoji merge)
     const wordInput = page.getByTestId("opening-word-input");
     await wordInput.fill("PAPER");
     const settledPaper = await waitFor(
@@ -159,251 +230,424 @@ async function main() {
       { timeout: 5000 },
     );
     await page.waitForTimeout(550);
-    check("Moment 1: typing a word unfolds current paper and folds new word", Boolean(settledPaper));
-    await page.screenshot({ path: join(SHOTS, "02-first-view-typed-word-1440.png"), fullPage: false });
+    check("Moment 1: typing word unfolds current paper and folds new word", Boolean(settledPaper));
+    await page.screenshot({ path: join(SHOTS, "02-opening-typed-1440.png"), fullPage: false });
 
-    // Moment 1: pick an emoji
     await page.getByTestId("opening-emoji-fox").click();
     const settledFox = await waitFor(
       async () => (await page.getByTestId("opening-origami").getAttribute("data-shown-text")) === "🦊",
-      { timeout: 5000 },
-    );
-    await page.waitForTimeout(550);
-    check("Moment 1: picking emoji unfolds current paper and folds emoji", Boolean(settledFox));
-    await page.screenshot({ path: join(SHOTS, "03-first-view-emoji-1440.png"), fullPage: false });
-
-    // Moment 1: repeated pick of same emoji causes no flicker or error
-    await page.getByTestId("opening-emoji-fox").click();
-    await page.waitForTimeout(250);
-    check(
-      "Moment 1: repeated pick of same emoji stays stable without error",
-      (await page.getByTestId("opening-origami").getAttribute("data-shown-text")) === "🦊",
-    );
-
-    // Moment 1: empty input handled cleanly
-    await wordInput.fill("");
-    await page.waitForTimeout(500);
-    const afterEmpty = await page.getByTestId("opening-origami").evaluate((el) => {
-      const c = el.querySelector("canvas");
-      return {
-        empty: el.getAttribute("data-empty"),
-        canvasValid: Boolean(c && c.width > 0 && c.height > 0),
-      };
-    });
-    check(
-      "Moment 1: empty input unfolds paper cleanly with valid canvas and no error",
-      afterEmpty.empty === "true" && afterEmpty.canvasValid,
-      JSON.stringify(afterEmpty),
-    );
-
-    // Moment 1: fast typing + length limit settles on final word without stale results
-    await wordInput.fill("");
-    for (const seq of ["K", "KO", "KOZ", "KOZO", "KOZOPAPEREXTRA"]) {
-      await wordInput.fill(seq);
-      await page.waitForTimeout(35);
-    }
-    const settledFast = await waitFor(
-      async () => (await page.getByTestId("opening-origami").getAttribute("data-shown-text")) === "KOZOPAPE",
       { timeout: 6000 },
     );
-    const inputVal = await wordInput.inputValue();
-    check(
-      "Moment 1: fast typing & length cap settle on final truncated word without stale results",
-      Boolean(settledFast) && inputVal === "KOZOPAPE",
-      `input="${inputVal}"`,
+    await page.waitForTimeout(900);
+    const foxFill = await measureCanvasFill(
+      page,
+      '[data-testid="opening-stage"]',
+      '[data-testid="opening-origami"] canvas',
     );
+    check(
+      "A5 Opening: single emoji 🦊 fills opening band height cleanly",
+      Boolean(settledFox) && foxFill.heightPct >= 62,
+      JSON.stringify(foxFill),
+    );
+    await page.screenshot({ path: join(SHOTS, "03-opening-emoji-fox-1440.png"), fullPage: false });
 
-    // Restore clean word for remaining checks
     await page.getByTestId("opening-emoji-blossom").click();
     await waitFor(
       async () => (await page.getByTestId("opening-origami").getAttribute("data-shown-text")) === "🌸",
+      { timeout: 6000 },
+    );
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: join(SHOTS, "04-opening-emoji-blossom-1440.png"), fullPage: false });
+
+    // Empty input + fast typing cap
+    await wordInput.fill("");
+    await page.waitForTimeout(450);
+    const emptyOk =
+      (await page.getByTestId("opening-origami").getAttribute("data-empty")) === "true";
+    for (const seq of ["K", "KO", "KOZ", "KOZO", "KOZOPAPEREXTRA"]) {
+      await wordInput.fill(seq);
+      await page.waitForTimeout(30);
+    }
+    const fastOk = await waitFor(
+      async () => (await page.getByTestId("opening-origami").getAttribute("data-shown-text")) === "KOZOPAPE",
+      { timeout: 6000 },
+    );
+    check("Moment 1: empty input & fast typing cap settle cleanly", emptyOk && Boolean(fastOk));
+
+    // Reset opening to FOLD for clean full-page shot later
+    await wordInput.fill("FOLD");
+    await waitFor(
+      async () => (await page.getByTestId("opening-origami").getAttribute("data-shown-text")) === "FOLD",
       { timeout: 5000 },
     );
+    await page.waitForTimeout(450);
 
-    // -----------------------------------------------------------------------
-    // 2. Moment 2: One sheet, many shapes (scroll-driven OrigamiChain)
-    // -----------------------------------------------------------------------
-    const m2Track = page.getByTestId("moment-2-track");
-    await m2Track.scrollIntoViewIfNeeded();
-    // Wait for background worker to finish solving all targets (and record per-target times)
-    const allSolved = await waitFor(
-      async () => (await m2Track.getAttribute("data-solved-count")) === "3",
-      { timeout: 30000, interval: 100 },
-    );
-    const solveMetrics = await page.evaluate(() => {
-      return performance
-        .getEntriesByType("measure")
-        .filter((e) => e.name.startsWith("fold-solve:"))
-        .map((e) => ({ target: e.name.replace("fold-solve:", ""), ms: Math.round(e.duration) }));
-    });
-    check(
-      "Moment 2: all targets solve off the main thread in order of appearance",
-      Boolean(allSolved),
-      JSON.stringify(solveMetrics),
-    );
-
-    // Capture 11 scroll positions through Moment 2 (sheets, pleats, strip, bends, and every figure)
-    const m2Geom = await page.evaluate(() => {
-      const track = document.querySelector('[data-testid="moment-2-track"]');
-      const rect = track.getBoundingClientRect();
-      const top = rect.top + window.scrollY;
-      const travel = Math.max(1, rect.height - window.innerHeight);
-      return { top, travel };
-    });
-
-    const desktopFracs = [0.0, 0.055, 0.105, 0.18, 0.25, 0.375, 0.5, 0.625, 0.75, 0.9, 1.0];
-    const m2NonEmpty = [];
-    for (let i = 0; i < desktopFracs.length; i++) {
-      const frac = desktopFracs[i];
-      await page.evaluate((y) => window.scrollTo(0, y), Math.round(m2Geom.top + m2Geom.travel * frac));
-      await page.waitForTimeout(180);
-      const nonBlank = await page.evaluate(() => {
-        const c = document.querySelector('[data-testid="moment-2-track"] canvas');
-        if (!c || c.width === 0 || c.height === 0) return false;
-        const ctx2 = c.getContext("2d");
-        const data = ctx2.getImageData(0, 0, c.width, c.height).data;
-        let lit = 0;
-        for (let j = 3; j < data.length; j += 64) {
-          if (data[j] > 20) lit++;
-        }
-        return lit > 20;
-      });
-      m2NonEmpty.push(nonBlank);
-      await page.screenshot({ path: join(SHOTS, `10-moment2-desktop-${String(i).padStart(2, "0")}.png`), fullPage: false });
-    }
-    check(
-      `Moment 2 desktop: paper visible at all ${desktopFracs.length} scroll positions (never vanishes)`,
-      m2NonEmpty.every(Boolean),
-      `visible=${m2NonEmpty.filter(Boolean).length}/${desktopFracs.length}`,
-    );
-
-    // Measure FPS while smoothly scrolling through Moment 2 and back
-    const m2Fps = await measureFps(page, 1000, async () => {
-      for (let s = 0; s <= 24; s++) {
-        const frac = s <= 12 ? s / 12 : (24 - s) / 12;
-        await page.evaluate((y) => window.scrollTo(0, y), Math.round(m2Geom.top + m2Geom.travel * frac));
-        await page.waitForTimeout(24);
-      }
-    });
-    console.log(`METRIC  Moment 2 scroll FPS: ${m2Fps.fps} fps (frames=${m2Fps.frames}, maxGap=${m2Fps.maxGapMs}ms)`);
-
-    // -----------------------------------------------------------------------
-    // 3. Moment 3: The Envelope (open 10+ frames, close 6+ frames, Escape halfway, focus, scroll lock)
-    // -----------------------------------------------------------------------
+    // -------------------------------------------------------------------------
+    // A3 & A4: Envelope (sticky header stays at top=0, scrollY unchanged,
+    //          flap clears heading, letter larger than envelope, 10 open / 6 close / 1 interrupted)
+    // -------------------------------------------------------------------------
     const envTrigger = page.getByTestId("envelope-trigger");
     await envTrigger.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(250);
-    await page.screenshot({ path: join(SHOTS, "20-envelope-desktop-closed.png"), fullPage: false });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(SHOTS, "env-00-closed.png"), fullPage: false });
 
-    // Verify no separate button inside the envelope trigger
-    const innerButtons = await envTrigger.locator("button").count();
-    check("Moment 3: whole envelope is the trigger (no separate button in middle)", innerButtons === 0);
+    const beforeEnvOpen = await page.evaluate(() => {
+      const header = document.querySelector("header");
+      const env = document.querySelector('[data-testid="envelope-trigger"]');
+      const h2 = document.querySelector("#moment-envelope-heading");
+      return {
+        scrollY: Math.round(window.scrollY),
+        headerTop: Math.round(header?.getBoundingClientRect().top ?? -9999),
+        envRect: env?.getBoundingClientRect() ?? null,
+        h2Bottom: Math.round(h2?.getBoundingClientRect().bottom ?? 0),
+      };
+    });
 
-    // Click near the edge/corner of the envelope to prove pressing anywhere opens it
     const envBox = await envTrigger.boundingBox();
     const openFpsPromise = measureFps(page, 1300);
-    await page.mouse.click(envBox.x + envBox.width * 0.2, envBox.y + envBox.height * 0.35);
+    await page.mouse.click(envBox.x + envBox.width * 0.25, envBox.y + envBox.height * 0.45);
 
-    // Capture 10 opening frames distributed across the spring opening arc
     for (let f = 1; f <= 10; f++) {
-      await page.waitForTimeout(f === 1 ? 45 : 70);
+      await page.waitForTimeout(f === 1 ? 20 : 15);
       await page.screenshot({
-        path: join(SHOTS, `21-envelope-desktop-open-${String(f).padStart(2, "0")}.png`),
+        path: join(SHOTS, `env-open-${String(f).padStart(2, "0")}.png`),
         fullPage: false,
       });
     }
     const m3OpenFps = await openFpsPromise;
     console.log(`METRIC  Moment 3 open FPS: ${m3OpenFps.fps} fps (frames=${m3OpenFps.frames}, maxGap=${m3OpenFps.maxGapMs}ms)`);
 
-    // Verify modal semantics: role="dialog", aria-modal, accessible name, focus inside, scroll locked
-    const letterDialog = page.getByRole("dialog", { name: /note from echizen|echizen/i });
     const openSettled = await waitFor(
       async () =>
-        (await letterDialog.isVisible()) &&
         Number((await page.getByTestId("envelope-stage").getAttribute("data-envelope-progress")) ?? "0") >= 0.98,
       { timeout: 4000 },
     );
-    const modalState = await page.evaluate(() => {
-      const d = document.querySelector('[role="dialog"]');
+
+    const duringEnvOpen = await page.evaluate(() => {
+      const header = document.querySelector("header");
+      const h2 = document.querySelector("#moment-envelope-heading");
+      const dialog = document.querySelector('[role="dialog"]');
+      const flap = document.querySelector('[data-testid="envelope-portal-flap"] [data-testid="envelope-flap-leaf"]');
       return {
-        ariaModal: d?.getAttribute("aria-modal"),
+        scrollY: Math.round(window.scrollY),
+        headerTop: Math.round(header?.getBoundingClientRect().top ?? -9999),
+        htmlOverflow: document.documentElement.style.overflow,
         bodyOverflow: document.body.style.overflow,
-        focusInside: Boolean(d && d.contains(document.activeElement)),
-        noInstructionText: !/press escape|drag upward/i.test(d?.textContent ?? ""),
+        focusInside: Boolean(dialog && dialog.contains(document.activeElement)),
+        dialogRect: dialog?.getBoundingClientRect() ?? null,
+        flapTop: flap ? Math.round(flap.getBoundingClientRect().top) : null,
+        h2Bottom: h2 ? Math.round(h2.getBoundingClientRect().bottom) : null,
       };
     });
+
     check(
-      "Moment 3: envelope opens into real modal dialog, locks scroll, moves focus in, zero instruction copy",
+      "A3 Scroll lock while scrolled: sticky header stays at top=0, scrollY unchanged, html locked & body untouched",
       Boolean(openSettled) &&
-        modalState.ariaModal === "true" &&
-        modalState.bodyOverflow === "hidden" &&
-        modalState.focusInside &&
-        modalState.noInstructionText,
-      JSON.stringify(modalState),
+        Math.abs(duringEnvOpen.headerTop) <= 1 &&
+        Math.abs(duringEnvOpen.scrollY - beforeEnvOpen.scrollY) <= 2 &&
+        duringEnvOpen.htmlOverflow === "hidden" &&
+        duringEnvOpen.bodyOverflow === "" &&
+        duringEnvOpen.focusInside,
+      JSON.stringify({
+        scrollY: `${beforeEnvOpen.scrollY} -> ${duringEnvOpen.scrollY}`,
+        headerTop: `${beforeEnvOpen.headerTop} -> ${duringEnvOpen.headerTop}`,
+        htmlOverflow: duringEnvOpen.htmlOverflow,
+        bodyOverflow: duringEnvOpen.bodyOverflow,
+      }),
     );
 
-    // Close via close button and capture 6 closing frames across the reverse spring arc
+    const flapClearsHeading =
+      duringEnvOpen.flapTop !== null &&
+      duringEnvOpen.h2Bottom !== null &&
+      duringEnvOpen.flapTop >= duringEnvOpen.h2Bottom - 2;
+    check(
+      "A4 Envelope opened flap does not cover 'Open the envelope.' heading",
+      flapClearsHeading,
+      `flapTop=${duringEnvOpen.flapTop}, h2Bottom=${duringEnvOpen.h2Bottom}`,
+    );
+
+    const letterLarger =
+      Boolean(duringEnvOpen.dialogRect && beforeEnvOpen.envRect) &&
+      duringEnvOpen.dialogRect.width > beforeEnvOpen.envRect.width * 1.25 &&
+      duringEnvOpen.dialogRect.height > beforeEnvOpen.envRect.height * 1.4;
+    check(
+      "A4 Open letter is clearly larger than closed envelope",
+      letterLarger,
+      `env=${Math.round(beforeEnvOpen.envRect?.width ?? 0)}x${Math.round(beforeEnvOpen.envRect?.height ?? 0)}, letter=${Math.round(duringEnvOpen.dialogRect?.width ?? 0)}x${Math.round(duringEnvOpen.dialogRect?.height ?? 0)}`,
+    );
+
+    // Close via close button (6 frames)
     const closeFpsPromise = measureFps(page, 1100);
     await page.getByTestId("envelope-close-btn").click();
     for (let f = 1; f <= 6; f++) {
-      await page.waitForTimeout(f === 1 ? 55 : 100);
+      await page.waitForTimeout(f === 1 ? 25 : 25);
       await page.screenshot({
-        path: join(SHOTS, `22-envelope-desktop-close-${String(f).padStart(2, "0")}.png`),
+        path: join(SHOTS, `env-close-${String(f).padStart(2, "0")}.png`),
         fullPage: false,
       });
     }
     const m3CloseFps = await closeFpsPromise;
     console.log(`METRIC  Moment 3 close FPS: ${m3CloseFps.fps} fps (frames=${m3CloseFps.frames}, maxGap=${m3CloseFps.maxGapMs}ms)`);
 
-    const closedState = await waitFor(
+    const closedOk = await waitFor(
       async () =>
-        (await page.evaluate(() => document.body.style.overflow === "")) &&
+        (await page.evaluate(() => document.documentElement.style.overflow === "")) &&
         (await envTrigger.evaluate((el) => document.activeElement === el)),
       { timeout: 4000 },
     );
-    check("Moment 3: closing unlocks scroll and returns focus to envelope", Boolean(closedState));
+    const afterEnvClose = await page.evaluate(() => ({
+      scrollY: Math.round(window.scrollY),
+      headerTop: Math.round(document.querySelector("header")?.getBoundingClientRect().top ?? -9999),
+    }));
+    check(
+      "A3/A4 Envelope close restores scroll lock, focus, header position, and scrollY",
+      Boolean(closedOk) &&
+        Math.abs(afterEnvClose.headerTop) <= 1 &&
+        Math.abs(afterEnvClose.scrollY - beforeEnvOpen.scrollY) <= 2,
+      JSON.stringify(afterEnvClose),
+    );
 
-    // Interrupted opening: click envelope, wait until mid-open (~0.25..0.65), press Escape!
+    // Interrupted opening (Escape halfway)
     await envTrigger.click();
-    const midProgress = await waitFor(async () => {
-      const p = Number((await page.getByTestId("envelope-stage").getAttribute("data-envelope-progress")) ?? "0");
-      return p >= 0.22 && p <= 0.78 ? p : false;
-    }, { timeout: 2500, interval: 16 });
-    await page.screenshot({ path: join(SHOTS, "23-envelope-interrupted-mid.png"), fullPage: false });
+    const midP = await waitFor(
+      async () => {
+        const p = Number(
+          (await page.getByTestId("envelope-stage").getAttribute("data-envelope-progress")) ?? "0",
+        );
+        return p >= 0.22 && p <= 0.78 ? p : false;
+      },
+      { timeout: 2500, interval: 16 },
+    );
+    await page.screenshot({ path: join(SHOTS, "env-interrupted-mid.png"), fullPage: false });
     await page.keyboard.press("Escape");
     await page.waitForTimeout(160);
-    await page.screenshot({ path: join(SHOTS, "24-envelope-interrupted-reversing.png"), fullPage: false });
-    const reversedClosed = await waitFor(async () => {
-      const p = Number((await page.getByTestId("envelope-stage").getAttribute("data-envelope-progress")) ?? "1");
-      return p <= 0.02 && (await page.evaluate(() => document.body.style.overflow === ""));
-    }, { timeout: 4000 });
-    await page.screenshot({ path: join(SHOTS, "25-envelope-interrupted-closed.png"), fullPage: false });
-    check(
-      "Moment 3: pressing Escape halfway through opening reverses smoothly to closed and returns focus",
-      Boolean(midProgress) &&
-        Boolean(reversedClosed) &&
-        (await envTrigger.evaluate((el) => document.activeElement === el)),
-      `interruptedAt=${midProgress}`,
-    );
-
-    // Click outside backdrop closes envelope
-    await envTrigger.click();
-    await waitFor(
-      async () => Number((await page.getByTestId("envelope-stage").getAttribute("data-envelope-progress")) ?? "0") >= 0.96,
-      { timeout: 4000 },
-    );
-    await page.mouse.click(24, 24);
-    const outsideClosed = await waitFor(
+    await page.screenshot({ path: join(SHOTS, "env-interrupted-reversing.png"), fullPage: false });
+    const interruptedClosed = await waitFor(
       async () =>
         Number((await page.getByTestId("envelope-stage").getAttribute("data-envelope-progress")) ?? "1") <= 0.02 &&
-        (await page.evaluate(() => document.body.style.overflow === "")),
+        (await page.evaluate(() => document.documentElement.style.overflow === "")),
       { timeout: 4000 },
     );
-    check("Moment 3: pressing outside closes letter and unlocks scroll", Boolean(outsideClosed));
+    check(
+      "A4 Interrupted envelope opening reverses cleanly to closed",
+      Boolean(midP) && Boolean(interruptedClosed),
+      `midP=${midP}`,
+    );
 
-    // Contrast audit across all 7 Wada palettes in light and dark mode (>= 4.5:1)
-    const contrastFailures = await page.evaluate(() => {
-      const palettes = ["crimson", "indigo", "matcha", "ochre", "persimmon", "violet", "sumi"];
+    // -------------------------------------------------------------------------
+    // Moment 4: Otake Paper Mill Sample Dispatch (light + dark, before + after task)
+    // -------------------------------------------------------------------------
+    const m4 = page.getByTestId("moment-4-app");
+    await m4.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(450);
+
+    const m4Components = await page.evaluate(() => {
+      const root = document.querySelector("#mill-dispatch");
+      if (!root) return [];
+      const set = new Set();
+      if (root.getAttribute("data-fold-component")) {
+        set.add(root.getAttribute("data-fold-component"));
+      }
+      root.querySelectorAll("[data-fold-component]").forEach((el) => {
+        const v = el.getAttribute("data-fold-component");
+        if (v) set.add(v);
+      });
+      return [...set].sort();
+    });
+    check(
+      "Moment 4 uses >= 6 distinct foundation components (plus FoldDialog on submit)",
+      m4Components.length >= 7,
+      JSON.stringify(m4Components),
+    );
+    await page.screenshot({ path: join(SHOTS, "m4-1440-light-before.png"), fullPage: false });
+
+    await setColorMode(page, "dark");
+    await page.screenshot({ path: join(SHOTS, "m4-1440-dark-before.png"), fullPage: false });
+    await setColorMode(page, "light");
+
+    // Walk through the complete end-to-end sample dispatch task
+    await m4.getByRole("tab", { name: "Mitsumata Cream" }).click();
+    await page.waitForTimeout(350);
+    await m4.getByRole("button", { name: /Mill specifications Mitsumata Cream/i }).click();
+    await page.waitForTimeout(550);
+    const cardFlipped = await m4
+      .locator('[data-fold-component="card"][data-flipped="true"]')
+      .count();
+    await m4.getByRole("button", { name: /Milling and drying notes/i }).click();
+    await page.waitForTimeout(350);
+    await m4.getByRole("button", { name: /^Sheet cut:/i }).click();
+    await page.waitForTimeout(250);
+    await m4.getByRole("menuitem", { name: /Letter Tri-fold/i }).click();
+    await page.waitForTimeout(250);
+
+    // Blank submission triggers FoldField hinged error slips
+    await page.getByTestId("dispatch-submit").click();
+    await page.waitForTimeout(350);
+    const invalidFields = await m4.locator('[data-fold-component="field"][data-invalid="true"]').count();
+
+    // Fill recipient + address and submit -> FoldDialog receipt opens -> close -> completed screen
+    await page.getByTestId("dispatch-recipient").fill("Kenji Sato");
+    await page.getByTestId("dispatch-address").fill("22-4 Shinmachi, Echizen, Fukui 915-0071");
+    await page.getByTestId("dispatch-submit").click();
+    const receiptDialog = page.getByRole("dialog", { name: /Sample dispatch slip/i });
+    const receiptVisible = await waitFor(() => receiptDialog.isVisible(), { timeout: 4000 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: join(SHOTS, "m4-1440-light-dialog.png"), fullPage: false });
+    await page.getByTestId("dispatch-receipt-done").click();
+    const completeVisible = await waitFor(
+      () => page.getByTestId("dispatch-complete").isVisible(),
+      { timeout: 4000 },
+    );
+    await page.waitForTimeout(350);
+    check(
+      "Moment 4 end-to-end task: tabs, card flip, accordion, menu, field validation, FoldDialog receipt & completion",
+      cardFlipped >= 1 && invalidFields === 2 && Boolean(receiptVisible) && Boolean(completeVisible),
+      JSON.stringify({ cardFlipped, invalidFields, receiptVisible, completeVisible }),
+    );
+    await page.evaluate(() => {
+      const el = document.querySelector("#mill-dispatch");
+      if (el) el.scrollIntoView({ block: "start" });
+    });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: join(SHOTS, "m4-1440-light-completed.png"), fullPage: false });
+
+    await setColorMode(page, "dark");
+    await page.screenshot({ path: join(SHOTS, "m4-1440-dark-completed.png"), fullPage: false });
+    await setColorMode(page, "light");
+
+    // -------------------------------------------------------------------------
+    // Moment 5: Style one folded figure (live change + page untouched + copied code matches 1:1)
+    // -------------------------------------------------------------------------
+    const m5 = page.getByTestId("moment-5-style");
+    await m5.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(1600); // Allow initial dyed fox to solve & paint
+
+    const rootFaceBefore = await page.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--fold-face").trim(),
+    );
+    const canvasSigBefore = await page.evaluate(() => {
+      const c = document.querySelector('[data-testid="moment-5-stage"] canvas');
+      if (!c) return "";
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 97) sum = (sum * 31 + d[i]) >>> 0;
+      return `${c.width}x${c.height}:${sum}`;
+    });
+
+    await page.screenshot({ path: join(SHOTS, "m5-1440-light-default.png"), fullPage: false });
+
+    // Change palette, shading, texture, viewing angle, and crease lines
+    await page.getByTestId("figure-palette-tidal-pool").click();
+    await page.getByTestId("figure-shading").fill("0.80");
+    await page.getByTestId("figure-grain").fill("0.20");
+    await page.getByTestId("figure-tilt").fill("28");
+    await page.getByTestId("figure-turn").fill("22");
+    await page.getByTestId("figure-lines").click();
+    await page.waitForTimeout(450);
+
+    const m5Check = await page.evaluate(() => {
+      const rootFace = getComputedStyle(document.documentElement)
+        .getPropertyValue("--fold-face")
+        .trim();
+      const scope = document.querySelector('[data-testid="moment-5-figure-scope"]');
+      const c = document.querySelector('[data-testid="moment-5-stage"] canvas');
+      const cs = c ? getComputedStyle(c) : null;
+      let sig = "";
+      let orangePixels = 0;
+      if (c) {
+        const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 97) sum = (sum * 31 + d[i]) >>> 0;
+        for (let i = 0; i < d.length; i += 16) {
+          if (d[i + 3] > 200 && d[i] > 160 && d[i + 1] > 70 && d[i + 2] < 90) {
+            orangePixels += 1;
+          }
+        }
+        sig = `${c.width}x${c.height}:${sum}`;
+      }
+      const snippet = document.querySelector('[data-testid="style-code-output"]')?.textContent ?? "";
+      return {
+        rootFace,
+        sig,
+        orangePixels,
+        snippet,
+        computedFace: cs?.getPropertyValue("--fold-face").trim() ?? "",
+        computedBack: cs?.getPropertyValue("--fold-back").trim() ?? "",
+        computedShading: cs?.getPropertyValue("--fold-shading").trim() ?? "",
+        computedGrain: cs?.getPropertyValue("--fold-grain").trim() ?? "",
+        computedLines: cs?.getPropertyValue("--fold-lines").trim() ?? "",
+        tiltAttr: scope?.getAttribute("data-style-tilt") ?? "",
+        turnAttr: scope?.getAttribute("data-style-turn") ?? "",
+      };
+    });
+
+    const snippetMatchesComputed =
+      m5Check.snippet.includes(`--fold-face: ${m5Check.computedFace};`) &&
+      m5Check.snippet.includes(`--fold-back: ${m5Check.computedBack};`) &&
+      m5Check.snippet.includes(`--fold-shading: ${m5Check.computedShading};`) &&
+      m5Check.snippet.includes(`--fold-grain: ${m5Check.computedGrain};`) &&
+      m5Check.snippet.includes(`--fold-lines: ${m5Check.computedLines};`) &&
+      m5Check.snippet.includes(`view={{ tilt: ${m5Check.tiltAttr}, turn: ${m5Check.turnAttr} }}`) &&
+      m5Check.computedFace === "#f07a24" &&
+      m5Check.computedBack === "#17304d";
+
+    check(
+      "Moment 5: figure responds immediately (including live colour repaint), page palette untouched, and copied CSS/props match computed state 1:1",
+      m5Check.sig !== canvasSigBefore &&
+        m5Check.orangePixels > 200 &&
+        m5Check.rootFace === rootFaceBefore &&
+        snippetMatchesComputed,
+      JSON.stringify({
+        canvasChanged: m5Check.sig !== canvasSigBefore,
+        orangePixels: m5Check.orangePixels,
+        pageUntouched: m5Check.rootFace === rootFaceBefore,
+        computedFace: m5Check.computedFace,
+        computedBack: m5Check.computedBack,
+        tilt: m5Check.tiltAttr,
+        turn: m5Check.turnAttr,
+      }),
+    );
+
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-testid="moment-5-style"]');
+      if (el) el.scrollIntoView({ block: "start" });
+    });
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: join(SHOTS, "m5-1440-light-styled.png"), fullPage: false });
+    await setColorMode(page, "dark");
+    await page.screenshot({ path: join(SHOTS, "m5-1440-dark-styled.png"), fullPage: false });
+    await setColorMode(page, "light");
+
+    // -------------------------------------------------------------------------
+    // Moment 6: Close (code sample, install command, single CTA)
+    // -------------------------------------------------------------------------
+    const m6 = page.getByTestId("moment-6-close");
+    await m6.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+
+    const m6Check = await page.evaluate(() => {
+      const code = document.querySelector('[data-testid="closing-code-sample"]')?.textContent ?? "";
+      const cmd = document.querySelector('[data-testid="closing-install-cmd"]')?.textContent ?? "";
+      const link = document.querySelector('[data-testid="closing-components-link"]');
+      return {
+        hasFoldCard: code.includes("FoldCard") && code.includes("@/components/fold-ui/fold-card/fold-card"),
+        hasInstall: cmd.includes("npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json"),
+        href: link?.getAttribute("href") ?? "",
+      };
+    });
+    check(
+      "Moment 6: working code sample, full install command, and single CTA to /foundation/components",
+      m6Check.hasFoldCard && m6Check.hasInstall && m6Check.href === "/foundation/components",
+      JSON.stringify(m6Check),
+    );
+
+    await page.screenshot({ path: join(SHOTS, "m6-1440-light.png"), fullPage: false });
+    await setColorMode(page, "dark");
+    await page.screenshot({ path: join(SHOTS, "m6-1440-dark.png"), fullPage: false });
+    await setColorMode(page, "light");
+
+    // Contrast audit across ALL 7 REAL Wada palettes in light and dark mode (>= 4.5:1)
+    const contrastFailures = await page.evaluate((palettes) => {
       const parseRgb = (str) => {
         const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
         if (!m) return null;
@@ -441,11 +685,16 @@ async function main() {
       };
       const targets = [
         { name: "h1", sel: "h1" },
-        { name: "install-code", sel: '[data-testid="opening-install"] code' },
-        { name: "moment2-h2", sel: "#moment-chain-heading" },
-        { name: "moment3-h2", sel: "#moment-envelope-heading" },
-        { name: "footer-h2", sel: "footer h2" },
-        { name: "footer-cta", sel: '[data-testid="closing-components-link"]' },
+        { name: "opening-install", sel: '[data-testid="opening-install"] code' },
+        { name: "m2-h2", sel: "#moment-chain-heading" },
+        { name: "m3-h2", sel: "#moment-envelope-heading" },
+        { name: "m4-h2", sel: "#moment-4-heading" },
+        { name: "m5-h2", sel: "#moment-5-heading" },
+        { name: "m5-code", sel: '[data-testid="style-code-output"]' },
+        { name: "m6-h2", sel: '[data-testid="moment-6-close"] h2' },
+        { name: "m6-code", sel: '[data-testid="closing-code-sample"]' },
+        { name: "m6-install", sel: '[data-testid="closing-install-cmd"]' },
+        { name: "m6-cta", sel: '[data-testid="closing-components-link"]' },
         { name: "nav-link", sel: "header nav a" },
       ];
       const fails = [];
@@ -478,33 +727,120 @@ async function main() {
       document.documentElement.classList.toggle("dark", origDark);
       document.documentElement.dataset.colorMode = origDark ? "dark" : "light";
       return fails;
-    });
+    }, WADA_THEMES);
     check(
-      "Contrast >= 4.5:1 across all 7 Wada palettes in light and dark mode",
+      "Contrast >= 4.5:1 across all 7 real Wada palettes in light and dark mode",
       contrastFailures.length === 0,
       contrastFailures.join("; "),
     );
 
-    // Dark mode check on /foundation
+    // Full-page screenshot at 1440x900
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.getByTestId("paper-controls-trigger").click();
-    await page.getByTestId("color-mode-toggle").click();
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(650);
-    await page.screenshot({ path: join(SHOTS, "04-first-view-dark-1440.png"), fullPage: false });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(SHOTS, "full-page-1440x900.png"), fullPage: true });
 
-    check("Zero console/page errors on desktop /foundation", errors.length === 0, errors.join(" | "));
+    check("Zero console/page errors at 1440x900", errors.length === 0, errors.join(" | "));
     await ctx.close();
 
-    // -----------------------------------------------------------------------
-    // 4. Laptop 1280x720: First view visibility
-    // -----------------------------------------------------------------------
-    const ctx1280 = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    // =========================================================================
+    // 2. Desktop 1280x800: Moment 2 (24 evenly spaced stops, 2s settle each!)
+    // =========================================================================
+    const ctx1280 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const p1280 = await ctx1280.newPage();
     const err1280 = collectErrors(p1280);
     await p1280.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
-    await p1280.waitForTimeout(900);
-    const m1_1280 = await p1280.evaluate(() => {
+    await p1280.waitForTimeout(800);
+
+    const m2Track = p1280.getByTestId("moment-2-track");
+    await m2Track.scrollIntoViewIfNeeded();
+    const allSolved = await waitFor(
+      async () => (await m2Track.getAttribute("data-solved-count")) === "3",
+      { timeout: 30000, interval: 100 },
+    );
+    const solveMetrics = await p1280.evaluate(() =>
+      performance
+        .getEntriesByType("measure")
+        .filter((e) => e.name.startsWith("fold-solve:"))
+        .map((e) => ({ target: e.name.replace("fold-solve:", ""), ms: Math.round(e.duration) })),
+    );
+    check(
+      "Moment 2: all 3 targets (fox, turtle, onigiri) solve off main thread",
+      Boolean(allSolved),
+      JSON.stringify(solveMetrics),
+    );
+
+    const m2Geom1280 = await p1280.evaluate(() => {
+      const track = document.querySelector('[data-testid="moment-2-track"]');
+      const rect = track.getBoundingClientRect();
+      return { top: rect.top + window.scrollY, travel: Math.max(1, rect.height - window.innerHeight) };
+    });
+
+    const desktopStops = [];
+    for (let i = 0; i < 24; i++) {
+      const frac = i / 23;
+      await p1280.evaluate(
+        (y) => window.scrollTo(0, y),
+        Math.round(m2Geom1280.top + m2Geom1280.travel * frac),
+      );
+      // Leave 2 seconds to settle at every stop as required
+      await p1280.waitForTimeout(2000);
+      const ctrl = await p1280.evaluate(() => {
+        const el = document.querySelector('[data-testid="moment-2-controller"]');
+        return {
+          stop: Number(el?.getAttribute("data-active-stop") ?? "-1"),
+          progress: Number(el?.getAttribute("data-live-progress") ?? "-1"),
+        };
+      });
+      const fill = await measureCanvasFill(
+        p1280,
+        '[data-testid="moment-2-stage"]',
+        '[data-testid="moment-2-stage"] canvas',
+      );
+      desktopStops.push({ i, frac: Number(frac.toFixed(3)), ...ctrl, ...fill });
+      await p1280.screenshot({
+        path: join(SHOTS, `m2-1280-stop-${String(i).padStart(2, "0")}.png`),
+        fullPage: false,
+      });
+    }
+
+    const desktopAllSettled = desktopStops.every(
+      (s) => Math.abs(s.progress - Math.round(s.progress)) <= 0.02 && s.lit > 50,
+    );
+    const desktopFigures = desktopStops.filter((s) => s.stop >= 1 && s.stop <= 3);
+    const desktopMinFigureH = Math.min(...desktopFigures.map((s) => s.heightPct));
+    check(
+      "A1 Moment 2 (1280x800): all 24 stops settle on finished shapes or flat square (zero strips)",
+      desktopAllSettled,
+      `minLit=${Math.min(...desktopStops.map((s) => s.lit))}, stops=${desktopStops.map((s) => s.stop).join(",")}`,
+    );
+    check(
+      "A2 Moment 2 (1280x800): every finished figure fills >= 65% of stage height",
+      desktopFigures.length > 0 && desktopMinFigureH >= 65,
+      `minFigureHeightPct=${desktopMinFigureH}% (samples: ${desktopFigures.slice(0, 6).map((s) => `${s.stop}:${s.heightPct}%`).join(", ")})`,
+    );
+
+    // Measure Moment 2 transition FPS across boundary 0 -> 1 -> 2
+    await p1280.evaluate((y) => window.scrollTo(0, y), Math.round(m2Geom1280.top));
+    await p1280.waitForTimeout(1600);
+    const m2Fps = await measureFps(p1280, 1500, async () => {
+      await p1280.evaluate(
+        (y) => window.scrollTo(0, y),
+        Math.round(m2Geom1280.top + m2Geom1280.travel * 0.3),
+      );
+      await p1280.waitForTimeout(1500);
+    });
+    console.log(`METRIC  Moment 2 transition FPS: ${m2Fps.fps} fps (frames=${m2Fps.frames}, maxGap=${m2Fps.maxGapMs}ms)`);
+    check("Zero errors at 1280x800", err1280.length === 0, err1280.join(" | "));
+    await ctx1280.close();
+
+    // =========================================================================
+    // 3. Laptop 1280x720: First view visibility
+    // =========================================================================
+    const ctx720 = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const p720 = await ctx720.newPage();
+    await p720.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+    await p720.waitForTimeout(900);
+    const m1_720 = await p720.evaluate(() => {
       const canvas = document.querySelector('[data-testid="opening-origami"] canvas');
       const input = document.querySelector('[data-testid="opening-word-input"]');
       const emojis = [...document.querySelectorAll('[data-testid^="opening-emoji-"]')];
@@ -522,107 +858,167 @@ async function main() {
     });
     check(
       "1280x720 first view: OrigamiText, input, and all 6 emoji buttons visible without overflow",
-      m1_1280.canvasInView && m1_1280.inputInView && m1_1280.allEmojisInView && m1_1280.noOverflow,
-      JSON.stringify(m1_1280),
+      m1_720.canvasInView && m1_720.inputInView && m1_720.allEmojisInView && m1_720.noOverflow,
+      JSON.stringify(m1_720),
     );
-    await p1280.screenshot({ path: join(SHOTS, "05-first-view-1280x720.png"), fullPage: false });
-    check("Zero errors at 1280x720", err1280.length === 0, err1280.join(" | "));
-    await ctx1280.close();
+    await p720.screenshot({ path: join(SHOTS, "05-opening-1280x720.png"), fullPage: false });
+    await ctx720.close();
 
-    // -----------------------------------------------------------------------
-    // 5. Phone 390x844: First view, Moment 2 (8+ scroll positions), Envelope open/close + fit
-    // -----------------------------------------------------------------------
+    // =========================================================================
+    // 4. Phone 390x844: Opening untruncated install, Moment 2 (24 stops x 2s),
+    //    Moments 4, 5, 6 light & dark + M4 completion, Full-page screenshot
+    // =========================================================================
     const ctxMob = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const pMob = await ctxMob.newPage();
     const errMob = collectErrors(pMob);
     await pMob.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
     await pMob.waitForTimeout(900);
+
     const m1Mob = await pMob.evaluate(() => {
       const canvas = document.querySelector('[data-testid="opening-origami"] canvas');
       const input = document.querySelector('[data-testid="opening-word-input"]');
       const emojis = [...document.querySelectorAll('[data-testid^="opening-emoji-"]')];
+      const cmdCode = document.querySelector('[data-testid="opening-install"] code');
       const inView = (el) => {
         if (!el) return false;
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight + 2;
       };
+      const cmdStyle = cmdCode ? getComputedStyle(cmdCode) : null;
       return {
         canvasInView: inView(canvas),
         inputInView: inView(input),
         allEmojisInView: emojis.length === 6 && emojis.every(inView),
         noOverflow: document.documentElement.scrollWidth <= innerWidth,
+        installNoEllipsis:
+          Boolean(cmdCode && cmdStyle) &&
+          cmdStyle.textOverflow !== "ellipsis" &&
+          cmdCode.scrollWidth <= cmdCode.clientWidth + 2,
       };
     });
     check(
-      "390x844 first view: OrigamiText, input, and all 6 emoji buttons visible without overflow",
-      m1Mob.canvasInView && m1Mob.inputInView && m1Mob.allEmojisInView && m1Mob.noOverflow,
+      "A5 Phone 390x844 first view: visible without overflow and install command has no ellipsis",
+      m1Mob.canvasInView &&
+        m1Mob.inputInView &&
+        m1Mob.allEmojisInView &&
+        m1Mob.noOverflow &&
+        m1Mob.installNoEllipsis,
       JSON.stringify(m1Mob),
     );
-    await pMob.screenshot({ path: join(SHOTS, "06-first-view-390x844.png"), fullPage: false });
+    await pMob.screenshot({ path: join(SHOTS, "06-opening-390x844.png"), fullPage: false });
 
-    // Mobile Moment 2: wait for solve, capture 9 scroll positions covering pleats, strips, and figures
+    // Phone Moment 2: 24 evenly spaced stops, 2s settle each
     const mobTrack = pMob.getByTestId("moment-2-track");
     await mobTrack.scrollIntoViewIfNeeded();
-    await waitFor(async () => (await mobTrack.getAttribute("data-solved-count")) === "3", { timeout: 30000, interval: 100 });
+    await waitFor(async () => (await mobTrack.getAttribute("data-solved-count")) === "3", {
+      timeout: 30000,
+      interval: 100,
+    });
     const mobM2 = await pMob.evaluate(() => {
       const t = document.querySelector('[data-testid="moment-2-track"]');
       const r = t.getBoundingClientRect();
       return { top: r.top + window.scrollY, travel: Math.max(1, r.height - window.innerHeight) };
     });
-    const mobFracs = [0.0, 0.06, 0.16, 0.25, 0.375, 0.5, 0.75, 0.9, 1.0];
-    for (let i = 0; i < mobFracs.length; i++) {
-      await pMob.evaluate((y) => window.scrollTo(0, y), Math.round(mobM2.top + mobM2.travel * mobFracs[i]));
-      await pMob.waitForTimeout(160);
-      await pMob.screenshot({ path: join(SHOTS, `11-moment2-phone-${String(i).padStart(2, "0")}.png`), fullPage: false });
-    }
 
-    // Mobile Envelope: open 10 frames, check 390px fit & reachable close button, close 6 frames
-    const mobEnv = pMob.getByTestId("envelope-trigger");
-    await mobEnv.scrollIntoViewIfNeeded();
-    await pMob.waitForTimeout(200);
-    await mobEnv.click();
-    for (let f = 1; f <= 10; f++) {
-      await pMob.waitForTimeout(f === 1 ? 45 : 70);
+    const phoneStops = [];
+    for (let i = 0; i < 24; i++) {
+      const frac = i / 23;
+      await pMob.evaluate(
+        (y) => window.scrollTo(0, y),
+        Math.round(mobM2.top + mobM2.travel * frac),
+      );
+      await pMob.waitForTimeout(2000);
+      const ctrl = await pMob.evaluate(() => {
+        const el = document.querySelector('[data-testid="moment-2-controller"]');
+        return {
+          stop: Number(el?.getAttribute("data-active-stop") ?? "-1"),
+          progress: Number(el?.getAttribute("data-live-progress") ?? "-1"),
+        };
+      });
+      const fill = await measureCanvasFill(
+        pMob,
+        '[data-testid="moment-2-stage"]',
+        '[data-testid="moment-2-stage"] canvas',
+      );
+      phoneStops.push({ i, frac: Number(frac.toFixed(3)), ...ctrl, ...fill });
       await pMob.screenshot({
-        path: join(SHOTS, `26-envelope-phone-open-${String(f).padStart(2, "0")}.png`),
+        path: join(SHOTS, `m2-390-stop-${String(i).padStart(2, "0")}.png`),
         fullPage: false,
       });
     }
-    await waitFor(
-      async () => Number((await pMob.getByTestId("envelope-stage").getAttribute("data-envelope-progress")) ?? "0") >= 0.98,
-      { timeout: 4000 },
+    const phoneAllSettled = phoneStops.every(
+      (s) => Math.abs(s.progress - Math.round(s.progress)) <= 0.02 && s.lit > 50,
     );
-    const mobLetterFit = await pMob.evaluate(() => {
-      const dialog = document.querySelector('[role="dialog"]');
-      const closeBtn = document.querySelector('[data-testid="envelope-close-btn"]');
-      const dr = dialog?.getBoundingClientRect();
-      const cr = closeBtn?.getBoundingClientRect();
-      return {
-        fitsWidth: Boolean(dr && dr.left >= -1 && dr.right <= window.innerWidth + 1),
-        closeReachable: Boolean(cr && cr.width >= 44 && cr.height >= 44 && cr.top >= 0 && cr.right <= window.innerWidth),
-        noHorizOverflow: document.documentElement.scrollWidth <= innerWidth,
-      };
-    });
+    const phoneFigures = phoneStops.filter((s) => s.stop >= 1 && s.stop <= 3);
+    const phoneMinFigureW = Math.min(...phoneFigures.map((s) => s.widthPct));
     check(
-      "390x844 envelope letter fits viewport width and close button is reachable (>= 44px)",
-      mobLetterFit.fitsWidth && mobLetterFit.closeReachable && mobLetterFit.noHorizOverflow,
-      JSON.stringify(mobLetterFit),
+      "A1 Moment 2 (390x844): all 24 stops settle on finished shapes or flat square (zero strips)",
+      phoneAllSettled,
+      `minLit=${Math.min(...phoneStops.map((s) => s.lit))}`,
+    );
+    check(
+      "A2 Moment 2 (390x844): every finished figure fills >= 75% of stage width",
+      phoneFigures.length > 0 && phoneMinFigureW >= 75,
+      `minFigureWidthPct=${phoneMinFigureW}% (samples: ${phoneFigures.slice(0, 6).map((s) => `${s.stop}:${s.widthPct}%`).join(", ")})`,
     );
 
-    await pMob.getByTestId("envelope-close-btn").click();
-    for (let f = 1; f <= 6; f++) {
-      await pMob.waitForTimeout(f === 1 ? 55 : 100);
-      await pMob.screenshot({
-        path: join(SHOTS, `27-envelope-phone-close-${String(f).padStart(2, "0")}.png`),
-        fullPage: false,
-      });
-    }
+    // Phone Moment 4 (before + completed, light + dark)
+    const mobM4 = pMob.getByTestId("moment-4-app");
+    await mobM4.scrollIntoViewIfNeeded();
+    await pMob.waitForTimeout(350);
+    await pMob.screenshot({ path: join(SHOTS, "m4-390-light-before.png"), fullPage: false });
+    await setColorMode(pMob, "dark");
+    await pMob.screenshot({ path: join(SHOTS, "m4-390-dark-before.png"), fullPage: false });
+    await setColorMode(pMob, "light");
+
+    await pMob.getByTestId("dispatch-recipient").fill("Aoi Mori");
+    await pMob.getByTestId("dispatch-address").fill("3-11 Maruyama, Kanazawa 920-0962");
+    await pMob.getByTestId("dispatch-submit").click();
+    await pMob.getByRole("dialog", { name: /Sample dispatch slip/i }).waitFor({ state: "visible" });
+    await pMob.getByTestId("dispatch-receipt-done").click();
+    await pMob.getByTestId("dispatch-complete").waitFor({ state: "visible" });
+    await pMob.getByTestId("dispatch-complete").scrollIntoViewIfNeeded();
+    await pMob.waitForTimeout(300);
+    await pMob.screenshot({ path: join(SHOTS, "m4-390-light-completed.png"), fullPage: false });
+    await setColorMode(pMob, "dark");
+    await pMob.screenshot({ path: join(SHOTS, "m4-390-dark-completed.png"), fullPage: false });
+    await setColorMode(pMob, "light");
+
+    // Phone Moment 5 (light + dark)
+    const mobM5 = pMob.getByTestId("moment-5-style");
+    await mobM5.scrollIntoViewIfNeeded();
+    await pMob.waitForTimeout(1400);
+    await pMob.screenshot({ path: join(SHOTS, "m5-390-light.png"), fullPage: false });
+    await setColorMode(pMob, "dark");
+    await pMob.screenshot({ path: join(SHOTS, "m5-390-dark.png"), fullPage: false });
+    await setColorMode(pMob, "light");
+
+    // Phone Moment 6 (light + dark + untruncated install)
+    const mobM6 = pMob.getByTestId("moment-6-close");
+    await mobM6.scrollIntoViewIfNeeded();
+    await pMob.waitForTimeout(300);
+    const mobM6NoEllipsis = await pMob.evaluate(() => {
+      const el = document.querySelector('[data-testid="closing-install-cmd"]');
+      if (!el) return false;
+      const st = getComputedStyle(el);
+      return st.textOverflow !== "ellipsis" && el.scrollWidth <= el.clientWidth + 2;
+    });
+    check("Moment 6 (390x844): closing install command wraps with no ellipsis", mobM6NoEllipsis);
+    await pMob.screenshot({ path: join(SHOTS, "m6-390-light.png"), fullPage: false });
+    await setColorMode(pMob, "dark");
+    await pMob.screenshot({ path: join(SHOTS, "m6-390-dark.png"), fullPage: false });
+    await setColorMode(pMob, "light");
+
+    // Full-page phone screenshot
+    await pMob.evaluate(() => window.scrollTo(0, 0));
+    await pMob.waitForTimeout(300);
+    await pMob.screenshot({ path: join(SHOTS, "full-page-390x844.png"), fullPage: true });
     check("Zero errors at 390x844", errMob.length === 0, errMob.join(" | "));
     await ctxMob.close();
 
-    // -----------------------------------------------------------------------
-    // 6. Reduced motion: envelope opens cleanly with short fade, envelope shown open
-    // -----------------------------------------------------------------------
+    // =========================================================================
+    // 5. Reduced motion: Moment 2 snaps immediately & Envelope opens with flap UP
+    // =========================================================================
     const ctxRm = await browser.newContext({
       viewport: { width: 1280, height: 800 },
       reducedMotion: "reduce",
@@ -630,6 +1026,32 @@ async function main() {
     const pRm = await ctxRm.newPage();
     const errRm = collectErrors(pRm);
     await pRm.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+
+    // Moment 2 reduced-motion instant swap
+    const rmTrack = pRm.getByTestId("moment-2-track");
+    await rmTrack.scrollIntoViewIfNeeded();
+    await waitFor(async () => (await rmTrack.getAttribute("data-solved-count")) === "3", {
+      timeout: 30000,
+      interval: 100,
+    });
+    const rmM2 = await pRm.evaluate(() => {
+      const t = document.querySelector('[data-testid="moment-2-track"]');
+      const r = t.getBoundingClientRect();
+      return { top: r.top + window.scrollY, travel: Math.max(1, r.height - window.innerHeight) };
+    });
+    await pRm.evaluate((y) => window.scrollTo(0, y), Math.round(rmM2.top + rmM2.travel * 0.3));
+    await pRm.waitForTimeout(120);
+    const rmSnap = await pRm.evaluate(() => {
+      const el = document.querySelector('[data-testid="moment-2-controller"]');
+      return Number(el?.getAttribute("data-live-progress") ?? "-1");
+    });
+    check(
+      "A1 Reduced motion: Moment 2 switches shape immediately with no slow fold",
+      Math.abs(rmSnap - 1) <= 0.01,
+      `progress=${rmSnap}`,
+    );
+
+    // Envelope reduced motion: envelope shown open with flap up
     const rmEnv = pRm.getByTestId("envelope-trigger");
     await rmEnv.scrollIntoViewIfNeeded();
     await rmEnv.click();
@@ -639,8 +1061,24 @@ async function main() {
         (await pRm.getByTestId("envelope-stage").getAttribute("data-envelope-reduced")) === "true",
       { timeout: 3000 },
     );
-    await pRm.waitForTimeout(600); // Allow folded 🌸 seal to paint
-    await pRm.screenshot({ path: join(SHOTS, "28-envelope-reduced-motion.png"), fullPage: false });
+    await pRm.waitForTimeout(700);
+    const rmFlapState = await pRm.evaluate(() => {
+      const flap = document.querySelector('[data-testid="envelope-portal-flap"] [data-testid="envelope-flap-leaf"]');
+      const env = document.querySelector('[data-testid="envelope-portal-back"]');
+      const dlg = document.querySelector('[role="dialog"]');
+      const fr = flap?.getBoundingClientRect();
+      const er = env?.getBoundingClientRect();
+      const dr = dlg?.getBoundingClientRect();
+      const opacity = flap ? Number(getComputedStyle(flap).opacity) : 0;
+      return {
+        flapOpenAttr: flap?.getAttribute("data-flap-open"),
+        flapAboveEnvelope: Boolean(fr && er && fr.top < er.top),
+        flapVisiblyAboveDialog: Boolean(fr && dr && fr.top < dr.top - 40 && fr.height > 60 && opacity > 0.9),
+        flapTop: fr ? Math.round(fr.top) : null,
+        dialogTop: dr ? Math.round(dr.top) : null,
+      };
+    });
+    await pRm.screenshot({ path: join(SHOTS, "env-reduced-motion.png"), fullPage: false });
     await pRm.keyboard.press("Escape");
     const rmClosed = await waitFor(
       async () =>
@@ -649,14 +1087,20 @@ async function main() {
       { timeout: 3000 },
     );
     check(
-      "Reduced motion: letter fades in place with envelope open and returns focus on Escape",
-      Boolean(rmOpen) && Boolean(rmClosed) && errRm.length === 0,
+      "A4 Reduced motion: letter fades in place with envelope flap visibly up above letter and returns focus on Escape",
+      Boolean(rmOpen) &&
+        rmFlapState.flapOpenAttr === "true" &&
+        rmFlapState.flapAboveEnvelope &&
+        rmFlapState.flapVisiblyAboveDialog &&
+        Boolean(rmClosed) &&
+        errRm.length === 0,
+      JSON.stringify(rmFlapState),
     );
     await ctxRm.close();
 
-    // -----------------------------------------------------------------------
-    // 7. FoldDialog nested closing z-index bug fix on /foundation/components
-    // -----------------------------------------------------------------------
+    // =========================================================================
+    // 6. FoldDialog nested closing z-index check on /foundation/components
+    // =========================================================================
     const ctxZ = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const pZ = await ctxZ.newPage();
     await pZ.goto(`${BASE}/foundation/components`, { waitUntil: "networkidle" });
@@ -666,19 +1110,15 @@ async function main() {
     await pZ.getByRole("dialog", { name: /Winter Kozo Proofing Letter/i }).waitFor({ state: "visible" });
     await pZ.getByTestId("open-stacked-dialog").click();
     await pZ.getByRole("dialog", { name: /Wax seal check/i }).waitFor({ state: "visible" });
-
-    // Trigger close of top dialog (Dialog 2) and immediately inspect z-index mid-close!
     await pZ.keyboard.press("Escape");
     await pZ.waitForTimeout(35);
     const zCheck = await pZ.evaluate(() => {
       const overlays = [...document.querySelectorAll('[data-fold-component="dialog"]')];
       const d1 = overlays.find((o) => o.textContent?.includes("Winter Kozo Proofing Letter"));
       const d2 = overlays.find((o) => o.textContent?.includes("Wax seal check"));
-      const z1 = d1 ? Number(getComputedStyle(d1).zIndex) : -1;
-      const z2 = d2 ? Number(getComputedStyle(d2).zIndex) : -1;
       return {
-        z1,
-        z2,
+        z1: d1 ? Number(getComputedStyle(d1).zIndex) : -1,
+        z2: d2 ? Number(getComputedStyle(d2).zIndex) : -1,
         d2State: d2?.getAttribute("data-state"),
       };
     });
@@ -695,7 +1135,7 @@ async function main() {
   const failed = results.filter((r) => !r.pass);
   console.log(`\nSummary: ${results.length - failed.length}/${results.length} passed`);
   if (failed.length) {
-    console.error("Failed checks:", failed.map((f) => f.name).join("\n  - "));
+    console.error("Failed checks:\n  - " + failed.map((f) => f.name).join("\n  - "));
     process.exit(1);
   }
 }

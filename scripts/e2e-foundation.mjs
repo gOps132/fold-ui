@@ -614,16 +614,17 @@ async function runOverlayChecks(browser) {
   const afterInner = await page.evaluate(() => ({
     active: document.activeElement?.id,
     open: [...document.querySelectorAll('[data-fold-component="dialog"][data-state="open"]')].length,
-    overflow: getComputedStyle(document.body).overflow,
+    overflow: getComputedStyle(document.documentElement).overflow,
+    bodyOverflow: document.body.style.overflow,
   }));
-  check("Closing the inner dialog returns focus to the inner trigger; outer stays open and scroll stays locked", afterInner.active === "fx-inner-trigger" && afterInner.open === 1 && afterInner.overflow === "hidden", JSON.stringify(afterInner));
+  check("Closing the inner dialog returns focus to the inner trigger; outer stays open and scroll stays locked", afterInner.active === "fx-inner-trigger" && afterInner.open === 1 && afterInner.overflow === "hidden" && afterInner.bodyOverflow === "", JSON.stringify(afterInner));
   await page.keyboard.press("Tab");
   const wrapped = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
   check("Outer dialog still traps Tab after the inner closes", wrapped === "Close dialog", String(wrapped));
   await page.keyboard.press("Escape");
   await page.waitForTimeout(600);
-  const afterOuter = await page.evaluate(() => ({ active: document.activeElement?.id, open: document.querySelectorAll('[data-fold-component="dialog"][data-state="open"]').length, overflow: getComputedStyle(document.body).overflow }));
-  check("Escape closes the outer dialog, focus returns to its trigger and scroll unlocks", afterOuter.active === "fx-outer-trigger" && afterOuter.open === 0 && afterOuter.overflow !== "hidden", JSON.stringify(afterOuter));
+  const afterOuter = await page.evaluate(() => ({ active: document.activeElement?.id, open: document.querySelectorAll('[data-fold-component="dialog"][data-state="open"]').length, overflow: getComputedStyle(document.documentElement).overflow, bodyOverflow: document.body.style.overflow }));
+  check("Escape closes the outer dialog, focus returns to its trigger and scroll unlocks", afterOuter.active === "fx-outer-trigger" && afterOuter.open === 0 && afterOuter.overflow !== "hidden" && afterOuter.bodyOverflow === "", JSON.stringify(afterOuter));
   await page.locator("#fx-sib-trigger").click();
   await page.waitForTimeout(900);
   const sib = await page.evaluate(() => {
@@ -753,17 +754,17 @@ async function runFixtureChecks(browser) {
   await page.waitForTimeout(600);
   const geo = await dlg.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    return { w: r.width, h: r.height, parentIsBody: el.parentElement === document.body, overflow: document.body.style.overflow || getComputedStyle(document.body).overflow };
+    return { w: r.width, h: r.height, parentIsBody: el.parentElement === document.body, overflow: document.documentElement.style.overflow || getComputedStyle(document.documentElement).overflow, bodyOverflow: document.body.style.overflow };
   });
   check("Nested dialog overlay covers the viewport (not trapped by hinge perspective)", Math.abs(geo.w - 1280) <= 2 && Math.abs(geo.h - 800) <= 2, `${geo.w}x${geo.h}`);
   check("Nested dialog is portaled to document.body", geo.parentIsBody);
-  check("Nested dialog locks body scroll", geo.overflow === "hidden", geo.overflow);
+  check("Nested dialog locks root scroll without locking body", geo.overflow === "hidden" && geo.bodyOverflow === "", JSON.stringify(geo));
   const focusInside = await page.evaluate(() => !!document.activeElement?.closest('[data-fold-component="dialog"]'));
   check("Nested dialog moves focus inside", focusInside);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
   check("Escape closes nested dialog and returns focus to its trigger", await page.evaluate(() => document.activeElement?.id === "fx-nested-trigger"));
-  check("Body scroll lock released after nested dialog closes", await page.evaluate(() => getComputedStyle(document.body).overflow !== "hidden"));
+  check("Root scroll lock released after nested dialog closes", await page.evaluate(() => getComputedStyle(document.documentElement).overflow !== "hidden" && document.body.style.overflow === ""));
 
   // Menu inside the accordion panel keeps its normal width.
   await page.locator("#fx-nested-menu button[aria-haspopup=menu]").click();
@@ -1171,12 +1172,16 @@ async function run() {
     await openControlled.click();
     const letterDialog = page.getByRole("dialog", { name: /Winter Kozo Proofing Letter/i });
     check(
-      "Scene 03 controlled FoldDialog opens and locks body scroll",
+      "Scene 03 controlled FoldDialog opens and locks root scroll without breaking sticky",
       Boolean(
         await waitFor(
           async () =>
             (await letterDialog.isVisible()) &&
-            (await page.evaluate(() => document.body.style.overflow === "hidden")),
+            (await page.evaluate(
+              () =>
+                document.documentElement.style.overflow === "hidden" &&
+                document.body.style.overflow === "",
+            )),
         ),
       ),
     );
@@ -1210,17 +1215,25 @@ async function run() {
           async () =>
             !(await stackedDialog.isVisible()) &&
             (await letterDialog.isVisible()) &&
-            (await page.evaluate(() => document.body.style.overflow === "hidden")),
+            (await page.evaluate(
+              () =>
+                document.documentElement.style.overflow === "hidden" &&
+                document.body.style.overflow === "",
+            )),
         ),
       ),
     );
     await page.keyboard.press("Escape");
     check(
-      "Second Escape closes letter dialog, restores body scroll, and returns focus",
+      "Second Escape closes letter dialog, restores root scroll, and returns focus",
       Boolean(
         await waitFor(async () => {
           const closed = !(await letterDialog.isVisible());
-          const unlocked = await page.evaluate(() => document.body.style.overflow === "");
+          const unlocked = await page.evaluate(
+            () =>
+              document.documentElement.style.overflow === "" &&
+              document.body.style.overflow === "",
+          );
           const focused = await openControlled.evaluate((el) => document.activeElement === el);
           return closed && unlocked && focused;
         }),

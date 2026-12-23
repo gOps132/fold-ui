@@ -4,7 +4,7 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import { Check, Copy } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { normalizeShowcaseWord } from "./showcase-word";
+import { isSingleEmoji, normalizeShowcaseWord } from "./showcase-word";
 
 const INSTALL_CMD = "npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json";
 const DEFAULT_WORD = "FOLD";
@@ -29,7 +29,7 @@ const DynamicOrigamiText = dynamic(
     loading: () => (
       <div
         aria-hidden="true"
-        className="flex h-[clamp(13.5rem,38svh,20rem)] w-full items-center justify-center sm:h-[clamp(17.5rem,48svh,30rem)]"
+        className="flex h-full w-full items-center justify-center"
       >
         <div className="h-24 w-4/5 border border-[var(--fold-rule)] bg-[var(--fold-face)]/15" />
       </div>
@@ -43,9 +43,9 @@ export type MomentOpeningProps = {
 
 /**
  * Moment 1: Full-width OrigamiText as the hero subject, directly above a
- * single word field and six emoji picks, paired with one crisp headline and
- * the install command. Sized to stay completely inside the first view at
- * 1440x900, 1280x720, and 390x844.
+ * single word field and six emoji picks, paired with one plain headline and
+ * the untruncated install command. Fits inside the first view at 1440x900,
+ * 1280x720, and 390x844.
  */
 export function MomentOpening({ grain }: MomentOpeningProps) {
   const [inputValue, setInputValue] = React.useState(DEFAULT_WORD);
@@ -110,28 +110,40 @@ export function MomentOpening({ grain }: MomentOpeningProps) {
     [grain],
   );
 
+  const singleEmoji = isSingleEmoji(committedText);
+
   return (
     <section aria-label="Interactive origami specimen" className="frame">
-      {/* Subject: the folded paper word fills the opening sheet */}
+      {/* Subject: the folded paper word or emoji fills the opening sheet */}
       <div className="leaf fold-corner relative px-3 py-2 sm:px-6 sm:py-3">
-        <DynamicOrigamiText
-          data-testid="opening-origami"
-          text={committedText}
-          transition="refold"
-          caption={null}
-          themed
-          scene={paperScene}
-          label={
-            committedText
-              ? `${committedText}, folded paper. Drag, flick, or tap to unfold.`
-              : "Unfolded paper strip. Type a word or pick an emoji to fold."
-          }
-          canvasClassName="block h-[clamp(13.5rem,38svh,20rem)] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing sm:h-[clamp(17.5rem,48svh,30rem)]"
-        />
+        <div
+          data-testid="opening-stage"
+          data-single-emoji={singleEmoji ? "true" : "false"}
+          className="relative flex h-[clamp(12.5rem,35svh,19rem)] w-full items-center justify-center overflow-hidden sm:h-[clamp(16rem,45svh,28rem)]"
+        >
+          <DynamicOrigamiText
+            data-testid="opening-origami"
+            text={committedText}
+            transition="refold"
+            caption={null}
+            themed
+            scene={paperScene}
+            label={
+              committedText
+                ? `${committedText}, folded paper. Drag, flick, or tap to unfold.`
+                : "Unfolded paper strip. Type a word or pick an emoji to fold."
+            }
+            className={cn(
+              "shrink-0",
+              singleEmoji ? "h-[152%] w-[152%]" : "h-full w-full",
+            )}
+            canvasClassName="block h-full w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
+          />
+        </div>
       </div>
 
       {/* Controls directly below the paper: one word input + 6 emoji picks */}
-      <div className="leaf px-3.5 py-3 sm:px-6 sm:py-3.5">
+      <div className="leaf px-3.5 py-2.5 sm:px-6 sm:py-3.5">
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <label className="flex min-w-0 flex-1 items-center gap-2.5">
             <span className="sr-only">Word to fold</span>
@@ -178,19 +190,25 @@ export function MomentOpening({ grain }: MomentOpeningProps) {
         </div>
       </div>
 
-      {/* Short headline + single install command */}
-      <div className="leaf leaf-1 px-4 py-3.5 sm:px-6 sm:py-4">
+      {/* Plain headline + untruncated install command */}
+      <div className="leaf leaf-1 px-4 py-3 sm:px-6 sm:py-4">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-          <h1 className="text-[clamp(1.375rem,1.1rem+1.1vw,2rem)] font-semibold leading-[1.1] tracking-[-0.03em]">
-            Paper that folds.
+          <h1 className="text-[clamp(1.2rem,1rem+0.85vw,1.7rem)] font-semibold leading-[1.15] tracking-[-0.028em]">
+            React components that fold like paper, installed with shadcn.
           </h1>
 
           <div
             data-testid="opening-install"
-            className="flex min-w-0 items-center justify-between gap-2 border border-current/35 bg-black/15 px-3 py-1.5"
+            className="flex min-w-0 shrink-0 items-start justify-between gap-2 border border-current/35 bg-black/15 px-3 py-2 sm:items-center lg:max-w-[38rem]"
           >
-            <code className="min-w-0 truncate font-mono text-sm">
-              {INSTALL_CMD}
+            <code
+              data-testid="opening-install-code"
+              className="min-w-0 whitespace-normal font-mono text-[11px] leading-snug sm:text-sm"
+            >
+              <span className="whitespace-nowrap">npx shadcn@latest add</span>{" "}
+              <span className="break-words [overflow-wrap:anywhere]">
+                https://fold-ui.cedrake.dev/r/fold-ui.json
+              </span>
             </code>
             <button
               type="button"

@@ -893,17 +893,17 @@ export const FEATURES = [
       await open1.scrollIntoViewIfNeeded();
       await open1.click();
       const d1 = page.getByRole("dialog", { name: /Winter Kozo Proofing Letter/i });
-      h.check("Dialog 1 opens and locks body scroll", Boolean(await h.waitFor(async () =>
-        (await d1.isVisible()) && (await page.evaluate(() => document.body.style.overflow === "hidden")), { timeout: 4000 })));
+      h.check("Dialog 1 opens and locks root scroll without locking body", Boolean(await h.waitFor(async () =>
+        (await d1.isVisible()) && (await page.evaluate(() => document.documentElement.style.overflow === "hidden" && document.body.style.overflow === "")), { timeout: 4000 })));
       await page.getByTestId("open-stacked-dialog").click();
       const d2 = page.getByRole("dialog", { name: /Wax seal check/i });
       h.check("Stacked Dialog 2 opens above Dialog 1", Boolean(await h.waitFor(() => d2.isVisible(), { timeout: 4000 })));
       await page.keyboard.press("Escape");
-      h.check("First Escape closes Dialog 2 only and keeps body scroll locked", Boolean(await h.waitFor(async () =>
-        !(await d2.isVisible()) && (await d1.isVisible()) && (await page.evaluate(() => document.body.style.overflow === "hidden")), { timeout: 4000 })));
+      h.check("First Escape closes Dialog 2 only and keeps root scroll locked", Boolean(await h.waitFor(async () =>
+        !(await d2.isVisible()) && (await d1.isVisible()) && (await page.evaluate(() => document.documentElement.style.overflow === "hidden" && document.body.style.overflow === "")), { timeout: 4000 })));
       await page.keyboard.press("Escape");
       h.check("Second Escape closes Dialog 1, unlocks scroll, and returns focus to trigger", Boolean(await h.waitFor(async () =>
-        !(await d1.isVisible()) && (await page.evaluate(() => document.body.style.overflow === "")) && (await open1.evaluate((el) => document.activeElement === el)), { timeout: 4000 })));
+        !(await d1.isVisible()) && (await page.evaluate(() => document.documentElement.style.overflow === "" && document.body.style.overflow === "")) && (await open1.evaluate((el) => document.activeElement === el)), { timeout: 4000 })));
 
       // FoldMenu sibling switching + Escape focus return
       const menuA = page.locator("#fold-menu").getByRole("button", { name: /^District:/i });

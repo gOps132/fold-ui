@@ -55,10 +55,11 @@ export function FoldSection({
         return;
       }
       // Map scroll entry 0..1 to subtle arrival angle -> 0deg, settling early so text is flat.
+      // Tilt the bottom edge away (-angle) so tall mobile sections never project over the next band.
       const t = Math.min(1, p * 2.2);
       const angle = (1 - t) * maxAngle;
       inner.style.transform =
-        angle > 0.08 ? `perspective(1400px) rotateX(${angle.toFixed(2)}deg)` : "";
+        angle > 0.08 ? `perspective(1400px) rotateX(${(-angle).toFixed(2)}deg)` : "";
       inner.style.opacity = (0.78 + t * 0.22).toFixed(3);
       if (section) section.dataset.foldAngle = angle.toFixed(1);
       onAngleChangeRef.current?.(angle);

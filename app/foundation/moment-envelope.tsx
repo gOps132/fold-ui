@@ -22,77 +22,145 @@ export type MomentEnvelopeProps = {
   speed: number;
 };
 
-/** Shared visual layers for the paper envelope (resting trigger & live portal). */
+const PAPER_TEXTURE = "var(--kozo), var(--washi)";
+
+/** Opaque dyed interior wall of the envelope using tone-on-tone paper edges. */
 function EnvelopeBackWall() {
   return (
     <div
       aria-hidden="true"
-      className="h-full w-full border border-[var(--fold-rule-strong)] bg-[var(--fold-back)]"
-      style={{ backgroundImage: "var(--washi)" }}
+      className="h-full w-full border border-[var(--fold-rule)] bg-[var(--fold-back)]"
+      style={{
+        backgroundImage: PAPER_TEXTURE,
+        boxShadow: "var(--edge)",
+      }}
     />
   );
 }
 
+/**
+ * Folded paper pocket front: tonal paper layers, washi & kozo fibres,
+ * delicate valley shadow and lit ridge crease lines — zero heavy black outlines.
+ */
 function EnvelopePocketFront() {
   return (
     <div aria-hidden="true" className="relative h-full w-full">
-      {/* Left diagonal side fold */}
+      {/* Left side fold: gently catching top-left light */}
       <div
-        className="absolute inset-0 bg-[var(--fold-surface)]"
+        className="absolute inset-0"
         style={{
           clipPath: "polygon(0 0, 52% 52%, 0 100%)",
-          backgroundImage: "var(--washi)",
+          backgroundColor: "color-mix(in srgb, var(--sheet) 97%, var(--ink) 3%)",
+          backgroundImage: PAPER_TEXTURE,
         }}
       />
-      {/* Right diagonal side fold */}
+      {/* Right side fold: slightly turned away from top-left light */}
       <div
-        className="absolute inset-0 bg-[var(--fold-surface)]"
+        className="absolute inset-0"
         style={{
           clipPath: "polygon(100% 0, 48% 52%, 100% 100%)",
-          backgroundImage: "var(--washi)",
+          backgroundColor: "color-mix(in srgb, var(--sheet) 93%, var(--ink) 7%)",
+          backgroundImage: PAPER_TEXTURE,
         }}
       />
-      {/* Bottom trapezoid pocket */}
+      {/* Bottom trapezoid pocket folded cleanly over both side wings */}
       <div
-        className="absolute inset-0 bg-[var(--fold-stage)]"
+        className="absolute inset-0 bg-[var(--stage)]"
         style={{
-          clipPath: "polygon(0 100%, 42% 45%, 58% 45%, 100% 100%)",
-          backgroundImage: "var(--washi)",
+          clipPath: "polygon(0 100%, 42% 46%, 58% 46%, 100% 100%)",
+          backgroundImage: PAPER_TEXTURE,
         }}
       />
-      {/* Crisp crease lines defining the folded pocket seams */}
+      {/* Hairline tone-on-tone paper creases & lit ridges (no thick dark stroke) */}
       <svg
         viewBox="0 0 100 100"
         preserveAspectRatio="none"
         className="absolute inset-0 h-full w-full"
       >
+        {/* Subtle side-wing crease lines */}
         <polyline
           points="0,0 50,51 100,0"
           fill="none"
-          stroke="var(--fold-rule-strong)"
-          strokeWidth="0.6"
-          strokeOpacity="0.45"
-        />
-        <polyline
-          points="0,100 42,45 58,45 100,100"
-          fill="none"
-          stroke="var(--fold-rule-strong)"
-          strokeWidth="0.7"
+          stroke="var(--fold-rule)"
+          strokeWidth="0.45"
           strokeOpacity="0.65"
         />
-        {/* Left, bottom, and right pocket perimeter — open along the top mouth */}
+        {/* Bottom pocket overlap: lit upper ridge + delicate valley seam */}
         <polyline
-          points="0.3,0 0.3,99.7 99.7,99.7 99.7,0"
+          points="0,99.5 42,45.5 58,45.5 100,99.5"
           fill="none"
-          stroke="var(--fold-rule-strong)"
-          strokeWidth="0.8"
+          stroke="rgb(var(--lit) / 0.5)"
+          strokeWidth="0.45"
+        />
+        <polyline
+          points="0,100 42,46.2 58,46.2 100,100"
+          fill="none"
+          stroke="var(--fold-rule)"
+          strokeWidth="0.45"
+          strokeOpacity="0.75"
+        />
+        {/* Crisp tone-on-tone paper edge on left, bottom, and right (open mouth on top) */}
+        <polyline
+          points="0.25,0 0.25,99.75 99.75,99.75 99.75,0"
+          fill="none"
+          stroke="var(--fold-rule)"
+          strokeWidth="0.5"
+          strokeOpacity="0.85"
         />
       </svg>
     </div>
   );
 }
 
-function EnvelopeTopFlap({ flapDeg }: { flapDeg: number }) {
+function EnvelopeTopFlap({
+  flapDeg,
+  reduced = false,
+}: {
+  flapDeg: number;
+  reduced?: boolean;
+}) {
+  // Under reduced motion, <Face side="back"> hides itself because there is no
+  // surrounding <Crease mode="turn">. Render the opened dyed flap pointing up
+  // directly above the hinge so the open envelope is unmistakably visible.
+  if (reduced && flapDeg >= 90) {
+    return (
+      <div aria-hidden="true" className="relative h-full w-full">
+        <div
+          data-testid="envelope-flap-leaf"
+          data-flap-open="true"
+          style={{
+            position: "absolute",
+            inset: 0,
+            transformOrigin: "50% 0%",
+            transform: "scaleY(-1)",
+          }}
+          className="h-full w-full"
+        >
+          <div
+            className="h-full w-full bg-[var(--fold-back)]"
+            style={{
+              clipPath: "polygon(0 0, 100% 0, 50% 100%)",
+              backgroundImage: PAPER_TEXTURE,
+            }}
+          />
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 h-full w-full"
+          >
+            <polyline
+              points="0,0 50,99.4 100,0"
+              fill="none"
+              stroke="var(--fold-rule)"
+              strokeWidth="0.55"
+              strokeOpacity="0.7"
+            />
+          </svg>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       aria-hidden="true"
@@ -100,6 +168,8 @@ function EnvelopeTopFlap({ flapDeg }: { flapDeg: number }) {
       className="h-full w-full"
     >
       <div
+        data-testid="envelope-flap-leaf"
+        data-flap-open={flapDeg >= 170 ? "true" : "false"}
         style={{
           transformOrigin: "50% 0%",
           transformStyle: "preserve-3d",
@@ -109,10 +179,10 @@ function EnvelopeTopFlap({ flapDeg }: { flapDeg: number }) {
       >
         <Face side="front" className="absolute inset-0">
           <div
-            className="h-full w-full bg-[var(--fold-surface)]"
+            className="h-full w-full bg-[var(--sheet)]"
             style={{
               clipPath: "polygon(0 0, 100% 0, 50% 100%)",
-              backgroundImage: "var(--washi)",
+              backgroundImage: PAPER_TEXTURE,
             }}
           />
           <svg
@@ -120,16 +190,36 @@ function EnvelopeTopFlap({ flapDeg }: { flapDeg: number }) {
             preserveAspectRatio="none"
             className="absolute inset-0 h-full w-full"
           >
-            <polyline
-              points="0,0 50,99 100,0"
-              fill="none"
-              stroke="var(--fold-rule-strong)"
-              strokeWidth="0.85"
+            {/* Top hinge crease */}
+            <line
+              x1="0"
+              y1="0.4"
+              x2="100"
+              y2="0.4"
+              stroke="var(--fold-rule)"
+              strokeWidth="0.55"
               strokeOpacity="0.75"
             />
+            {/* Flap cut edges with gentle lit highlight inside */}
+            <polyline
+              points="0.4,0 50,98.6 99.6,0"
+              fill="none"
+              stroke="rgb(var(--lit) / 0.45)"
+              strokeWidth="0.5"
+            />
+            <polyline
+              points="0,0 50,99.4 100,0"
+              fill="none"
+              stroke="var(--fold-rule)"
+              strokeWidth="0.5"
+              strokeOpacity="0.8"
+            />
           </svg>
-          {/* Paper seal square at the flap tip */}
-          <span className="absolute bottom-[10%] left-1/2 flex h-9 w-9 -translate-x-1/2 items-center justify-center border border-[var(--fold-rule-strong)] bg-[var(--fold-accent)] text-sm font-semibold text-[var(--fold-accent-ink)]">
+          {/* Quiet vermilion paper chop seal at the flap tip */}
+          <span
+            className="absolute bottom-[10%] left-1/2 flex h-8 w-8 -translate-x-1/2 items-center justify-center border border-[var(--fold-rule)] bg-[var(--fold-accent)] text-xs font-semibold text-[var(--fold-accent-ink)]"
+            style={{ boxShadow: "var(--edge)" }}
+          >
             越
           </span>
         </Face>
@@ -139,7 +229,7 @@ function EnvelopeTopFlap({ flapDeg }: { flapDeg: number }) {
             className="h-full w-full bg-[var(--fold-back)]"
             style={{
               clipPath: "polygon(0 0, 100% 0, 50% 100%)",
-              backgroundImage: "var(--washi)",
+              backgroundImage: PAPER_TEXTURE,
             }}
           />
           <svg
@@ -148,11 +238,11 @@ function EnvelopeTopFlap({ flapDeg }: { flapDeg: number }) {
             className="absolute inset-0 h-full w-full"
           >
             <polyline
-              points="0,0 50,99 100,0"
+              points="0,0 50,99.4 100,0"
               fill="none"
-              stroke="var(--fold-rule-strong)"
-              strokeWidth="0.85"
-              strokeOpacity="0.55"
+              stroke="var(--fold-rule)"
+              strokeWidth="0.5"
+              strokeOpacity="0.6"
             />
           </svg>
         </Face>
@@ -162,11 +252,12 @@ function EnvelopeTopFlap({ flapDeg }: { flapDeg: number }) {
 }
 
 /**
- * Moment 3: Press anywhere on the paper envelope to open its flap, slide the
- * tri-folded letter out of the pocket behind the pocket front and in front of
- * the dyed flap, and unfold it panel by panel into a real FoldDialog modal
- * letter at reading size. The exact same letter DOM remains mounted from start
- * to finish with zero jump, zero scale(), and full Escape-halfway reversal.
+ * Moment 3: Press anywhere on the paper envelope to swing open its flap, slide
+ * the folded letter out behind the pocket front and in front of the dyed flap,
+ * and unfold it panel by panel into a larger reading-size FoldDialog letter.
+ * Generous clearance above the envelope ensures the opened flap never overlaps
+ * the section heading. Under reduced motion, the envelope stays visibly open
+ * with its dyed flap raised above the faded-in letter.
  */
 export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
   const [open, setOpen] = React.useState(false);
@@ -181,9 +272,9 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
 
   const [viewport, setViewport] = React.useState({ width: 1280, height: 800 });
   const [panelHeights, setPanelHeights] = React.useState({
-    top: 148,
-    middle: 176,
-    bottom: 132,
+    top: 152,
+    middle: 168,
+    bottom: 128,
   });
 
   React.useEffect(() => {
@@ -194,8 +285,6 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
     return () => window.removeEventListener("resize", sync);
   }, []);
 
-  // Measure actual rendered panel heights once mounted so centering and
-  // tucked-pocket placement stay exact across fonts and viewports.
   React.useLayoutEffect(() => {
     if (!present) return;
     const t = topPanelRef.current?.offsetHeight;
@@ -260,11 +349,10 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
     [grain],
   );
 
-  // Continuous choreography phases driven by single interruptible progress p in [0, 1]
   const p = reduced ? (open ? 1 : 0) : progress;
   const flapT = smooth(0.0, 0.28, p);
   const emergeT = smooth(0.2, 0.46, p);
-  const centerT = smooth(0.46, 0.76, p);
+  const centerT = smooth(0.46, 0.78, p);
   const bottomUnfold = smooth(0.52, 0.88, p);
   const topUnfold = smooth(0.62, 1.0, p);
 
@@ -273,11 +361,10 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
   const isFlatSettled = reduced ? open : p >= 0.992;
   const letterClearedPocket = reduced ? true : p >= 0.46;
 
-  // C-fold crease angles: top folds down in front (-178deg), bottom folds up in front (+178deg)
   const topAngle = isFlatSettled ? 0 : 178 * (1 - topUnfold);
   const bottomAngle = isFlatSettled ? 0 : 178 * (1 - bottomUnfold);
-  const topShade = Math.sin((topAngle * Math.PI) / 180) * 0.24;
-  const bottomShade = Math.sin((bottomAngle * Math.PI) / 180) * 0.24;
+  const topShade = Math.sin((topAngle * Math.PI) / 180) * 0.22;
+  const bottomShade = Math.sin((bottomAngle * Math.PI) / 180) * 0.22;
 
   return (
     <section
@@ -285,15 +372,20 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
       data-testid="envelope-stage"
       data-envelope-progress={p.toFixed(3)}
       data-envelope-reduced={reduced ? "true" : "false"}
-      className="leaf leaf-3 px-4 py-10 sm:px-8 sm:py-16"
+      className="leaf leaf-3 px-4 py-8 sm:px-8 sm:py-12"
     >
-      <div className="mx-auto flex max-w-4xl flex-col items-center gap-8 text-center">
-        <h2 id="moment-envelope-heading" className="t-title">
-          Open the envelope.
-        </h2>
+      <div className="mx-auto flex max-w-5xl flex-col">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="moment-envelope-heading" className="t-title">
+            Open the envelope.
+          </h2>
+          <p className="text-sm font-medium opacity-85">
+            Press anywhere on the paper
+          </p>
+        </div>
 
-        {/* Pressing anywhere on the envelope opens it; no separate button inside */}
-        <div className="flex w-full justify-center">
+        {/* Generous top headroom ensures the 180deg opened flap never covers the heading */}
+        <div className="flex w-full justify-center pb-6 pt-36 sm:pb-8 sm:pt-44">
           <button
             ref={triggerRef}
             type="button"
@@ -303,7 +395,7 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
             aria-expanded={open}
             onClick={() => handleOpenChange(true)}
             className={cn(
-              "group relative block h-[256px] w-[min(34rem,calc(100vw-2.5rem))] cursor-pointer select-none text-left transition-opacity duration-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--fold-accent)] sm:h-[268px]",
+              "group relative block h-[212px] w-[min(25rem,calc(100vw-3rem))] cursor-pointer select-none text-left transition-opacity duration-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--fold-accent)] sm:h-[224px] sm:w-[26rem]",
               present ? "opacity-0" : "opacity-100",
             )}
           >
@@ -332,54 +424,77 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
         grain={grain}
         backdropClassName={cn(
           "transition-colors duration-200",
-          open ? "bg-black/55" : "bg-black/0",
+          open ? "bg-black/48" : "bg-black/0",
         )}
       >
         {({ close, originRect, dialogProps }) => {
           if (!present) return null;
 
           const isMobile = viewport.width < 640;
-          const fallbackW = Math.min(544, viewport.width - 40);
-          const fallbackH = isMobile ? 256 : 268;
+          const fallbackW = Math.min(416, viewport.width - 48);
+          const fallbackH = isMobile ? 212 : 224;
           const envLeft = originRect?.left ?? (viewport.width - fallbackW) / 2;
           const envTop = originRect?.top ?? (viewport.height - fallbackH) / 2;
           const envW = originRect?.width ?? fallbackW;
           const envH = originRect?.height ?? fallbackH;
 
-          const letterW = Math.min(envW - 24, viewport.width - 24);
+          // Letter begins tucked inside the pocket width, then smoothly opens
+          // wider than the envelope so the unfolded letter is clearly larger
+          // and commands the visitor's focus.
+          const pocketLetterW = Math.min(envW - 22, viewport.width - 28);
+          const readingLetterW = Math.min(640, viewport.width - 28);
+          const letterW = reduced
+            ? readingLetterW
+            : pocketLetterW + (readingLetterW - pocketLetterW) * centerT;
+
           const { top: topH, middle: middleH, bottom: bottomH } = panelHeights;
           const totalLetterH = topH + middleH + bottomH;
 
-          // Ensure enough headroom above the envelope so the folded letter
-          // stays inside the viewport as it clears the pocket lip.
           const neededHeadroom = Math.max(0, middleH + 24 - envTop);
           const maxShift = Math.max(0, viewport.height - (envTop + envH) - 16);
-          const envShiftY = Math.min(neededHeadroom, maxShift) * emergeT;
+          const envShiftY = reduced ? 0 : Math.min(neededHeadroom, maxShift) * emergeT;
 
           const activeEnvTop = envTop + envShiftY;
           const envCenterX = envLeft + envW / 2;
 
-          // Track the middle panel's Y coordinate across the whole arc:
-          // tucked cleanly inside the pocket -> emerged above pocket lip -> centered full letter
-          const tuckedOffset = Math.max(18, Math.min(envH - middleH - 18, (envH - middleH) / 2 + 8));
+          const tuckedOffset = Math.max(
+            14,
+            Math.min(envH - middleH - 14, (envH - middleH) / 2 + 6),
+          );
           const tuckedMiddleTop = activeEnvTop + tuckedOffset;
-          const emergedMiddleTop = activeEnvTop - middleH - 12;
+          const emergedMiddleTop = activeEnvTop - middleH - 10;
+
           const centeredSheetTop = Math.max(
             16,
             (viewport.height - Math.min(totalLetterH, viewport.height - 32)) / 2,
           );
-          const centeredMiddleTop = centeredSheetTop + topH;
 
-          const liveMiddleTop = reduced
-            ? centeredMiddleTop
-            : emergedMiddleTop * emergeT +
-              tuckedMiddleTop * (1 - emergeT) +
-              (centeredMiddleTop - emergedMiddleTop) * centerT;
-
-          // Because topPanel sits directly above middlePanel in normal flex flow,
-          // placing the outer sheet at `liveMiddleTop - topH` anchors middlePanel
-          // at exact `liveMiddleTop` with zero jump when settling flat.
-          const sheetTop = liveMiddleTop - topH;
+          // Under reduced motion, show the envelope visibly open with its dyed
+          // flap pointing upward ~95-110px above the faded-in letter while
+          // keeping clear of the section heading.
+          const flapH = Math.round(envH * 0.58);
+          const clampedLetterH = Math.min(totalLetterH, viewport.height - 32);
+          const reducedEnvelopeTop = Math.max(
+            flapH + 88,
+            Math.min(
+              viewport.height - envH - 24,
+              Math.round(centeredSheetTop + 122),
+            ),
+          );
+          const finalEnvTop = reduced ? reducedEnvelopeTop : activeEnvTop;
+          const finalSheetTop = reduced
+            ? Math.min(
+                viewport.height - clampedLetterH - 16,
+                Math.max(centeredSheetTop + 76, reducedEnvelopeTop - 22),
+              )
+            : (() => {
+                const centeredMiddleTop = centeredSheetTop + topH;
+                const liveMiddleTop =
+                  emergedMiddleTop * emergeT +
+                  tuckedMiddleTop * (1 - emergeT) +
+                  (centeredMiddleTop - emergedMiddleTop) * centerT;
+                return liveMiddleTop - topH;
+              })();
 
           const targetCenterX = viewport.width / 2;
           const sheetLeft =
@@ -388,20 +503,19 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
               : envCenterX + (targetCenterX - envCenterX) * centerT) -
             letterW / 2;
 
-          // Keep the folded letter clipped strictly above the envelope bottom
-          // seam while tucked inside the pocket, while allowing free upward exit.
-          const envBottom = activeEnvTop + envH - 2;
-          const sheetBottom = sheetTop + totalLetterH;
+          const envBottom = finalEnvTop + envH - 2;
+          const sheetBottom = finalSheetTop + totalLetterH;
           const pocketBottomClip = Math.max(0, sheetBottom - envBottom);
 
           return (
             <>
               {/* Layer A (z-10): Opaque envelope back wall & dyed interior */}
               <div
+                data-testid="envelope-portal-back"
                 style={{
                   position: "fixed",
                   left: `${Math.round(envLeft)}px`,
-                  top: `${Math.round(activeEnvTop)}px`,
+                  top: `${Math.round(finalEnvTop)}px`,
                   width: `${Math.round(envW)}px`,
                   height: `${Math.round(envH)}px`,
                   zIndex: 10,
@@ -413,17 +527,19 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
 
               {/* Layer B (z-45 closing/closed -> z-12 once open past 90 deg) */}
               <div
+                data-testid="envelope-portal-flap"
+                data-flap-deg={Math.round(flapDeg)}
                 style={{
                   position: "fixed",
                   left: `${Math.round(envLeft)}px`,
-                  top: `${Math.round(activeEnvTop)}px`,
+                  top: `${Math.round(finalEnvTop)}px`,
                   width: `${Math.round(envW)}px`,
                   height: `${Math.round(envH * 0.58)}px`,
                   zIndex: flapBehindLetter ? 12 : 45,
                 }}
                 className="pointer-events-none"
               >
-                <EnvelopeTopFlap flapDeg={flapDeg} />
+                <EnvelopeTopFlap flapDeg={flapDeg} reduced={reduced} />
               </div>
 
               {/* Layer C (z-25 inside pocket -> z-48 once clear): THE SAME LETTER THROUGHOUT */}
@@ -432,7 +548,7 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                 style={{
                   position: "fixed",
                   left: `${Math.round(sheetLeft)}px`,
-                  top: `${Math.round(sheetTop)}px`,
+                  top: `${Math.round(finalSheetTop)}px`,
                   width: `${Math.round(letterW)}px`,
                   zIndex: letterClearedPocket ? 48 : 25,
                   perspective: isFlatSettled ? undefined : "1300px",
@@ -444,11 +560,12 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                       : undefined,
                   opacity: reduced ? (open ? 1 : 0) : 1,
                   transition: reduced ? "opacity 180ms ease" : undefined,
+                  boxShadow: isFlatSettled ? "var(--edge)" : undefined,
                 }}
                 className={cn(
                   "flex flex-col text-left",
                   isFlatSettled
-                    ? "fold-overlay-scroll pointer-events-auto border border-[var(--fold-rule-strong)] bg-[var(--fold-surface)]"
+                    ? "fold-overlay-scroll pointer-events-auto border border-[var(--fold-rule)] bg-[var(--fold-surface)]"
                     : "pointer-events-none",
                 )}
                 onMouseDown={(e) => e.stopPropagation()}
@@ -475,17 +592,17 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                     className={cn(
                       "w-full border-b border-[var(--fold-rule)] bg-[var(--fold-surface)] text-[var(--fold-ink)]",
                       !isFlatSettled &&
-                        "border-x border-t border-[var(--fold-rule-strong)]",
-                      isMobile ? "px-4 py-3" : "px-6 py-4",
+                        "border-x border-t border-[var(--fold-rule)]",
+                      isMobile ? "px-4 py-3.5" : "px-7 py-5",
                     )}
-                    style={{ backgroundImage: "var(--washi)" }}
+                    style={{ backgroundImage: PAPER_TEXTURE }}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-[var(--fold-ink-muted)]">
                           Echizen, Fukui · Late November
                         </p>
-                        <h3 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-[var(--fold-ink)]">
+                        <h3 className="mt-1 text-xl font-semibold tracking-[-0.02em] text-[var(--fold-ink)] sm:text-2xl">
                           Dear friend,
                         </h3>
                       </div>
@@ -496,12 +613,12 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                         data-testid="envelope-close-btn"
                         aria-label="Close letter"
                         onClick={close}
-                        className="press pointer-events-auto inline-flex h-11 w-11 shrink-0 items-center justify-center border border-[var(--fold-rule-strong)] bg-[var(--fold-stage)] text-[var(--fold-ink)] hover:bg-[var(--fold-accent)] hover:text-[var(--fold-accent-ink)]"
+                        className="press pointer-events-auto inline-flex h-11 w-11 shrink-0 items-center justify-center border border-[var(--fold-rule)] bg-[var(--fold-stage)] text-[var(--fold-ink)] hover:border-[var(--fold-accent)] hover:bg-[var(--fold-accent)] hover:text-[var(--fold-accent-ink)]"
                       >
                         <X className="h-5 w-5" aria-hidden="true" />
                       </button>
                     </div>
-                    <p className="mt-2 text-sm leading-relaxed text-[var(--fold-ink)] sm:text-base">
+                    <p className="mt-2.5 text-sm leading-relaxed text-[var(--fold-ink)] sm:text-base">
                       The creek behind the workshop ran cold enough this morning
                       to rinse the steamed kozo bark without softening the
                       fibres.
@@ -517,8 +634,8 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                   {!isFlatSettled && (
                     <Face
                       side="back"
-                      className="absolute inset-0 border border-[var(--fold-rule-strong)] bg-[var(--fold-stage)]"
-                      style={{ backgroundImage: "var(--washi)" }}
+                      className="absolute inset-0 border border-[var(--fold-rule)] bg-[var(--fold-stage)]"
+                      style={{ backgroundImage: PAPER_TEXTURE }}
                     />
                   )}
                 </div>
@@ -528,21 +645,21 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                   ref={middlePanelRef}
                   className={cn(
                     "relative z-20 w-full border-b border-[var(--fold-rule)] bg-[var(--fold-surface)] text-sm leading-relaxed text-[var(--fold-ink)] sm:text-base",
-                    !isFlatSettled && "border border-[var(--fold-rule-strong)]",
-                    isMobile ? "px-4 py-3.5" : "px-6 py-4",
+                    !isFlatSettled && "border border-[var(--fold-rule)]",
+                    isMobile ? "px-4 py-3.5" : "px-7 py-5",
                   )}
-                  style={{ backgroundImage: "var(--washi)" }}
+                  style={{ backgroundImage: PAPER_TEXTURE }}
                 >
-                    <p>
-                      We beat the kozo pulp by hand on cedar planks until each
-                      strand separated cleanly, then dipped the bamboo screen
-                      with tororo-aoi root.
-                    </p>
-                    <p className="mt-2">
-                      This sheet dried overnight on pine facing east. Fold along
-                      the grain and it keeps the line; fold across and it pushes
-                      back before settling flat.
-                    </p>
+                  <p>
+                    We beat the kozo pulp by hand on cedar planks until each
+                    strand separated cleanly, then dipped the bamboo screen with
+                    tororo-aoi root.
+                  </p>
+                  <p className="mt-2.5">
+                    This sheet dried overnight on pine facing east. Fold along
+                    the grain and it keeps the line; fold across and it pushes
+                    back before settling flat.
+                  </p>
                 </div>
 
                 {/* Bottom panel: folds in front of middle panel (+178deg -> 0deg) */}
@@ -564,10 +681,10 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                     className={cn(
                       "flex w-full items-end justify-between gap-4 bg-[var(--fold-surface)] text-[var(--fold-ink)]",
                       !isFlatSettled &&
-                        "border-x border-b border-[var(--fold-rule-strong)]",
-                      isMobile ? "px-4 py-3" : "px-6 py-4",
+                        "border-x border-b border-[var(--fold-rule)]",
+                      isMobile ? "px-4 py-3.5" : "px-7 py-5",
                     )}
-                    style={{ backgroundImage: "var(--washi)" }}
+                    style={{ backgroundImage: PAPER_TEXTURE }}
                   >
                     <div className="min-w-0 text-sm text-[var(--fold-ink)] sm:text-base">
                       <p className="text-[var(--fold-ink-muted)]">
@@ -602,19 +719,20 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                   {!isFlatSettled && (
                     <Face
                       side="back"
-                      className="absolute inset-0 border border-[var(--fold-rule-strong)] bg-[var(--fold-stage)]"
-                      style={{ backgroundImage: "var(--washi)" }}
+                      className="absolute inset-0 border border-[var(--fold-rule)] bg-[var(--fold-stage)]"
+                      style={{ backgroundImage: PAPER_TEXTURE }}
                     />
                   )}
                 </div>
               </div>
 
-              {/* Layer D (z-35): Opaque envelope front pocket (in front of emerging letter z-25, behind cleared letter z-48) */}
+              {/* Layer D (z-35): Opaque envelope front pocket */}
               <div
+                data-testid="envelope-portal-front"
                 style={{
                   position: "fixed",
                   left: `${Math.round(envLeft)}px`,
-                  top: `${Math.round(activeEnvTop)}px`,
+                  top: `${Math.round(finalEnvTop)}px`,
                   width: `${Math.round(envW)}px`,
                   height: `${Math.round(envH)}px`,
                   zIndex: 35,
