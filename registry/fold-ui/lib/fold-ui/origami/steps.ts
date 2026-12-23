@@ -4,13 +4,14 @@
  */
 import { PLEAT_SHARE } from "./band";
 import { schema, type Scene } from "./engine";
+import { parseColor } from "./svg";
 import { MAX_TILT, viewOf, type View } from "./view";
 
 /** The whole sheet lying flat, the sheet pleated into a strip, or a finished figure. */
 export type Moment = "sheet" | "strip" | "figure";
 
 /** A named moment of a compiled chain, and the targets the paper is folding into or out of there. */
-export type Stage = { at: number; moment: Moment; targets: number[] };
+export type TimedMoment = { at: number; moment: Moment; targets: number[] };
 
 const STYLE = [
   "paper", "back", "shading", "light", "ambient", "shadow",
@@ -31,37 +32,37 @@ export type FoldStep = {
 );
 
 /** The named moments of a chain, in order. `isSheet` tells which targets are the start sheet itself. */
-export function stagesOf(isSheet: boolean[], cut = false): Stage[] {
-  const stages: Stage[] = [];
+export function momentsOf(isSheet: boolean[], cut = false): TimedMoment[] {
+  const moments: TimedMoment[] = [];
   isSheet.forEach((sheet, k) => {
     const beside = [k - 1, k, k + 1].filter((j) => j === k || isSheet[j] === false);
-    stages.push({ at: k, moment: sheet ? "sheet" : "figure", targets: sheet ? beside : [k] });
+    moments.push({ at: k, moment: sheet ? "sheet" : "figure", targets: sheet ? beside : [k] });
     if (cut || k + 1 >= isSheet.length) return;
     // A fold between two figures goes back to the sheet halfway, so each has half the way.
     const [out, into] = [!sheet, !isSheet[k + 1]];
     const half = out && into ? 0.5 : 1;
-    if (out) stages.push({ at: k + half * (1 - PLEAT_SHARE), moment: "strip", targets: [k] });
-    if (out && into) stages.push({ at: k + 0.5, moment: "sheet", targets: [k, k + 1] });
-    if (into) stages.push({ at: k + 1 - half * (1 - PLEAT_SHARE), moment: "strip", targets: [k + 1] });
+    if (out) moments.push({ at: k + half * (1 - PLEAT_SHARE), moment: "strip", targets: [k] });
+    if (out && into) moments.push({ at: k + 0.5, moment: "sheet", targets: [k, k + 1] });
+    if (into) moments.push({ at: k + 1 - half * (1 - PLEAT_SHARE), moment: "strip", targets: [k + 1] });
   });
-  return stages;
+  return moments;
 }
 
-type Timeline = { stages: readonly Stage[]; maxProgress: number };
+type Timeline = { moments: readonly TimedMoment[]; maxProgress: number };
 type Stop<T> = { at: number; value: T };
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** Where on the chain a step applies. */
-function momentsOf(step: FoldStep, { stages, maxProgress }: Timeline): number[] {
+function placesOf(step: FoldStep, { moments, maxProgress }: Timeline): number[] {
   if (finite(step.at)) return [within(step.at, 0, maxProgress)];
   const { at, target } = step as { at: Moment; target?: number };
   // Asked for by number, the start sheet counts as the finished figure too.
   if (at === "figure" && target !== undefined) {
-    return stages.some((s) => s.at === target) && Number.isInteger(target) ? [target] : [];
+    return moments.some((s) => s.at === target) && Number.isInteger(target) ? [target] : [];
   }
-  return stages
+  return moments
     .filter((s) => s.moment === at && (target === undefined || s.targets.includes(target)))
     .map((s) => s.at);
 }
@@ -76,7 +77,7 @@ function stopsOf<T>(
   for (const step of Array.isArray(steps) ? steps : []) {
     const value = step ? read(step) : undefined;
     if (value === undefined) continue;
-    for (const at of momentsOf(step, chain)) found.set(Math.round(at * 1e6), { at, value });
+    for (const at of placesOf(step, chain)) found.set(Math.round(at * 1e6), { at, value });
   }
   return [...found.values()].sort((a, b) => a.at - b.at);
 }
@@ -138,11 +139,13 @@ function shorterWay(stops: Stop<number>[]): Stop<number>[] {
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-function blendColour(stops: Stop<string>[], x: number): string {
-  const rgb = [0, 1, 2].map((c) =>
-    Math.round(blend(stops.map(({ at, value }) => ({ at, value: channels(value)[c] })), x)),
-  );
-  return `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+/** The colour at `x`. The base may be any CSS colour; one that cannot be read switches halfway. */
+function colourAt(stops: Stop<string>[]): (x: number) => string {
+  const read = stops.map(({ at, value }) => ({ at, value: parseColor(value)?.hex }));
+  if (read.some(({ value }) => !value)) return (x) => nearest(stops, x);
+  const tracks = [0, 1, 2].map((c) => read.map(({ at, value }) => ({ at, value: channels(value!)[c] })));
+  return (x) =>
+    `#${tracks.map((track) => Math.round(blend(track, x)).toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** A step's value for one setting: numbers are brought into range and anything unusable is left out. */
@@ -168,7 +171,7 @@ export function stepScene(chain: Timeline, base: Scene, steps: readonly FoldStep
     const stops = withEnds<string | number | boolean>(own, base[key], end);
     if (key === "grain") grain = Math.max(...stops.map((s) => s.value as number));
     if (key === "paper" || key === "back") {
-      return [[key, (x) => blendColour(stops as Stop<string>[], x)]];
+      return [[key, colourAt(stops as Stop<string>[])]];
     }
     if (key === "lines" || key === "overlay") return [[key, (x) => nearest(stops, x)]];
     if (key !== "light") return [[key, (x) => blend(stops as Stop<number>[], x)]];

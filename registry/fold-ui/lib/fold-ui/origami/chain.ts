@@ -51,9 +51,10 @@ import {
   type ResolveOptions,
   type StandardShapeId,
 } from "./morph";
+import { printsOn, swell } from "./print";
 import type { PolygonRegion } from "./mesh";
 import { paintOrder, screenHeight, signedArea } from "./paint-order";
-import { stagesOf, stepScene, stepView, type FoldStep, type Stage } from "./steps";
+import { momentsOf, stepScene, stepView, type FoldStep, type TimedMoment } from "./steps";
 import { DEFAULT_FIDELITY } from "./svg";
 import { faceDown, holdOnTable, type Surface } from "./table";
 import { addView, lookFrom, type View } from "./view";
@@ -124,7 +125,7 @@ export type CompiledChain = {
   maxProgress: number;
   report: ChainReport;
   /** Named moments of the fold, for styling each step. */
-  stages: Stage[];
+  moments: TimedMoment[];
   /** Global bounding box across all targets for stable camera framing. */
   bounds: [number, number, number, number];
   /** Evaluate the exact 3D panel state at `progress ∈ [0, maxProgress]`. */
@@ -300,7 +301,7 @@ export function compileChain(
       morphMode,
       surface: onTable ? "table" : "none",
       maxProgress,
-      stages: stagesOf(isStart),
+      moments: momentsOf(isStart),
       bounds: globalBounds,
       report: {
         startShape: def.id,
@@ -388,7 +389,7 @@ export function compileChain(
     morphMode,
     surface: "none",
     maxProgress,
-    stages: stagesOf(isStart, true),
+    moments: momentsOf(isStart, true),
     bounds: globalBounds,
     report: {
       startShape: def.id,
@@ -835,11 +836,11 @@ export function chainRenderer(
     ctx.scale(scale * stretch, scale);
     ctx.translate(-cx, -cy);
 
-    const colorOf = (panel: EvaluatedPanel, back: boolean): Rgb => {
+    const colorOf = (panel: EvaluatedPanel, back: boolean, own = panel.color): Rgb => {
       const paperBase = parseInt((back ? scene.back : scene.paper).slice(1), 16);
-      const blend = frame.preserveColors && panel.color ? frame.colorBlend : 0;
-      const base = blend && panel.color
-        ? mixRgb(paperBase, back ? mixHex(panel.color, "#e6ddd0", 0.55) : parseInt(panel.color.slice(1), 16), blend)
+      const blend = frame.preserveColors && own ? frame.colorBlend : 0;
+      const base = blend && own
+        ? mixRgb(paperBase, back ? mixHex(own, "#e6ddd0", 0.55) : parseInt(own.slice(1), 16), blend)
         : paperBase;
       const light = faceLight(scene, lamp(panel.pose)) * 135;
       return rgbOf(base).map((v) => Math.min(255, Math.max(0, v + light))) as Rgb;
@@ -854,6 +855,11 @@ export function chainRenderer(
     let pleat = 0;
     const details = faces.map(({ panel }) => (panel.pleat ? pleats.detail[pleat++] : 1));
 
+    const trace = (ring: Point[]) => {
+      ring.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+    };
+
     for (const i of paintOrder(faces)) {
       const { panel, pose, shape, up } = faces[i];
       const facing = turnedToViewer(pose);
@@ -862,11 +868,7 @@ export function chainRenderer(
       const pressed = Math.min(1, panel.foldAmount * 4) * facing * detail;
       if (!edgeOn) material.shadow(shape, unit, pressed);
       ctx.beginPath();
-      for (let k = 0; k < shape.length; k++) {
-        if (k === 0) ctx.moveTo(shape[k][0], shape[k][1]);
-        else ctx.lineTo(shape[k][0], shape[k][1]);
-      }
-      ctx.closePath();
+      trace(shape);
 
       const own = colorOf(panel, !up !== panel.odd);
       const fill = `rgb(${own.map((v, c) =>
@@ -887,6 +889,29 @@ export function chainRenderer(
         ctx.lineWidth = seamWidth * facing * seal;
         ctx.lineJoin = "round";
         ctx.stroke();
+      }
+
+      if (!edgeOn && frame.prints && frame.colorBlend > 0) {
+        const { patches, scale: size } = frame.prints;
+        const flatPoly = panel.poly.map(([x, y]): Point => [x / size, y / size]);
+        const patch = printsOn(patches, flatPoly, up ? 1 : -1);
+        if (patch.length) {
+          ctx.save();
+          ctx.beginPath();
+          trace(swell(shape, seamWidth * facing * 0.5));
+          ctx.clip();
+          for (const { rings, color } of patch) {
+            const ink = `rgb(${colorOf(panel, !color && !up !== panel.odd, color).map(Math.round)})`;
+            ctx.beginPath();
+            for (const ring of rings) trace(ring.map(([x, y]) => lens(map(pose, [x * size, y * size]))));
+            ctx.fillStyle = ctx.strokeStyle = ink;
+            ctx.fill("evenodd");
+            // Neighbouring patches meet edge to edge; the stroke hides the crack between them.
+            ctx.lineWidth = seamWidth * facing;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
       }
 
       if (!edgeOn) {

@@ -38,6 +38,7 @@ import {
 } from "clipper2-ts";
 import type { MorphMode, Scene } from "./engine";
 import { flat, map, rotateAboutEdge, type Joint, type Point, type Pose } from "./geometry";
+import { drawText, type DrawText, type FontSpec } from "./glyph";
 import { EM, GAP, STRIP } from "./layout";
 import {
   resolveLayers,
@@ -46,10 +47,12 @@ import {
   type PaintLayer,
   type PolygonRegion,
 } from "./mesh";
+import { manyColours, outlineOf, placed, placement, printOn, type Print } from "./print";
 import { designed, type Strip } from "./strip";
 import { DEFAULT_FIDELITY, parseSvg, type SvgOptions, type SvgReport } from "./svg";
 import {
   FoldableSheet,
+  assignFaceColors,
   auditUncutSheet,
   type SheetFace,
   type UncutAudit,
@@ -193,7 +196,15 @@ export function listStandardShapes(): StandardShapeDef[] {
 /** Unified target for both letters, SVGs, and standard shapes. */
 export type OrigamiTarget =
   | { type: "standard"; shape: StandardShapeId; label?: string }
-  | { type: "text"; text: string; label?: string }
+  | {
+      type: "text";
+      text: string;
+      /** Draw the text with this font. Without one, the built-in letters are used. */
+      font?: FontSpec;
+      /** Keep the colours of emoji and colour fonts (default true). */
+      preserveColors?: boolean;
+      label?: string;
+    }
   | { type: "svg"; svg: string; options?: SvgOptions; label?: string };
 
 export const standardTarget = (shape: StandardShapeId, label?: string): OrigamiTarget => ({
@@ -202,9 +213,15 @@ export const standardTarget = (shape: StandardShapeId, label?: string): OrigamiT
   label: label ?? getStandardShape(shape).label,
 });
 
-export const textTarget = (text: string, label?: string): OrigamiTarget => ({
+export const textTarget = (
+  text: string,
+  label?: string,
+  options: { font?: FontSpec; preserveColors?: boolean } = {},
+): OrigamiTarget => ({
   type: "text",
   text,
+  ...(options.font ? { font: options.font } : {}),
+  ...(options.preserveColors === undefined ? {} : { preserveColors: options.preserveColors }),
   label: label ?? (text.trim() || "Blank"),
 });
 
@@ -269,6 +286,8 @@ export type CreaseSheet = {
   uncutSheet?: FoldableSheet;
   /** Target regions aligned to the physical folded silhouette (for colouring & tests). */
   effectiveTargetRegions?: PolygonRegion[];
+  /** Colours printed on the flat sheet, for a target with more than one. */
+  prints?: Print[];
   /** Panels that can ever show, for painting. `panels` may be built on first use. */
   shownPanels?: CreasePanel[];
   /** Number of leading panels belonging to `uncutSheet` (any trailing panels are hidden strip-phase backing). */
@@ -330,6 +349,8 @@ export type EvaluatedFrame = {
   preserveColors: boolean;
   /** Blend factor in [0, 1] for SVG fill colours (0 at the flat standard sheet -> 1 at target). */
   colorBlend: number;
+  /** Colours printed on the flat sheet. `scale` takes them to the size of `panels`. */
+  prints?: { patches: Print[]; scale: number };
   /** How much perspective the camera uses, 0 to 1. Drops to 0 as vertical walls settle edge-on. */
   perspective?: number;
   /** Area the camera frames. It closes in on the figure while the paper folds up small. */
@@ -586,9 +607,97 @@ function simplifyTargetRegions(
 export type ResolveOptions = {
   fidelity?: SvgOptions;
   preserveColors?: boolean;
-  /** Optional browser rasterizer fallback for non-designed Unicode glyphs. */
-  traceChar?: (char: string) => { strips: Strip[]; width: number; height: number } | undefined;
+  /** Draws text the built-in letters do not cover. The browser's canvas unless given. */
+  drawText?: DrawText;
 };
+
+/** Thin out very dense outlines so resolving and folding them stays quick. */
+function capLayers(layers: PaintLayer[], maxPanels: number): { layers: PaintLayer[]; from?: number } {
+  const total = layers.reduce((s, l) => s + l.rings.reduce((rs, r) => rs + r.length, 0), 0);
+  const cap = Math.max(400, maxPanels * 4);
+  if (total <= cap) return { layers };
+  let from: number | undefined;
+  const thinned = layers.map((l) => ({
+    ...l,
+    rings: l.rings.map((r) => {
+      if (r.length <= 24) return r;
+      from = total;
+      return simplifyRingVW(r, Math.max(12, Math.round((r.length * cap) / total)));
+    }),
+  }));
+  return { layers: thinned, from };
+}
+
+/**
+ * Text that needs drawing: any text with a font, and any the built-in letters
+ * do not cover. Built-in letters beside an emoji keep their own shape. Returns
+ * nothing when the built-in letters are enough or drawing is not possible.
+ */
+function drawnRegions(
+  target: Extract<OrigamiTarget, { type: "text" }>,
+  options: ResolveOptions,
+): { regions: PolygonRegion[]; preserveColors: boolean } | undefined {
+  const draw = options.drawText ?? drawText;
+  const layers: PaintLayer[] = [];
+  let coloured = false,
+    x = 0;
+  const add = (text: string) => {
+    const drawing = draw(text, target.font);
+    if (!drawing?.layers.length) return false;
+    const from = x;
+    for (const layer of drawing.layers)
+      layers.push({
+        ...layer,
+        rings: layer.rings.map((r) => r.map(([px, py]): Point => [px + from, py])),
+      });
+    coloured ||= drawing.coloured;
+    x += drawing.width + GAP;
+    return true;
+  };
+  if (target.font) {
+    if (!add(target.text)) return undefined;
+  } else {
+    const chars = Array.from(new Intl.Segmenter().segment(target.text), (s) => s.segment);
+    if (chars.every((c) => !c.trim() || designed(c, EM))) return undefined;
+    // Neighbours the letters do not cover are drawn together, so scripts join.
+    let run = "";
+    const flush = () => {
+      const ok = !run.trim() || add(run.trim());
+      run = "";
+      return ok;
+    };
+    for (const c of chars) {
+      const glyph = designed(c, EM);
+      if (!glyph?.strips.length) {
+        if (c.trim() || run) run += c;
+        continue;
+      }
+      if (!flush()) return undefined;
+      const from = x;
+      layers.push({
+        // One winding for every panel, so overlaps add up instead of cancelling.
+        rings: glyph.strips.flatMap((st) =>
+          st.panels
+            .filter((poly) => polyArea(poly) >= 1e-3)
+            .map((poly) => {
+              const moved = poly.map(([px, py]): Point => [px + from, py]);
+              return ringSignedArea(moved) >= 0 ? moved : moved.reverse();
+            }),
+        ),
+        evenodd: false,
+      });
+      x += glyph.width + GAP;
+    }
+    if (!flush()) return undefined;
+  }
+  const preserveColors = coloured && target.preserveColors !== false;
+  const { layers: kept } = capLayers(
+    preserveColors ? layers : layers.map(({ rings, evenodd }) => ({ rings, evenodd })),
+    options.fidelity?.maxPanels ?? DEFAULT_FIDELITY.maxPanels,
+  );
+  const { regions } = resolveLayers(kept);
+  return regions.length ? { regions, preserveColors } : undefined;
+}
 
 /**
  * Resolve any OrigamiTarget (standard shape, text/letter, or SVG) into the
@@ -628,15 +737,18 @@ export function resolveTarget(
       };
     }
 
+    const drawn = drawnRegions(target, options);
+    if (drawn) return { kind: "text", label: target.label ?? raw, warnings, ...drawn };
+
     let cursorX = 0;
     const allPolys: PathsD = [];
     let singleNative: Strip | undefined;
 
     for (let ci = 0; ci < chars.length; ci++) {
       const ch = chars[ci];
-      let glyph = designed(ch, EM) ?? options.traceChar?.(ch);
+      let glyph = designed(ch, EM);
       if (!glyph || !glyph.strips.length) {
-        warnings.push(`Character "${ch}" has no built-in vector route; using a plain block`);
+        warnings.push(`Character "${ch}" could not be drawn here; using a plain block`);
         glyph = {
           strips: [
             {
@@ -703,35 +815,17 @@ export function resolveTarget(
     const parsed = parseSvg(target.svg, svgOpts);
     warnings.push(...parsed.warnings);
     const maxPanels = svgOpts.maxPanels ?? DEFAULT_FIDELITY.maxPanels;
-    // Fast pre-simplification for very dense paths (e.g. 5,000+ nodes) before
-    // Clipper2 resolution so interactive pasting stays responsive.
-    const rawPts = parsed.shapes.reduce(
-      (s, sh) => s + sh.rings.reduce((rs, r) => rs + r.length, 0),
-      0,
-    );
-    const preCap = Math.max(400, maxPanels * 4);
-    let preSimplified = false;
-    const layers: PaintLayer[] = [];
-    for (const s of parsed.shapes) {
-      if (s.fill && s.rings.length) {
-        const rings =
-          rawPts > preCap
-            ? s.rings.map((r) => {
-                if (r.length <= 24) return r;
-                preSimplified = true;
-                const keep = Math.max(12, Math.round((r.length * preCap) / rawPts));
-                return simplifyRingVW(r, keep);
-              })
-            : s.rings;
-        layers.push({ rings, evenodd: s.evenodd, color: s.fillColor });
-      }
-      if (s.strokeRings?.length) {
-        layers.push({ rings: s.strokeRings, evenodd: false, color: s.strokeColor });
-      }
+    const painted: PaintLayer[] = [];
+    for (const sh of parsed.shapes) {
+      if (sh.fill && sh.rings.length)
+        painted.push({ rings: sh.rings, evenodd: sh.evenodd, color: sh.fillColor });
+      if (sh.strokeRings?.length)
+        painted.push({ rings: sh.strokeRings, evenodd: false, color: sh.strokeColor });
     }
-    if (preSimplified) {
+    const { layers, from } = capLayers(painted, maxPanels);
+    if (from) {
       warnings.push(
-        `Simplified from ${rawPts} contour points to stay within the ${maxPanels}-panel budget`,
+        `Simplified from ${from} contour points to stay within the ${maxPanels}-panel budget`,
       );
     }
     const { regions } = resolveLayers(layers, parsed.clipBox);
@@ -3284,7 +3378,6 @@ export function compileCutMorph(
 
   const colorAt = (regions: PolygonRegion[], pt: Point): string | undefined => {
     for (const r of regions) {
-      if (!r.color) continue;
       if (pointInRing(pt, r.outer) && !r.holes.some((h) => pointInRing(pt, h))) return r.color;
     }
     return regions[0]?.color;
@@ -3504,6 +3597,8 @@ function compileUncutCreaseSheet(
     hiddenBackingArea?: number;
     warnings?: string[];
     coarse?: { regions: PolygonRegion[]; simplified: boolean };
+    /** The coloured regions in the place of `targetRegions`, which is then only their outline. */
+    print?: PolygonRegion[];
   } = {},
 ): CreaseSheet {
   const res = compileFoldTarget(sheetPoly, targetRegions, {
@@ -3518,6 +3613,13 @@ function compileUncutCreaseSheet(
     }
   }
   const sh = res.sheet;
+  let prints: Print[] | undefined;
+  if (options.print) {
+    const folded = sh instanceof BandSheet ? targetRegions : (options.coarse?.regions ?? targetRegions);
+    const colours = placed(options.print, placement(folded, res.effectiveTargetRegions));
+    prints = printOn(sh, colours);
+    assignFaceColors(sh, colours, true);
+  }
   // Paper that never shows is described only when something asks for the full list of panels.
   const describe = (faces: SheetFace[], tree: ReturnType<FoldableSheet["getSpanningTree"]>): CreasePanel[] => {
     const maxLayer = faces.reduce((m, f) => Math.max(m, f.layer), -Infinity);
@@ -3564,6 +3666,7 @@ function compileUncutCreaseSheet(
     totalArea: sh.sheetArea + hiddenBacking,
     visibleArea,
     preserveColors: res.preserveColors,
+    prints,
     uncutSheet: sh,
     effectiveTargetRegions: res.effectiveTargetRegions,
     uncutFaceCount,
@@ -3632,6 +3735,18 @@ function withBacking(panels: CreasePanel[], hiddenBacking: number): CreasePanel[
   }
 
   return panels;
+}
+
+/** What the solver folds, and the colours to print on it when the target has more than one. */
+function foldInput(resolved: ResolvedTarget, box: [number, number, number, number], maxVerts: number) {
+  const printed = Boolean(resolved.preserveColors) && manyColours(resolved.regions);
+  const shape = printed ? outlineOf(resolved.regions) : resolved.regions;
+  const norm = normalizeRegionsToBox(shape, box, FOLD_VERTS);
+  return {
+    norm,
+    coarse: normalizeRegionsToBox(shape, box, maxVerts),
+    print: printed ? placed(resolved.regions, placement(shape, norm.regions)) : undefined,
+  };
 }
 
 /**
@@ -3774,10 +3889,10 @@ export function compileFromStandardStart(
       [90, 90],
       [10, 90],
     ];
-    const norm = normalizeRegionsToBox(resolved.regions, def.safeBox, FOLD_VERTS);
-    const coarse = normalizeRegionsToBox(resolved.regions, def.safeBox, maxVerts);
+    const { norm, coarse, print } = foldInput(resolved, def.safeBox, maxVerts);
     const phase2 = compileUncutCreaseSheet(sq80Poly, norm.regions, {
       coarse,
+      print,
       nativeStrip: resolved.nativeStrip,
       preserveColors: resolved.preserveColors,
       safeBox: def.safeBox,
@@ -3820,10 +3935,10 @@ export function compileFromStandardStart(
   }
 
   // 4b. General target (SVG, letter, or another standard shape): strictly uncut 2-manifold folding!
-  const norm = normalizeRegionsToBox(resolved.regions, def.safeBox, FOLD_VERTS);
-  const coarse = normalizeRegionsToBox(resolved.regions, def.safeBox, maxVerts);
+  const { norm, coarse, print } = foldInput(resolved, def.safeBox, maxVerts);
   const sheet = compileUncutCreaseSheet(def.polygon, norm.regions, {
     coarse,
+    print,
     nativeStrip: resolved.nativeStrip,
     preserveColors: resolved.preserveColors,
     safeBox: def.safeBox,
@@ -3933,6 +4048,7 @@ export function evaluateSheet(
         Math.max(sheet.startBounds[3], sheet.endBounds[3]),
       ],
       preserveColors: Boolean(sheet.preserveColors),
+      prints: sheet.prints && { patches: sheet.prints, scale: growth },
       // A pleated sheet keeps plain paper until it is a strip: its colours belong to the figure.
       colorBlend: sh instanceof BandSheet ? smooth((clamped - 0.4) / 0.5) : smooth((clamped - 0.15) / 0.75),
       camera: zoomedBox(sh, smooth((clamped - 0.4) / 0.6)),

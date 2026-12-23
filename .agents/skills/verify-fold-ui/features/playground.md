@@ -13,9 +13,10 @@ The playground at `/playground`: a live preview with Play, Reverse and Progress;
 - In SVG mode the View group (Tilt, Turn, "Drag to look around", "Straight above") changes the angle the paper is seen from. The React output gains `view` and `orbit` only when they are set.
 - "Fold on a table" in the View group puts a shadow under the paper and adds `surface="table"` to the React output. It is hidden in Cut mode.
 - The Steps group (SVG and Chain) styles one moment of the fold. Choosing Sheet, Strip or Figure moves the preview there; the outputs gain `steps` once something is set. Cut mode has no Strip.
+- Text has a Font group ("Paper strips", listed faces, or a typed name) and "Add 🦊"-style emoji buttons. Choosing a font changes the picture and adds `font` to the React output; "Paper strips" removes it. In Chain, "Add text" uses the chosen font and an emoji button adds that emoji as a target.
 - With "Drag to look around" on, the canvas has `role="application"`; dragging right lowers Turn and Home restores the picture from straight above.
 - No console or page errors.
-- Screenshots: `playground-played.png`, `playground-outputs.png`, `playground-looked-around.png`.
+- Screenshots: `playground-played.png`, `playground-outputs.png`, `playground-on-a-table.png`, `playground-looked-around.png`, `playground-styled-strip.png`, `playground-font.png`, `playground-emoji.png`.
 
 ## How to get to it (user POV)
 

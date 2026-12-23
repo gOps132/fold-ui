@@ -77,3 +77,7 @@ _Avoid_: phase, stage
 **Step**
 A moment of the fold with the style and view the paper has there. In between steps they blend.
 _Avoid_: keyframe
+
+**Print**
+Colours that lie on the paper of a finished figure, such as an emoji's. They follow the paper as it folds and never add a crease.
+_Avoid_: texture, decal

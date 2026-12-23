@@ -3249,7 +3249,8 @@ export function assignFaceColors(
   const fallback = targetRegions[0].color;
   for (const f of sheet.outside) {
     const c = sheet.toAligned(centroid2D(f.curPoly));
-    let matched: string | undefined;
+    // A region without a colour is plain paper, which is not the same as no region.
+    let matched = fallback;
     for (let i = targetRegions.length - 1; i >= 0; i--) {
       const r = targetRegions[i];
       if (pointInRing(c, r.outer) && !r.holes.some((h) => pointInRing(c, h))) {
@@ -3257,7 +3258,7 @@ export function assignFaceColors(
         break;
       }
     }
-    f.color = matched ?? fallback;
+    f.color = matched;
   }
 }
 

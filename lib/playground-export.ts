@@ -25,12 +25,13 @@ type Source = {
   steps?: readonly FoldStep[];
 };
 
-/** The scene without the fields the source supplies: text for words, mode for SVG/chain. */
+/** The scene without what the source supplies: text for words; mode and font for SVG/chain. */
 function parts({ scene, svg, chain }: Pick<Source, "scene" | "svg" | "chain">) {
   const { text, ...rest } = scene;
   if (!svg && !chain) return { text, rest };
   const strip: Partial<Scene> = { ...rest };
   delete strip.mode;
+  delete strip.font;
   return { text: undefined, rest: strip };
 }
 

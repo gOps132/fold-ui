@@ -77,6 +77,10 @@
       "type": "registry:ui",
       "title": "Origami Text",
       "description": "Any text folded from strips of two-sided paper on a canvas, with springs, drag and flick. Includes the origami engine.",
+      "dependencies": [
+        "clipper2-ts",
+        "earcut"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/origami-text/origami-text.tsx",
@@ -124,6 +128,18 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/glyph.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/mesh.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/use-fonts.ts",
           "type": "registry:lib"
         }
       ],
@@ -230,11 +246,15 @@
           "type": "registry:lib"
         },
         {
-          "path": "registry/fold-ui/lib/fold-ui/origami/use-origami.ts",
+          "path": "registry/fold-ui/lib/fold-ui/paper.ts",
           "type": "registry:lib"
         },
         {
-          "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "path": "registry/fold-ui/lib/fold-ui/origami/glyph.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/print.ts",
           "type": "registry:lib"
         }
       ],
@@ -342,6 +362,18 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/glyph.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/print.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/use-fonts.ts",
           "type": "registry:lib"
         }
       ],
@@ -473,6 +505,18 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/glyph.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/print.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/use-fonts.ts",
           "type": "registry:lib"
         }
       ],

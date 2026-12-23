@@ -469,6 +469,25 @@ export const FEATURES = [
       await steps.getByRole("button", { name: "Strip", exact: true }).click();
       await steps.getByRole("button", { name: "Clear this moment" }).click();
       h.check("clearing the moment drops the steps", !/steps=/.test(await snippet()));
+
+      const source = page.getByRole("group", { name: "Fold", exact: true });
+      await source.getByRole("button", { name: "Text", exact: true }).click();
+      const fonts = page.getByRole("group", { name: "Font", exact: true });
+      await fonts.waitFor();
+      const drawn = async () => (await settleCanvas(page, canvas), canvasHash(page, canvas));
+      await seek.fill(await seek.getAttribute("max"));
+      const strips = await drawn();
+      h.check("the React output has no font for paper strips", !/"font"/.test(await snippet()));
+      await fonts.getByRole("button", { name: "Serif", exact: true }).click();
+      h.check("a font changes the letters", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== strips, { timeout: 5000 })));
+      h.check("the React output carries the font", /"font": \{\s*"family": "Georgia/.test(await snippet()));
+      await h.shot(page, "font");
+      const plainText = await drawn();
+      await page.getByRole("button", { name: "Add 🦊", exact: true }).click();
+      h.check("an emoji joins the text", /🦊/.test(await snippet()) && (await drawn()) !== plainText);
+      await h.shot(page, "emoji");
+      await fonts.getByRole("button", { name: "Paper strips", exact: true }).click();
+      h.check("Paper strips drops the font again", !/"font"/.test(await snippet()));
       noErrors(h, "playground", errors);
     },
   },

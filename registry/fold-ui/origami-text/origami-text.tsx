@@ -2,11 +2,18 @@
 
 import * as React from "react";
 import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
 import { useOrigami } from "@/registry/fold-ui/lib/fold-ui/origami/use-origami";
 
 export type OrigamiTextProps = Omit<React.ComponentProps<"figure">, "children"> & {
   /** Any Unicode text; each grapheme is folded from its own strips. */
   text: string;
+  /**
+   * Any font the page can use: `{ family: "Georgia", weight: 700 }`, or
+   * `{ family: "var(--font-name)" }`. Left out, letters use the built-in
+   * alphabet of strips. Emoji keep their own colours either way.
+   */
+  font?: FontSpec;
   /** Accessible name for the canvas. Defaults to the text. */
   label?: string;
   /** A named look from `presets`, or a full scene. Defaults to `crisp`. */
@@ -34,6 +41,7 @@ export type OrigamiTextProps = Omit<React.ComponentProps<"figure">, "children"> 
  */
 export function OrigamiText({
   text,
+  font,
   label,
   preset = "crisp",
   scene,
@@ -47,9 +55,18 @@ export function OrigamiText({
 }: OrigamiTextProps) {
   // Compare the scene by value, so an inline object does not rebuild the fold.
   const sceneKey = JSON.stringify(scene ?? {});
+  const fontKey = JSON.stringify(font ?? null);
   const value = React.useMemo<Scene>(
-    () => ({ ...presets[preset], ...JSON.parse(sceneKey), text: text || " " }),
-    [preset, text, sceneKey],
+    () => {
+      const own = JSON.parse(fontKey) as FontSpec | null;
+      return {
+        ...presets[preset],
+        ...JSON.parse(sceneKey),
+        text: text || " ",
+        ...(own ? { font: own } : {}),
+      };
+    },
+    [preset, text, sceneKey, fontKey],
   );
   const { canvas, formed, toggle } = useOrigami(value, { themed, demo });
   const bare = caption === null;

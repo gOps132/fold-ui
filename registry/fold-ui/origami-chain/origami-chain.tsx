@@ -21,6 +21,7 @@ import {
 import { stepView, type FoldStep } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import type { Surface } from "@/registry/fold-ui/lib/fold-ui/origami/table";
 import { viewOf, type View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
+import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
 import { themePaper } from "@/registry/fold-ui/lib/fold-ui/paper";
 
 export type OrigamiChainProps = Omit<React.ComponentProps<"figure">, "children"> & {
@@ -111,18 +112,22 @@ export function OrigamiChain({
   );
 
   const targetsKey = JSON.stringify(targets);
+  const fonts = useFonts(targets.flatMap((t) => (t.type === "text" ? [t] : [])));
   const tolerance = fidelity?.tolerance;
   const maxPanels = fidelity?.maxPanels;
   const compiled = React.useMemo(
-    () =>
-      compileChain(JSON.parse(targetsKey) as OrigamiTarget[], {
+    () => {
+      // Text traced before its font arrived has to be traced again.
+      void fonts;
+      return compileChain(JSON.parse(targetsKey) as OrigamiTarget[], {
         startShape,
         morphMode,
         surface,
         fidelity: { tolerance, maxPanels },
         preserveColors,
-      }),
-    [targetsKey, startShape, morphMode, surface, tolerance, maxPanels, preserveColors],
+      });
+    },
+    [targetsKey, startShape, morphMode, surface, tolerance, maxPanels, preserveColors, fonts],
   );
 
   const reportRef = React.useRef(onReport);

@@ -122,7 +122,7 @@ export default function Demo() {
             ))}
           </div>
           {Object.entries(descriptor.params).map(([key, p]) => {
-            if (key === "text" || key === "mode") return null;
+            if (key === "text" || key === "mode" || key === "font") return null;
             const value = scene[key as keyof Scene];
             if (p.type === "array")
               return scene.order === "custom" ? (
@@ -186,7 +186,7 @@ export default function Demo() {
                           update({ [key]: +e.target.value });
                       }}
                     />
-                    {p.type === "number" && <output>{value}</output>}
+                    {p.type === "number" && <output>{String(value)}</output>}
                   </>
                 )}
               </label>
