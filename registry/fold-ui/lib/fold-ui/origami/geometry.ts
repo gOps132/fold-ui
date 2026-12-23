@@ -1,7 +1,7 @@
 import type { Scene } from "./engine";
 export type Point = [number, number];
 export type Joint = [Point, Point];
-type Vector = [number, number, number];
+export type Vector = [number, number, number];
 export type Pose = [Vector, Vector, Vector, Vector];
 export const flat: Pose = [
   [1, 0, 0],

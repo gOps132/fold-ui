@@ -357,6 +357,7 @@ checkOrigami({ targets: "Hi", scene: { shadng: 1 } });
 
 ## Limits
 
+- Paper does not pass through itself while letters, emoji and shapes fold: creases close one after another, in an order worked out once per shape, and a crease with no free path stays flat. This holds at the default `angle` of `180`, though in a very busy shape two pieces can still graze for a frame. At smaller angles paper can still cross, since it never lies flat between folds. The parts of an emoji are separate sheets and may overlap each other.
 - `image`, `text`, `foreignObject`, filters and patterns inside an SVG are not folded; turn text into paths or use a text shape. Gradients become one colour. Soft masks get a hard edge.
 - A drawing keeps at most seven colours.
 - A drawing may have up to 400,000 characters, 2,000 shapes and 40,000 points.

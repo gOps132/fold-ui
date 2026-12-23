@@ -406,6 +406,10 @@ export class OrigamiEngine {
   get animating() {
     return this.frame !== undefined;
   }
+  /** Where the running spring is going, or undefined at rest. */
+  get goal() {
+    return this.target;
+  }
   private values(t: number) {
     const p = clamp(t),
       s = this.config.stagger;

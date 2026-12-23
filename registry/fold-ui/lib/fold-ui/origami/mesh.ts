@@ -922,6 +922,51 @@ function buildTrees(
 }
 
 /**
+ * Last resort when no allowed change meets the budget: thin every outline to
+ * its share of the budget, then keep the largest regions that still fit.
+ * Regions of similar size are taken spread out, so a field of dots loses some
+ * everywhere instead of its last rows. Never empty when given a region.
+ */
+function fitRegions(regions: PolygonRegion[], maxPanels: number): PolygonRegion[] {
+  const kept = regions
+    .map((region, i) => ({
+      region,
+      size: Math.round(Math.log2(Math.abs(ringSignedArea(region.outer)) + 1e-9)),
+      spread: (i * 0.6180339887) % 1,
+    }))
+    .sort((a, b) => b.size - a.size || a.spread - b.spread)
+    .slice(0, maxPanels)
+    .map(({ region }) => region);
+  const points = kept.reduce(
+    (sum, r) => sum + r.outer.length + r.holes.reduce((h, ring) => h + ring.length, 0),
+    0,
+  );
+  const ratio = Math.min(1, (maxPanels * 1.35) / points);
+  const thin = (ring: Point[], least: number) =>
+    simplifyRingVW(ring, Math.max(least, Math.round(ring.length * ratio)));
+
+  const out: PolygonRegion[] = [];
+  let left = maxPanels;
+  for (const region of kept) {
+    if (!left) break;
+    const next = {
+      ...region,
+      outer: thin(region.outer, 4),
+      holes: region.holes.map((hole) => thin(hole, 3)),
+    };
+    const panels = decomposeRegion(next).reduce((sum, strip) => sum + strip.panels.length, 0);
+    if (!panels || panels > left) continue;
+    out.push(next);
+    left -= panels;
+  }
+  // An outline of n points makes at most n - 2 panels, so this always fits.
+  if (!out.length && kept.length) {
+    out.push({ ...kept[0], outer: simplifyRingVW(kept[0].outer, maxPanels), holes: [] });
+  }
+  return out;
+}
+
+/**
  * Full pipeline from resolved PaintLayers to foldable panel-tree Strips
  * respecting `options.maxPanels` via Visvalingam-Whyatt simplification.
  */
@@ -978,13 +1023,15 @@ export function buildMesh(
       high = Math.log(MAX_CHANGE);
     strips = [];
     for (let attempt = 0; attempt < 10; attempt++) {
+      // Halfway with nothing that fits, nothing will: leave it to fitRegions.
+      if (attempt === 5 && (!strips.length || panels > maxPanels)) break;
       const area = Math.exp(attempt ? (low + high) / 2 : high);
       const next = resolveLayers(simplifyLayers(layers, area, scale), clipBox).regions.filter(
         (r) => !isSliver(r, area),
       );
       const res = decomposeAll(next);
       const fits = res.panels <= maxPanels;
-      if (res.strips.length && (fits || !strips.length)) {
+      if (res.strips.length && (fits || !strips.length || res.panels < panels)) {
         current = next;
         strips = res.strips;
         panels = res.panels;
@@ -992,6 +1039,10 @@ export function buildMesh(
       if (!attempt) continue;
       if (fits) high = Math.log(area);
       else low = Math.log(area);
+    }
+    if (!strips.length || panels > maxPanels) {
+      current = fitRegions(strips.length ? current : initial, maxPanels);
+      ({ strips, panels } = decomposeAll(current));
     }
   }
 

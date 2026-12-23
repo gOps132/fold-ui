@@ -246,7 +246,14 @@ function folded(chars: string[], s: Scene, material: Material): Glyph {
           layer,
         };
       });
-      for (const i of paintOrder(faces)) panel(ctx, list[i], view, seamWidth, unit, lift);
+      // Each strip is a sheet of its own. Held apart along the line of sight they never
+      // meet, and look the same, so they are painted whole, one over the other.
+      for (let from = 0, to; from < list.length; from = to) {
+        to = from + 1;
+        while (to < list.length && list[to].strip === list[from].strip) to++;
+        for (const i of paintOrder(faces.slice(from, to)))
+          panel(ctx, list[from + i], view, seamWidth, unit, lift);
+      }
     },
   };
 }
