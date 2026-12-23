@@ -24,36 +24,66 @@ const N8 = [
   [-1, -1],
 ] as const;
 
-// Zhang–Suen thinning.
+/** Zhang–Suen: per pass, whether a pixel goes, looked up by its eight neighbours as bits (N8 order). */
+const GOES = [0, 1].map((pass) =>
+  Uint8Array.from({ length: 256 }, (_, bits) => {
+    const p = N8.map((_, i) => (bits >> i) & 1);
+    const b = p.reduce((s, v) => s + v, 0);
+    if (b < 2 || b > 6) return 0;
+    if (p.filter((v, i) => !v && p[(i + 1) % 8]).length !== 1) return 0;
+    const stays = pass ? p[0] * p[2] * p[6] || p[0] * p[4] * p[6] : p[0] * p[2] * p[4] || p[2] * p[4] * p[6];
+    return stays ? 0 : 1;
+  }),
+);
+
+/** Zhang–Suen thinning. A pixel is looked at again only after one of its neighbours went. */
 export function thin(src: Uint8Array, w: number, h: number) {
-  const img = src.slice();
-  const at = (x: number, y: number) =>
-    x < 0 || y < 0 || x >= w || y >= h ? 0 : img[y * w + x];
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const pass of [0, 1]) {
-      const remove: number[] = [];
-      for (let y = 0; y < h; y++)
-        for (let x = 0; x < w; x++) {
-          if (!img[y * w + x]) continue;
-          const p = N8.map(([dx, dy]) => at(x + dx, y + dy));
-          const b = p.reduce((s, v) => s + v, 0);
-          if (b < 2 || b > 6) continue;
-          let a = 0;
-          for (let i = 0; i < 8; i++) if (!p[i] && p[(i + 1) % 8]) a++;
-          if (a !== 1) continue;
-          if (pass === 0 ? p[0] * p[2] * p[4] || p[2] * p[4] * p[6] : 0)
-            continue;
-          if (pass === 1 && (p[0] * p[2] * p[6] || p[0] * p[4] * p[6]))
-            continue;
-          remove.push(y * w + x);
-        }
-      for (const i of remove) img[i] = 0;
-      if (remove.length) changed = true;
+  // One empty pixel all round, so that no neighbour is ever off the picture.
+  const W = w + 2;
+  const img = new Uint8Array(W * (h + 2));
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) if (src[y * w + x]) img[(y + 1) * W + x + 1] = 1;
+  const near = N8.map(([dx, dy]) => dy * W + dx);
+  const [n0, n1, n2, n3, n4, n5, n6, n7] = near;
+  /** Pixels each pass still has to look at, and marks so that none is listed twice. */
+  const all: number[] = [];
+  for (let i = 0; i < img.length; i++) if (img[i]) all.push(i);
+  const lists = [all, all.slice()];
+  const listed = [img.slice(), img.slice()];
+  for (let pass = 0; lists[0].length || lists[1].length; pass = 1 - pass) {
+    const look = lists[pass];
+    lists[pass] = [];
+    const goes = GOES[pass];
+    const gone: number[] = [];
+    for (const i of look) {
+      listed[pass][i] = 0;
+      if (!img[i]) continue;
+      const bits =
+        img[i + n0] |
+        (img[i + n1] << 1) |
+        (img[i + n2] << 2) |
+        (img[i + n3] << 3) |
+        (img[i + n4] << 4) |
+        (img[i + n5] << 5) |
+        (img[i + n6] << 6) |
+        (img[i + n7] << 7);
+      if (goes[bits]) gone.push(i);
     }
+    for (const i of gone) img[i] = 0;
+    for (const i of gone)
+      for (const n of near) {
+        const j = i + n;
+        if (!img[j]) continue;
+        for (const p of [0, 1])
+          if (!listed[p][j]) {
+            listed[p][j] = 1;
+            lists[p].push(j);
+          }
+      }
   }
-  return img;
+  const out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) out.set(img.subarray((y + 1) * W + 1, (y + 1) * W + 1 + w), y * w);
+  return out;
 }
 
 // Chamfer distance to the background, in pixels.

@@ -75,6 +75,17 @@ export function insideRings([x, y]: Point, rings: Point[][]): boolean {
   return inside;
 }
 
+/** The same against one ring that is only asked about a few times, so sorting its edges does not pay. */
+function insideRing([x, y]: Point, ring: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[j];
+    const [bx, by] = ring[i];
+    if (ay <= y !== by <= y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) inside = !inside;
+  }
+  return inside;
+}
+
 /** One silhouette for all regions: outer rings positive, holes negative. */
 export function silhouette(regions: PolygonRegion[]): Point[][] {
   const solid = regions.flatMap((r) =>
@@ -155,13 +166,39 @@ class Lap {
     const skip = Math.ceil(out.length / 90);
     return out.filter((_, i) => i % skip === 0);
   }
-  private stopped?: { step: number; stops: Stop[] };
+  private stopped?: { step: number; stops: Stops };
   /** The samples with their place and direction, kept for the next lookup. */
-  stops(step: number): Stop[] {
-    if (this.stopped?.step !== step)
-      this.stopped = { step, stops: this.samples(step).map((s) => ({ s, p: this.at(s), d: this.dir(s) })) };
+  stops(step: number): Stops {
+    if (this.stopped?.step !== step) this.stopped = { step, stops: stopsOf(this, this.samples(step)) };
     return this.stopped.stops;
   }
+}
+
+/** Neighbouring stops that share one box. */
+const RUN = 8;
+type Stops = {
+  count: number;
+  /** Per stop: s, x, y, direction x and y, and one over the length of the direction. */
+  at: Float64Array;
+  /** Per run of `RUN` stops: least x and y, greatest x and y. */
+  boxes: Float64Array;
+};
+
+function stopsOf(lap: Lap, samples: number[]): Stops {
+  const at = new Float64Array(samples.length * 6);
+  const boxes = new Float64Array(Math.ceil(samples.length / RUN) * 4);
+  samples.forEach((s, i) => {
+    const [x, y] = lap.at(s);
+    const [dx, dy] = lap.dir(s);
+    at.set([s, x, y, dx, dy, 1 / Math.hypot(dx, dy)], i * 6);
+    const k = Math.floor(i / RUN) * 4;
+    if (i % RUN === 0) boxes.set([x, y, x, y], k);
+    boxes[k] = Math.min(boxes[k], x);
+    boxes[k + 1] = Math.min(boxes[k + 1], y);
+    boxes[k + 2] = Math.max(boxes[k + 2], x);
+    boxes[k + 3] = Math.max(boxes[k + 3], y);
+  });
+  return { count: samples.length, at, boxes };
 }
 
 /** Parts of `rings` that a band reaching `by` to both sides cannot enter. */
@@ -205,14 +242,16 @@ function lapsOf(rings: Point[][], w: number): Point[][] {
 
 /** Group outer rings with the holes inside them. */
 export function components(rings: Point[][]): Point[][][] {
-  const outers = rings.filter((r) => area(r) > 0).map((r) => [r]);
-  for (const h of rings.filter((r) => area(r) <= 0)) {
-    const home = outers
-      .filter(([o]) => insideRings(h[0], [o]))
-      .sort((a, b) => area(a[0]) - area(b[0]))[0];
-    (home ?? outers[0])?.push(h);
-  }
-  return outers;
+  const sizes = rings.map(area);
+  const outers = rings.flatMap((r, i) => (sizes[i] > 0 ? [{ part: [r], size: sizes[i] }] : []));
+  rings.forEach((h, i) => {
+    if (sizes[i] > 0) return;
+    let home: (typeof outers)[number] | undefined;
+    for (const o of outers)
+      if ((!home || o.size < home.size) && insideRing(h[0], o.part[0])) home = o;
+    (home ?? outers[0])?.part.push(h);
+  });
+  return outers.map((o) => o.part);
 }
 
 type Step = { from: number; to: number; cost: number };
@@ -224,17 +263,44 @@ const boxGap = (a: Lap["box"], b: Lap["box"]) =>
 function stepBetween(a: Lap, b: Lap, room: Point[][], w: number, bound = Infinity): Step {
   let best: Step = { from: 0, to: 0, cost: bound };
   if (boxGap(a.box, b.box) >= bound) return best;
+  const starts = a.stops(w * 0.4);
   const ends = b.stops(w * 0.4);
-  for (const { s, p, d } of a.stops(w * 0.4)) {
-    // A step never costs less than its length, so most pairs are out on distance alone.
-    let reach = best.cost * best.cost * (1 + 1e-9);
-    for (const { s: t, p: q, d: e } of ends) {
-      const dx = q[0] - p[0];
-      const dy = q[1] - p[1];
-      if (dx * dx + dy * dy > reach) continue;
+  const [A, B, boxes] = [starts.at, ends.at, ends.boxes];
+  const [x0, y0, x1, y1] = b.box;
+  const bend = w * 0.35 * 0.6;
+  // A step never costs less than its length, so most pairs are out on distance alone.
+  let reach = best.cost * best.cost * (1 + 1e-9);
+  for (let i = 0; i < starts.count * 6; i += 6) {
+    const px = A[i + 1];
+    const py = A[i + 2];
+    const gx = Math.max(0, x0 - px, px - x1);
+    const gy = Math.max(0, y0 - py, py - y1);
+    if (gx * gx + gy * gy > reach) continue;
+    for (let j = 0; j < ends.count; j++) {
+      if (j % RUN === 0) {
+        const k = (j / RUN) * 4;
+        const hx = Math.max(0, boxes[k] - px, px - boxes[k + 2]);
+        const hy = Math.max(0, boxes[k + 1] - py, py - boxes[k + 3]);
+        if (hx * hx + hy * hy > reach) {
+          j += RUN - 1;
+          continue;
+        }
+      }
+      const e = j * 6;
+      const dx = B[e + 1] - px;
+      const dy = B[e + 2] - py;
+      const square = dx * dx + dy * dy;
+      if (square > reach) continue;
+      // An angle squared is at least 2 - 2 cos of it: a cheap floor before the exact angles.
+      const long = Math.sqrt(square);
+      const cos =
+        ((A[i + 3] * dx + A[i + 4] * dy) * A[i + 5] + (B[e + 3] * dx + B[e + 4] * dy) * B[e + 5]) / long;
+      if ((long + bend * (4 - 2 * cos)) * (1 - 1e-9) > best.cost) continue;
+      const p: Point = [px, py];
+      const q: Point = [B[e + 1], B[e + 2]];
       const l = dist(p, q);
-      const v = sub(q, p);
-      const [t1, t2] = [Math.abs(turnOf(d, v)), Math.abs(turnOf(v, e))];
+      const v: Point = [dx, dy];
+      const [t1, t2] = [Math.abs(turnOf([A[i + 3], A[i + 4]], v)), Math.abs(turnOf(v, [B[e + 3], B[e + 4]]))];
       if (Math.max(t1, t2) > 2.6) continue;
       const cost = l + w * 0.35 * (t1 * t1 + t2 * t2) * 0.6;
       if (cost >= best.cost) continue;
@@ -243,7 +309,7 @@ function stepBetween(a: Lap, b: Lap, room: Point[][], w: number, bound = Infinit
       let out = 0;
       for (let k = 1; k < n && withOut(out) < best.cost; k++) if (!insideRings(lerp(p, q, k / n), room)) out++;
       if (withOut(out) >= best.cost) continue;
-      best = { from: s, to: t, cost: withOut(out) };
+      best = { from: A[i], to: B[e], cost: withOut(out) };
       reach = best.cost * best.cost * (1 + 1e-9);
     }
   }
@@ -321,9 +387,31 @@ export function thinOut(pts: Point[], eps: number): Point[] {
   return keep;
 }
 
-/** Walk through every lap of one connected part, from `entry` to wherever the last lap ends. */
-function tour(laps: Lap[], rings: Point[][], w: number, entry?: { lap: number; at: number }) {
+type Part = {
+  rings: Point[][];
+  laps: Lap[];
+  /** The cheapest step from one lap to another, by lap numbers. */
+  step(from: number, to: number, bound?: number): Step;
+};
+
+function partOf(rings: Point[][], laps: Lap[], w: number): Part {
   const room = inset(rings, w * 0.49);
+  // A walk is tried from several starts, and each asks for the same steps again.
+  const known = new Map<number, Step & { bound: number }>();
+  const step = (from: number, to: number, bound = Infinity): Step => {
+    const key = from * laps.length + to;
+    const old = known.get(key);
+    // One found below its bound is the cheapest of all; otherwise only a higher bound can find one.
+    if (old && (old.cost < old.bound || bound <= old.bound)) return old;
+    const made = { ...stepBetween(laps[from], laps[to], room, w, bound), bound };
+    known.set(key, made);
+    return made;
+  };
+  return { rings, laps, step };
+}
+
+/** Walk through every lap of one connected part, from `entry` to wherever the last lap ends. */
+function tour({ laps, step }: Part, w: number, entry?: { lap: number; at: number }) {
   // Spanning tree over the cheapest steps.
   const n = laps.length;
   const root = entry?.lap ?? 0;
@@ -333,19 +421,53 @@ function tour(laps: Lap[], rings: Point[][], w: number, entry?: { lap: number; a
   const done = new Array<boolean>(n).fill(false);
   best[root] = 0;
   const kids: number[][] = laps.map(() => []);
+  // Few steps end up in the tree, so each waits until nothing cheaper is left, and is then looked
+  // for within a growing cost. `low` is what it costs at least.
+  const waiting: { u: number; round: number; low: number }[][] = laps.map(() => []);
+  const lowest = new Array<number>(n).fill(Infinity);
+  const since = new Array<number>(n).fill(-1);
+  const look = (v: number) => {
+    const list = waiting[v];
+    let k = 0;
+    for (let i = 1; i < list.length; i++) if (list[i].low < list[k].low) k = i;
+    const edge = list[k];
+    const wider = Math.max(edge.low, w) * 2;
+    // Of two equal steps the one from the lap reached first counts, so look a hair past the best.
+    const enough = best[v] * (1 + 1e-9);
+    const bound = wider > w * 1e4 || wider > enough ? enough : wider;
+    const s = step(edge.u, v, bound);
+    const found = s.cost < bound;
+    if (found && (s.cost < best[v] || (s.cost === best[v] && edge.round < since[v]))) {
+      best[v] = s.cost;
+      parent[v] = edge.u;
+      out[v] = s;
+      since[v] = edge.round;
+    }
+    if (found || bound === enough) list.splice(k, 1);
+    else edge.low = bound;
+    lowest[v] = list.reduce((least, e) => Math.min(least, e.low), Infinity);
+  };
   for (let round = 0; round < n; round++) {
     let u = -1;
-    for (let i = 0; i < n; i++) if (!done[i] && best[i] < Infinity && (u < 0 || best[i] < best[u])) u = i;
+    for (;;) {
+      u = -1;
+      let next = -1;
+      for (let i = 0; i < n; i++) {
+        if (done[i]) continue;
+        if (best[i] < Infinity && (u < 0 || best[i] < best[u])) u = i;
+        if (lowest[i] < Infinity && (next < 0 || lowest[i] < lowest[next])) next = i;
+      }
+      if (next < 0 || (u >= 0 && lowest[next] > best[u])) break;
+      look(next);
+    }
     if (u < 0) return null;
     done[u] = true;
     if (parent[u] >= 0) kids[parent[u]].push(u);
     for (let v = 0; v < n; v++) {
       if (done[v]) continue;
-      const s = stepBetween(laps[u], laps[v], room, w, best[v]);
-      if (s.cost >= best[v]) continue;
-      best[v] = s.cost;
-      parent[v] = u;
-      out[v] = s;
+      const low = boxGap(laps[u].box, laps[v].box) * (1 - 1e-9);
+      waiting[v].push({ u, round, low });
+      lowest[v] = Math.min(lowest[v], low);
     }
   }
   const depth = (u: number): number => 1 + Math.max(0, ...kids[u].map(depth));
@@ -373,7 +495,11 @@ function tour(laps: Lap[], rings: Point[][], w: number, entry?: { lap: number; a
       .filter((k) => k !== last)
       .sort((a, b) => ahead(lap, at, out[a].from) - ahead(lap, at, out[b].from));
     for (const k of order) {
-      const back = stepBetween(laps[k], lap, room, w);
+      let back = step(k, u, w * 2);
+      for (let bound = w * 2; back.cost >= bound && bound < Infinity; ) {
+        bound = bound > w * 1e4 ? Infinity : bound * 2;
+        back = step(k, u, bound);
+      }
       go(out[k].from);
       visit(k, out[k].to, back.from);
       at = back.to;
@@ -404,69 +530,202 @@ export function fanSectors(tip: number, pairs: number): { rim: number; toward: n
 /**
  * Straight run, in band widths, between a turn and the slanted crease of a hop so that their creases
  * do not cross. `lean` is how far that crease moves forward per unit to the left. The same number
- * holds for the turn after a hop, seen backwards.
+ * holds for the turn after a hop, seen backwards. Of the two limits returned, with `left` the sign of
+ * the turn, the run is the larger of `inner - left * lean / 2` and `outer + left * lean / 2`.
  */
-function runFor(turn: number, lean: number): number {
+function runLimits(turn: number): [inner: number, outer: number] {
   const size = Math.abs(turn);
   const tip = Math.PI - size;
   const outer = size < 1e-7 ? 0 : -Math.tan(size / 2) / 2;
   const inner = size < 1e-7 ? 0 : outer + 1 / Math.tan(fanSectors(tip, fanPairs(tip)).rim);
-  const left = Math.sign(turn) || 1;
-  return Math.max(inner - (left * lean) / 2, outer + (left * lean) / 2);
+  return [inner, outer];
 }
 
 type Hop = { from: number; lap: number; to: number; pts: [Point, Point, Point, Point]; cost: number };
+
+/** Directions a hop may fold along. */
+const HEADINGS = Array.from({ length: 24 }, (_, k): Point => [
+  Math.cos((k * Math.PI) / 12),
+  Math.sin((k * Math.PI) / 12),
+]);
+/** Cheapest hops of one pair of parts that get the full test. */
+const TESTED = 4000;
+
+/** Places on a lap where a hop may start or end, and what every heading asks of the turn there. */
+type Landing = {
+  stops: Stop[];
+  /** Per stop and heading: the turn (NaN when too sharp) and the two halves of `runFor`. */
+  turn: Float64Array;
+  inner: Float64Array;
+  outer: Float64Array;
+};
+
+function landing(lap: Lap, w: number, most: number, arriving: boolean): Landing {
+  const all = lap.samples(w * 0.4);
+  const skip = Math.ceil(all.length / most);
+  const stops = all.filter((_, i) => i % skip === 0).map((s) => ({ s, p: lap.at(s), d: lap.dir(s) }));
+  const size = stops.length * HEADINGS.length;
+  const [turn, inner, outer] = [new Float64Array(size), new Float64Array(size), new Float64Array(size)];
+  stops.forEach(({ d }, i) =>
+    HEADINGS.forEach((h, k) => {
+      const at = i * HEADINGS.length + k;
+      const t = arriving ? turnOf(h, d) : turnOf(d, h);
+      turn[at] = Math.abs(t) < 2.4 ? t : NaN;
+      if (Math.abs(t) < 2.4) [inner[at], outer[at]] = runLimits(t);
+    }),
+  );
+  return { stops, turn, inner, outer };
+}
+
+/** Numbers in a growing typed array: a hop search weighs far too many hops to make an object of each. */
+class Numbers {
+  data = new Float64Array(1024);
+  size = 0;
+  push(v: number) {
+    if (this.size === this.data.length) {
+      const more = new Float64Array(this.size * 2);
+      more.set(this.data);
+      this.data = more;
+    }
+    this.data[this.size++] = v;
+  }
+}
+
+/** Visits 0..n-1 from low to high cost, equal costs in order, sorting no further than asked. */
+function cheapestFirst(cost: Float64Array, n: number, visit: (i: number) => boolean) {
+  const heap = Uint32Array.from({ length: n }, (_, i) => i);
+  const before = (a: number, b: number) => cost[a] < cost[b] || (cost[a] === cost[b] && a < b);
+  const sink = (at: number, size: number) => {
+    const v = heap[at];
+    for (;;) {
+      let kid = 2 * at + 1;
+      if (kid >= size) break;
+      if (kid + 1 < size && before(heap[kid + 1], heap[kid])) kid++;
+      if (!before(heap[kid], v)) break;
+      heap[at] = heap[kid];
+      at = kid;
+    }
+    heap[at] = v;
+  };
+  for (let i = (n >> 1) - 1; i >= 0; i--) sink(i, n);
+  for (let size = n; size > 0; ) {
+    if (!visit(heap[0])) return;
+    heap[0] = heap[--size];
+    sink(0, size);
+  }
+}
 
 /**
  * Cheapest hop from lap `a` to a separate part of the shape. The band folds straight down along a
  * line, runs behind as a vertical wall and folds flat again further along the same line. Seen from
  * the front the wall is only that line. Both creases must lie inside the shape, and the band must
  * cross them at a slant: that slant is what carries it sideways.
+ *
+ * Hops that cost more than `bound` may be left out: the caller already has a cheaper one.
  */
-function hopTo(a: Lap, laps: Lap[], here: Point[][], there: Point[][], w: number): Hop | null {
-  const thinned = (l: Lap, n: number) => {
-    const all = l.samples(w * 0.4);
-    const skip = Math.ceil(all.length / n);
-    return all.filter((_, i) => i % skip === 0).map((s) => ({ s, p: l.at(s), d: l.dir(s) }));
-  };
-  const from = thinned(a, 40);
-  const found: Hop[] = [];
-  laps.forEach((b, lap) => {
-    const to = thinned(b, Math.max(12, Math.ceil(60 / laps.length)));
-    for (let k = 0; k < 24; k++) {
-      const h = (k * Math.PI) / 12;
-      const d: Point = [Math.cos(h), Math.sin(h)];
-      const near = (turn: number) => Math.abs(turn) < 2.4;
-      const starts = from.map((f) => ({ ...f, turn: turnOf(f.d, d) })).filter((f) => near(f.turn));
-      const ends = to.map((t) => ({ ...t, turn: turnOf(d, t.d) })).filter((t) => near(t.turn));
-      for (const f of starts)
-        for (const t of ends) {
-          // Longer runs change the slant, and the slant decides how long the runs must be.
-          let run = w * 0.6;
-          for (let tries = 0; tries < 4; tries++) {
-            const p: Point = [f.p[0] + d[0] * run, f.p[1] + d[1] * run];
-            const q: Point = [t.p[0] - d[0] * run, t.p[1] - d[1] * run];
-            const c = sub(q, p);
-            const l = Math.hypot(...c);
-            const cos = (c[0] * d[0] + c[1] * d[1]) / (l || 1);
-            if (l < w * 0.1 || cos < 0.4 || cos > 0.9) break;
-            const lean = (cos * l) / (d[0] * c[1] - d[1] * c[0]);
-            const need = w * (0.04 + Math.max(runFor(f.turn, lean), runFor(t.turn, lean)));
-            if (need > run + 1e-9) {
-              run = need + w * 0.02;
-              continue;
+function hopTo(
+  a: Lap,
+  from: Landing,
+  laps: Lap[],
+  to: Landing[],
+  here: Point[][],
+  there: Point[][],
+  w: number,
+  bound = Infinity,
+): Hop | null {
+  const heads = HEADINGS.length;
+  // A hop is never shorter than the way it covers, less the runs its cost leaves out.
+  const spare = w * 1.2;
+  const slack = 1 + 1e-9;
+  /** Every hop that costs more than `over`, up to `limit`; `more` tells whether dearer ones are left. */
+  const gather = (over: number, limit: number) => {
+    const cost = new Numbers();
+    const which = new Numbers();
+    const runs = new Numbers();
+    let more = false;
+    let base = 0;
+    laps.forEach((b, lap) => {
+      const ends = to[lap];
+      const near = new Uint8Array(from.stops.length * ends.stops.length);
+      let any = boxGap(a.box, b.box) - spare <= limit * slack;
+      if (any) {
+        any = false;
+        from.stops.forEach((f, i) =>
+          ends.stops.forEach((t, j) => {
+            const gap = Math.sqrt((t.p[0] - f.p[0]) ** 2 + (t.p[1] - f.p[1]) ** 2) - spare;
+            if (gap <= limit * slack) any = !!(near[i * ends.stops.length + j] = 1);
+            else more = true;
+          }),
+        );
+      } else more = true;
+      if (any)
+        for (let k = 0; k < heads; k++) {
+          const [dx, dy] = HEADINGS[k];
+          for (let i = 0; i < from.stops.length; i++) {
+            const fk = i * heads + k;
+            const turnF = from.turn[fk];
+            if (turnF !== turnF) continue;
+            const [fx, fy] = from.stops[i].p;
+            const leftF = Math.sign(turnF) || 1;
+            for (let j = 0; j < ends.stops.length; j++) {
+              if (!near[i * ends.stops.length + j]) continue;
+              const tk = j * heads + k;
+              const turnT = ends.turn[tk];
+              if (turnT !== turnT) continue;
+              const [tx, ty] = ends.stops[j].p;
+              // The way left after the shortest runs must still lead forward.
+              if ((tx - fx) * dx + (ty - fy) * dy <= 0) continue;
+              const leftT = Math.sign(turnT) || 1;
+              // Longer runs change the slant, and the slant decides how long the runs must be.
+              let run = w * 0.6;
+              for (let tries = 0; tries < 4; tries++) {
+                const cx = tx - dx * run - (fx + dx * run);
+                const cy = ty - dy * run - (fy + dy * run);
+                const dot = cx * dx + cy * dy;
+                // The same test as below with room for rounding, without the slow square root.
+                const square = cx * cx + cy * cy;
+                if (dot <= 0 || dot * dot < 0.159 * square || dot * dot > 0.811 * square) break;
+                const l = Math.hypot(cx, cy);
+                const cos = dot / (l || 1);
+                if (l < w * 0.1 || cos < 0.4 || cos > 0.9) break;
+                const lean = (cos * l) / (dx * cy - dy * cx);
+                const needF = Math.max(from.inner[fk] - (leftF * lean) / 2, from.outer[fk] + (leftF * lean) / 2);
+                const needT = Math.max(ends.inner[tk] - (leftT * lean) / 2, ends.outer[tk] + (leftT * lean) / 2);
+                const need = w * (0.04 + Math.max(needF, needT));
+                if (need > run + 1e-9) {
+                  run = need + w * 0.02;
+                  continue;
+                }
+                const c = l / cos + 2 * (run - w * 0.6) + w * 0.3 * (turnF ** 2 + turnT ** 2);
+                if (c > limit) more = true;
+                else if (c > over) {
+                  cost.push(c);
+                  which.push(((base + j) * from.stops.length + i) * heads + k);
+                  runs.push(run);
+                }
+                break;
+              }
             }
-            const cost = l / cos + 2 * (run - w * 0.6) + w * 0.3 * (f.turn ** 2 + t.turn ** 2);
-            found.push({ from: f.s, lap, to: t.s, pts: [f.p, p, q, t.p], cost });
-            break;
           }
         }
-    }
-  });
-  found.sort((x, y) => x.cost - y.cost);
-  // The whole crease and the run up to it stay inside the shape.
-  let best: { hop: Hop; out: number } | null = null;
-  for (const hop of found.slice(0, 4000)) {
+      base += ends.stops.length;
+    });
+    return { cost, which, runs, more };
+  };
+  const hopAt = (code: number, run: number, cost: number): Hop => {
+    const [dx, dy] = HEADINGS[code % heads];
+    let rest = Math.floor(code / heads);
+    const f = from.stops[rest % from.stops.length];
+    rest = Math.floor(rest / from.stops.length);
+    let lap = 0;
+    while (rest >= to[lap].stops.length) rest -= to[lap++].stops.length;
+    const t = to[lap].stops[rest];
+    const p: Point = [f.p[0] + dx * run, f.p[1] + dy * run];
+    const q: Point = [t.p[0] - dx * run, t.p[1] - dy * run];
+    return { from: f.s, lap, to: t.s, pts: [f.p, p, q, t.p], cost };
+  };
+  /** How many test points of a hop miss the shape: the whole crease and the run up to it must not. */
+  const missed = (hop: Hop, enough: number): number => {
     const [f, p, q, t] = hop.pts;
     const c = sub(q, p);
     const l = Math.hypot(...c);
@@ -478,19 +737,40 @@ function hopTo(a: Lap, laps: Lap[], here: Point[][], there: Point[][], w: number
     for (const k of [-0.98, -0.6, 0, 0.6, 0.98]) {
       if (!insideRings([p[0] + c[0] * half * k, p[1] + c[1] * half * k], here)) out++;
       if (!insideRings([q[0] + c[0] * half * k, q[1] + c[1] * half * k], there)) out++;
+      if (out >= enough) return out;
     }
     // The turns next to the hop must not poke out either.
     if (!insideRings(mitre(f, a.dir(hop.from), d, w, 0.96), here)) out++;
     if (!insideRings(mitre(t, d, laps[hop.lap].dir(hop.to), w, 0.96), there)) out++;
+    if (out >= enough) return out;
     const n: Point = [(-d[1] / run) * w * 0.48, (d[0] / run) * w * 0.48];
     for (const side of [-1, 1]) {
       if (!insideRings([f[0] + n[0] * side, f[1] + n[1] * side], here)) out++;
       if (!insideRings([t[0] + n[0] * side, t[1] + n[1] * side], there)) out++;
     }
-    if (!best || out < best.out) best = { hop, out };
-    if (!best.out) break;
+    return out;
+  };
+  // Look close by first. Only when nothing there fits is it worth weighing longer hops.
+  let least = Infinity;
+  for (const b of laps) least = Math.min(least, boxGap(a.box, b.box));
+  const total = (b: { hop: Hop; out: number }) => b.hop.cost + b.out * w * 5;
+  if (least - spare > bound * slack) return null;
+  let best: { hop: Hop; out: number } | null = null;
+  let seen = 0;
+  for (let over = -Infinity, limit = least + w * 4; ; over = limit, limit = least + (limit - least) * 3) {
+    const { cost, which, runs, more } = gather(over, limit);
+    cheapestFirst(cost.data, cost.size, (i) => {
+      if (cost.data[i] > bound * slack && (!best || total(best) > bound * slack)) return false;
+      const hop = hopAt(which.data[i], runs.data[i], cost.data[i]);
+      const out = missed(hop, best ? best.out : Infinity);
+      if (!best || out < best.out) best = { hop, out };
+      return best.out > 0 && ++seen < TESTED;
+    });
+    const found = best as { hop: Hop; out: number } | null;
+    const settled = !more || found?.out === 0 || seen >= TESTED;
+    if (settled || (limit >= bound * slack && (!found || total(found) > bound * slack)))
+      return found && { ...found.hop, cost: total(found) };
   }
-  return best && { ...best.hop, cost: best.hop.cost + best.out * w * 5 };
 }
 
 export type FillWalk = {
@@ -502,16 +782,22 @@ export type FillWalk = {
 /** Centre line of one band of width `w` covering `rings`. */
 export function fillWalk(rings: Point[][], w: number): FillWalk | null {
   const eps = w * 0.03;
-  const parts = components(rings).map((part) => ({
-    rings: part,
-    laps: lapsOf(part, w)
+  const parts = components(rings).map((part) => {
+    const laps = lapsOf(part, w)
       .map((r) => thinOut([...r, r[0]], eps).slice(0, -1))
       .filter((r) => r.length > 1)
-      .map((r) => new Lap(r)),
-  }));
+      .map((r) => new Lap(r));
+    return partOf(part, laps, w);
+  });
   const total = parts.reduce((s, p) => s + p.laps.length, 0);
   if (!total || total > 400 || parts.some((p) => !p.laps.length)) return null;
   const clean = (path: Point[], rings: Point[][]) => soften(thinOut(path, eps * 0.5), rings, w);
+  const landings: Landing[][] = [];
+  const landingsOf = (part: number) => {
+    const { laps } = parts[part];
+    const most = Math.max(12, Math.ceil(60 / laps.length));
+    return (landings[part] ??= laps.map((l) => landing(l, w, most, true)));
+  };
   const chain = (start: number): (FillWalk & { cost: number }) | null => {
     const points: Point[] = [];
     const hops: boolean[] = [];
@@ -528,7 +814,7 @@ export function fillWalk(rings: Point[][], w: number): FillWalk | null {
     for (;;) {
       open.delete(at);
       const part = parts[at];
-      const t = tour(part.laps, part.rings, w, entry);
+      const t = tour(part, w, entry);
       if (!t) return null;
       const lap = part.laps[t.end.lap];
       if (!open.size) {
@@ -536,9 +822,13 @@ export function fillWalk(rings: Point[][], w: number): FillWalk | null {
         return { points, hops, cost };
       }
       let next: { hop: Hop; to: number } | null = null;
-      for (const to of open) {
-        const hop = hopTo(lap, parts[to].laps, part.rings, parts[to].rings, w);
-        if (hop && (!next || hop.cost < next.hop.cost)) next = { hop, to };
+      const from = landing(lap, w, 40, false);
+      // Nearest first, so that most of the others are out on distance alone.
+      const ways = [...open].map((to) => ({ to, gap: Math.min(...parts[to].laps.map((l) => boxGap(lap.box, l.box))) }));
+      for (const { to } of ways.sort((a, b) => a.gap - b.gap || a.to - b.to)) {
+        const hop = hopTo(lap, from, parts[to].laps, landingsOf(to), part.rings, parts[to].rings, w, next?.hop.cost);
+        if (!hop) continue;
+        if (!next || hop.cost < next.hop.cost || (hop.cost === next.hop.cost && to < next.to)) next = { hop, to };
       }
       if (!next) return null;
       const gap = (((next.hop.from - t.end.at) % lap.length) + lap.length) % lap.length;

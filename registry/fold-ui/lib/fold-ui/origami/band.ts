@@ -1106,6 +1106,13 @@ const STRAY = 3;
 /** How many ordinary mismatched cells one stray cell counts for. */
 const STRAY_COST = 3;
 
+/** Number of bits set in a 32-bit word. */
+function ones(v: number): number {
+  v -= (v >>> 1) & 0x55555555;
+  v = (v & 0x33333333) + ((v >>> 2) & 0x33333333);
+  return Math.imul((v + (v >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24;
+}
+
 /**
  * Fast repeated scoring: the target is rasterised once, convex pieces are scan-filled into a stamp.
  * The score is IoU with stray corners counted `STRAY_COST` extra times.
@@ -1141,10 +1148,18 @@ function scorer(rings: Point[][], width: number, strayCost = STRAY_COST, N = 200
     for (let y = Math.max(0, r - STRAY); y <= Math.min(N - 1, r + STRAY); y++)
       near.fill(1, y * N + Math.max(0, c - STRAY), y * N + Math.min(N - 1, c + STRAY) + 1);
   }
-  const stamp = new Int32Array(N * N);
-  let turn = 0;
+  // Cells as bits, 32 to a word, so that a run of cells is counted in a few steps.
+  const words = Math.ceil(N / 32);
+  const pack = (cells: Uint8Array) => {
+    const bits = new Int32Array(N * words);
+    for (let i = 0; i < cells.length; i++)
+      if (cells[i]) bits[Math.floor(i / N) * words + ((i % N) >> 5)] |= 1 << (i % N & 31);
+    return bits;
+  };
+  const [wanted, nearby] = [pack(want), pack(near)];
+  const seen = new Int32Array(N * words);
   return (pieces: Point[][]): number => {
-    turn++;
+    seen.fill(0);
     let both = 0;
     let got = 0;
     let stray = 0;
@@ -1164,17 +1179,23 @@ function scorer(rings: Point[][], width: number, strayCost = STRAY_COST, N = 200
           const [bx, by] = q[i];
           if (ay <= y === by <= y) continue;
           const x = ax + ((y - ay) / (by - ay)) * (bx - ax);
-          a = Math.min(a, x);
-          b = Math.max(b, x);
+          if (x < a) a = x;
+          if (x > b) b = x;
         }
         const end = Math.min(N - 1, Math.floor((b - x0) / cell - 0.5));
-        for (let c = Math.max(0, Math.ceil((a - x0) / cell - 0.5)); c <= end; c++) {
-          const i = r * N + c;
-          if (stamp[i] === turn) continue;
-          stamp[i] = turn;
-          got++;
-          both += want[i];
-          stray += 1 - near[i];
+        const start = Math.max(0, Math.ceil((a - x0) / cell - 0.5));
+        if (start > end) continue;
+        for (let c = start >> 5; c <= end >> 5; c++) {
+          let run = -1;
+          if (c === start >> 5) run &= -1 << (start & 31);
+          if (c === end >> 5) run &= -1 >>> (31 - (end & 31));
+          const i = r * words + c;
+          const fresh = run & ~seen[i];
+          if (!fresh) continue;
+          seen[i] |= fresh;
+          got += ones(fresh);
+          both += ones(fresh & wanted[i]);
+          stray += ones(fresh & ~nearby[i]);
         }
       }
     }
