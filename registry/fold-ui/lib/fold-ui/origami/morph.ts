@@ -193,6 +193,11 @@ export function listStandardShapes(): StandardShapeDef[] {
   return [...STANDARD_SHAPES.values()];
 }
 
+/** Takes over start sheets registered elsewhere, exactly as they are. */
+export function adoptStandardShapes(shapes: readonly StandardShapeDef[]) {
+  for (const shape of shapes) STANDARD_SHAPES.set(shape.id, shape);
+}
+
 /** Unified target for both letters, SVGs, and standard shapes. */
 export type OrigamiTarget =
   | { type: "standard"; shape: StandardShapeId; label?: string }

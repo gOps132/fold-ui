@@ -6,8 +6,8 @@ import { paper as defaultPaper } from "../paper";
 import {
   OrigamiChainEngine,
   chainRenderer,
-  compileChain,
   type ChainEngineOptions,
+  type ChainOptions,
   type ChainReport,
   type CompiledChain,
 } from "./chain";
@@ -18,6 +18,7 @@ import { standardTarget, svgTarget, textTarget, type OrigamiTarget, type Standar
 import { bindOrbit, lookAround, orbitProps } from "./orbit";
 import { STYLE, stepView, usable, type FoldStep } from "./steps";
 import { scrolled, watchScroll } from "./scroll";
+import { chainLater, chainNow, flatChain } from "./solver";
 import type { SvgOptions } from "./svg";
 import type { Surface } from "./table";
 import type { View } from "./view";
@@ -81,7 +82,13 @@ export type OrigamiController = {
   readonly progress: number;
   readonly maxProgress: number;
   readonly animating: boolean;
-  readonly report: ChainReport;
+  /**
+   * False while shapes are worked out in the background. Until then a flat sheet, or the paper from
+   * before a change, is shown; what is asked of it meanwhile is done as soon as the shapes are there.
+   */
+  readonly ready: boolean;
+  /** How well the shapes on show could be folded. Undefined while the first are being worked out. */
+  readonly report: ChainReport | undefined;
   /** Changes the options named; one set to undefined goes back to its default. Motion carries on. */
   update(change: Partial<OrigamiOptions>): void;
   /** Folds to the last shape. */
@@ -116,14 +123,13 @@ export function targetsOf({ targets, startShape = "square" }: Pick<OrigamiOption
     : [standardTarget(startShape), targetOf(targets as FoldInput)];
 }
 
-const compile = (options: OrigamiOptions) =>
-  compileChain(targetsOf(options), {
-    startShape: options.startShape ?? "square",
-    morphMode: options.morphMode ?? "fold",
-    surface: options.surface ?? "none",
-    fidelity: options.fidelity,
-    preserveColors: options.preserveColors ?? false,
-  });
+const chainOptions = (options: OrigamiOptions): ChainOptions => ({
+  startShape: options.startShape ?? "square",
+  morphMode: options.morphMode ?? "fold",
+  surface: options.surface ?? "none",
+  fidelity: options.fidelity,
+  preserveColors: options.preserveColors ?? false,
+});
 
 /** The style before any step: preset, then `scene`, then CSS. Settings that cannot be used are left out. */
 function sceneOf(canvas: Element, { preset, scene, themed = true, morphMode = "fold" }: OrigamiOptions): Scene {
@@ -151,6 +157,12 @@ const missingFonts = (options: OrigamiOptions) =>
 export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions): OrigamiController {
   let options: OrigamiOptions = { ...initial };
   let compiled: CompiledChain;
+  /** Whether `compiled` is what the options ask for, and whether it only stands in for the first shapes. */
+  let ready = false;
+  let blank = false;
+  /** Where the paper was sent while the shapes were being worked out. */
+  let wish: number | "last" | undefined;
+  let callOff = () => {};
   let engine: OrigamiChainEngine;
   let scene: Scene;
   let steps: readonly FoldStep[] = [];
@@ -187,6 +199,21 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
   const touched = () => {
     introduced = true;
   };
+  const stopOf = (to: number | "last") => (to === "last" ? compiled.maxProgress : to);
+  /** Folds to a shape. Shapes still being worked out are folded to once they are there. */
+  const go = (to: number | "last") => {
+    if (!ready) wish = to;
+    if (!blank) engine.animateTo(stopOf(to));
+  };
+  /** What a tap does. */
+  const advance = () => {
+    if (!blank) {
+      wish = undefined;
+      return engine.advance();
+    }
+    const at = wish === undefined ? engine.progress : stopOf(wish);
+    go((Math.round(at) + 1) % (compiled.maxProgress + 1));
+  };
 
   function restyle() {
     draw = chainRenderer(canvas, compiled, scene, steps);
@@ -207,9 +234,26 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
     return true;
   }
 
+  /** Gets the shapes the options ask for, at once if it can be done without holding up the page. */
   function build() {
+    callOff();
+    callOff = () => {};
+    const work = [targetsOf(options), chainOptions(options)] as const;
+    const chain = chainNow(...work);
+    if (chain) return show(chain);
+    ready = false;
+    callOff = chainLater(...work, (late) => {
+      show(late);
+      bind();
+    });
+    if (!engine || blank) show(flatChain(...work), true);
+  }
+
+  function show(chain: CompiledChain, standIn = false) {
     const before = engine as OrigamiChainEngine | undefined;
-    compiled = compile(options);
+    compiled = chain;
+    blank = standIn;
+    ready = !standIn;
     engine = new OrigamiChainEngine(compiled.maxProgress, {
       damping: scene.damping,
       response: scene.response,
@@ -228,13 +272,16 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
       options.onProgress?.(progress);
     };
     const at = options.progress ?? (scrolls() ? scrolledTo() : undefined) ?? before?.progress ?? options.start ?? 0;
-    const [goal, velocity] = [before?.goal, before?.velocity];
+    const goal = standIn || wish === undefined ? before?.goal : stopOf(wish);
+    const velocity = before?.velocity;
     before?.pause();
     engine.seek(Number.isFinite(at) ? at : 0);
     // Still on its way somewhere: carry on from here.
     if (before && goal !== undefined && goal !== before.progress && !controlled()) {
       engine.animateTo(goal, { velocity });
     }
+    if (standIn) return;
+    wish = undefined;
     options.onReport?.(compiled.report);
   }
 
@@ -270,10 +317,13 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
             },
           ),
           onTap: () => {
-            if (!controlled()) engine.advance();
+            if (!controlled()) advance();
           },
         }),
       );
+    } else if (!controlled() && blank) {
+      canvas.addEventListener("click", advance);
+      undo.push(() => canvas.removeEventListener("click", advance));
     } else if (!controlled()) {
       undo.push(engine.bind(canvas, { span: () => Math.min(canvas.clientWidth * 0.6, 520) }));
       // Without this a finger moving sideways scrolls the page and the browser ends the drag.
@@ -302,7 +352,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
       e.preventDefault();
       if (e.repeat) return;
       touched();
-      engine.advance();
+      advance();
     };
     canvas.addEventListener("keydown", key);
     undo.push(() => canvas.removeEventListener("keydown", key));
@@ -329,7 +379,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
     const begin = () => {
       if (introduced || gone || !options.autoplay || controlled()) return;
       touched();
-      if (engine.progress === 0 && !engine.animating) engine.play();
+      if (engine.progress === 0 && !engine.animating) go("last");
     };
     if (typeof IntersectionObserver === "undefined") return begin();
     const observer = new IntersectionObserver(
@@ -351,8 +401,13 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
   build();
   bind();
   awaitFonts();
-  canvas.addEventListener("pointerdown", touched);
-  cleanups.push(() => canvas.removeEventListener("pointerdown", touched));
+  const pressed = () => {
+    touched();
+    // Taken in hand, the paper goes where the hand leaves it.
+    if (!blank && !options.orbit && !controlled()) wish = undefined;
+  };
+  canvas.addEventListener("pointerdown", pressed);
+  cleanups.push(() => canvas.removeEventListener("pointerdown", pressed));
   if (typeof ResizeObserver !== "undefined") {
     const observer = new ResizeObserver(measure);
     observer.observe(canvas);
@@ -368,10 +423,10 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
   cleanups.push(() => dark?.removeEventListener("change", refreshStyle));
   if (options.autoplay) introduce();
 
-  const move = (go: () => void) => {
+  const move = (act: () => void) => {
     if (gone) return;
     touched();
-    go();
+    act();
   };
 
   return {
@@ -384,8 +439,11 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
     get animating() {
       return engine.animating;
     },
+    get ready() {
+      return ready;
+    },
     get report() {
-      return compiled.report;
+      return blank ? undefined : compiled.report;
     },
     update(change) {
       if (gone) return;
@@ -415,17 +473,25 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
       }
       if (options.autoplay && !before.autoplay && !introduced) introduce();
     },
-    play: () => move(() => engine.play()),
-    reverse: () => move(() => engine.reverse()),
+    play: () => move(() => go("last")),
+    reverse: () => move(() => go(0)),
     toggle: () =>
       move(() => {
-        const forward =
-          engine.animating && engine.velocity !== 0 ? engine.velocity > 0 : step >= compiled.maxProgress;
-        engine.animateTo(forward ? 0 : compiled.maxProgress);
+        const heading =
+          wish !== undefined ? stopOf(wish) - engine.progress : engine.animating ? engine.velocity : 0;
+        go((heading === 0 ? step >= compiled.maxProgress : heading > 0) ? 0 : "last");
       }),
-    stepTo: (to) => move(() => engine.stepTo(to)),
-    seek: (to) => move(() => engine.seek(to)),
-    pause: () => move(() => engine.pause()),
+    stepTo: (to) => move(() => go(Math.round(to))),
+    seek: (to) =>
+      move(() => {
+        wish = undefined;
+        engine.seek(to);
+      }),
+    pause: () =>
+      move(() => {
+        wish = undefined;
+        engine.pause();
+      }),
     refresh() {
       if (gone) return;
       refreshStyle();
@@ -434,6 +500,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
     destroy() {
       if (gone) return;
       gone = true;
+      callOff();
       unbind();
       cleanups.splice(0).forEach((fn) => fn());
       engine.pause();

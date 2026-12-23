@@ -528,3 +528,6 @@ export async function loadFont(font: FontSpec, text: string): Promise<void> {
     // The browser keeps drawing with its fallback.
   }
 }
+
+/** Tells one text in one font from another. */
+export const drawingKey = (text: string, font?: FontSpec) => JSON.stringify([text, font]);

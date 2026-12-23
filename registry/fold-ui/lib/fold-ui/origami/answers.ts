@@ -60,5 +60,9 @@ export function answersOf(work: () => unknown): Answer[] {
 
 /** Takes over answers worked out elsewhere. */
 export function learn(answers: readonly Answer[]) {
-  for (const [key, value] of answers) known.set(key, value);
+  for (const [key, value] of answers) {
+    // Last in line to be let go, also when it was known before.
+    known.delete(key);
+    known.set(key, value);
+  }
 }

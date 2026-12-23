@@ -94,7 +94,7 @@ By default the paper folds in the air. With `surface="table"`, `OrigamiSvg` and 
 - The folds are the same ones. What changes is how the sheet is held: it is leaned to lie as low as it can and always touches the table, and no point of it ever goes below.
 - The finished figure is the same as without a table.
 - The paper casts a shadow on the table, which tightens as it comes down. The table itself is not drawn, so your own background shows through.
-- Working out how to hold the sheet adds roughly 0.03 to 0.3 seconds to compiling a shape.
+- Working out how to hold the sheet adds roughly 0.03 to 0.3 seconds to compiling a shape, in the background.
 - It applies to `morphMode="fold"` only; cut mode ignores it. `OrigamiText` does not take a surface yet.
 
 ## View angle and looking around

@@ -26,3 +26,4 @@ Choose **SDK** in the header of the landing page (or in its mobile menu), or go 
 - The canvas is in the element's shadow root. `canvasHash` cannot see it: read `el.shadowRoot.querySelector("canvas")`.
 - `autoplay` waits until the paper is on screen. Scroll to it before waiting for progress.
 - Choosing a sample makes a new element; typing changes the one that is there. Event listeners are lost on a new sample.
+- `el.ready` is `false` while shapes are worked out in the background; wait for it before reading `el.report` or comparing pictures.

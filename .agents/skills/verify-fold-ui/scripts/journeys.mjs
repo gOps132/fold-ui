@@ -458,6 +458,9 @@ export const FEATURES = [
       const canvas = 'section[aria-label="Preview"] canvas';
       const snippet = async () => (await react.textContent()) ?? "";
       h.check("the React output has no view while looking from straight above", !/view=|orbit/.test(await snippet()));
+      const working = preview.getByText("Working out the folds…");
+      await working.waitFor({ state: "hidden", timeout: 20000 });
+      await settleCanvas(page, canvas);
       const above = await canvasHash(page, canvas);
       await views.getByRole("slider", { name: /^Tilt/ }).fill("50");
       h.check("Tilt changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== above, { timeout: 3000 })));
@@ -468,6 +471,25 @@ export const FEATURES = [
       h.check("Fold on a table changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== inAir, { timeout: 5000 })));
       h.check("the React output carries the surface", / surface="table"/.test(await snippet()));
       await h.shot(page, "on-a-table");
+
+      // Thirty dots take seconds to work out. The page has to keep running meanwhile.
+      await page.evaluate(() => {
+        window.blocked = [];
+        new PerformanceObserver((list) => list.getEntries().forEach((e) => window.blocked.push(e.duration))).observe({ type: "longtask" });
+      });
+      const field = page.locator("#svg");
+      const drawing = await field.inputValue();
+      const dots = Array.from({ length: 30 }, (_, i) => `<circle cx="${10 + (i % 6) * 16}" cy="${12 + Math.floor(i / 6) * 18}" r="${4 + (i % 4)}"/>`);
+      await field.fill(`<svg viewBox="0 0 100 100">${dots.join("")}</svg>`);
+      h.check("a complex drawing says it is being worked out", await working.waitFor({ timeout: 3000 }).then(() => true, () => false));
+      h.check("saving waits for it", await page.getByRole("button", { name: "Save picture" }).isDisabled());
+      h.check("a complex drawing is folded", await working.waitFor({ state: "hidden", timeout: 40000 }).then(() => true, () => false));
+      const longest = Math.round(await page.evaluate(() => Math.max(0, ...window.blocked)));
+      h.check("the page is never held up for half a second", longest < 500, `${longest} ms`);
+      await h.shot(page, "complex");
+      await field.fill(drawing);
+      await page.waitForTimeout(300);
+      await working.waitFor({ state: "hidden", timeout: 20000 });
       await views.getByText("Fold on a table", { exact: true }).click();
       h.check("the React output drops the surface again", !/surface=/.test(await snippet()));
 
