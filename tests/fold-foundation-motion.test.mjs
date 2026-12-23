@@ -93,39 +93,44 @@ test("resolveDragLock waits for hysteresis then locks to drag or scroll", () => 
   assert.equal(resolveDragLock(14, 3, "y", 6), "scroll");
 });
 
-test("createScrollLock reference-counts multiple dialogs and restores exact body styles", () => {
-  const bodyStyle = { overflow: "auto", paddingRight: "8px" };
+test("createScrollLock locks documentElement without touching body overflow so sticky elements stay pinned", () => {
+  const bodyStyle = { overflow: "", paddingRight: "" };
+  const htmlStyle = { overflow: "auto", paddingRight: "8px" };
   const fakeDoc = {
     body: { style: bodyStyle },
-    documentElement: { clientWidth: 1000 },
+    documentElement: { clientWidth: 1000, style: htmlStyle },
   };
   const lock = createScrollLock(() => 1016);
 
   const releaseA = lock.acquire(fakeDoc);
   assert.equal(lock.count(), 1);
-  assert.equal(bodyStyle.overflow, "hidden");
-  assert.equal(bodyStyle.paddingRight, "16px");
+  assert.equal(htmlStyle.overflow, "hidden");
+  assert.equal(htmlStyle.paddingRight, "16px");
+  assert.equal(bodyStyle.overflow, "", "body.style.overflow must stay untouched so html{overflow-x:clip} does not break position:sticky");
+  assert.equal(bodyStyle.paddingRight, "");
 
   // Second dialog opens while first is still open.
   const releaseB = lock.acquire(fakeDoc);
   assert.equal(lock.count(), 2);
-  assert.equal(bodyStyle.overflow, "hidden");
+  assert.equal(htmlStyle.overflow, "hidden");
+  assert.equal(bodyStyle.overflow, "");
 
-  // First dialog closes: body MUST stay locked for the second dialog.
+  // First dialog closes: documentElement MUST stay locked for the second dialog.
   releaseA();
   assert.equal(lock.count(), 1);
-  assert.equal(bodyStyle.overflow, "hidden");
+  assert.equal(htmlStyle.overflow, "hidden");
 
   // Calling releaseA again is a safe no-op.
   releaseA();
   assert.equal(lock.count(), 1);
-  assert.equal(bodyStyle.overflow, "hidden");
+  assert.equal(htmlStyle.overflow, "hidden");
 
-  // Second dialog closes: exact original body styles are restored.
+  // Second dialog closes: exact original documentElement styles are restored.
   releaseB();
   assert.equal(lock.count(), 0);
-  assert.equal(bodyStyle.overflow, "auto");
-  assert.equal(bodyStyle.paddingRight, "8px");
+  assert.equal(htmlStyle.overflow, "auto");
+  assert.equal(htmlStyle.paddingRight, "8px");
+  assert.equal(bodyStyle.overflow, "");
 });
 
 test("createOverlayStack tracks LIFO topmost dialog for Escape handling", () => {

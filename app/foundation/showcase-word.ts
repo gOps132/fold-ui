@@ -26,6 +26,21 @@ export function normalizeShowcaseWord(raw: string, maxGraphemes = 8): string {
   return Array.from(trimmed).slice(0, maxGraphemes).join("").trim();
 }
 
+const EMOJI_PATTERN = /\p{Extended_Pictographic}/u;
+
+/**
+ * Returns true when `raw` is a single emoji grapheme cluster so the opening
+ * band can size a solitary emoji to fill its full vertical height.
+ */
+export function isSingleEmoji(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  const graphemes = segmenter
+    ? Array.from(segmenter.segment(trimmed), (entry) => entry.segment)
+    : Array.from(trimmed);
+  return graphemes.length === 1 && EMOJI_PATTERN.test(graphemes[0]);
+}
+
 export type WordTransitionAction =
   | "none"
   | "fold"

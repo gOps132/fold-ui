@@ -143,8 +143,11 @@ export function decideDragCommit(
 }
 
 export type ScrollLockDocument = {
-  body: { style: { overflow: string; paddingRight: string } };
-  documentElement: { clientWidth: number };
+  body?: { style: { overflow: string; paddingRight: string } } | null;
+  documentElement: {
+    clientWidth: number;
+    style: { overflow: string; paddingRight: string };
+  };
 };
 
 export type ScrollLockController = {
@@ -153,9 +156,11 @@ export type ScrollLockController = {
 };
 
 /**
- * Reference-counted page scroll lock. Multiple dialogs may lock body scroll
- * simultaneously; the original inline `overflow` and `paddingRight` are
- * restored only once the last active lock releases.
+ * Reference-counted page scroll lock. Locks `documentElement` rather than
+ * `body` so `position: sticky` ancestors stay pinned when `html` sets
+ * `overflow-x: clip`. Multiple overlays may lock scroll simultaneously; the
+ * original inline `overflow` and `paddingRight` are restored only once the
+ * last active lock releases.
  */
 export function createScrollLock(
   getViewportWidth: () => number = () =>
@@ -167,16 +172,17 @@ export function createScrollLock(
 
   return {
     acquire(doc = typeof document !== "undefined" ? document : null) {
-      if (!doc || !doc.body) {
+      const root = doc?.documentElement;
+      if (!root?.style) {
         return () => {};
       }
       if (active === 0) {
-        savedOverflow = doc.body.style.overflow;
-        savedPaddingRight = doc.body.style.paddingRight;
-        const scrollbar = Math.max(0, getViewportWidth() - doc.documentElement.clientWidth);
-        doc.body.style.overflow = "hidden";
+        savedOverflow = root.style.overflow;
+        savedPaddingRight = root.style.paddingRight;
+        const scrollbar = Math.max(0, getViewportWidth() - root.clientWidth);
+        root.style.overflow = "hidden";
         if (scrollbar > 0) {
-          doc.body.style.paddingRight = `${scrollbar}px`;
+          root.style.paddingRight = `${scrollbar}px`;
         }
       }
       active += 1;
@@ -188,8 +194,8 @@ export function createScrollLock(
         if (active <= 0) return;
         active -= 1;
         if (active === 0) {
-          doc.body.style.overflow = savedOverflow;
-          doc.body.style.paddingRight = savedPaddingRight;
+          root.style.overflow = savedOverflow;
+          root.style.paddingRight = savedPaddingRight;
         }
       };
     },
