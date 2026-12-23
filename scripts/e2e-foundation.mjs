@@ -65,6 +65,66 @@ async function findDuplicateIds(page) {
   });
 }
 
+/**
+ * Verify that every component demo box on /foundation contains all of its
+ * visible at-rest descendants (no element extends past the box edges and
+ * nothing spills over the following props table).
+ */
+async function findDemoBoxSpills(page) {
+  return page.evaluate(() => {
+    const spills = [];
+    const sections = document.querySelectorAll("section[id]");
+    for (const section of sections) {
+      const tableRegion = section.querySelector('div[role="region"]:has(table)');
+      const box =
+        section.querySelector("[data-demo-box]") ??
+        (tableRegion ? tableRegion.previousElementSibling : null);
+      if (!(box instanceof HTMLElement)) continue;
+
+      const boxRect = box.getBoundingClientRect();
+      if (boxRect.width === 0 || boxRect.height === 0) continue;
+
+      if (tableRegion instanceof HTMLElement) {
+        const tableRect = tableRegion.getBoundingClientRect();
+        if (boxRect.bottom > tableRect.top + 1) {
+          spills.push(
+            `#${section.id}: demo box bottom (${Math.round(boxRect.bottom)}) overlaps props table top (${Math.round(tableRect.top)})`,
+          );
+        }
+      }
+
+      for (const el of box.querySelectorAll("*")) {
+        if (!(el instanceof HTMLElement)) continue;
+        if (el.closest("[inert]")) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+
+        const outTop = r.top < boxRect.top - 1;
+        const outBottom = r.bottom > boxRect.bottom + 1;
+        const outLeft = r.left < boxRect.left - 1;
+        const outRight = r.right > boxRect.right + 1;
+        if (outTop || outBottom || outLeft || outRight) {
+          const label =
+            el.dataset.testid ||
+            el.getAttribute("aria-label") ||
+            (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 32) ||
+            el.tagName.toLowerCase();
+          spills.push(
+            `#${section.id} <${el.tagName.toLowerCase()} "${label}"> ` +
+              `[bottom ${Math.round(r.bottom)} > box ${Math.round(boxRect.bottom)}, ` +
+              `right ${Math.round(r.right)} vs box ${Math.round(boxRect.right)}]`,
+          );
+          // Cap per-section spam while still naming the offending elements
+          if (spills.filter((s) => s.startsWith(`#${section.id} `)).length >= 3) break;
+        }
+      }
+    }
+    return spills;
+  });
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true });
 
@@ -83,6 +143,12 @@ async function run() {
     check(
       "desktop 1440px has no horizontal overflow on /foundation",
       (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)),
+    );
+    const desktopSpills = await findDemoBoxSpills(page);
+    check(
+      "1440px: nothing in any demo box extends past its box at rest",
+      desktopSpills.length === 0,
+      desktopSpills.join("; "),
     );
 
     // Screenshot 1440 light
@@ -113,6 +179,7 @@ async function run() {
     // FoldCard: uncontrolled flip + inert swap & controlled external toggle
     const cardSection = page.locator("#fold-card");
     await cardSection.scrollIntoViewIfNeeded();
+    await cardSection.screenshot({ path: join(SHOTS_DIR, "foundation-card-1440.png") });
     const firstCard = cardSection.locator('[data-fold-component="card"]').first();
     const frontFace = firstCard.locator('[data-fold-primitive="face"][data-side="front"]');
     const backFace = firstCard.locator('[data-fold-primitive="face"][data-side="back"]');
@@ -145,6 +212,111 @@ async function run() {
     check(
       "Controlled FoldCard flips via external state toggle",
       Boolean(await waitFor(async () => /back/i.test((await controlledToggle.textContent()) ?? ""))),
+    );
+
+    // Wait for the 180deg turn spring to settle so 3D perspective projection is flat before measuring.
+    await waitFor(async () =>
+      cardSection.evaluate(() => {
+        const card = document.querySelectorAll('#fold-card [data-fold-component="card"]')[1];
+        const leaf = card?.querySelector(".fold-turn-leaf");
+        const back = card?.querySelector('[data-fold-primitive="face"][data-side="back"]');
+        return Boolean(
+          leaf instanceof HTMLElement &&
+            back?.getAttribute("data-active") === "true" &&
+            leaf.style.willChange === "",
+        );
+      }),
+    );
+
+    // FoldCard asymmetric height check: taller back face & taller front face must grow the card
+    // and never spill past the demo box or cover the following button / props table.
+    const asymmetricResult = await cardSection.evaluate(() => {
+      const controlledCard = document.querySelectorAll('#fold-card [data-fold-component="card"]')[1];
+      const toggleBtn = document.querySelector('[data-testid="controlled-card-toggle"]');
+      const tableRegion = document.querySelector('#fold-card div[role="region"]:has(table)');
+      const demoBox = tableRegion?.previousElementSibling;
+      if (
+        !(controlledCard instanceof HTMLElement) ||
+        !(toggleBtn instanceof HTMLElement) ||
+        !(demoBox instanceof HTMLElement) ||
+        !(tableRegion instanceof HTMLElement)
+      ) {
+        return { ok: false, detail: "missing FoldCard test elements" };
+      }
+
+      const frontBody = controlledCard.querySelector('[data-fold-primitive="face"][data-side="front"] [data-fold-primitive="sheet"] > div');
+      const backBody = controlledCard.querySelector('[data-fold-primitive="face"][data-side="back"] [data-fold-primitive="sheet"] > div');
+      if (!(frontBody instanceof HTMLElement) || !(backBody instanceof HTMLElement)) {
+        return { ok: false, detail: "missing face sheet bodies" };
+      }
+
+      const checkNoOverlap = (label) => {
+        const cardR = controlledCard.getBoundingClientRect();
+        const frontSheetR = controlledCard
+          .querySelector('[data-fold-primitive="face"][data-side="front"] [data-fold-primitive="sheet"]')
+          .getBoundingClientRect();
+        const backSheetR = controlledCard
+          .querySelector('[data-fold-primitive="face"][data-side="back"] [data-fold-primitive="sheet"]')
+          .getBoundingClientRect();
+        const btnR = toggleBtn.getBoundingClientRect();
+        const boxR = demoBox.getBoundingClientRect();
+        const tblR = tableRegion.getBoundingClientRect();
+        const issues = [];
+        if (frontSheetR.bottom > cardR.bottom + 1) {
+          issues.push(`${label}: front sheet (${Math.round(frontSheetR.bottom)}) > card (${Math.round(cardR.bottom)})`);
+        }
+        if (backSheetR.bottom > cardR.bottom + 1) {
+          issues.push(`${label}: back sheet (${Math.round(backSheetR.bottom)}) > card (${Math.round(cardR.bottom)})`);
+        }
+        if (cardR.bottom > btnR.top + 1) {
+          issues.push(`${label}: card (${Math.round(cardR.bottom)}) overlaps button (${Math.round(btnR.top)})`);
+        }
+        if (btnR.bottom > boxR.bottom + 1) {
+          issues.push(`${label}: button (${Math.round(btnR.bottom)}) > box (${Math.round(boxR.bottom)})`);
+        }
+        if (btnR.bottom > tblR.top + 1) {
+          issues.push(`${label}: button (${Math.round(btnR.bottom)}) overlaps table (${Math.round(tblR.top)})`);
+        }
+        return issues;
+      };
+
+      const issues = [];
+      const baseHeight = controlledCard.getBoundingClientRect().height;
+
+      // 1) Make back face much taller than front face
+      const backSpacer = document.createElement("div");
+      backSpacer.style.height = "260px";
+      backBody.appendChild(backSpacer);
+      const tallBackHeight = controlledCard.getBoundingClientRect().height;
+      if (tallBackHeight < baseHeight + 120) {
+        issues.push(`tall-back did not grow card (${Math.round(baseHeight)}px -> ${Math.round(tallBackHeight)}px)`);
+      }
+      issues.push(...checkNoOverlap("tall-back"));
+      backSpacer.remove();
+
+      // 2) Make front face much taller than back face
+      const frontSpacer = document.createElement("div");
+      frontSpacer.style.height = "260px";
+      frontBody.appendChild(frontSpacer);
+      const tallFrontHeight = controlledCard.getBoundingClientRect().height;
+      if (tallFrontHeight < baseHeight + 120) {
+        issues.push(`tall-front did not grow card (${Math.round(baseHeight)}px -> ${Math.round(tallFrontHeight)}px)`);
+      }
+      issues.push(...checkNoOverlap("tall-front"));
+      frontSpacer.remove();
+
+      return {
+        ok: issues.length === 0,
+        detail:
+          issues.length === 0
+            ? `base ${Math.round(baseHeight)}px, tall-back ${Math.round(tallBackHeight)}px, tall-front ${Math.round(tallFrontHeight)}px`
+            : issues.join("; "),
+      };
+    });
+    check(
+      "FoldCard grows to fit taller front or back face without covering sibling or props table",
+      asymmetricResult.ok,
+      asymmetricResult.detail,
     );
 
     // FoldDialog: two stacked dialogs, ref-counted scroll lock, LIFO Escape, dynamic height, focus return
@@ -420,6 +592,12 @@ async function run() {
       "768px /foundation has no horizontal overflow",
       await tabPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     );
+    const tabletSpills = await findDemoBoxSpills(tabPage);
+    check(
+      "768px: nothing in any demo box extends past its box at rest",
+      tabletSpills.length === 0,
+      tabletSpills.join("; "),
+    );
     await tabPage.screenshot({ path: join(SHOTS_DIR, "foundation-768-light.png"), fullPage: false });
     await tabPage.getByTestId("color-mode-toggle").click();
     await tabPage.evaluate(() => window.scrollTo(0, 0));
@@ -438,6 +616,12 @@ async function run() {
       () => document.documentElement.scrollWidth - innerWidth,
     );
     check("390px /foundation has no horizontal overflow", mobOverflow <= 0, `overflow ${mobOverflow}px`);
+    const mobileSpills = await findDemoBoxSpills(mobPage);
+    check(
+      "390px: nothing in any demo box extends past its box at rest",
+      mobileSpills.length === 0,
+      mobileSpills.join("; "),
+    );
     await mobPage.screenshot({ path: join(SHOTS_DIR, "foundation-390-light.png"), fullPage: false });
     await mobPage.getByTestId("color-mode-toggle").click();
     await mobPage.evaluate(() => window.scrollTo(0, 0));

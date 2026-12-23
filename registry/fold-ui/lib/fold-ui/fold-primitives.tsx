@@ -577,6 +577,7 @@ export function Face({ side, className, style, children, ...rest }: FaceProps) {
           ? {
               transform: "none",
               opacity: isActive ? 1 : 0,
+              zIndex: isActive ? 1 : 0,
               transition: "opacity 180ms ease",
               pointerEvents: isActive ? "auto" : "none",
             }

@@ -280,30 +280,29 @@
     box-shadow: inset 0 1px 0 rgb(var(--fold-lit) / 0.28);
   }
 
-  /* Turned leaf 3D face setup. */
+  /* Turned leaf 3D face setup: both faces share grid cell 1/1 so the leaf
+     naturally grows to the taller of front or back without absolute overflow. */
   .fold-turn-stage {
     position: relative;
+    display: grid;
     perspective: 1100px;
   }
 
   .fold-turn-leaf {
     position: relative;
+    display: grid;
     width: 100%;
-    height: 100%;
     transform-style: preserve-3d;
   }
 
   .fold-face {
+    grid-area: 1 / 1;
     position: relative;
+    display: grid;
+    min-width: 0;
     width: 100%;
-    height: 100%;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-  }
-
-  .fold-face[data-side="back"] {
-    position: absolute;
-    inset: 0;
   }
 
   .fold-face[data-axis="y"][data-side="back"] {

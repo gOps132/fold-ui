@@ -74,7 +74,7 @@ export function FoldCard({
       data-fold-component="card"
       data-flipped={flipped ? "true" : "false"}
       aria-label={title}
-      className={cn("h-full min-w-0", className)}
+      className={cn("flex min-w-0 flex-col", className)}
     >
       <Crease
         mode="turn"
@@ -83,16 +83,16 @@ export function FoldCard({
         onFlippedChange={setFlipped}
         draggable={draggable}
         speed={speed}
-        className="h-full min-h-[22rem]"
+        className="min-h-[22rem] flex-1"
       >
-        <Face side="front" className="h-full">
+        <Face side="front">
           <Sheet
             tone={frontTone}
             grain={grain}
             speed={speed}
-            className="flex h-full min-h-[22rem] flex-col justify-between p-6"
+            className="flex min-h-[22rem] flex-col justify-between p-6"
           >
-            <div className="min-w-0 flex-1 break-words">{front}</div>
+            <div className="flex min-w-0 flex-1 flex-col break-words">{front}</div>
             <div className="fold-seam mt-5 flex flex-wrap items-center justify-between gap-3 pt-4">
               <span className="font-mono text-xs uppercase tracking-[0.04em] text-[var(--sheet-muted)]">
                 {frontHint}
@@ -111,14 +111,14 @@ export function FoldCard({
           </Sheet>
         </Face>
 
-        <Face side="back" className="h-full">
+        <Face side="back">
           <Sheet
             tone={backTone}
             grain={grain}
             speed={speed}
-            className="flex h-full min-h-[22rem] flex-col justify-between p-6"
+            className="flex min-h-[22rem] flex-col justify-between p-6"
           >
-            <div className="min-w-0 flex-1 break-words">{back}</div>
+            <div className="flex min-w-0 flex-1 flex-col break-words">{back}</div>
             <div className="fold-seam mt-5 flex flex-wrap items-center justify-between gap-3 pt-4">
               <span className="font-mono text-xs uppercase tracking-[0.04em] text-[var(--sheet-muted)]">
                 {backHint}

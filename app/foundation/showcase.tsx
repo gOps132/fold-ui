@@ -94,7 +94,9 @@ function ComponentDoc({
       </div>
 
       <div className="leaf grid min-w-0 content-start gap-5 lg:col-span-7">
-        <div className="min-w-0 border border-rule bg-paper/40 p-4 sm:p-5">{demo}</div>
+        <div data-demo-box className="min-w-0 border border-rule bg-paper/40 p-4 sm:p-5">
+          {demo}
+        </div>
         <PropsTable id={`${id}-title`} rows={propsRows} />
       </div>
     </section>
