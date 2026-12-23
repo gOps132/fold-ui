@@ -38,6 +38,7 @@ import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
 import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
 import { EmojiRow, FontPicker } from "./fonts";
 import { DEFAULT, PRESETS } from "./presets";
+import { Save } from "./save";
 
 const MAX = 24;
 const LABELS: Record<string, string> = {
@@ -523,7 +524,7 @@ export function Playground() {
         <div className="frame lg:grid-cols-12">
           <section
             aria-label="Preview"
-            className={`leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 ${usesMorphEngine ? "lg:row-span-8" : "lg:row-span-6"} lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto_auto] lg:self-start`}
+            className={`leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 ${usesMorphEngine ? "lg:row-span-9" : "lg:row-span-7"} lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto_auto] lg:self-start`}
           >
             <div className="relative h-[clamp(9rem,26svh,20rem)] lg:h-auto lg:min-h-48">
               <canvas
@@ -1055,6 +1056,14 @@ export function Playground() {
             <Range label="Damping" value={settings.damping} min={0.1} max={1} step={0.01} onChange={(damping) => set({ damping })} />
             <Range label="Response" unit="s" value={settings.response} min={0.1} max={3} step={0.05} onChange={(response) => set({ response })} />
             <p className="t-small text-ink-2">At 1 the paper settles without bounce. Lower it for a flick that overshoots.</p>
+          </Group>
+
+          <Group
+            className="lg:col-span-5 lg:col-start-8"
+            title="Save"
+            note="A picture of the moment shown, with nothing behind the paper, or a video of the whole fold."
+          >
+            <Save canvas={canvas} player={() => chainEngine.current ?? textEngine.current} />
           </Group>
         </div>
 
