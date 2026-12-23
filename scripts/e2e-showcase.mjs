@@ -242,7 +242,7 @@ async function main() {
       JSON.stringify(solveMetrics),
     );
 
-    // Capture 9 scroll positions through Moment 2 + measure scroll FPS
+    // Capture 11 scroll positions through Moment 2 (sheets, pleats, strip, bends, and every figure)
     const m2Geom = await page.evaluate(() => {
       const track = document.querySelector('[data-testid="moment-2-track"]');
       const rect = track.getBoundingClientRect();
@@ -251,11 +251,12 @@ async function main() {
       return { top, travel };
     });
 
+    const desktopFracs = [0.0, 0.055, 0.105, 0.18, 0.25, 0.375, 0.5, 0.625, 0.75, 0.9, 1.0];
     const m2NonEmpty = [];
-    for (let i = 0; i < 9; i++) {
-      const frac = i / 8;
+    for (let i = 0; i < desktopFracs.length; i++) {
+      const frac = desktopFracs[i];
       await page.evaluate((y) => window.scrollTo(0, y), Math.round(m2Geom.top + m2Geom.travel * frac));
-      await page.waitForTimeout(160);
+      await page.waitForTimeout(180);
       const nonBlank = await page.evaluate(() => {
         const c = document.querySelector('[data-testid="moment-2-track"] canvas');
         if (!c || c.width === 0 || c.height === 0) return false;
@@ -268,12 +269,12 @@ async function main() {
         return lit > 20;
       });
       m2NonEmpty.push(nonBlank);
-      await page.screenshot({ path: join(SHOTS, `10-moment2-desktop-${i}.png`), fullPage: false });
+      await page.screenshot({ path: join(SHOTS, `10-moment2-desktop-${String(i).padStart(2, "0")}.png`), fullPage: false });
     }
     check(
-      "Moment 2 desktop: paper visible at all 9 scroll positions (never vanishes)",
+      `Moment 2 desktop: paper visible at all ${desktopFracs.length} scroll positions (never vanishes)`,
       m2NonEmpty.every(Boolean),
-      `visible=${m2NonEmpty.filter(Boolean).length}/9`,
+      `visible=${m2NonEmpty.filter(Boolean).length}/${desktopFracs.length}`,
     );
 
     // Measure FPS while smoothly scrolling through Moment 2 and back
@@ -300,12 +301,12 @@ async function main() {
 
     // Click near the edge/corner of the envelope to prove pressing anywhere opens it
     const envBox = await envTrigger.boundingBox();
-    const openFpsPromise = measureFps(page, 1100);
+    const openFpsPromise = measureFps(page, 1300);
     await page.mouse.click(envBox.x + envBox.width * 0.2, envBox.y + envBox.height * 0.35);
 
-    // Capture 10 opening frames across the spring animation
+    // Capture 10 opening frames distributed across the spring opening arc
     for (let f = 1; f <= 10; f++) {
-      await page.waitForTimeout(85);
+      await page.waitForTimeout(f === 1 ? 45 : 70);
       await page.screenshot({
         path: join(SHOTS, `21-envelope-desktop-open-${String(f).padStart(2, "0")}.png`),
         fullPage: false,
@@ -341,11 +342,11 @@ async function main() {
       JSON.stringify(modalState),
     );
 
-    // Close via close button and capture 6 closing frames
-    const closeFpsPromise = measureFps(page, 900);
+    // Close via close button and capture 6 closing frames across the reverse spring arc
+    const closeFpsPromise = measureFps(page, 1100);
     await page.getByTestId("envelope-close-btn").click();
     for (let f = 1; f <= 6; f++) {
-      await page.waitForTimeout(105);
+      await page.waitForTimeout(f === 1 ? 55 : 100);
       await page.screenshot({
         path: join(SHOTS, `22-envelope-desktop-close-${String(f).padStart(2, "0")}.png`),
         fullPage: false,
@@ -400,12 +401,96 @@ async function main() {
     );
     check("Moment 3: pressing outside closes letter and unlocks scroll", Boolean(outsideClosed));
 
+    // Contrast audit across all 7 Wada palettes in light and dark mode (>= 4.5:1)
+    const contrastFailures = await page.evaluate(() => {
+      const palettes = ["crimson", "indigo", "matcha", "ochre", "persimmon", "violet", "sumi"];
+      const parseRgb = (str) => {
+        const m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+        if (!m) return null;
+        return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+      };
+      const lum = ({ r, g, b }) => {
+        const lin = [r, g, b].map((c) => {
+          const v = c / 255;
+          return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+      };
+      const blend = (fg, bg) => ({
+        r: Math.round(fg.r * fg.a + bg.r * (1 - fg.a)),
+        g: Math.round(fg.g * fg.a + bg.g * (1 - fg.a)),
+        b: Math.round(fg.b * fg.a + bg.b * (1 - fg.a)),
+        a: 1,
+      });
+      const effectiveBg = (el) => {
+        const layers = [];
+        let cur = el;
+        while (cur && cur.nodeType === 1) {
+          const c = parseRgb(getComputedStyle(cur).backgroundColor);
+          if (c && c.a > 0) layers.push(c);
+          cur = cur.parentElement;
+        }
+        let acc = { r: 255, g: 255, b: 255, a: 1 };
+        for (let i = layers.length - 1; i >= 0; i--) acc = blend(layers[i], acc);
+        return acc;
+      };
+      const ratio = (c1, c2) => {
+        const l1 = lum(c1);
+        const l2 = lum(c2);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      };
+      const targets = [
+        { name: "h1", sel: "h1" },
+        { name: "install-code", sel: '[data-testid="opening-install"] code' },
+        { name: "moment2-h2", sel: "#moment-chain-heading" },
+        { name: "moment3-h2", sel: "#moment-envelope-heading" },
+        { name: "footer-h2", sel: "footer h2" },
+        { name: "footer-cta", sel: '[data-testid="closing-components-link"]' },
+        { name: "nav-link", sel: "header nav a" },
+      ];
+      const fails = [];
+      const origTheme = document.documentElement.getAttribute("data-theme");
+      const origDark = document.documentElement.classList.contains("dark");
+      const freeze = document.createElement("style");
+      freeze.textContent = "* { transition: none !important; }";
+      document.head.appendChild(freeze);
+      for (const mode of ["light", "dark"]) {
+        document.documentElement.classList.toggle("dark", mode === "dark");
+        document.documentElement.dataset.colorMode = mode;
+        for (const pal of palettes) {
+          document.documentElement.setAttribute("data-theme", pal);
+          void document.documentElement.offsetHeight;
+          for (const t of targets) {
+            const el = document.querySelector(t.sel);
+            if (!el) continue;
+            const fg = parseRgb(getComputedStyle(el).color);
+            const bg = effectiveBg(el);
+            if (!fg) continue;
+            const cr = ratio(fg.a < 1 ? blend(fg, bg) : fg, bg);
+            if (cr < 4.5) {
+              fails.push(`${pal}/${mode}/${t.name}: ${cr.toFixed(2)}:1`);
+            }
+          }
+        }
+      }
+      freeze.remove();
+      if (origTheme) document.documentElement.setAttribute("data-theme", origTheme);
+      document.documentElement.classList.toggle("dark", origDark);
+      document.documentElement.dataset.colorMode = origDark ? "dark" : "light";
+      return fails;
+    });
+    check(
+      "Contrast >= 4.5:1 across all 7 Wada palettes in light and dark mode",
+      contrastFailures.length === 0,
+      contrastFailures.join("; "),
+    );
+
     // Dark mode check on /foundation
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByTestId("paper-controls-trigger").click();
     await page.getByTestId("color-mode-toggle").click();
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(650);
     await page.screenshot({ path: join(SHOTS, "04-first-view-dark-1440.png"), fullPage: false });
 
     check("Zero console/page errors on desktop /foundation", errors.length === 0, errors.join(" | "));
@@ -475,7 +560,7 @@ async function main() {
     );
     await pMob.screenshot({ path: join(SHOTS, "06-first-view-390x844.png"), fullPage: false });
 
-    // Mobile Moment 2: wait for solve, capture 8 scroll positions
+    // Mobile Moment 2: wait for solve, capture 9 scroll positions covering pleats, strips, and figures
     const mobTrack = pMob.getByTestId("moment-2-track");
     await mobTrack.scrollIntoViewIfNeeded();
     await waitFor(async () => (await mobTrack.getAttribute("data-solved-count")) === "3", { timeout: 30000, interval: 100 });
@@ -484,10 +569,11 @@ async function main() {
       const r = t.getBoundingClientRect();
       return { top: r.top + window.scrollY, travel: Math.max(1, r.height - window.innerHeight) };
     });
-    for (let i = 0; i < 8; i++) {
-      await pMob.evaluate((y) => window.scrollTo(0, y), Math.round(mobM2.top + mobM2.travel * (i / 7)));
-      await pMob.waitForTimeout(140);
-      await pMob.screenshot({ path: join(SHOTS, `11-moment2-phone-${i}.png`), fullPage: false });
+    const mobFracs = [0.0, 0.06, 0.16, 0.25, 0.375, 0.5, 0.75, 0.9, 1.0];
+    for (let i = 0; i < mobFracs.length; i++) {
+      await pMob.evaluate((y) => window.scrollTo(0, y), Math.round(mobM2.top + mobM2.travel * mobFracs[i]));
+      await pMob.waitForTimeout(160);
+      await pMob.screenshot({ path: join(SHOTS, `11-moment2-phone-${String(i).padStart(2, "0")}.png`), fullPage: false });
     }
 
     // Mobile Envelope: open 10 frames, check 390px fit & reachable close button, close 6 frames
@@ -496,7 +582,7 @@ async function main() {
     await pMob.waitForTimeout(200);
     await mobEnv.click();
     for (let f = 1; f <= 10; f++) {
-      await pMob.waitForTimeout(85);
+      await pMob.waitForTimeout(f === 1 ? 45 : 70);
       await pMob.screenshot({
         path: join(SHOTS, `26-envelope-phone-open-${String(f).padStart(2, "0")}.png`),
         fullPage: false,
@@ -525,7 +611,7 @@ async function main() {
 
     await pMob.getByTestId("envelope-close-btn").click();
     for (let f = 1; f <= 6; f++) {
-      await pMob.waitForTimeout(105);
+      await pMob.waitForTimeout(f === 1 ? 55 : 100);
       await pMob.screenshot({
         path: join(SHOTS, `27-envelope-phone-close-${String(f).padStart(2, "0")}.png`),
         fullPage: false,
@@ -553,6 +639,7 @@ async function main() {
         (await pRm.getByTestId("envelope-stage").getAttribute("data-envelope-reduced")) === "true",
       { timeout: 3000 },
     );
+    await pRm.waitForTimeout(600); // Allow folded 🌸 seal to paint
     await pRm.screenshot({ path: join(SHOTS, "28-envelope-reduced-motion.png"), fullPage: false });
     await pRm.keyboard.press("Escape");
     const rmClosed = await waitFor(

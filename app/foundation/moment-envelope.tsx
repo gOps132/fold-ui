@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import dynamic from "next/dynamic";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { FoldDialog } from "@/registry/fold-ui/fold-dialog/fold-dialog";
@@ -10,22 +9,7 @@ import {
   useFoldMotion,
   useReducedMotion,
 } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
-
-const DynamicSeal = dynamic(
-  () =>
-    import("@/registry/fold-ui/origami-text/origami-text").then(
-      (mod) => mod.OrigamiText,
-    ),
-  {
-    ssr: false,
-    loading: () => (
-      <div
-        aria-hidden="true"
-        className="h-14 w-14 border border-[var(--fold-rule)] bg-[var(--fold-stage)] sm:h-16 sm:w-16"
-      />
-    ),
-  },
-);
+import { OrigamiText } from "@/registry/fold-ui/origami-text/origami-text";
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const smooth = (a: number, b: number, t: number) => {
@@ -96,11 +80,9 @@ function EnvelopePocketFront() {
           strokeWidth="0.7"
           strokeOpacity="0.65"
         />
-        <rect
-          x="0.3"
-          y="0.3"
-          width="99.4"
-          height="99.4"
+        {/* Left, bottom, and right pocket perimeter — open along the top mouth */}
+        <polyline
+          points="0.3,0 0.3,99.7 99.7,99.7 99.7,0"
           fill="none"
           stroke="var(--fold-rule-strong)"
           strokeWidth="0.8"
@@ -241,7 +223,7 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
 
   const motion = useFoldMotion({
     initial: 0,
-    spring: { damping: 1, response: 0.62 },
+    spring: { damping: 1, response: 0.84 },
     speed,
     onFrame: (val) => setProgress(val),
     onSettle: handleSettle,
@@ -282,16 +264,16 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
   const p = reduced ? (open ? 1 : 0) : progress;
   const flapT = smooth(0.0, 0.28, p);
   const emergeT = smooth(0.2, 0.46, p);
-  const centerT = smooth(0.44, 0.74, p);
-  const bottomUnfold = smooth(0.5, 0.86, p);
-  const topUnfold = smooth(0.6, 1.0, p);
+  const centerT = smooth(0.46, 0.76, p);
+  const bottomUnfold = smooth(0.52, 0.88, p);
+  const topUnfold = smooth(0.62, 1.0, p);
 
   const flapDeg = reduced ? 180 : 180 * flapT;
   const flapBehindLetter = flapDeg >= 90;
   const isFlatSettled = reduced ? open : p >= 0.992;
-  const letterClearedPocket = reduced ? true : p >= 0.44;
+  const letterClearedPocket = reduced ? true : p >= 0.46;
 
-  // Z-fold crease angles: top folds behind (+178deg), bottom folds in front (+178deg)
+  // C-fold crease angles: top folds down in front (-178deg), bottom folds up in front (+178deg)
   const topAngle = isFlatSettled ? 0 : 178 * (1 - topUnfold);
   const bottomAngle = isFlatSettled ? 0 : 178 * (1 - bottomUnfold);
   const topShade = Math.sin((topAngle * Math.PI) / 180) * 0.24;
@@ -321,7 +303,7 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
             aria-expanded={open}
             onClick={() => handleOpenChange(true)}
             className={cn(
-              "group relative block h-[224px] w-[min(34rem,calc(100vw-2.5rem))] cursor-pointer select-none text-left transition-opacity duration-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--fold-accent)] sm:h-[252px]",
+              "group relative block h-[256px] w-[min(34rem,calc(100vw-2.5rem))] cursor-pointer select-none text-left transition-opacity duration-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--fold-accent)] sm:h-[268px]",
               present ? "opacity-0" : "opacity-100",
             )}
           >
@@ -358,7 +340,7 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
 
           const isMobile = viewport.width < 640;
           const fallbackW = Math.min(544, viewport.width - 40);
-          const fallbackH = isMobile ? 224 : 252;
+          const fallbackH = isMobile ? 256 : 268;
           const envLeft = originRect?.left ?? (viewport.width - fallbackW) / 2;
           const envTop = originRect?.top ?? (viewport.height - fallbackH) / 2;
           const envW = originRect?.width ?? fallbackW;
@@ -368,12 +350,9 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
           const { top: topH, middle: middleH, bottom: bottomH } = panelHeights;
           const totalLetterH = topH + middleH + bottomH;
 
-          // How far the folded middle panel rises to clear the pocket lip cleanly
-          const riseDistance = middleH + 22;
-
-          // If the envelope started near the top of the screen, ease it gently
-          // downward while opening so the emerging letter never clips at top.
-          const neededHeadroom = Math.max(0, riseDistance + 20 - envTop);
+          // Ensure enough headroom above the envelope so the folded letter
+          // stays inside the viewport as it clears the pocket lip.
+          const neededHeadroom = Math.max(0, middleH + 24 - envTop);
           const maxShift = Math.max(0, viewport.height - (envTop + envH) - 16);
           const envShiftY = Math.min(neededHeadroom, maxShift) * emergeT;
 
@@ -381,10 +360,10 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
           const envCenterX = envLeft + envW / 2;
 
           // Track the middle panel's Y coordinate across the whole arc:
-          // tucked inside pocket -> emerged above pocket lip -> centered full letter
-          const tuckedMiddleTop =
-            activeEnvTop + Math.max(18, (envH - middleH) / 2 + 8);
-          const emergedMiddleTop = tuckedMiddleTop - riseDistance;
+          // tucked cleanly inside the pocket -> emerged above pocket lip -> centered full letter
+          const tuckedOffset = Math.max(18, Math.min(envH - middleH - 18, (envH - middleH) / 2 + 8));
+          const tuckedMiddleTop = activeEnvTop + tuckedOffset;
+          const emergedMiddleTop = activeEnvTop - middleH - 12;
           const centeredSheetTop = Math.max(
             16,
             (viewport.height - Math.min(totalLetterH, viewport.height - 32)) / 2,
@@ -409,11 +388,15 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
               : envCenterX + (targetCenterX - envCenterX) * centerT) -
             letterW / 2;
 
-          const envelopeOpacity = reduced ? 0.38 : 1 - 0.72 * centerT;
+          // Keep the folded letter clipped strictly above the envelope bottom
+          // seam while tucked inside the pocket, while allowing free upward exit.
+          const envBottom = activeEnvTop + envH - 2;
+          const sheetBottom = sheetTop + totalLetterH;
+          const pocketBottomClip = Math.max(0, sheetBottom - envBottom);
 
           return (
             <>
-              {/* Layer A (z-10): Envelope back wall & dyed interior */}
+              {/* Layer A (z-10): Opaque envelope back wall & dyed interior */}
               <div
                 style={{
                   position: "fixed",
@@ -422,7 +405,6 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                   width: `${Math.round(envW)}px`,
                   height: `${Math.round(envH)}px`,
                   zIndex: 10,
-                  opacity: envelopeOpacity,
                 }}
                 className="pointer-events-none"
               >
@@ -438,7 +420,6 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                   width: `${Math.round(envW)}px`,
                   height: `${Math.round(envH * 0.58)}px`,
                   zIndex: flapBehindLetter ? 12 : 45,
-                  opacity: envelopeOpacity,
                 }}
                 className="pointer-events-none"
               >
@@ -457,6 +438,10 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                   perspective: isFlatSettled ? undefined : "1300px",
                   maxHeight: isFlatSettled ? "calc(100dvh - 2rem)" : undefined,
                   overflowY: isFlatSettled ? "auto" : "visible",
+                  clipPath:
+                    !letterClearedPocket && !reduced
+                      ? `inset(-120vh -24px ${Math.ceil(pocketBottomClip)}px -24px)`
+                      : undefined,
                   opacity: reduced ? (open ? 1 : 0) : 1,
                   transition: reduced ? "opacity 180ms ease" : undefined,
                 }}
@@ -468,7 +453,7 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                 )}
                 onMouseDown={(e) => e.stopPropagation()}
               >
-                {/* Top panel: folds behind middle panel (+178deg -> 0deg) */}
+                {/* Top panel: folds down in front of middle panel (-178deg -> 0deg) */}
                 <div
                   ref={topPanelRef}
                   style={
@@ -477,11 +462,11 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                       : {
                           transformOrigin: "50% 100%",
                           transformStyle: "preserve-3d",
-                          transform: `translateZ(-0.5px) rotateX(${topAngle.toFixed(2)}deg)`,
+                          transform: `translateZ(1px) rotateX(${(-topAngle).toFixed(2)}deg)`,
                         }
                   }
                   className={cn(
-                    "relative z-10 w-full",
+                    "relative z-30 w-full",
                     isFlatSettled ? "pointer-events-auto" : undefined,
                   )}
                 >
@@ -548,16 +533,16 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                   )}
                   style={{ backgroundImage: "var(--washi)" }}
                 >
-                  <p>
-                    We beat the pulp by hand on cedar planks until each strand
-                    separated cleanly, then added just enough tororo-aoi root to
-                    slow the water through the bamboo screen.
-                  </p>
-                  <p className="mt-2.5">
-                    This sheet dried overnight on a pine board facing east. Fold
-                    it once along the grain and it remembers the line; fold it
-                    across and it pushes back slightly before settling flat.
-                  </p>
+                    <p>
+                      We beat the kozo pulp by hand on cedar planks until each
+                      strand separated cleanly, then dipped the bamboo screen
+                      with tororo-aoi root.
+                    </p>
+                    <p className="mt-2">
+                      This sheet dried overnight on pine facing east. Fold along
+                      the grain and it keeps the line; fold across and it pushes
+                      back before settling flat.
+                    </p>
                 </div>
 
                 {/* Bottom panel: folds in front of middle panel (+178deg -> 0deg) */}
@@ -597,7 +582,7 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                     </div>
 
                     <div className="pointer-events-auto shrink-0">
-                      <DynamicSeal
+                      <OrigamiText
                         text="🌸"
                         caption={null}
                         themed
@@ -624,7 +609,7 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                 </div>
               </div>
 
-              {/* Layer D (z-35): Envelope front pocket (in front of emerging letter z-25, behind cleared letter z-48) */}
+              {/* Layer D (z-35): Opaque envelope front pocket (in front of emerging letter z-25, behind cleared letter z-48) */}
               <div
                 style={{
                   position: "fixed",
@@ -633,7 +618,6 @@ export function MomentEnvelope({ grain, speed }: MomentEnvelopeProps) {
                   width: `${Math.round(envW)}px`,
                   height: `${Math.round(envH)}px`,
                   zIndex: 35,
-                  opacity: envelopeOpacity,
                 }}
                 className="pointer-events-none"
               >

@@ -76,9 +76,9 @@ export function ShowcaseClient() {
           {/* Checkpoint 1 closing band: install command + component reference link */}
           <footer className="leaf leaf-2 px-4 py-8 sm:px-8 sm:py-12">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-              <div className="min-w-0 max-w-xl">
+              <div className="min-w-0 flex-1 lg:max-w-[46rem]">
                 <h2 className="t-title">Add it to your app.</h2>
-                <div className="mt-4 flex min-w-0 items-center justify-between gap-2 border border-current/35 bg-black/15 px-3 py-2">
+                <div className="mt-4 flex min-w-0 items-center justify-between gap-2 border border-current/35 bg-black/20 px-3 py-2">
                   <code className="min-w-0 truncate font-mono text-sm">
                     {INSTALL_CMD}
                   </code>
@@ -109,7 +109,8 @@ export function ShowcaseClient() {
 
               <Link
                 href="/foundation/components"
-                className="paper-button press min-h-12 shrink-0 gap-2 px-6 text-base"
+                data-testid="closing-components-link"
+                className="press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 border border-[var(--fold-rule-strong)] bg-[var(--fold-surface)] px-6 text-base font-medium text-[var(--fold-ink)] hover:bg-[var(--fold-stage)]"
               >
                 <span>Browse component reference</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />

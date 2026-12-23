@@ -131,14 +131,17 @@ export function PaperControls({
 
       <div
         id={panelId}
-        className="absolute right-0 top-[calc(100%+4px)] z-50 w-[min(22rem,calc(100vw-1.5rem))]"
+        className={cn(
+          "absolute right-0 top-[calc(100%+4px)] z-50 w-[min(22rem,calc(100vw-1.5rem))]",
+          !open && "pointer-events-none",
+        )}
       >
         <Crease
           mode="hinge"
           edge="top"
           open={open}
           speed={speed}
-          spring={{ damping: 1, response: 0.28 }}
+          spring={{ damping: 1, response: 0.24 }}
           creaseOpacity={0.28}
         >
           <Sheet

@@ -26,13 +26,14 @@ const CHAIN_OPTIONS = {
 };
 
 /**
- * Tilted table camera through the middle pleated strip steps so the paper
- * never collapses into an edge-on hairline and both sides stay clearly visible.
+ * Tilted table camera through the middle steps so accordion pleats and turns
+ * reveal both front and back paper colours and the strip stays angled and
+ * legible rather than collapsing edge-on.
  */
 const TABLE_STEPS: readonly FoldStep[] = [
-  { at: "sheet", view: { tilt: 22, turn: -12 } },
-  { at: "strip", view: { tilt: 54, turn: -26 } },
-  { at: "figure", view: { tilt: 16, turn: -6 } },
+  { at: "sheet", view: { tilt: 44, turn: -28 } },
+  { at: "strip", view: { tilt: 48, turn: -30 }, scene: { thickness: 0.85, shadow: 0.52 } },
+  { at: "figure", view: { tilt: 8, turn: -4 }, scene: { thickness: 0.35, shadow: 0.38 } },
 ];
 
 export type MomentChainStageProps = {

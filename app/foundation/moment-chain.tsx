@@ -42,7 +42,7 @@ export function MomentChain({ grain }: MomentChainProps) {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2
               id="moment-chain-heading"
-              className="t-title text-[var(--fold-ink)]"
+              className="t-title"
             >
               One sheet, many shapes.
             </h2>
