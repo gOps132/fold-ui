@@ -4,6 +4,16 @@
 @import "./textiles.css";
 @import "../registry/fold-ui/lib/fold-ui/fold-foundation.css";
 
+/* The site themes its accent through the Wada palettes (--accent / --accent-ink),
+   not shadcn --primary, so point the registry tokens back at them here. */
+:root,
+:root.dark,
+:root[data-color-mode="dark"],
+:root[data-theme="dark"] {
+  --fold-accent: var(--accent);
+  --fold-accent-ink: var(--accent-ink);
+}
+
 :root {
   /* Preserve paper ink when the palette drawer opens inside a coloured leaf. */
   --paper-ink: var(--ink);

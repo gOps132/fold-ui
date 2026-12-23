@@ -47,6 +47,12 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
       { prop: "drawerOpen / mobileOpen", type: "boolean", defaultVal: "uncontrolled", note: "Supports controlled or uncontrolled state via onDrawerOpenChange and onMobileOpenChange." },
       { prop: "sticky", type: "boolean", defaultVal: "true", note: "Set false when embedding inside inline previews." },
       { prop: "drawerClassName", type: "string", defaultVal: "undefined", note: "Optional classes for sizing or styling the unfolded desktop drawer." },
+      { prop: "brandHref / subtitle", type: "string / ReactNode", defaultVal: "\"#top\" / undefined", note: "Link target of the brand mark and an optional line beneath it." },
+      { prop: "drawerTone / mobileTone", type: "SheetTone", defaultVal: "ink / surface", note: "Paper tones of the desktop drawer and the mobile flap." },
+      { prop: "defaultDrawerOpen / defaultMobileOpen", type: "boolean", defaultVal: "false", note: "Initial state when uncontrolled." },
+      { prop: "speed", type: "number", defaultVal: "inherited", note: "Hinge spring speed (0.25 to 4)." },
+      { prop: "containerClassName / className", type: "string", defaultVal: "undefined", note: "Classes for the inner container and the root element." },
+      { prop: "Escape", type: "behaviour", defaultVal: "overlay stack", note: "Escape closes only the top overlay; the drawer under an open dialog stays open." },
     ],
   },
   "fold-card": {
@@ -70,11 +76,17 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
   back={<TicketBack />}
 />`,
     propsRows: [
+      { prop: "title", type: "string", defaultVal: "required", note: "Accessible name of the card." },
       { prop: "front / back", type: "ReactNode", defaultVal: "required", note: "Primary front content and contrasting reverse face content." },
       { prop: "flipped / defaultFlipped", type: "boolean", defaultVal: "false", note: "Works controlled (flipped + onFlippedChange) or uncontrolled." },
       { prop: "frontTone / backTone", type: "SheetTone", defaultVal: "surface / celadon", note: "Contrasting two-sided paper tones." },
       { prop: "size", type: "\"md\" | \"lg\"", defaultVal: "\"md\"", note: "Use \"lg\" for large showcase cards or tickets." },
       { prop: "grain / speed", type: "number", defaultVal: "inherited", note: "Per-card texture and spring speed overrides." },
+      { prop: "axis", type: "\"x\" | \"y\"", defaultVal: "\"y\"", note: "Axis the card turns around." },
+      { prop: "draggable", type: "boolean", defaultVal: "true", note: "1:1 pointer drag across the card to turn it." },
+      { prop: "frontActionLabel / backActionLabel", type: "string", defaultVal: "\"Turn over\" / \"Return to front\"", note: "Labels of the turn buttons on each face." },
+      { prop: "frontHint / backHint", type: "string", defaultVal: "\"Drag sheet or turn\" / \"Reverse face\"", note: "Small hint text on each face." },
+      { prop: "onFlippedChange / className", type: "(flipped: boolean) => void / string", defaultVal: "undefined", note: "Change callback and root classes. When focus was inside the card, it moves to the other face's turn button after a turn." },
     ],
   },
   "fold-dialog": {
@@ -99,9 +111,11 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
 </FoldDialog>`,
     propsRows: [
       { prop: "open / defaultOpen", type: "boolean", defaultVal: "false", note: "Controlled with onOpenChange, or uncontrolled when paired with trigger." },
-      { prop: "trigger", type: "ReactNode", defaultVal: "undefined", note: "Optional inline trigger element; receives focus back when the dialog closes." },
+      { prop: "trigger", type: "ReactNode", defaultVal: "undefined", note: "Optional inline trigger element; receives focus back when the dialog closes. The dialog is portaled to document.body after mount, so transformed or perspective ancestors cannot trap it. Tokens set on a non-root ancestor are not inherited by the portaled dialog; set them on :root or pass props." },
       { prop: "title / kicker", type: "string", defaultVal: "required / none", note: "Accessible aria-labelledby heading and optional top label." },
       { prop: "tone / grain / speed", type: "SheetTone / number", defaultVal: "surface / inherited", note: "Paper appearance and fold speed." },
+      { prop: "closeLabel / footerHint", type: "string", defaultVal: "\"Close dialog\" / \"Drag sheet upward, click outside, or press Escape to fold shut\"", note: "Close button label and footer hint." },
+      { prop: "onOpenChange / className", type: "(open: boolean) => void / string", defaultVal: "undefined", note: "Change callback and sheet classes. Escape closes only the top overlay." },
     ],
   },
   "fold-menu": {
@@ -129,6 +143,8 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
       { prop: "open / defaultOpen", type: "boolean", defaultVal: "false", note: "Controlled via open + onOpenChange or uncontrolled." },
       { prop: "align / variant", type: "\"left\" | \"right\" / FoldButtonVariant", defaultVal: "\"left\" / \"secondary\"", note: "Dropdown alignment and trigger button variant." },
       { prop: "panelClassName", type: "string", defaultVal: "undefined", note: "Optional width or positioning classes for the unfolded menu slip." },
+      { prop: "tone / grain / speed", type: "SheetTone / number", defaultVal: "surface / inherited", note: "Paper tone, texture and spring speed." },
+      { prop: "onOpenChange / className", type: "(open: boolean) => void / string", defaultVal: "undefined", note: "Change callback and root classes. Escape closes only the top overlay, so a menu inside a dialog closes first." },
     ],
   },
   "fold-tabs": {
@@ -154,9 +170,10 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
 />`,
     propsRows: [
       { prop: "label / items", type: "string / FoldTabItem[]", defaultVal: "required", note: "Accessible tablist label and array of { id, label, panel, code? }." },
-      { prop: "value / defaultValue", type: "string", defaultVal: "first item", note: "Controlled via value + onValueChange, or uncontrolled via defaultValue." },
+      { prop: "value / defaultValue", type: "string", defaultVal: "first item", note: "Controlled via value + onValueChange, or uncontrolled via defaultValue (alias defaultTab). A value that matches no item falls back to the first item; empty items render no tab." },
       { prop: "variant", type: "\"default\" | \"leporello\"", defaultVal: "\"default\"", note: "Use \"leporello\" for an open spine-indexed specimen book." },
-      { prop: "tone / speed", type: "SheetTone / number", defaultVal: "surface / inherited", note: "Paper surface tone and unfold speed." },
+      { prop: "tone / grain / speed", type: "SheetTone / number", defaultVal: "surface / inherited", note: "Paper surface tone and unfold speed." },
+      { prop: "onValueChange / className", type: "(value: string) => void / string", defaultVal: "undefined", note: "Change callback and root classes." },
     ],
   },
   "fold-accordion": {
@@ -183,7 +200,9 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
       { prop: "allowMultiple", type: "boolean", defaultVal: "false", note: "Allows several pleats to remain open simultaneously." },
       { prop: "openIds / defaultOpenId", type: "string[] / string", defaultVal: "none", note: "Controlled via openIds + onOpenIdsChange, or uncontrolled via defaultOpenId(s)." },
       { prop: "variant", type: "\"default\" | \"timetable\"", defaultVal: "\"default\"", note: "Use \"timetable\" to render item.code at large tabular display scale." },
-      { prop: "tone / speed", type: "SheetTone / number", defaultVal: "surface / inherited", note: "Sheet colour and hinge spring speed." },
+      { prop: "tone / grain / speed", type: "SheetTone / number", defaultVal: "surface / inherited", note: "Sheet colour and hinge spring speed." },
+      { prop: "defaultOpenIds / onOpenIdsChange", type: "string[] / (ids: string[]) => void", defaultVal: "undefined", note: "Uncontrolled initial set and change callback." },
+      { prop: "className", type: "string", defaultVal: "undefined", note: "Root classes." },
     ],
   },
   "fold-field": {
@@ -203,9 +222,10 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
   {(aria) => <input {...aria} type="email" value={email} onChange={onChange} />}
 </FoldField>`,
     propsRows: [
-      { prop: "label / children", type: "string / (aria) => ReactNode", defaultVal: "required", note: "Render prop receives id, aria-invalid, and aria-describedby." },
+      { prop: "label / children", type: "string / (aria) => ReactNode", defaultVal: "required", note: "Render prop receives id, aria-invalid, aria-describedby and required." },
       { prop: "id", type: "string", defaultVal: "useId()", note: "Optional explicit ID; auto-generated uniquely when omitted." },
       { prop: "error / hint / required", type: "string / string / boolean", defaultVal: "undefined / false", note: "Unfolds error slip when error is non-empty." },
+      { prop: "speed / className", type: "number / string", defaultVal: "inherited / undefined", note: "Hinge spring speed and root classes." },
     ],
   },
   "fold-button": {
@@ -226,7 +246,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
 </FoldButton>`,
     propsRows: [
       { prop: "variant", type: "primary | ink | indigo | secondary | ghost", defaultVal: "primary", note: "Visual weight mapped to --fold-accent, --fold-block-ink, or surface ink." },
-      { prop: "size", type: "\"lg\" | \"md\" | \"sm\"", defaultVal: "\"md\"", note: "Controls padding, type scale, and corner dog-ear size." },
+      { prop: "size", type: "\"lg\" | \"md\" | \"sm\"", defaultVal: "\"md\"", note: "Controls padding, type scale, and corner dog-ear size. \"sm\" keeps a 44 px minimum height. Also accepts every native button attribute." },
       { prop: "disabled", type: "boolean", defaultVal: "false", note: "Suppresses active press and corner fold." },
     ],
   },
@@ -252,6 +272,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
       { prop: "maxAngle", type: "number", defaultVal: "8", note: "Maximum entry tilt in degrees before flattening to 0." },
       { prop: "onAngleChange", type: "(angle: number) => void", defaultVal: "undefined", note: "Optional callback receiving live arrival angle in degrees." },
       { prop: "id / ariaLabelledBy", type: "string", defaultVal: "undefined", note: "Landmark anchor and heading association." },
+      { prop: "speed / className", type: "number / string", defaultVal: "inherited / undefined", note: "Spring speed and root classes." },
     ],
   },
   primitives: {
@@ -274,10 +295,13 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
   </Crease>
 </Sheet>`,
     propsRows: [
-      { prop: "Sheet.tone", type: "surface | stage | ink | accent | celadon | cypress | ochre", defaultVal: "surface", note: "Selects paper surface tokens from the active light or dark theme." },
+      { prop: "Sheet.tone", type: "surface | cream | stage | ink | indigo | accent | vermilion | cypress | celadon | ochre", defaultVal: "surface", note: "Selects paper surface tokens from the active light or dark theme." },
       { prop: "Sheet.grain / speed", type: "number", defaultVal: "1 / 1", note: "Overrides --fold-grain (0..1) and --fold-speed (0.25..4) for descendants." },
       { prop: "Crease.mode", type: "\"hinge\" | \"turn\"", defaultVal: "required", note: "Hinge folds a single panel along an edge; turn flips a two-sided leaf." },
       { prop: "Face.side", type: "\"front\" | \"back\"", defaultVal: "required", note: "Automatically receives inert and aria-hidden when rotated past 90 degrees." },
+      { prop: "Sheet.back / light / perspective / creaseColor / padded", type: "string / number / number / string / boolean", defaultVal: "inherited / inherited / inherited / inherited / false", note: "Reverse-face colour (--fold-back), light angle, perspective, crease colour and default padding. There is no face prop; the front colour comes from the tone." },
+      { prop: "Crease (hinge)", type: "open, progress, edge, perspective, spring, speed, creaseOpacity, draggable, onOpenChange, className, flapClassName", defaultVal: "edge top / creaseOpacity 0.36 / draggable false", note: "Hinge-only props." },
+      { prop: "Crease (turn)", type: "flipped, axis, perspective, spring, speed, draggable, onFlippedChange, className", defaultVal: "axis y / draggable true", note: "Turn-only props." },
     ],
   },
   "origami-figure": {
@@ -303,8 +327,16 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     propsRows: [
       { prop: "targets / label", type: "FoldInput | FoldInput[] / string", defaultVal: "required", note: "SVG string(s), letter(s), or standard target shapes plus accessible label." },
       { prop: "surface / preset", type: "\"table\" | \"flat\" / \"crisp\" | ...", defaultVal: "\"table\" / \"crisp\"", note: "Table lighting and paper stiffness preset." },
-      { prop: "face / back / grain", type: "string / string / number", defaultVal: "inherited / 0.12", note: "Inherits Sheet colours unless explicitly overridden." },
+      { prop: "face / back / grain", type: "string / string / number", defaultVal: "paper defaults / Sheet back / Sheet grain x 0.12", note: "Colours default to the paper palette; back follows --fold-back from the nearest Sheet." },
       { prop: "scroll / autoplay", type: "boolean | string / boolean", defaultVal: "false", note: "Drive progress from a scroll track or autoplay on mount." },
+      { prop: "startShape / view", type: "string", defaultVal: "\"square\" / undefined", note: "Starting sheet shape and camera view." },
+      { prop: "steps / progress / start", type: "number", defaultVal: "undefined / undefined / 0", note: "Step count, controlled progress and initial progress." },
+      { prop: "orbit", type: "boolean", defaultVal: "false", note: "Slowly orbit the sheet." },
+      { prop: "light / shading / shadow", type: "number", defaultVal: "inherited / 0.72 / 0.44", note: "Light angle and shading and shadow strengths." },
+      { prop: "lines / lineWidth", type: "boolean / number", defaultVal: "true / 0.45", note: "Crease line drawing." },
+      { prop: "damping / response / speed", type: "number", defaultVal: "1 / 0.75 / inherited", note: "Motion feel." },
+      { prop: "fallbackSvg", type: "string", defaultVal: "undefined", note: "Inline SVG shown until the solver finishes." },
+      { prop: "onStep / onProgress / onReport", type: "function", defaultVal: "undefined", note: "Progress and solver report callbacks." },
     ],
   },
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Crease, Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
@@ -28,6 +29,8 @@ export type FoldDialogProps = {
   className?: string;
   children: React.ReactNode;
 };
+
+const subscribeNever = () => () => {};
 
 /**
  * Unfolding letter-folio modal dialog. Handles reference-counted page scroll
@@ -130,17 +133,17 @@ export function FoldDialog({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, isTopOverlay, setOpen]);
 
-  return (
-    <>
-      {trigger && (
-        <span
-          className="inline-block"
-          onClick={() => setOpen(true)}
-        >
-          {trigger}
-        </span>
-      )}
+  // Server render and hydration keep the overlay inline (the markup exists without
+  // JS); after mount it moves to document.body. A `perspective` or `transform`
+  // ancestor (an accordion hinge, a turning card) would otherwise become the
+  // containing block for `position: fixed` and clip the overlay to its box.
+  const mounted = React.useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
 
+  const overlay = (
       <div
         data-fold-component="dialog"
         data-state={open ? "open" : "closed"}
@@ -217,6 +220,20 @@ export function FoldDialog({
           </Crease>
         </div>
       </div>
+  );
+
+  return (
+    <>
+      {trigger && (
+        <span
+          className="inline-block"
+          onClick={() => setOpen(true)}
+        >
+          {trigger}
+        </span>
+      )}
+
+      {mounted ? createPortal(overlay, document.body) : overlay}
     </>
   );
 }

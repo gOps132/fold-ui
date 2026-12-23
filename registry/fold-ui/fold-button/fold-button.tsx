@@ -31,7 +31,7 @@ export const FoldButton = React.forwardRef<HTMLButtonElement, FoldButtonProps>(
         data-size={size}
         className={cn(
           "fold-btn min-w-0",
-          size === "sm" && "min-h-10 px-3.5 py-2 text-sm",
+          size === "sm" && "min-h-11 px-3.5 py-2 text-sm",
           className,
         )}
         {...rest}

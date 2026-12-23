@@ -39,7 +39,7 @@ npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-figure.json
 
 Everything in Fold Foundation composes from four plain building blocks (plus `OrigamiFigure` as an optional fifth):
 
-1. **`<Sheet>`** (`fold-primitives.tsx`): Paper material context. Declares two-sided paper CSS custom properties (`face`, `back`, `onBack`, `grain`, `speed`, `light`, `perspective`, `surface`, `ink`, `inkMuted`, `rule`) inherited by every fold beneath it, defaulting to the host site's light and dark theme.
+1. **`<Sheet>`** (`fold-primitives.tsx`): Paper material context. Declares two-sided paper CSS custom properties (`back`, `light`, `grain`, `speed`, `perspective`, `creaseColor`) inherited by every fold beneath it, plus a `tone` (`surface | cream | stage | ink | indigo | accent | vermilion | cypress | celadon | ochre`) and `padded`. The front colour comes from the tone; there is no `face` prop. Everything defaults to the host site's light and dark theme.
 2. **`<Crease mode="hinge" | "turn">`** (`fold-primitives.tsx`): The geometric joint.
    - `mode="hinge"` folds a single panel along `top | bottom | left | right` using perspective foreshortening (`angleForLength` from `paper.ts`) so surrounding layout moves with the folded edge without 2D `scale()` distortion, and adds angle-driven crease shading (`shade`).
    - `mode="turn"` rotates a two-sided leaf from `0 deg` to `180 deg` around `x` or `y`, swapping active faces at `90 deg` with mid-turn shadow sheen.
@@ -55,15 +55,15 @@ Each component maps an interface state to a physical paper state and lives in it
 
 | Component | Registry slug | Built from | What the fold means | Controlled & uncontrolled |
 | :--- | :--- | :--- | :--- | :--- |
-| `FoldButton` | `fold-button` | Styled `Sheet` corner | Hover/focus turns a small dog-ear revealing the paper's reverse colour | `variant`, `size` (`lg` / `md` / `sm`), native button |
-| `FoldNav` | `fold-nav` | `Sheet` + `Crease(hinge)` | Masthead crease; desktop sheet index and mobile drawer unfold below the bar | `drawerOpen`, `mobileOpen`, `utility`, `sticky`, `drawerClassName` |
-| `FoldCard` | `fold-card` | `Crease(turn)` + 2 `Face`s + `Sheet` | Front = primary plan; back = secondary notes/specs on contrasting stock | `flipped`, `defaultFlipped`, `onFlippedChange`, `size` (`md` / `lg`) |
-| `FoldDialog` | `fold-dialog` | `Crease(hinge)` + `Sheet` | A folded folio opening over a dimmed surface; drag up to dismiss | `open`, `defaultOpen`, `onOpenChange`, `trigger` |
-| `FoldAccordion` | `fold-accordion` | `Sheet` + N `Crease(hinge)` | Concertina pleats expanding and collapsing sequentially along one sheet | `openIds`, `defaultOpenId`, `defaultOpenIds`, `onOpenIdsChange`, `variant` (`default` / `timetable`) |
-| `FoldTabs` | `fold-tabs` | Index strip + `Crease(hinge)` | Selecting an index tab unfolds its corresponding leaf | `value`, `defaultValue`, `onValueChange`, `variant` (`default` / `leporello`) |
-| `FoldMenu` | `fold-menu` | Trigger + `Crease(hinge)` + `Sheet` | Short action slip hinged immediately beneath its trigger | `open`, `defaultOpen`, `onOpenChange`, `panelClassName` |
-| `FoldField` | `fold-field` | Native control + `Crease(hinge)` | Validation error unfolds as a contrasting slip beneath the baseline | Standard form control + `error` prop |
-| `FoldSection` | `fold-section` | `useFoldMotion(bindScroll)` | Folio settles from an entry tilt down to flat `0 deg` on scroll | `maxAngle`, `onAngleChange`, `speed`, `id`, `ariaLabelledBy` |
+| `FoldButton` | `fold-button` | Styled `Sheet` corner | Hover/focus turns a small dog-ear revealing the paper's reverse colour | `variant`, `size` (`lg` / `md` / `sm`; `sm` keeps a 44 px target), any native button attribute |
+| `FoldNav` | `fold-nav` | `Sheet` + `Crease(hinge)` | Masthead crease; desktop sheet index and mobile drawer unfold below the bar | `drawerOpen`, `mobileOpen`, `defaultDrawerOpen`, `defaultMobileOpen`, `utility`, `action`, `sticky`, `brandHref`, `subtitle`, `drawerTone`, `mobileTone`, `speed`, `drawerClassName`, `containerClassName`, `className` |
+| `FoldCard` | `fold-card` | `Crease(turn)` + 2 `Face`s + `Sheet` | Front = primary plan; back = secondary notes/specs on contrasting stock | `title` (required), `flipped`, `defaultFlipped`, `onFlippedChange`, `size` (`md` / `lg`), `axis`, `draggable`, `frontTone`, `backTone`, `frontActionLabel`, `backActionLabel`, `frontHint`, `backHint`, `grain`, `speed`, `className`. Focus inside the card follows the turn to the other face's button. |
+| `FoldDialog` | `fold-dialog` | `Crease(hinge)` + `Sheet` | A folded folio opening over a dimmed surface; drag up to dismiss | `open`, `defaultOpen`, `onOpenChange`, `trigger`, `title`, `kicker`, `tone`, `grain`, `speed`, `closeLabel`, `footerHint`, `className`. Portaled to `document.body` after mount; tokens set on a non-root ancestor are not inherited. |
+| `FoldAccordion` | `fold-accordion` | `Sheet` + N `Crease(hinge)` | Concertina pleats expanding and collapsing sequentially along one sheet | `openIds`, `defaultOpenId`, `defaultOpenIds`, `onOpenIdsChange`, `allowMultiple`, `variant` (`default` / `timetable`), `tone`, `grain`, `speed`, `className` |
+| `FoldTabs` | `fold-tabs` | Index strip + `Crease(hinge)` | Selecting an index tab unfolds its corresponding leaf | `value`, `defaultValue` (alias `defaultTab`), `onValueChange`, `variant` (`default` / `leporello`), `tone`, `grain`, `speed`, `className`. A value matching no item falls back to the first item. |
+| `FoldMenu` | `fold-menu` | Trigger + `Crease(hinge)` + `Sheet` | Short action slip hinged immediately beneath its trigger | `open`, `defaultOpen`, `onOpenChange`, `align`, `variant`, `tone`, `grain`, `speed`, `panelClassName`, `className`. Joins the overlay stack, so Escape closes the top overlay only. |
+| `FoldField` | `fold-field` | Native control + `Crease(hinge)` | Validation error unfolds as a contrasting slip beneath the baseline | Render prop receives `id`, `aria-invalid`, `aria-describedby`, `required`; plus `error`, `hint`, `required`, `speed`, `className` |
+| `FoldSection` | `fold-section` | `useFoldMotion(bindScroll)` | Folio settles from an entry tilt down to flat `0 deg` on scroll | `maxAngle` (8), `onAngleChange`, `speed`, `id`, `ariaLabelledBy`, `className` |
 
 ---
 
@@ -75,16 +75,18 @@ Override appearance globally, per section, or per `<Sheet>` using props or CSS c
 
 | CSS variable | Default (light / dark) | Purpose |
 | :--- | :--- | :--- |
-| `--fold-face` | `#b83b2a` / `#d4624e` | Paper front/accent colour (inherits site Wada palette on fold-ui) |
-| `--fold-back` | `#a8c2b9` / `#2c423b` | Reverse face and turned dog-ear colour |
-| `--fold-on-back` | `#1c1a17` / `#e8e4da` | Ink colour on reverse faces |
-| `--fold-surface` | `var(--sheet, #f7f4ec)` / `#191815` | Primary paper surface |
-| `--fold-surface-alt` | `var(--stage, #ebe5d6)` / `#24221e` | Alternate stock surface |
-| `--fold-surface-tint` | `#dce7e3` / `#20302b` | Tinted note / celadon surface |
-| `--fold-ink` / `--fold-ink-muted` | `var(--ink)` / `var(--ink-2)` | Primary and secondary ink |
-| `--fold-rule` / `--fold-rule-strong` | `var(--rule)` / `var(--rule-strong)` | Hairline crease rules |
-| `--fold-grain` | `0.45` (`0` to `1`) | SVG paper fibre texture opacity |
-| `--fold-speed` | `1` (`0.25` to `3`) | Motion speed multiplier for springs and transitions |
+| `--fold-face` | `#a62c37` / `#d85a47` | Paper front colour |
+| `--fold-back` | `#a5c8d1` / `#86aba2` | Reverse face and turned dog-ear colour |
+| `--fold-on-back` | `#111314` / `#111618` | Ink colour on reverse faces |
+| `--fold-surface` | `var(--sheet, var(--card, #f8f0df))` / `#1b2026` | Primary paper surface |
+| `--fold-stage` | `var(--stage, var(--muted, #f2e3c5))` / `#242b33` | Stage / alternate stock surface |
+| `--fold-nav` | `var(--nav, var(--fold-surface))` / `#171c22` | Masthead surface |
+| `--fold-ink` / `--fold-ink-muted` | `var(--ink, var(--foreground))` / `var(--ink-2, var(--muted-foreground))` | Primary and secondary ink |
+| `--fold-rule` / `--fold-rule-strong` | `var(--rule, var(--border))` / `var(--rule-strong, var(--ink))` | Hairline crease rules |
+| `--fold-accent` / `--fold-accent-ink` | `var(--primary, #a62c37)` / `var(--primary-foreground, #f8f0df)`; dark fallbacks `#e8735f` / `#14171a` | Primary button, accent tone and accent text. Derived from shadcn `--primary`, so contrast follows your theme (4.5:1 checked on stock light and dark). |
+| `--fold-block-ink` / `--fold-on-ink` | `var(--block-1, #16202a)` / `var(--on-block-1, #f8f3e6)` | Ink block and its text |
+| `--fold-grain` | `1` (`0` to `1`) | SVG paper fibre texture opacity |
+| `--fold-speed` | `1` (`0.25` to `4`) | Motion speed multiplier for springs and transitions |
 
 ---
 
@@ -92,6 +94,7 @@ Override appearance globally, per section, or per `<Sheet>` using props or CSS c
 
 - **Zero static blur and native text selection**: Once a `Crease` or `FoldSection` settles flat (`progress >= 0.9999`), it strips `transform` and `will-change`. Static reading surfaces never stay promoted on GPU layers.
 - **Hidden-content isolation**: Closed hinges and turned-away `<Face>` panels receive `inert` and `aria-hidden="true"` (swapping cleanly at `90 deg` on turning leaves) so hidden controls never trap Tab focus or leak into the accessibility tree.
+- **Overlay stack**: `FoldDialog`, `FoldMenu` and the `FoldNav` drawers register with `useOverlayTop`; Escape closes only the top one. `FoldDialog` is portaled to `document.body` after mount so a transformed or perspective ancestor (for example an accordion pleat) cannot shrink its fixed overlay.
 - **Focus return**: Closing `FoldDialog`, `FoldMenu`, or `FoldNav` returns focus to the triggering element unless focus has already moved to another interactive control (such as clicking a second menu on the same page).
 - **Ref-counted scroll lock and LIFO stacking**: `useBodyScrollLock` counts active overlays and restores `document.body.style.overflow` and `paddingRight` only when the last overlay closes. `useOverlayTop` maintains an explicit stack so pressing `Escape` dismisses only the topmost open dialog when two dialogs are stacked.
 - **Unique IDs for repeated or nested instances**: Every component derives panel, heading, description, trigger, and tab IDs from React `useId()` (with an optional caller `id` override).
@@ -128,7 +131,7 @@ import { OrigamiFigure } from "@/components/fold-ui/origami-figure/origami-figur
 
 export function SpecimenBlock({ flipped, onFlip, compassSvg }: Props) {
   return (
-    <Sheet face="#b83b2a" back="#a8c2b9" grain={0.5} speed={1}>
+    <Sheet back="#a8c2b9" grain={0.5} speed={1}>
       {/* Optional uncut-sheet canvas figure (separate origami-figure item) */}
       <OrigamiFigure targets={compassSvg} surface="table" autoplay label="Compass rose" />
 

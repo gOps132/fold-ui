@@ -33,7 +33,6 @@ export type SheetTone =
   | "ochre";
 
 export type SheetMaterial = {
-  face: string;
   back: string;
   light: number;
   grain: number;
@@ -43,7 +42,6 @@ export type SheetMaterial = {
 };
 
 const DEFAULT_MATERIAL: SheetMaterial = {
-  face: paper.face,
   back: paper.back,
   light: 55,
   grain: 1,
@@ -61,7 +59,7 @@ export function useSheet(): SheetMaterial {
 export type SheetProps<T extends React.ElementType = "div"> = {
   as?: T;
   tone?: SheetTone;
-  face?: string;
+  /** Colour of the turned-back side (dog-ears, hinge undersides). */
   back?: string;
   light?: number;
   /** Paper fibre grain opacity multiplier (`0` smooth stock to `1` full washi). */
@@ -79,14 +77,13 @@ export type SheetProps<T extends React.ElementType = "div"> = {
 
 /**
  * Primitive 1: `<Sheet>`.
- * One cut-paper plane establishing two-sided colours (`face` / `back`),
+ * One cut-paper plane establishing the turned-back colour (`back`),
  * unified light direction, paper grain, fold speed, and 3D perspective for
  * every child `<Crease>` and `<OrigamiFigure>`.
  */
 export function Sheet<T extends React.ElementType = "div">({
   as,
   tone = "surface",
-  face,
   back,
   light,
   grain,
@@ -102,7 +99,6 @@ export function Sheet<T extends React.ElementType = "div">({
   const parent = useSheet();
   const material = React.useMemo<SheetMaterial>(
     () => ({
-      face: face ?? parent.face,
       back: back ?? parent.back,
       light: light ?? parent.light,
       grain: grain !== undefined ? clamp01(grain) : parent.grain,
@@ -110,15 +106,11 @@ export function Sheet<T extends React.ElementType = "div">({
       perspective: perspective ?? parent.perspective,
       creaseColor: creaseColor ?? parent.creaseColor,
     }),
-    [face, back, light, grain, speed, perspective, creaseColor, parent],
+    [back, light, grain, speed, perspective, creaseColor, parent],
   );
 
   const Comp = (as ?? "div") as React.ElementType;
   const cssVars: Record<string, string | number | undefined> = {};
-  if (face !== undefined) {
-    cssVars["--paper-face"] = face;
-    cssVars["--fold-face"] = face;
-  }
   if (back !== undefined) {
     cssVars["--paper-back"] = back;
     cssVars["--fold-back"] = back;
@@ -426,6 +418,9 @@ function TurnCrease({
   const sheenRef = React.useRef<HTMLDivElement>(null);
   const [showingBack, setShowingBack] = React.useState(flipped);
   const showingBackRef = React.useRef(flipped);
+  // True when the turn that is about to swap faces started with focus inside the
+  // stage: the face being turned away goes `inert`, so focus is handed over.
+  const restoreFocusRef = React.useRef(false);
 
   const paint = React.useCallback(
     (p: number, isReduced: boolean) => {
@@ -436,6 +431,8 @@ function TurnCrease({
       const overBack = p >= 0.5;
       if (overBack !== showingBackRef.current) {
         showingBackRef.current = overBack;
+        const stage = stageRef.current;
+        restoreFocusRef.current = !!stage && stage.contains(document.activeElement);
         setShowingBack(overBack);
       }
 
@@ -496,6 +493,22 @@ function TurnCrease({
       },
     });
   }, [axis, draggable, motion, onFlippedChange]);
+
+  // After the faces swap, keep keyboard users in the card: move focus to the
+  // newly active face (its `data-fold-turn-focus` control, else first focusable).
+  React.useLayoutEffect(() => {
+    if (!restoreFocusRef.current) return;
+    restoreFocusRef.current = false;
+    const face = stageRef.current?.querySelector<HTMLElement>(
+      '[data-fold-primitive="face"][data-active="true"]',
+    );
+    const target =
+      face?.querySelector<HTMLElement>("[data-fold-turn-focus]") ??
+      face?.querySelector<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+    target?.focus();
+  }, [showingBack]);
 
   const contextValue = React.useMemo<TurnContextValue>(
     () => ({ axis, showingBack }),

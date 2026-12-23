@@ -630,8 +630,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -656,8 +656,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -800,7 +800,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -837,7 +837,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -875,7 +875,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -951,8 +951,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -977,8 +977,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -1026,7 +1026,7 @@
             "height": "0.65rem",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -1056,12 +1056,12 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           }
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -1150,8 +1150,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -1176,8 +1176,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -1320,7 +1320,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -1357,7 +1357,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -1395,7 +1395,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -1494,8 +1494,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -1520,8 +1520,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -1664,7 +1664,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -1701,7 +1701,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -1739,7 +1739,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -1789,6 +1789,7 @@
       "title": "Fold Dialog",
       "description": "Unfolding letter-folio modal dialog with reference-counted scroll locking, LIFO Escape stacking, focus trapping, focus return, and upward drag-to-close.",
       "dependencies": [
+        "react-dom",
         "lucide-react"
       ],
       "files": [
@@ -1834,8 +1835,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -1860,8 +1861,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -2004,7 +2005,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -2041,7 +2042,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -2079,7 +2080,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -2174,8 +2175,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -2200,8 +2201,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -2344,7 +2345,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -2381,7 +2382,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -2419,7 +2420,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -2511,8 +2512,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -2537,8 +2538,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -2681,7 +2682,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -2718,7 +2719,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -2756,7 +2757,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -2855,8 +2856,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -2881,8 +2882,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -3025,7 +3026,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -3062,7 +3063,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -3100,7 +3101,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -3192,8 +3193,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -3218,8 +3219,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -3362,7 +3363,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -3399,7 +3400,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -3437,7 +3438,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -3525,8 +3526,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -3551,8 +3552,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -3695,7 +3696,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -3732,7 +3733,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -3770,7 +3771,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -3970,8 +3971,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -3996,8 +3997,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -4140,7 +4141,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -4177,7 +4178,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -4215,7 +4216,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -4265,6 +4266,7 @@
       "title": "Fold Foundation",
       "description": "The complete plain-HTML folding foundation: Sheet, Crease, Face, useFoldMotion, and all nine CSS 3D components. No origami solver or canvas engine.",
       "dependencies": [
+        "react-dom",
         "lucide-react"
       ],
       "files": [
@@ -4342,8 +4344,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -4368,8 +4370,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -4512,7 +4514,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -4549,7 +4551,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -4587,7 +4589,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
@@ -4637,6 +4639,7 @@
       "title": "fold-ui",
       "description": "Everything: FoldDrawer, ScrollFoldStack, ViewportUnfold, OrigamiText, OrigamiSvg, OrigamiChain, OrigamiFigure, the nine Fold Foundation components, and the shared paper, foundation, and origami libs.",
       "dependencies": [
+        "react-dom",
         "clipper2-ts",
         "earcut",
         "lucide-react"
@@ -4872,8 +4875,8 @@
           "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
           "--fold-rule": "var(--rule, var(--border, #b29b6c))",
           "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
-          "--fold-accent": "var(--accent, #a62c37)",
-          "--fold-accent-ink": "var(--accent-ink, #f8f0df)",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
           "--fold-block-ink": "var(--block-1, #16202a)",
           "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
           "--fold-block-2": "var(--block-2, #1f463d)",
@@ -4898,8 +4901,8 @@
           "--fold-ink-muted": "#b7afa0",
           "--fold-rule": "#3e4752",
           "--fold-rule-strong": "#efe7d8",
-          "--fold-accent": "#d85a47",
-          "--fold-accent-ink": "#14171a",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
           "--fold-block-ink": "#11151a",
           "--fold-on-ink": "#efe7d8",
           "--fold-block-2": "#244d43",
@@ -5042,7 +5045,7 @@
             "height": "var(--btn-corner, 0.65rem)",
             "background": "var(--btn-back, var(--fold-back))",
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "transform": "scale(0)",
+            "transform": "rotate(90deg)",
             "transform-origin": "100% 0",
             "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
             "pointer-events": "none"
@@ -5079,7 +5082,7 @@
             "--btn-back": "var(--fold-back)"
           },
           ".fold-btn:focus-visible::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-seam": {
             "border-top": "1px solid var(--sheet-rule, var(--fold-rule))",
@@ -5117,7 +5120,7 @@
         },
         "@media (hover: hover)": {
           ".fold-btn:not(:disabled):hover::after": {
-            "transform": "scale(1)"
+            "transform": "rotate(0deg)"
           },
           ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
             "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",

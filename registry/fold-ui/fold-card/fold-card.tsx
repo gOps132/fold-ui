@@ -106,6 +106,7 @@ export function FoldCard({
               )}
               <FoldButton
                 variant="secondary"
+                data-fold-turn-focus=""
                 aria-pressed={flipped}
                 aria-label={`${frontActionLabel} ${title}`}
                 onClick={() => setFlipped(true)}
@@ -134,6 +135,7 @@ export function FoldCard({
               )}
               <FoldButton
                 variant="ink"
+                data-fold-turn-focus=""
                 aria-pressed={flipped}
                 aria-label={`${backActionLabel} for ${title}`}
                 onClick={() => setFlipped(false)}

@@ -1,0 +1,131 @@
+"use client";
+
+import * as React from "react";
+import { FoldAccordion } from "@/registry/fold-ui/fold-accordion/fold-accordion";
+import { FoldButton } from "@/registry/fold-ui/fold-button/fold-button";
+import { FoldCard } from "@/registry/fold-ui/fold-card/fold-card";
+import { FoldDialog } from "@/registry/fold-ui/fold-dialog/fold-dialog";
+import { FoldMenu } from "@/registry/fold-ui/fold-menu/fold-menu";
+import { FoldNav } from "@/registry/fold-ui/fold-nav/fold-nav";
+import { FoldTabs, type FoldTabItem } from "@/registry/fold-ui/fold-tabs/fold-tabs";
+
+const MENU_ITEMS = [
+  { id: "one", label: "First action", onSelect: () => {} },
+  { id: "two", label: "Second action", onSelect: () => {} },
+];
+
+const TAB_ITEMS: FoldTabItem[] = [
+  { id: "a", label: "Alpha", panel: <p>Alpha panel</p> },
+  { id: "b", label: "Beta", panel: <p>Beta panel</p> },
+  { id: "c", label: "Gamma", panel: <p>Gamma panel</p> },
+];
+
+function ControlledCard() {
+  const [flipped, setFlipped] = React.useState(false);
+  return (
+    <div>
+      <button type="button" id="fx-card-ctl-outside" onClick={() => setFlipped((f) => !f)}>
+        Outside flip
+      </button>
+      <FoldCard
+        title="Controlled"
+        flipped={flipped}
+        onFlippedChange={setFlipped}
+        front={<p>Controlled front</p>}
+        back={<p>Controlled back</p>}
+      />
+    </div>
+  );
+}
+
+function TabsFixture() {
+  const [items, setItems] = React.useState<FoldTabItem[]>([]);
+  return (
+    <div>
+      <button type="button" id="fx-tabs-load" onClick={() => setItems(TAB_ITEMS)}>
+        Load tabs
+      </button>
+      <button type="button" id="fx-tabs-drop-first" onClick={() => setItems((i) => i.slice(1))}>
+        Drop first
+      </button>
+      <button type="button" id="fx-tabs-clear" onClick={() => setItems([])}>
+        Clear
+      </button>
+      <FoldTabs label="Fixture tabs" items={items} />
+    </div>
+  );
+}
+
+export function Fixtures() {
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  return (
+    <main style={{ padding: 16, display: "grid", gap: 32 }}>
+      <FoldNav
+        sticky={false}
+        brand="Fixture"
+        items={[{ href: "#x", label: "X" }]}
+        drawerLabel="Index"
+        drawerContent={<p>Drawer content</p>}
+      />
+
+      <section data-fx="accordion-dialog">
+        <FoldAccordion
+          defaultOpenId="p"
+          items={[
+            {
+              id: "p",
+              title: "Panel with a dialog",
+              content: (
+                <div>
+                  <FoldDialog
+                    trigger={<FoldButton id="fx-nested-trigger">Open nested dialog</FoldButton>}
+                    title="Nested dialog"
+                  >
+                    <p id="fx-nested-body">Nested dialog body</p>
+                  </FoldDialog>
+                  <div id="fx-nested-menu">
+                    <FoldMenu label="Nested actions" items={MENU_ITEMS} />
+                  </div>
+                </div>
+              ),
+            },
+          ]}
+        />
+      </section>
+
+      <section data-fx="dialog-menu">
+        <FoldButton id="fx-dm-trigger" onClick={() => setDialogOpen(true)}>
+          Open dialog with menu
+        </FoldButton>
+        <FoldDialog open={dialogOpen} onOpenChange={setDialogOpen} title="Dialog with menu">
+          <FoldMenu label="Actions" items={MENU_ITEMS} />
+        </FoldDialog>
+        <FoldDialog
+          trigger={<FoldButton id="fx-plain-trigger">Open plain dialog</FoldButton>}
+          title="Plain dialog"
+        >
+          <p>Plain</p>
+        </FoldDialog>
+      </section>
+
+      <section data-fx="cards">
+        <FoldCard
+          title="Uncontrolled"
+          front={<p>Uncontrolled front</p>}
+          back={<p>Uncontrolled back</p>}
+        />
+        <ControlledCard />
+      </section>
+
+      <section data-fx="buttons">
+        <FoldButton id="fx-sm" size="sm">
+          Small
+        </FoldButton>
+      </section>
+
+      <section data-fx="tabs">
+        <TabsFixture />
+      </section>
+    </main>
+  );
+}

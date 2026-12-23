@@ -5,6 +5,7 @@ import { ChevronDown, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Crease, Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 import { FoldButton } from "@/registry/fold-ui/fold-button/fold-button";
+import { useOverlayTop } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 export type FoldNavItem = {
   href: string;
@@ -100,16 +101,19 @@ export function FoldNav({
   const baseId = React.useId();
   const indexDrawerId = `${baseId}-index`;
   const mobileDrawerId = `${baseId}-mobile`;
+  // Shared overlay stack: a dialog opened from the nav closes before the drawer does.
+  const drawerIsTop = useOverlayTop(indexDrawerId, drawerOpen);
+  const mobileIsTop = useOverlayTop(mobileDrawerId, mobileOpen);
 
   React.useEffect(() => {
     if (!mobileOpen && !drawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (drawerOpen) {
+      if (drawerOpen && drawerIsTop()) {
         setDrawerOpen(false);
         drawerTriggerRef.current?.focus();
       }
-      if (mobileOpen) {
+      if (mobileOpen && mobileIsTop()) {
         setMobileOpen(false);
         mobileTriggerRef.current?.focus();
       }
@@ -126,7 +130,7 @@ export function FoldNav({
       window.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [mobileOpen, drawerOpen, setMobileOpen, setDrawerOpen]);
+  }, [mobileOpen, drawerOpen, setMobileOpen, setDrawerOpen, drawerIsTop, mobileIsTop]);
 
   const innerWrap = containerClassName ?? "mx-auto w-full max-w-[82rem] px-[clamp(1rem,3.5vw,2.75rem)]";
 

@@ -378,7 +378,6 @@ export function OrihonPage() {
 
   return (
     <Sheet
-      face="#b83b2a"
       back="#a8c2b9"
       className="bg-transparent shadow-none before:hidden"
       style={{ backgroundImage: "none", boxShadow: "none" }}
@@ -530,7 +529,6 @@ export function OrihonPage() {
             {/* Interactive uncut-sheet origami specimen stage */}
             <Sheet
               tone="stage"
-              face={activeSpecimen.face}
               back={activeSpecimen.back}
               className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-5"
             >

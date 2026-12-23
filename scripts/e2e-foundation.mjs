@@ -515,10 +515,227 @@ function diffSnapshots(before, after, keys) {
   return diffs;
 }
 
+// ---------------------------------------------------------------------------
+// Fix round 1: contrast on stock shadcn themes, portaled dialog, overlay stack,
+// card focus hand-off, tabs fallback, touch target, dog-ear rotation.
+// Uses the noindex fixture route /fixtures/foundation (not linked from the nav).
+// ---------------------------------------------------------------------------
+import { readFileSync } from "node:fs";
+
+const FX = `${BASE}/fixtures/foundation`;
+
+const STOCK = {
+  light: `--background:oklch(1 0 0);--foreground:oklch(0.145 0 0);--card:oklch(1 0 0);--primary:oklch(0.205 0 0);--primary-foreground:oklch(0.985 0 0);--accent:oklch(0.97 0 0);--muted:oklch(0.97 0 0);--muted-foreground:oklch(0.556 0 0);--border:oklch(0.922 0 0);`,
+  dark: `--background:oklch(0.145 0 0);--foreground:oklch(0.985 0 0);--card:oklch(0.205 0 0);--primary:oklch(0.922 0 0);--primary-foreground:oklch(0.205 0 0);--accent:oklch(0.269 0 0);--muted:oklch(0.269 0 0);--muted-foreground:oklch(0.708 0 0);--border:oklch(1 0 0 / 10%);`,
+};
+
+async function runStockContrast(browser) {
+  console.log("\n[fix-1] Item 1: accent contrast on stock shadcn light + dark themes");
+  const css = readFileSync(new URL("../registry/fold-ui/lib/fold-ui/fold-foundation.css", import.meta.url), "utf8");
+  for (const mode of ["light", "dark"]) {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.setContent(`<!doctype html><html class="${mode === "dark" ? "dark" : ""}"><head><style>
+      :root{${STOCK.light}} .dark{${STOCK.dark}}
+      body{background:var(--background);color:var(--foreground)}
+      ${css}
+      </style></head><body>
+      <button class="fold-btn" id="btn" data-variant="primary">Primary</button>
+      <div class="fold-sheet" id="tone" data-tone="accent"><p id="tone-p">Accent sheet</p></div>
+      <div id="slip" style="background:var(--fold-accent);color:var(--fold-accent-ink)">Error slip</div>
+      <span id="star" style="color:var(--fold-accent)">*</span>
+      <div id="surface" style="background:var(--fold-surface,var(--card))"><span id="star2" style="color:var(--fold-accent)">*</span></div>
+      </body></html>`);
+    const res = await page.evaluate(() => {
+      const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+      const rgb = (v) => { c.clearRect(0,0,1,1); c.fillStyle = "#000"; c.fillStyle = v; c.fillRect(0,0,1,1); const d = c.getImageData(0,0,1,1).data; return [d[0],d[1],d[2]]; };
+      const lum = ([r,g,b]) => { const f = (x) => { x/=255; return x<=0.03928? x/12.92 : ((x+0.055)/1.055)**2.4; }; return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b); };
+      const cr = (a,b) => { const [x,y] = [lum(a),lum(b)].sort((p,q)=>q-p); return (x+0.05)/(y+0.05); };
+      const st = (id) => getComputedStyle(document.getElementById(id));
+      const out = {};
+      out.button = cr(rgb(st("btn").color), rgb(st("btn").backgroundColor));
+      out.tone = cr(rgb(st("tone-p").color), rgb(st("tone").backgroundColor));
+      out.slip = cr(rgb(st("slip").color), rgb(st("slip").backgroundColor));
+      out.star = cr(rgb(st("star2").color), rgb(st("surface").backgroundColor));
+      return out;
+    });
+    for (const [k, v] of Object.entries(res)) {
+      check(`Stock shadcn ${mode}: ${k} contrast >= 4.5:1`, v >= 4.5, `${v.toFixed(2)}:1`);
+    }
+    await ctx.close();
+  }
+  const files = ["fold-button","fold-dialog","fold-field","fold-accordion","fold-nav","fold-card","fold-menu","fold-tabs","fold-section"];
+  void files;
+}
+
+async function runFixtureChecks(browser) {
+  console.log("\n[fix-2] Fixture route checks (items 2, 3, 4, 5, 8, 9)");
+  const reduced = [false, true];
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  const { errors, hydrationWarnings } = attachErrorCollector(page);
+  const html = await (await ctx.request.get(FX)).text();
+  check("Fixture route server-renders dialog markup", html.includes('data-fold-component="dialog"'));
+  await page.goto(FX, { waitUntil: "networkidle" });
+
+  // Item 2: dialog inside an accordion panel is a full viewport overlay.
+  await page.locator("#fx-nested-trigger").focus();
+  await page.keyboard.press("Enter");
+  const dlg = page.locator('[data-fold-component="dialog"][data-state="open"]').first();
+  await dlg.waitFor({ state: "attached" });
+  await page.waitForTimeout(600);
+  const geo = await dlg.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { w: r.width, h: r.height, parentIsBody: el.parentElement === document.body, overflow: document.body.style.overflow || getComputedStyle(document.body).overflow };
+  });
+  check("Nested dialog overlay covers the viewport (not trapped by hinge perspective)", Math.abs(geo.w - 1280) <= 2 && Math.abs(geo.h - 800) <= 2, `${geo.w}x${geo.h}`);
+  check("Nested dialog is portaled to document.body", geo.parentIsBody);
+  check("Nested dialog locks body scroll", geo.overflow === "hidden", geo.overflow);
+  const focusInside = await page.evaluate(() => !!document.activeElement?.closest('[data-fold-component="dialog"]'));
+  check("Nested dialog moves focus inside", focusInside);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  check("Escape closes nested dialog and returns focus to its trigger", await page.evaluate(() => document.activeElement?.id === "fx-nested-trigger"));
+  check("Body scroll lock released after nested dialog closes", await page.evaluate(() => getComputedStyle(document.body).overflow !== "hidden"));
+
+  // Menu inside the accordion panel keeps its normal width.
+  await page.locator("#fx-nested-menu button[aria-haspopup=menu]").click();
+  await page.waitForTimeout(500);
+  const menuW = await page.locator("#fx-nested-menu [role=menu]").evaluate((el) => el.getBoundingClientRect().width);
+  check("Menu in accordion panel opens at normal width", menuW >= 250, `${menuW}px`);
+  await page.keyboard.press("Escape");
+
+  // Item 3: Escape layering, dialog holding a menu.
+  await page.locator("#fx-dm-trigger").focus();
+  await page.keyboard.press("Enter");
+  const dm = page.locator('[data-fold-component="dialog"][data-state="open"]');
+  await dm.waitFor({ state: "attached" });
+  await page.waitForTimeout(500);
+  await dm.locator("button[aria-haspopup=menu]").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  const afterFirst = await page.evaluate(() => ({
+    dialogs: document.querySelectorAll('[data-fold-component="dialog"][data-state="open"]').length,
+    menuOpen: !!document.querySelector('[data-fold-component="menu"][data-state="open"]'),
+  }));
+  check("First Escape closes only the menu; dialog stays open", afterFirst.dialogs === 1 && !afterFirst.menuOpen, JSON.stringify(afterFirst));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  check("Second Escape closes the dialog and returns focus to its opener", await page.evaluate(() => !document.querySelector('[data-fold-component="dialog"][data-state="open"]') && document.activeElement?.id === "fx-dm-trigger"));
+
+  // Item 3: nav drawer under a dialog.
+  const drawerBtn = page.locator('[data-fold-component="nav"] button[aria-controls][aria-expanded]').first();
+  const hasDrawerBtn = await drawerBtn.count();
+  if (hasDrawerBtn) {
+    await drawerBtn.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(400);
+    const drawerOpened = (await drawerBtn.getAttribute("aria-expanded")) === "true";
+    await page.locator("#fx-plain-trigger").focus();
+    await page.keyboard.press("Enter");
+    await page.locator('[data-fold-component="dialog"][data-state="open"]').waitFor({ state: "attached" });
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    const st = await page.evaluate((sel) => ({
+      dialogOpen: !!document.querySelector('[data-fold-component="dialog"][data-state="open"]'),
+      drawer: document.querySelector(sel)?.getAttribute("aria-expanded"),
+    }), '[data-fold-component="nav"] button[aria-controls][aria-expanded]');
+    check("Nav drawer opened for overlay stacking test", drawerOpened);
+    check("Escape over dialog closes the dialog only; nav drawer stays open", !st.dialogOpen && st.drawer === "true", JSON.stringify(st));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    check("Next Escape closes the nav drawer", (await drawerBtn.getAttribute("aria-expanded")) === "false");
+  } else {
+    check("Nav drawer button present", false);
+  }
+
+  // Item 8 and 9: button size and dog-ear transform.
+  const sm = await page.locator("#fx-sm").boundingBox();
+  check("Small button touch target >= 44px tall", sm && sm.height >= 43.9, `${sm?.height}px`);
+  check("Small button touch target >= 44px wide", sm && sm.width >= 43.9, `${sm?.width}px`);
+  const ear = await page.locator("#fx-sm").evaluate((el) => {
+    const t = getComputedStyle(el, "::after").transform;
+    return t;
+  });
+  const m = ear.match(/matrix\(([^)]+)\)/)?.[1].split(",").map(Number);
+  const isRotation = !!m && Math.abs(Math.hypot(m[0], m[1]) - 1) < 0.01 && Math.abs(Math.hypot(m[2], m[3]) - 1) < 0.01;
+  check("Button dog-ear at rest is a rotation (no scale)", isRotation, ear);
+  await page.locator("#fx-sm").hover();
+  await page.waitForTimeout(400);
+  const earHover = await page.locator("#fx-sm").evaluate((el) => getComputedStyle(el, "::after").transform);
+  const mh = earHover.match(/matrix\(([^)]+)\)/)?.[1].split(",").map(Number);
+  check("Button dog-ear on hover is a rotation (no scale)", !!mh && Math.abs(Math.hypot(mh[0], mh[1]) - 1) < 0.01, earHover);
+  const cssSrc = readFileSync(new URL("../registry/fold-ui/lib/fold-ui/fold-foundation.css", import.meta.url), "utf8");
+  const earBlock = cssSrc.match(/\.fold-btn::after\s*\{[^}]*\}/)?.[0] ?? "";
+  check("Dog-ear CSS has no scale() and no blurred 1px shadow", !/scale\(/.test(earBlock) && !/(box-shadow|filter)\s*:[^;]*blur|0 1px [1-9]/.test(earBlock));
+
+  // Item 4: card focus hand-off.
+  for (const rm of reduced) {
+    await page.emulateMedia({ reducedMotion: rm ? "reduce" : "no-preference" });
+    await page.goto(FX, { waitUntil: "networkidle" });
+    for (const name of ["Uncontrolled", "Controlled"]) {
+      const card = page.locator(`[data-fold-component="card"][aria-label="${name}"]`);
+      const tag = `${name}${rm ? " (reduced motion)" : ""}`;
+      const frontBtn = card.getByRole("button", { name: new RegExp(`${name}$`) }).first();
+      await card.locator("button:not([tabindex='-1'])").first().focus();
+      await page.keyboard.press("Enter");
+      const landedBack = await waitFor(() => page.evaluate((n) => {
+        const c = document.querySelector(`[data-fold-component="card"][aria-label="${n}"]`);
+        const a = document.activeElement;
+        return !!a && c.contains(a) && !!a.closest('[data-side="back"]') && a !== document.body;
+      }, name), { timeout: 3000 });
+      check(`Card ${tag}: turning to back moves focus to a button on the back`, landedBack);
+      await page.keyboard.press("Enter");
+      const landedFront = await waitFor(() => page.evaluate((n) => {
+        const c = document.querySelector(`[data-fold-component="card"][aria-label="${n}"]`);
+        const a = document.activeElement;
+        return !!a && c.contains(a) && !!a.closest('[data-side="front"]') && a !== document.body;
+      }, name), { timeout: 3000 });
+      check(`Card ${tag}: turning back to front returns focus to a front button`, landedFront);
+      void frontBtn;
+    }
+    // Outside flip must not steal focus.
+    await page.locator("#fx-card-ctl-outside").focus();
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(900);
+    check(`Controlled card ${rm ? "(reduced motion) " : ""}outside flip does not steal focus`, await page.evaluate(() => document.activeElement?.id === "fx-card-ctl-outside"));
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  // Item 5: tabs fallback.
+  await page.goto(FX, { waitUntil: "networkidle" });
+  const tabState = () => page.evaluate(() => [...document.querySelectorAll('[role=tablist][aria-label="Fixture tabs"] [role=tab]')].map((t) => ({ sel: t.getAttribute("aria-selected"), ti: t.tabIndex, txt: t.textContent.trim() })));
+  check("Empty tabs render without crashing", (await tabState()).length === 0 && errors.length === 0, errors.join("; "));
+  await page.locator("#fx-tabs-load").click();
+  let ts = await tabState();
+  check("Items arriving after mount select the first tab with a single tab stop", ts.length === 3 && ts[0].sel === "true" && ts[0].ti === 0 && ts.slice(1).every((t) => t.sel === "false" && t.ti === -1), JSON.stringify(ts));
+  await page.locator("#fx-tabs-drop-first").click();
+  ts = await tabState();
+  check("Removing the first tab falls back to the new first tab", ts.length === 2 && ts[0].sel === "true" && ts[0].ti === 0, JSON.stringify(ts));
+  await page.locator("#fx-tabs-clear").click();
+  check("Clearing tabs does not crash", (await tabState()).length === 0 && errors.length === 0, errors.join("; "));
+  await page.locator("#fx-tabs-load").click();
+  ts = await tabState();
+  check("Reloading tabs after empty selects the first", ts[0]?.sel === "true" && ts[0]?.ti === 0, JSON.stringify(ts));
+
+  check("Fixture route: zero console/page errors and hydration warnings", errors.length === 0 && hydrationWarnings.length === 0, [...errors, ...hydrationWarnings].join("; "));
+  await ctx.close();
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true });
 
   try {
+    if (process.env.FIX_ONLY) {
+      await runStockContrast(browser);
+      await runFixtureChecks(browser);
+      console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
+      await browser.close();
+      process.exit(failed === 0 ? 0 : 1);
+    }
     // 1. Desktop 1440px full showcase, scroll-scrub opening with corner-join check, palettes, keyboard & a11y
     console.log("\n[1/6] Desktop 1440px: opening packet scrub & corner join, index, all 9 scenes, palettes, a11y");
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -1574,6 +1791,8 @@ async function run() {
       }
       await dCtx.close();
     }
+    await runStockContrast(browser);
+    await runFixtureChecks(browser);
   } finally {
     await browser.close();
   }

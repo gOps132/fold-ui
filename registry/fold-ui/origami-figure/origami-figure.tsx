@@ -11,6 +11,7 @@ import {
 import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import type { FoldStep } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import type { View } from "@/registry/fold-ui/lib/fold-ui/origami/view";
+import { paper } from "@/registry/fold-ui/lib/fold-ui/paper";
 import { useSheet } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 import { clampSpeed } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
@@ -110,7 +111,7 @@ export const OrigamiFigure = React.forwardRef<OrigamiFigureHandle, OrigamiFigure
       callbacksRef.current = { onStep, onProgress, onReport };
     });
 
-    const paperFace = face ?? sheet.face;
+    const paperFace = face ?? paper.face;
     const paperBack = back ?? sheet.back;
     const paperGrain = grain ?? Number((sheet.grain * 0.12).toFixed(3));
     const paperLight = light ?? sheet.light;

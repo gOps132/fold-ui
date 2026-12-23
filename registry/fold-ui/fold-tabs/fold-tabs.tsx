@@ -52,7 +52,13 @@ export function FoldTabs({
   const [internalValue, setInternalValue] = React.useState(
     defaultValue ?? defaultTab ?? items[0]?.id ?? "",
   );
-  const activeId = controlledValue ?? internalValue;
+  // Fall back to the first item when the requested value matches none (items that
+  // arrive after mount, or removal of the active item). FoldTabItem has no
+  // `disabled` flag, so the first item is the first enabled item.
+  const requestedId = controlledValue ?? internalValue;
+  const activeId = items.some((item) => item.id === requestedId)
+    ? requestedId
+    : (items[0]?.id ?? "");
   const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const baseId = React.useId();
 

@@ -8,6 +8,7 @@ import {
   FoldButton,
   type FoldButtonProps,
 } from "@/registry/fold-ui/fold-button/fold-button";
+import { useOverlayTop } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 export type FoldMenuItem = {
   id: string;
@@ -72,6 +73,9 @@ export function FoldMenu({
   const itemRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const pendingFocusIndexRef = React.useRef<number | null>(null);
   const menuId = React.useId();
+  // Join the shared overlay stack so Escape closes only the topmost overlay
+  // (a menu inside a dialog closes first; a second Escape closes the dialog).
+  const isTopOverlay = useOverlayTop(menuId, open);
 
   // Child <Crease> clears `inert` and `visibility: hidden` during commit/layout,
   // so focusing in parent layout effect moves focus synchronously before the
@@ -93,6 +97,7 @@ export function FoldMenu({
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (!isTopOverlay()) return;
         e.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
@@ -104,7 +109,7 @@ export function FoldMenu({
       document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, setOpen]);
+  }, [open, setOpen, isTopOverlay]);
 
   const enabledIndices = React.useMemo(
     () =>
