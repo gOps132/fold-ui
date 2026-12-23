@@ -26,10 +26,11 @@ const lerp = (a: Point, b: Point, k: number): Point => [
   a[1] + (b[1] - a[1]) * k,
 ];
 const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const turnOf = (a: Point, b: Point) =>
-  Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]);
+const angleBetween = (ax: number, ay: number, bx: number, by: number) =>
+  Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+const turnOf = (a: Point, b: Point) => angleBetween(a[0], a[1], b[0], b[1]);
 
-type Rows = { y0: number; step: number; rows: number[][] };
+type Rows = { y0: number; step: number; rows: Float64Array[] };
 const ROWS = new WeakMap<Point[][], Rows>();
 
 /** Edges sorted into horizontal rows, so a lookup only meets the few edges beside the point. */
@@ -55,14 +56,17 @@ function rowsOf(rings: Point[][]): Rows {
       const to = Math.min(n - 1, Math.floor((Math.max(ay, by) - y0) / step) + 1);
       for (let k = from; k <= to; k++) rows[k].push(ax, ay, bx, by);
     }
-  const made = { y0, step, rows };
+  const made = { y0, step, rows: rows.map((row) => Float64Array.from(row)) };
   ROWS.set(rings, made);
   return made;
 }
 
 /** Even-odd test against a set of rings. The rings must not change afterwards. */
-export function insideRings([x, y]: Point, rings: Point[][]): boolean {
-  const { y0, step, rows } = rowsOf(rings);
+export function insideRings(p: Point, rings: Point[][]): boolean {
+  return insideRows(p[0], p[1], rowsOf(rings));
+}
+
+function insideRows(x: number, y: number, { y0, step, rows }: Rows): boolean {
   const row = rows[Math.floor((y - y0) / step)];
   let inside = false;
   if (row)
@@ -268,6 +272,7 @@ function stepBetween(a: Lap, b: Lap, room: Point[][], w: number, bound = Infinit
   const [A, B, boxes] = [starts.at, ends.at, ends.boxes];
   const [x0, y0, x1, y1] = b.box;
   const bend = w * 0.35 * 0.6;
+  const rows = rowsOf(room);
   // A step never costs less than its length, so most pairs are out on distance alone.
   let reach = best.cost * best.cost * (1 + 1e-9);
   for (let i = 0; i < starts.count * 6; i += 6) {
@@ -291,25 +296,28 @@ function stepBetween(a: Lap, b: Lap, room: Point[][], w: number, bound = Infinit
       const dy = B[e + 2] - py;
       const square = dx * dx + dy * dy;
       if (square > reach) continue;
-      // An angle squared is at least 2 - 2 cos of it: a cheap floor before the exact angles.
+      // The first terms of an angle squared, by its cosine: a cheap floor before the exact angles.
       const long = Math.sqrt(square);
-      const cos =
-        ((A[i + 3] * dx + A[i + 4] * dy) * A[i + 5] + (B[e + 3] * dx + B[e + 4] * dy) * B[e + 5]) / long;
-      if ((long + bend * (4 - 2 * cos)) * (1 - 1e-9) > best.cost) continue;
-      const p: Point = [px, py];
-      const q: Point = [B[e + 1], B[e + 2]];
-      const l = dist(p, q);
-      const v: Point = [dx, dy];
-      const [t1, t2] = [Math.abs(turnOf([A[i + 3], A[i + 4]], v)), Math.abs(turnOf(v, [B[e + 3], B[e + 4]]))];
-      if (Math.max(t1, t2) > 2.6) continue;
+      const u = 1 - ((A[i + 3] * dx + A[i + 4] * dy) * A[i + 5]) / long;
+      const v2 = 1 - ((B[e + 3] * dx + B[e + 4] * dy) * B[e + 5]) / long;
+      // Turns over 2.6 are never taken.
+      if (u > 1.8569 || v2 > 1.8569) continue;
+      const floor =
+        u * (2 + u * (1 / 3 + u * (4 / 45 + u / 35))) + v2 * (2 + v2 * (1 / 3 + v2 * (4 / 45 + v2 / 35)));
+      if ((long + bend * floor) * (1 - 1e-9) > best.cost) continue;
+      const l = Math.hypot(dx, dy);
+      const t1 = Math.abs(angleBetween(A[i + 3], A[i + 4], dx, dy));
+      const t2 = Math.abs(angleBetween(dx, dy, B[e + 3], B[e + 4]));
+      if (t1 > 2.6 || t2 > 2.6) continue;
       const cost = l + w * 0.35 * (t1 * t1 + t2 * t2) * 0.6;
       if (cost >= best.cost) continue;
       const n = Math.max(2, Math.ceil(l / (w * 0.3)));
-      const withOut = (out: number) => cost + (out / n) * l * 20;
       let out = 0;
-      for (let k = 1; k < n && withOut(out) < best.cost; k++) if (!insideRings(lerp(p, q, k / n), room)) out++;
-      if (withOut(out) >= best.cost) continue;
-      best = { from: A[i], to: B[e], cost: withOut(out) };
+      let total = cost;
+      for (let k = 1; k < n && total < best.cost; k++)
+        if (!insideRows(px + dx * (k / n), py + dy * (k / n), rows)) total = cost + (++out / n) * l * 20;
+      if (total >= best.cost) continue;
+      best = { from: A[i], to: B[e], cost: total };
       reach = best.cost * best.cost * (1 + 1e-9);
     }
   }
