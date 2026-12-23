@@ -161,6 +161,8 @@ export function FoldDialog({
         )}
         onMouseDown={(e) => {
           if (e.target === e.currentTarget && isTopOverlay()) {
+            // Otherwise the press's default action blurs the trigger that focus returns to.
+            e.preventDefault();
             setOpen(false);
           }
         }}

@@ -631,8 +631,45 @@ async function runOverlayChecks(browser) {
     return { a: at("fx-sib-a-input"), b: at("fx-sib-b-input") };
   });
   check("Sibling dialogs opened in reverse of mount order: the last opened is on top", sib.a && !sib.b, JSON.stringify(sib));
+  // A backdrop press returns focus to the trigger, not body.
+  const focusAfter = async (p) => {
+    await p.waitForTimeout(700);
+    return p.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+  };
+  await page.goto(FX, { waitUntil: "networkidle" });
+  await page.locator("#fx-plain-trigger").click();
+  await page.waitForTimeout(700);
+  await page.mouse.click(4, 4);
+  let focused = await focusAfter(page);
+  check("Backdrop press on a plain dialog returns focus to its trigger", focused === "fx-plain-trigger", String(focused));
+  await page.locator("#fx-outer-trigger").click();
+  await page.waitForTimeout(700);
+  await page.locator("#fx-inner-trigger").click();
+  await page.waitForTimeout(700);
+  await page.mouse.click(4, 4);
+  focused = await focusAfter(page);
+  check("Backdrop press on the inner of two dialogs returns focus to the inner trigger", focused === "fx-inner-trigger" && (await openDialogs()) === 1, String(focused));
+  await page.goto(FX, { waitUntil: "networkidle" });
+  await drawerBtn.click();
+  await page.waitForTimeout(500);
+  await page.locator("#fx-drawer-dlg-trigger").click();
+  await page.waitForTimeout(700);
+  await page.mouse.click(4, 4);
+  focused = await focusAfter(page);
+  check("Backdrop press on the drawer's dialog returns focus to its trigger", focused === "fx-drawer-dlg-trigger" && (await drawerOpen()), String(focused));
+
   check("Fixture route: no console errors during overlay checks", errors.length === 0, errors.join("; "));
   await ctx.close();
+
+  const tctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const tpage = await tctx.newPage();
+  await tpage.goto(FX, { waitUntil: "networkidle" });
+  await tpage.locator("#fx-plain-trigger").tap();
+  await tpage.waitForTimeout(700);
+  await tpage.touchscreen.tap(4, 4);
+  const touched = await focusAfter(tpage);
+  check("Backdrop tap on a plain dialog returns focus to its trigger", touched === "fx-plain-trigger", String(touched));
+  await tctx.close();
 
   // Case 3: dark OS, stock shadcn tokens, no .dark class and no data-theme.
   const css = readFileSync(new URL("../registry/fold-ui/lib/fold-ui/fold-foundation.css", import.meta.url), "utf8");
