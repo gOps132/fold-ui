@@ -67,22 +67,18 @@ export function FoldMenu({
   const rootRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const itemRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
-  const focusFrameRef = React.useRef<number>(0);
+  const pendingFocusIndexRef = React.useRef<number | null>(null);
   const menuId = React.useId();
 
-  const focusItem = React.useCallback((index: number) => {
-    if (focusFrameRef.current) cancelAnimationFrame(focusFrameRef.current);
-    focusFrameRef.current = requestAnimationFrame(() => {
-      focusFrameRef.current = 0;
-      itemRefs.current[index]?.focus();
-    });
-  }, []);
-
-  React.useEffect(() => {
-    return () => {
-      if (focusFrameRef.current) cancelAnimationFrame(focusFrameRef.current);
-    };
-  }, []);
+  // Child <Crease> clears `inert` and `visibility: hidden` during commit/layout,
+  // so focusing in parent layout effect moves focus synchronously before the
+  // next keyboard event can arrive (avoiding rAF races with rapid ArrowDown).
+  React.useLayoutEffect(() => {
+    if (!open || pendingFocusIndexRef.current === null) return;
+    const idx = pendingFocusIndexRef.current;
+    pendingFocusIndexRef.current = null;
+    itemRefs.current[idx]?.focus();
+  }, [open]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -124,8 +120,12 @@ export function FoldMenu({
         e.key === "ArrowUp"
           ? enabledIndices[enabledIndices.length - 1]
           : enabledIndices[0];
-      if (!open) setOpen(true);
-      focusItem(targetIndex);
+      if (!open) {
+        pendingFocusIndexRef.current = targetIndex;
+        setOpen(true);
+      } else {
+        itemRefs.current[targetIndex]?.focus();
+      }
     }
   };
 
