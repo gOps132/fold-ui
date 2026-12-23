@@ -37,7 +37,9 @@ export function FoldSection({
   const sectionRef = React.useRef<HTMLElement>(null);
   const innerRef = React.useRef<HTMLDivElement>(null);
   const onAngleChangeRef = React.useRef(onAngleChange);
-  onAngleChangeRef.current = onAngleChange;
+  React.useEffect(() => {
+    onAngleChangeRef.current = onAngleChange;
+  }, [onAngleChange]);
   const reduced = useReducedMotion();
 
   const paint = React.useCallback(
