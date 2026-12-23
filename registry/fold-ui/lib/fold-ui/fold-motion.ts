@@ -271,6 +271,47 @@ export function useOverlayDepth(id: string): number {
   );
 }
 
+/**
+ * Resolve an overlay's stacking layer index so a closing nested dialog keeps
+ * its z-index above its parent until its closing fold finishes.
+ */
+export function resolveDialogLayerDepth({
+  open,
+  liveDepth,
+  latchedDepth,
+}: {
+  open: boolean;
+  liveDepth: number;
+  latchedDepth: number;
+}): number {
+  if (open && liveDepth >= 0) return liveDepth;
+  return Math.max(0, latchedDepth);
+}
+
+export type RectLike = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
+/**
+ * Compute the offset from the viewport center to a trigger rectangle's center
+ * so a trigger-originated dialog can emerge continuously from its trigger.
+ */
+export function computeDialogOriginOffset(
+  originRect: RectLike | null | undefined,
+  viewport: { width: number; height: number },
+): { dx: number; dy: number } {
+  if (!originRect) return { dx: 0, dy: 0 };
+  const originCx = originRect.left + originRect.width / 2;
+  const originCy = originRect.top + originRect.height / 2;
+  return {
+    dx: originCx - viewport.width / 2,
+    dy: originCy - viewport.height / 2,
+  };
+}
+
 /** Subscribe cleanly to `prefers-reduced-motion: reduce`. */
 export function useReducedMotion(): boolean {
   return React.useSyncExternalStore(

@@ -834,9 +834,9 @@ export const FEATURES = [
   },
   {
     slug: "foundation",
-    title: "Fold Foundation showcase: opening sheet, 9 scenes, palettes, llms.txt",
+    title: "Fold Foundation components reference: opening sheet, 9 scenes, palettes, llms.txt",
     async run(h) {
-      const { page, errors } = await h.open("/foundation", { width: 1440, height: 900 });
+      const { page, errors } = await h.open("/foundation/components", { width: 1440, height: 900 });
       await page.getByRole("heading", { name: /One sheet\. Nine components\./i, level: 1 }).waitFor();
 
       const ids = [
@@ -962,11 +962,11 @@ export const FEATURES = [
       noErrors(h, "foundation desktop", errors);
 
       // Tablet 768px & Phone 390px overflow checks
-      const tablet = await h.open("/foundation", { width: 768, height: 1024 });
+      const tablet = await h.open("/foundation/components", { width: 768, height: 1024 });
       h.check("768px: no horizontal overflow", await tablet.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       noErrors(h, "foundation tablet", tablet.errors);
 
-      const phone = await h.open("/foundation", { width: 390, height: 844 });
+      const phone = await h.open("/foundation/components", { width: 390, height: 844 });
       h.check("390px: no horizontal overflow", await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await h.shot(phone.page, "mobile");
       noErrors(h, "foundation phone", phone.errors);

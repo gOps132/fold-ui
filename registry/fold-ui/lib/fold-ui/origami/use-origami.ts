@@ -14,11 +14,17 @@ import { themePaper } from "../paper";
  * `demo`, the word unfolds and folds once after the intro, to show it can be
  * moved; any touch cancels it, and reduced motion skips it.
  */
-export function useOrigami(input: Scene, { themed = false, demo = false } = {}) {
+export function useOrigami(
+  input: Scene,
+  { themed = false, demo = false, refold = false } = {},
+) {
   const canvas = React.useRef<HTMLCanvasElement>(null);
   const theme = React.useSyncExternalStore(
     subscribeTheme,
-    () => (themed ? document.documentElement.dataset.theme ?? "" : ""),
+    () =>
+      themed
+        ? `${document.documentElement.dataset.theme ?? ""}|${document.documentElement.classList.contains("dark") ? "1" : "0"}|${document.documentElement.dataset.colorMode ?? ""}`
+        : "",
     () => "",
   );
   const engine = React.useRef<OrigamiEngine | null>(null);
@@ -27,16 +33,77 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
   const touched = React.useRef(false);
   const [formed, setFormed] = React.useState(true);
 
-  const fonts = useFonts([input]);
+  const trimmedInput = input.text.trim();
+  const empty = refold && trimmedInput.length === 0;
+  const [shownText, setShownText] = React.useState(() => trimmedInput || " ");
+  const shownRef = React.useRef(shownText);
+  const pendingRef = React.useRef<string | null>(null);
+  const emptyRef = React.useRef(empty);
+  const startFromZeroRef = React.useRef(false);
+
+  React.useLayoutEffect(() => {
+    shownRef.current = shownText;
+    emptyRef.current = empty;
+  }, [shownText, empty]);
+
+  const effectiveText = refold ? shownText : input.text;
+  const baseSceneKey = React.useMemo(
+    () => JSON.stringify({ ...input, text: "" }),
+    [input],
+  );
+  const activeScene = React.useMemo<Scene>(
+    () => ({ ...(JSON.parse(baseSceneKey) as Scene), text: effectiveText || " " }),
+    [baseSceneKey, effectiveText],
+  );
+
+  const fonts = useFonts([activeScene]);
+
+  React.useEffect(() => {
+    if (!refold) return;
+    const next = input.text.trim();
+    if (!next) {
+      pendingRef.current = null;
+      if (engine.current && engine.current.progress > 0.04) {
+        engine.current.animateTo(0, { damping: 1, response: 0.36 });
+      }
+      return;
+    }
+
+    if (next === shownRef.current && pendingRef.current === null) {
+      if (engine.current && introduced.current && engine.current.progress < 0.95) {
+        engine.current.animateTo(1);
+      }
+      return;
+    }
+
+    const reduced = Boolean(
+      globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+    );
+    if (reduced || !engine.current || !introduced.current || engine.current.progress <= 0.06) {
+      pendingRef.current = null;
+      startFromZeroRef.current = !reduced && introduced.current;
+      let cancelled = false;
+      const frame = requestAnimationFrame(() => {
+        if (!cancelled) setShownText(next);
+      });
+      return () => {
+        cancelled = true;
+        cancelAnimationFrame(frame);
+      };
+    }
+
+    pendingRef.current = next;
+    engine.current.animateTo(0, { damping: 1, response: 0.32 });
+  }, [refold, input.text]);
 
   React.useEffect(() => {
     const el = canvas.current;
     if (!el) return;
     const previous = engine.current?.progress;
-    let scene = input;
+    let scene = activeScene;
     if (themed) {
       const { face, back } = themePaper(el);
-      scene = { ...input, paper: face, back };
+      scene = { ...activeScene, paper: face, back };
     }
     const e = new OrigamiEngine(scene);
     const draw = renderer(el, e.glyphs, scene);
@@ -45,6 +112,12 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
       draw(values, progress, fade);
       const next = progress >= 0.5;
       if (next !== shown) setFormed((shown = next));
+      if (refold && !emptyRef.current && pendingRef.current !== null && progress <= 0.06) {
+        const target = pendingRef.current;
+        pendingRef.current = null;
+        startFromZeroRef.current = true;
+        setShownText(target);
+      }
     };
 
     const size = () => {
@@ -84,8 +157,15 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
     };
 
     let intro: IntersectionObserver | undefined;
-    if (introduced.current) {
-      e.seek(previous ?? 1);
+    if (startFromZeroRef.current) {
+      startFromZeroRef.current = false;
+      introduced.current = true;
+      e.seek(0);
+      if (!emptyRef.current) {
+        e.play();
+      }
+    } else if (introduced.current) {
+      e.seek(emptyRef.current ? 0 : (previous ?? 1));
     } else {
       e.seek(0);
       intro = new IntersectionObserver(
@@ -94,7 +174,7 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
           introduced.current = true;
           intro?.disconnect();
           // Respect a visitor who grabbed it first.
-          if (e.progress === 0 && !e.animating) {
+          if (e.progress === 0 && !e.animating && !emptyRef.current) {
             e.play();
             void rehearse();
           }
@@ -123,11 +203,11 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
       resize.disconnect();
       e.pause();
     };
-  }, [input, themed, theme, demo, fonts]);
+  }, [activeScene, themed, theme, demo, refold, fonts]);
 
   const toggle = React.useCallback(() => {
     const e = engine.current;
-    if (!e) return;
+    if (!e || emptyRef.current) return;
     introduced.current = true;
     touched.current = true;
     // Mid-flight, reverse the way it is heading; at rest, go to the other end.
@@ -135,12 +215,14 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
     e.animateTo(heading ? 0 : 1);
   }, []);
 
-  return { canvas, formed, toggle };
+  return { canvas, formed, toggle, shownText: effectiveText, empty };
 }
 
-/** Repaint themed paper when the page's `data-theme` changes. */
+/** Repaint themed paper when the page's theme or dark mode changes. */
 function subscribeTheme(change: () => void) {
   const observer = new MutationObserver(change);
-  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  observer.observe(document.documentElement, {
+    attributeFilter: ["data-theme", "class", "data-color-mode"],
+  });
   return () => observer.disconnect();
 }

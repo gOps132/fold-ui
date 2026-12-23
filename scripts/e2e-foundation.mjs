@@ -914,7 +914,7 @@ async function run() {
     const requestedUrls = [];
     page.on("request", (req) => requestedUrls.push(req.url()));
 
-    await page.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/foundation/components`, { waitUntil: "networkidle" });
     await page.getByRole("heading", { name: /One sheet\. Nine components\./i, level: 1 }).waitFor();
 
     // Confirm zero origami solver chunk loaded on first paint
@@ -1434,7 +1434,7 @@ async function run() {
     await page.screenshot({ path: join(SHOTS_DIR, "redesign-1440-dark.png"), fullPage: false });
 
     // Hash-linkable reference drawer: navigate to #fold-card-reference and confirm drawer auto-opens
-    await page.goto(`${BASE}/foundation#fold-card-reference`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/foundation/components#fold-card-reference`, { waitUntil: "networkidle" });
     check(
       "Hash link #fold-card-reference auto-opens FoldCard reference panel",
       Boolean(
@@ -1461,7 +1461,7 @@ async function run() {
     });
     const rmPage = await rmCtx.newPage();
     const rmErr = attachErrorCollector(rmPage);
-    await rmPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+    await rmPage.goto(`${BASE}/foundation/components`, { waitUntil: "networkidle" });
     await rmPage.getByTestId("opening-packet-trigger").click();
     check(
       "Reduced motion opening unfolds cleanly via cross-fade and reveals live controls",
@@ -1486,7 +1486,7 @@ async function run() {
       javaScriptEnabled: false,
     });
     const noJsPage = await noJsCtx.newPage();
-    await noJsPage.goto(`${BASE}/foundation`, { waitUntil: "domcontentloaded" });
+    await noJsPage.goto(`${BASE}/foundation/components`, { waitUntil: "domcontentloaded" });
     const noJsTextLen = await noJsPage.evaluate(() => document.body.innerText.trim().length);
     const noJsHasTables = await noJsPage.locator("table").count();
     check(
@@ -1501,7 +1501,7 @@ async function run() {
     const tabCtx = await browser.newContext({ viewport: { width: 768, height: 1024 } });
     const tabPage = await tabCtx.newPage();
     const tabErr = attachErrorCollector(tabPage);
-    await tabPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+    await tabPage.goto(`${BASE}/foundation/components`, { waitUntil: "networkidle" });
     check(
       "768px: no horizontal overflow",
       await tabPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -1522,7 +1522,7 @@ async function run() {
     const mobCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobPage = await mobCtx.newPage();
     const mobErr = attachErrorCollector(mobPage);
-    await mobPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+    await mobPage.goto(`${BASE}/foundation/components`, { waitUntil: "networkidle" });
     const mobMetrics = await mobPage.evaluate(() => ({
       overflow: document.documentElement.scrollWidth - innerWidth,
       height: document.documentElement.scrollHeight,
@@ -1623,7 +1623,7 @@ async function run() {
     for (const vp of SIX_VIEWPORTS) {
       const vCtx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
       const vPage = await vCtx.newPage();
-      await vPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+      await vPage.goto(`${BASE}/foundation/components`, { waitUntil: "networkidle" });
       await vPage.getByTestId("opening-sheet").waitFor();
 
       // Measure scroll 0 (closed) — including folded/hidden layers!
@@ -1779,7 +1779,7 @@ async function run() {
     {
       const sCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       const sPage = await sCtx.newPage();
-      await sPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+      await sPage.goto(`${BASE}/foundation/components`, { waitUntil: "networkidle" });
       const stage = sPage.getByTestId("opening-sheet");
       await stage.waitFor();
 
@@ -1848,7 +1848,7 @@ async function run() {
     {
       const mCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const mPage = await mCtx.newPage();
-      await mPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+      await mPage.goto(`${BASE}/foundation/components`, { waitUntil: "networkidle" });
       const stage = mPage.getByTestId("opening-sheet");
       await stage.waitFor();
       await stage.scrollIntoViewIfNeeded();
@@ -1919,7 +1919,7 @@ async function run() {
     ]) {
       const dCtx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
       const dPage = await dCtx.newPage();
-      await dPage.goto(`${BASE}/foundation`, { waitUntil: "networkidle" });
+      await dPage.goto(`${BASE}/foundation/components`, { waitUntil: "networkidle" });
       await dPage.getByTestId("paper-controls-trigger").click();
       await dPage.getByTestId("color-mode-toggle").click();
       await dPage.keyboard.press("Escape");

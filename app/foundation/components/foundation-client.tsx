@@ -3,7 +3,7 @@
 import * as React from "react";
 import { FoldNav } from "@/registry/fold-ui/fold-nav/fold-nav";
 import { COMPONENT_SPECS, SCENE_ORDER } from "./data";
-import { PaperControls } from "./paper-controls";
+import { PaperControls } from "../paper-controls";
 import { OpeningSheet } from "./opening-sheet";
 import { ObjectIndex } from "./object-index";
 import { ScenesA } from "./scenes-a";

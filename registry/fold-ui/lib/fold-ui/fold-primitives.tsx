@@ -189,6 +189,8 @@ export type CreaseHingeProps = {
   /** Allow dragging along the fold axis to open/close directly. */
   draggable?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Called when the hinge spring settles at 0 (closed) or 1 (open). */
+  onSettle?: (progress: number) => void;
   className?: string;
   flapClassName?: string;
   children?: React.ReactNode;
@@ -238,6 +240,7 @@ function HingeCrease({
   creaseOpacity = 0.36,
   draggable = false,
   onOpenChange,
+  onSettle,
   className,
   flapClassName,
   children,
@@ -302,6 +305,7 @@ function HingeCrease({
     speed: resolvedSpeed,
     elementRef: boxRef,
     onFrame: paint,
+    onSettle,
   });
 
   // Keep layout measurement fresh when content resizes while open or mid-fold.
