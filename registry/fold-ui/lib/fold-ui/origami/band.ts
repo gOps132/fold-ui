@@ -13,6 +13,7 @@
  * Every piece folds below the one before it, so the final state is a valid layer order by
  * construction. Holes are the ground the band walks around: nothing is ever cut.
  */
+import { answer } from "./answers";
 import { flat, map, rotateAboutEdge, type Joint, type Point, type Pose } from "./geometry";
 import type { PolygonRegion } from "./mesh";
 import { fanPairs, fanSectors, fillWalk, silhouette } from "./fill";
@@ -1395,30 +1396,36 @@ function rectOf(poly: Point[]): Rect | null {
   };
 }
 
+/** The band that covers the figure best, and how well; null when no band fits. */
+function bestBand(regions: PolygonRegion[], rings: Point[][]): { plan: BandPlan; iou: number } | null {
+  // Strokes make the largest figure; laps cover everything else.
+  const strokes = strokesOf(regions);
+  const walk = strokes && planWalk(strokes);
+  const plans = [walk && refineRoute(routeOf(strokes, walk), strokes.rings), fillPlan(rings)?.plan]
+    .filter((p): p is BandPlan => !!p && foldable(p, p.isos.length))
+    .map((plan) => ({ plan, iou: fittedMatch(bandPieces(plan), rings) }));
+  return plans.length ? largest(plans, (c) => c.iou) : null;
+}
+
 /** Fold any shape from a rectangular sheet at any angle; null when the sheet is not one or no band fits. */
 export function solveBand(sheetPoly: Point[], regions: PolygonRegion[]): BandSolution | null {
   const rect = rectOf(sheetPoly);
   if (!rect) return null;
   const rings = silhouette(regions);
   if (!rings.length) return null;
+  const best = answer(["band", regions], () => bestBand(regions, rings));
+  if (!best) return null;
 
-  // Strokes make the largest figure; laps cover everything else.
-  const strokes = strokesOf(regions);
-  const walk = strokes && planWalk(strokes);
-  const plans = [walk && refineRoute(routeOf(strokes, walk), strokes.rings), fillPlan(rings)?.plan]
-    .filter((p): p is BandPlan => !!p && foldable(p, p.isos.length))
-    .map((plan) => ({ plan, pieces: bandPieces(plan) }))
-    .map((c) => ({ ...c, iou: fittedMatch(c.pieces, rings) }));
-  if (!plans.length) return null;
-  const { plan, pieces, iou } = largest(plans, (c) => c.iou);
-
+  const { plan, iou } = best;
   const { side, centre } = rect;
   const sheet = new BandSheet(sheetPoly, rect, plan);
-  const all = pieces.flat();
-  const mid = (k: 0 | 1) => (Math.min(...all.map((p) => p[k])) + Math.max(...all.map((p) => p[k]))) / 2;
+  const middle = [0, 1].map((k) => {
+    const all = bandPieces(plan).flatMap((piece) => piece.map((p) => p[k]));
+    return (all.reduce((a, b) => Math.min(a, b)) + all.reduce((a, b) => Math.max(a, b))) / 2;
+  });
   const scale = side / plan.length;
   const place = (ring: Point[]): Point[] =>
-    ring.map((p) => [centre[0] + (p[0] - mid(0)) * scale, centre[1] + (p[1] - mid(1)) * scale]);
+    ring.map((p) => [centre[0] + (p[0] - middle[0]) * scale, centre[1] + (p[1] - middle[1]) * scale]);
   return {
     sheet,
     iou,
@@ -1447,18 +1454,27 @@ export function compileFoldTarget(
   } = {},
 ): UncutCompileResult {
   const band = regions.length ? solveBand(sheetPoly, regions) : null;
-  const other = compileUncutTarget(sheetPoly, options.coarse?.regions ?? regions, options);
-  if (options.coarse?.simplified)
-    other.warnings.push("Simplified complex target outline to stay smooth at 60fps");
+  const outline = options.coarse?.regions ?? regions;
+  let folded: UncutCompileResult | undefined;
+  const directly = () => {
+    if (folded) return folded;
+    folded = compileUncutTarget(sheetPoly, outline, options);
+    if (options.coarse?.simplified)
+      folded.warnings.push("Simplified complex target outline to stay smooth at 60fps");
+    return folded;
+  };
   const approximate = (match: number) =>
     match < HONEST_IOU
       ? [
           `Fold mode approximates this shape with one uncut sheet (about ${Math.round(match * 100)}% match). Use cut mode for an exact outline`,
         ]
       : [];
-  if (!regions.length) return other;
-  const direct = fittedIoU(other.sheet, silhouette(regions));
+  if (!regions.length) return directly();
+  const direct = answer(["direct", sheetPoly, regions, outline, options.nativeStrip, options.safeBox], () =>
+    fittedIoU(directly().sheet, silhouette(regions)),
+  );
   if (!band || direct >= band.iou - NEAR_TIE) {
+    const other = directly();
     if (!other.warnings.some((w) => /approximat/i.test(w))) other.warnings.push(...approximate(direct));
     return other;
   }

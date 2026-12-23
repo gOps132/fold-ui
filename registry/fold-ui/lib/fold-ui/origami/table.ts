@@ -4,6 +4,7 @@
  * set down so that its lowest point touches the table (z = 0) and nothing goes below. A lean moves
  * all the paper as one body, so paper that does not pass through paper in the air does not here.
  */
+import { answer } from "./answers";
 import { map, type Pose } from "./geometry";
 import type { EvaluatedFrame } from "./morph";
 
@@ -146,11 +147,8 @@ function smoothed(path: Vector[]): Vector[] {
   });
 }
 
-/**
- * How to hold a sheet on the table through one fold. `frameAt` gives the paper as folded in the
- * air, front side up at 0. `first` is how it lies at the start: as given, or turned face down.
- */
-export function holdOnTable(frameAt: (t: number) => EvaluatedFrame, first: Quaternion = [1, 0, 0, 0]) {
+/** How the sheet is held at every stored moment of a fold. */
+function holdsFor(frameAt: (t: number) => EvaluatedFrame, first: Quaternion): Quaternion[] {
   const start = matrix(first)[2];
   const moments = Array.from({ length: MOMENTS + 1 }, (_, k) => cornersOf(frameAt(k / MOMENTS)));
   const path = smoothed(lowestPath(moments, start[2] < 0 ? DOWN : UP));
@@ -168,6 +166,21 @@ export function holdOnTable(frameAt: (t: number) => EvaluatedFrame, first: Quate
     const u = i / STORED;
     holds[i] = times(spinBy(short * (1 - u * u * (3 - 2 * u))), hold);
   });
+  return holds;
+}
+
+/**
+ * How to hold a sheet on the table through one fold. `frameAt` gives the paper as folded in the
+ * air, front side up at 0. `first` is how it lies at the start: as given, or turned face down.
+ * `fold` is plain data that no other fold shares.
+ */
+export function holdOnTable(
+  frameAt: (t: number) => EvaluatedFrame,
+  first: Quaternion = [1, 0, 0, 0],
+  fold?: unknown,
+) {
+  const work = () => holdsFor(frameAt, first);
+  const holds = fold === undefined ? work() : answer(["table", fold, first], work);
 
   const holdAt = (t: number): Turn => {
     const at = Math.min(1, Math.max(0, t)) * STORED;

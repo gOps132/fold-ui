@@ -262,7 +262,11 @@ export function compileChain(
       onTable
         ? programs.map((program) => [
             program,
-            holdOnTable((t) => evaluateProgram(program, t, undefined, true), axis ? faceDown(axis.across) : undefined),
+            holdOnTable(
+              (t) => evaluateProgram(program, t, undefined, true),
+              axis ? faceDown(axis.across) : undefined,
+              program.fold,
+            ),
           ])
         : [],
     );

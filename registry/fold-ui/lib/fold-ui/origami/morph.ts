@@ -317,6 +317,8 @@ export type FoldProgram = {
   warnings: string[];
   /** Bounds across both start and end states. */
   bounds: [number, number, number, number];
+  /** Plain data that only the same fold shares. */
+  fold?: unknown;
 };
 
 export type EvaluatedPanel = {
@@ -3623,7 +3625,9 @@ function compileUncutCreaseSheet(
   // Paper that never shows is described only when something asks for the full list of panels.
   const describe = (faces: SheetFace[], tree: ReturnType<FoldableSheet["getSpanningTree"]>): CreasePanel[] => {
     const maxLayer = faces.reduce((m, f) => Math.max(m, f.layer), -Infinity);
-    const outer = faces.filter((f) => !f.edgeOn && !f.covered);
+    const outer = faces
+      .filter((f) => !f.edgeOn && !f.covered)
+      .map((f) => ({ layer: f.layer, ring: f.curPoly, box: bboxOfPoints(f.curPoly) }));
     return faces.map((f, i) => {
       let isVisible = false;
       if (!f.edgeOn && !f.covered) {
@@ -3632,7 +3636,15 @@ function compileUncutCreaseSheet(
         } else if (f.pose[2][2] > 0.5) {
           // Front-facing face on a lower layer that is unoccluded at its centroid (e.g. double-folded lobe).
           const c = centroidOf(f.curPoly);
-          isVisible = !outer.some((o) => o.layer > f.layer && pointInRing(c, o.curPoly));
+          isVisible = !outer.some(
+            ({ layer, ring, box: [left, top, right, bottom] }) =>
+              layer > f.layer &&
+              c[0] >= left &&
+              c[0] <= right &&
+              c[1] >= top &&
+              c[1] <= bottom &&
+              pointInRing(c, ring),
+          );
         }
       }
       return {
@@ -3761,15 +3773,20 @@ export function compileFromStandardStart(
   target: OrigamiTarget,
   options: CompileTargetOptions = {},
 ): FoldProgram {
-  const startShape = options.startShape ?? "square";
-  const morphMode: MorphMode = options.morphMode ?? "fold";
-  const def = getStandardShape(startShape);
   const resolved = resolveTarget(target, options);
-  const warnings = [...resolved.warnings];
   const maxVerts = Math.max(
     24,
     Math.min(72, Math.round((options.fidelity?.maxPanels ?? DEFAULT_FIDELITY.maxPanels) * 0.36)),
   );
+  const program = compileResolved(resolved, maxVerts, options);
+  const { startShape, morphMode } = program;
+  return { ...program, fold: [startShape, morphMode, resolved, maxVerts, Boolean(options.stretch)] };
+}
+
+function compileResolved(resolved: ResolvedTarget, maxVerts: number, options: CompileTargetOptions): FoldProgram {
+  const morphMode: MorphMode = options.morphMode ?? "fold";
+  const def = getStandardShape(options.startShape ?? "square");
+  const warnings = [...resolved.warnings];
 
   // Case 1: Target IS the exact same standard start shape -> identity sheet!
   if (resolved.kind === "standard" && resolved.standardShape === def.id) {
