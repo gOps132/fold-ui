@@ -7,13 +7,16 @@ import { PaperControls } from "./paper-controls";
 import { OpeningSheet } from "./opening-sheet";
 import { ObjectIndex } from "./object-index";
 import { ScenesA } from "./scenes-a";
+import { ScenesB } from "./scenes-b";
+import { ScenesC } from "./scenes-c";
+import { ExtrasAndClosing } from "./extras-and-closing";
 
 /**
- * Stage 1 shell for the /foundation showcase:
+ * Full /foundation showcase:
  * - Page's own FoldNav masthead with live PaperControls (Wada palette, dark mode, grain, speed)
  * - Opening ("One sheet becomes an interface")
  * - Object Index (9 uneven folded-paper tiles)
- * - First two scenes (FoldNav + FoldCard)
+ * - Nine distinct component scenes + engineering band (Primitives, lazy OrigamiFigure) + Closing mini-page
  */
 export function FoundationClient() {
   const [grain, setGrain] = React.useState(1);
@@ -110,6 +113,9 @@ export function FoundationClient() {
           pageDrawerOpen={pageDrawerOpen}
           onTogglePageDrawer={() => setPageDrawerOpen((v) => !v)}
         />
+        <ScenesB speed={speed} />
+        <ScenesC speed={speed} />
+        <ExtrasAndClosing speed={speed} grain={grain} />
       </main>
     </div>
   );

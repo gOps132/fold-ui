@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { ArrowDown, MoveHorizontal, RotateCw } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { Command } from "@/components/landing/copy";
 import { watchScroll } from "@/registry/fold-ui/lib/fold-ui/origami/scroll";
 import { clamp01 } from "@/registry/fold-ui/lib/fold-ui/paper";
@@ -23,14 +22,15 @@ type PanelRefs = {
 
 type PanelWindow = {
   axis: "x" | "y";
+  dir: 1 | -1;
   start: number;
   end: number;
 };
 
 const PANELS: readonly PanelWindow[] = [
-  { axis: "x", start: 0.0, end: 0.46 }, // Panel 0: top masthead crease -> FoldNav
-  { axis: "y", start: 0.14, end: 0.78 }, // Panel 1: left valley crease -> FoldCard
-  { axis: "y", start: 0.34, end: 1.0 }, // Panel 2: right crease -> FoldField + FoldButton
+  { axis: "x", dir: -1, start: 0.0, end: 0.46 }, // Panel 0: top masthead crease -> FoldNav
+  { axis: "y", dir: 1, start: 0.14, end: 0.78 }, // Panel 1: left valley crease -> FoldCard
+  { axis: "y", dir: -1, start: 0.34, end: 1.0 }, // Panel 2: right crease -> FoldField + FoldButton
 ];
 
 function paintPanel(
@@ -92,11 +92,11 @@ function paintPanel(
     return;
   }
 
-  const angle = lp * 180;
+  const angle = lp * 180 * spec.dir;
   const overBack = lp >= 0.5;
   leaf.style.transform =
     spec.axis === "x"
-      ? `rotateX(${(-angle).toFixed(2)}deg)`
+      ? `rotateX(${angle.toFixed(2)}deg)`
       : `rotateY(${angle.toFixed(2)}deg)`;
   leaf.style.willChange = "transform";
   front.style.visibility = overBack ? "hidden" : "visible";
@@ -207,14 +207,22 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
     const track = trackRef.current;
     if (!track) return;
 
-    let lastScrollVal: number | null = null;
-    const updateFromScroll = () => {
+    const readScroll = (): number | null => {
       const rect = track.getBoundingClientRect();
       const stickyHeight = window.innerHeight - 64;
       const travel = rect.height - stickyHeight;
-      if (travel < 80) return; // Mobile has no scroll track spacer; use drag or button.
-      const s = clamp01((64 - rect.top) / travel);
-      if (lastScrollVal !== null && Math.abs(s - lastScrollVal) < 0.001) return;
+      if (travel < 80) return null; // Mobile has no scroll track spacer; use drag or button.
+      return clamp01((64 - rect.top) / travel);
+    };
+
+    // Seed initial scroll position synchronously so ResizeObserver fires after
+    // a manual button click/drag never snap the sheet back to scroll=0.
+    let lastScrollVal: number | null = readScroll();
+
+    const updateFromScroll = () => {
+      const s = readScroll();
+      if (s === null) return;
+      if (lastScrollVal !== null && Math.abs(s - lastScrollVal) < 0.002) return;
       lastScrollVal = s;
       motion.seek(s);
       setFoldedToggle(s >= 0.5);
@@ -309,7 +317,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                       panelRefs.current[0].leaf = el;
                     }}
                     className="grid w-full"
-                    style={{ transformStyle: "preserve-3d", transformOrigin: "50% 100%" }}
+                    style={{ transformStyle: "preserve-3d", transformOrigin: "50% 50%" }}
                   >
                     {/* Front: flat sheet top margin with crease pattern marks */}
                     <div
@@ -346,7 +354,6 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                       aria-hidden={!panelActive[0] || undefined}
                       inert={!panelActive[0] || undefined}
                       className="col-start-1 row-start-1 grid min-w-0 [backface-visibility:hidden]"
-                      style={{ visibility: "hidden", transform: "rotateX(180deg)" }}
                     >
                       <FoldNav
                         sticky={false}
@@ -404,18 +411,19 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                 </div>
 
                 {/* LOWER HALF: Vertical valley crease V1 joining Panel 1 (left) & Panel 2 (right) */}
-                <div className="grid lg:grid-cols-12">
+                <div className="grid md:grid-cols-12">
                   {/* PANEL 1: Left 7 cols -> unfolds real FoldCard */}
                   <div
-                    className="relative border-b border-[var(--rule-strong)] lg:col-span-7 lg:border-b-0 lg:border-r"
+                    className="relative border-b border-[var(--rule-strong)] md:col-span-7 md:border-b-0 md:border-r"
                     style={{ perspective: "1300px" }}
                   >
                     <div
                       ref={(el) => {
                         panelRefs.current[1].leaf = el;
                       }}
+                      data-opening-panel="1"
                       className="grid h-full w-full"
-                      style={{ transformStyle: "preserve-3d", transformOrigin: "100% 50%" }}
+                      style={{ transformStyle: "preserve-3d", transformOrigin: "50% 50%" }}
                     >
                       {/* Front: Uncut sheet left blueprint with visible valley & mountain creases */}
                       <div
@@ -429,7 +437,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                       >
                         <Sheet
                           tone="surface"
-                          className="relative flex min-h-[10.5rem] flex-col justify-between overflow-hidden p-4 sm:min-h-[18.5rem] sm:p-7"
+                          className="relative flex min-h-[6.5rem] flex-col justify-between overflow-hidden p-3.5 sm:min-h-[16.5rem] sm:p-6 lg:min-h-[18.5rem] lg:p-7"
                         >
                           {/* Architectural crease diagram drawn onto the flat sheet */}
                           <svg
@@ -448,16 +456,16 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                               strokeWidth="1"
                             />
                             <line
-                              x1="340"
+                              x1="390"
                               y1="0"
-                              x2="340"
+                              x2="390"
                               y2="320"
                               stroke="var(--rule)"
                               strokeWidth="1"
                             />
                             {/* Dashed mountain crease in lower-right drafting quadrant */}
                             <line
-                              x1="340"
+                              x1="390"
                               y1="168"
                               x2="600"
                               y2="320"
@@ -467,7 +475,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                               strokeDasharray="6 6"
                             />
                             <line
-                              x1="340"
+                              x1="390"
                               y1="0"
                               x2="600"
                               y2="168"
@@ -491,7 +499,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                               <p className="font-mono text-[0.68rem] uppercase tracking-[0.06em] text-ink-2 sm:text-[0.7rem]">
                                 V1 · Valley fold · 180 deg turn
                               </p>
-                              <p className="mt-1 text-base font-semibold tracking-[-0.02em] text-ink sm:text-xl">
+                              <p className="mt-1 max-w-[16ch] text-base font-semibold tracking-[-0.02em] text-ink sm:max-w-none sm:text-xl">
                                 Two faces on one uncut stock
                               </p>
                             </div>
@@ -500,13 +508,16 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                             </span>
                           </div>
 
-                          <div className="relative z-10 mt-4 flex flex-wrap items-end justify-between gap-3 sm:mt-6">
-                            <div className="grid grid-cols-2 gap-x-5 gap-y-0.5 font-mono text-[0.66rem] text-ink-2 sm:gap-x-6 sm:text-[0.7rem]">
+                          <div className="relative z-10 mt-3 flex flex-wrap items-end justify-between gap-3 sm:mt-6">
+                            <div className="hidden grid-cols-2 gap-x-5 gap-y-0.5 font-mono text-[0.66rem] text-ink-2 sm:grid sm:gap-x-6 sm:text-[0.7rem]">
                               <span>SOLID LINE</span>
                               <span className="text-ink">VALLEY CREASE</span>
                               <span>DASHED LINE</span>
                               <span className="text-ink">MOUNTAIN TURN</span>
                             </div>
+                            <span className="font-mono text-xs text-ink-2 sm:hidden">
+                              SOLID VALLEY · DASHED MOUNTAIN
+                            </span>
                             <span className="font-mono text-2xl font-semibold tracking-[-0.04em] text-[var(--rule-strong)] sm:text-4xl">
                               00
                             </span>
@@ -523,7 +534,6 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                         aria-hidden={!panelActive[1] || undefined}
                         inert={!panelActive[1] || undefined}
                         className="col-start-1 row-start-1 grid min-w-0 [backface-visibility:hidden]"
-                        style={{ visibility: "hidden", transform: "rotateY(180deg)" }}
                       >
                         <div className="flex h-full flex-col justify-center bg-[var(--stage)] p-4 sm:p-6">
                           <FoldCard
@@ -581,13 +591,14 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                   </div>
 
                   {/* PANEL 2: Right 5 cols -> unfolds real FoldField + FoldButton */}
-                  <div className="relative lg:col-span-5" style={{ perspective: "1300px" }}>
+                  <div className="relative md:col-span-5" style={{ perspective: "1300px" }}>
                     <div
                       ref={(el) => {
                         panelRefs.current[2].leaf = el;
                       }}
+                      data-opening-panel="2"
                       className="grid h-full w-full"
-                      style={{ transformStyle: "preserve-3d", transformOrigin: "0% 50%" }}
+                      style={{ transformStyle: "preserve-3d", transformOrigin: "50% 50%" }}
                     >
                       {/* Front: Uncut sheet right half with turned dog-ear preview */}
                       <div
@@ -601,7 +612,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                       >
                         <Sheet
                           tone="surface"
-                          className="fold-corner relative flex min-h-[8.5rem] flex-col justify-between overflow-hidden p-4 sm:min-h-[18.5rem] sm:p-7"
+                          className="fold-corner relative flex min-h-[6.5rem] flex-col justify-between overflow-hidden p-3.5 sm:min-h-[16.5rem] sm:p-6 lg:min-h-[18.5rem] lg:p-7"
                         >
                           <svg
                             aria-hidden="true"
@@ -669,7 +680,6 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                         aria-hidden={!panelActive[2] || undefined}
                         inert={!panelActive[2] || undefined}
                         className="col-start-1 row-start-1 grid min-w-0 [backface-visibility:hidden]"
-                        style={{ visibility: "hidden", transform: "rotateY(180deg)" }}
                       >
                         <Sheet
                           tone="surface"
@@ -754,11 +764,11 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
               </div>
 
               {/* Progress & direct fold toggle strip (top on mobile for first-screen reach, bottom on desktop) */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex min-w-0 flex-1 items-center gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                   <div
                     aria-hidden="true"
-                    className="h-1.5 w-24 shrink-0 overflow-hidden border border-[var(--rule)] bg-[var(--sheet)] sm:w-36"
+                    className="hidden h-1.5 w-24 shrink-0 overflow-hidden border border-[var(--rule)] bg-[var(--sheet)] sm:block sm:w-36"
                   >
                     <div
                       ref={meterFillRef}
@@ -769,7 +779,7 @@ export function OpeningSheet({ speed }: OpeningSheetProps) {
                   <span
                     ref={readoutRef}
                     data-testid="opening-readout"
-                    className="truncate font-mono text-[0.72rem] uppercase tracking-[0.04em] text-ink-2"
+                    className="truncate font-mono text-[0.7rem] uppercase tracking-[0.04em] text-ink-2 sm:text-[0.72rem]"
                   >
                     0 deg flat sheet
                   </span>

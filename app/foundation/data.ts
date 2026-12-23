@@ -125,7 +125,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     propsRows: [
       { prop: "label / items", type: "string / FoldMenuItem[]", defaultVal: "required", note: "Trigger text and list of { id, label, detail?, onSelect, disabled? }." },
       { prop: "open / defaultOpen", type: "boolean", defaultVal: "false", note: "Controlled via open + onOpenChange or uncontrolled." },
-      { prop: "align / variant", type: "\"start\" | \"end\" / FoldButtonVariant", defaultVal: "\"start\" / \"secondary\"", note: "Dropdown alignment and trigger button variant." },
+      { prop: "align / variant", type: "\"left\" | \"right\" / FoldButtonVariant", defaultVal: "\"left\" / \"secondary\"", note: "Dropdown alignment and trigger button variant." },
     ],
   },
   "fold-tabs": {

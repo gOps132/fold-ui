@@ -30,8 +30,8 @@ export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAPr
     <>
       {/* SCENE 01: FoldNav — Full-width architectural band tied to the page's own header */}
       <section id="fold-nav" aria-labelledby="fold-nav-title" className="frame scroll-mt-20">
-        <div className="leaf grid min-w-0 gap-5">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="leaf grid min-w-0 gap-3.5 p-4 sm:gap-5 sm:p-[var(--pad)]">
+          <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
             <div className="max-w-[54ch]">
               <p className="font-mono text-[0.72rem] uppercase tracking-[0.06em] text-ink-2">
                 {navSpec.number} · {navSpec.verb}
@@ -107,12 +107,12 @@ export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAPr
                 }
               />
 
-              <div className="grid gap-3 p-4 sm:grid-cols-12 sm:p-6">
+              <div className="grid gap-2.5 p-3.5 sm:grid-cols-12 sm:gap-3 sm:p-6">
                 <div className="sm:col-span-8">
                   <p className="font-mono text-[0.7rem] uppercase tracking-[0.05em] text-ink-2">
                     Live embedded masthead
                   </p>
-                  <p className="mt-1 text-lg font-semibold tracking-[-0.02em] text-ink">
+                  <p className="mt-0.5 text-base font-semibold tracking-[-0.02em] text-ink sm:mt-1 sm:text-lg">
                     {issueChoice}
                   </p>
                   <p className="mt-1 t-small text-ink-2">
@@ -120,7 +120,7 @@ export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAPr
                     opaque paper stock tinted by the active Wada palette&apos;s nav dye.
                   </p>
                 </div>
-                <div className="flex items-end sm:col-span-4 sm:justify-end">
+                <div className="hidden items-end sm:col-span-4 sm:flex sm:justify-end">
                   <span className="border border-[var(--rule)] bg-[var(--sheet)] px-3 py-1.5 font-mono text-[0.7rem] text-ink-2">
                     Escape returns focus to trigger
                   </span>
@@ -135,8 +135,8 @@ export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAPr
 
       {/* SCENE 02: FoldCard — Asymmetric 4/8 split: Seto ferry ticket & Echizen seed packet */}
       <section id="fold-card" aria-labelledby="fold-card-title" className="frame scroll-mt-20 lg:grid-cols-12">
-        <div className="leaf flex min-w-0 flex-col justify-between gap-6 lg:col-span-4">
-          <div className="space-y-3">
+        <div className="leaf flex min-w-0 flex-col justify-between gap-4 p-4 sm:gap-6 sm:p-[var(--pad)] lg:col-span-4">
+          <div className="space-y-2 sm:space-y-3">
             <p className="font-mono text-[0.72rem] uppercase tracking-[0.06em] text-ink-2">
               {cardSpec.number} · {cardSpec.verb}
             </p>
@@ -146,11 +146,11 @@ export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAPr
             <p className="text-ink-2">{cardSpec.summary}</p>
           </div>
 
-          <div className="space-y-3 border-t border-[var(--rule)] pt-4">
-            <p className="font-mono text-[0.7rem] uppercase tracking-[0.05em] text-ink-2">
+          <div className="space-y-2.5 border-t border-[var(--rule)] pt-3 sm:space-y-3 sm:pt-4">
+            <p className="hidden font-mono text-[0.7rem] uppercase tracking-[0.05em] text-ink-2 sm:block">
               Controlled toggle
             </p>
-            <p className="t-small text-ink-2">
+            <p className="hidden t-small text-ink-2 sm:block">
               Drag either specimen sideways, press Turn over on the card, or flip the seed packet
               externally below.
             </p>
@@ -168,10 +168,10 @@ export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAPr
         </div>
 
         {/* 8-col two-object stage (~67% width) */}
-        <div className="leaf grid min-w-0 content-start gap-5 bg-[var(--stage)] lg:col-span-8">
+        <div className="leaf grid min-w-0 content-start gap-3.5 bg-[var(--stage)] p-3.5 sm:gap-5 sm:p-[var(--pad)] lg:col-span-8">
           <div
             data-demo-box="fold-card"
-            className="grid min-w-0 gap-5 sm:grid-cols-2"
+            className="grid min-w-0 gap-3.5 sm:grid-cols-2 sm:gap-5"
           >
             {/* Object A: Uncontrolled Two-Sided Seto Inland Ferry Boarding Pass */}
             <FoldCard

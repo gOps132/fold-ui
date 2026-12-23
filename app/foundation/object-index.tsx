@@ -152,7 +152,7 @@ function FoldObjectGlyph({ id }: { id: (typeof SCENE_ORDER)[number] }) {
 export function ObjectIndex() {
   return (
     <section id="index" aria-labelledby="index-title" className="frame scroll-mt-20">
-      <div className="leaf flex flex-wrap items-baseline justify-between gap-2 py-4">
+      <div className="leaf flex flex-wrap items-baseline justify-between gap-2 p-4 sm:py-4">
         <div>
           <p className="font-mono text-[0.72rem] uppercase tracking-[0.06em] text-ink-2">
             Index as objects
@@ -162,11 +162,15 @@ export function ObjectIndex() {
           </h2>
         </div>
         <p className="t-small max-w-[38ch] text-ink-2">
-          Pick any paper object to jump straight to its live scene.
+          <span className="sm:hidden">Swipe across the 9 paper objects or tap any tile to jump.</span>
+          <span className="hidden sm:inline">Pick any paper object to jump straight to its live scene.</span>
         </p>
       </div>
 
-      <nav aria-label="Component object index" className="frame grid-cols-2 sm:grid-cols-6 lg:grid-cols-12">
+      <nav
+        aria-label="Component object index"
+        className="flex snap-x snap-mandatory gap-[var(--seam)] overflow-x-auto pb-1 sm:grid sm:grid-cols-6 sm:overflow-visible sm:pb-0 lg:grid-cols-12"
+      >
         {TILE_LAYOUT.map(({ id, spanClass, toneClass }) => {
           const spec = COMPONENT_SPECS[id];
           return (
@@ -175,7 +179,7 @@ export function ObjectIndex() {
               href={`#${id}`}
               data-index-tile={id}
               className={cn(
-                "leaf fold-corner group flex min-h-[11.5rem] flex-col justify-between gap-3 p-4 transition-colors sm:min-h-[13.5rem] sm:p-5",
+                "leaf fold-corner group flex min-h-[10rem] w-[66vw] shrink-0 snap-start flex-col justify-between gap-2.5 p-3.5 transition-colors sm:min-h-[13.5rem] sm:w-auto sm:gap-3 sm:p-5",
                 spanClass,
                 toneClass,
               )}

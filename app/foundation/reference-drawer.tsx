@@ -46,7 +46,7 @@ export function ReferenceDrawer({ spec, speed, className }: ReferenceDrawerProps
       data-reference-drawer={spec.id}
       className={cn("scroll-mt-24", className)}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rule)] pt-3">
+      <div className="flex items-center justify-between gap-2 border-t border-[var(--rule)] pt-2.5 sm:pt-3">
         <FoldButton
           variant="secondary"
           size="sm"
@@ -54,7 +54,7 @@ export function ReferenceDrawer({ spec, speed, className }: ReferenceDrawerProps
           aria-controls={panelId}
           data-testid={`ref-toggle-${spec.id}`}
           onClick={() => setOpen((v) => !v)}
-          className="text-xs"
+          className="shrink-0 text-xs"
         >
           <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Code and props</span>
@@ -70,10 +70,12 @@ export function ReferenceDrawer({ spec, speed, className }: ReferenceDrawerProps
         <a
           href={`#${hashId}`}
           onClick={() => setOpen(true)}
-          className="inline-flex min-h-9 items-center gap-1 font-mono text-[0.72rem] text-ink-2 hover:text-ink"
+          aria-label={`Direct link to ${spec.name} reference`}
+          className="inline-flex min-h-9 min-w-0 items-center gap-1 truncate font-mono text-[0.72rem] text-ink-2 hover:text-ink"
         >
-          <LinkIcon className="h-3 w-3" aria-hidden="true" />
-          <span>#{hashId}</span>
+          <LinkIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline">#{hashId}</span>
+          <span className="sm:hidden">Link</span>
         </a>
       </div>
 
