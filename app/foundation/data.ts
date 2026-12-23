@@ -29,7 +29,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     verb: "Masthead crease",
     tileRole: "Header and hinged index",
     summary:
-      "A masthead bar whose desktop index drawer and mobile flap unfold in flow on opaque paper, returning focus to the trigger on Escape.",
+      "A masthead whose desktop drawer and mobile flap fold open in place.",
     whenNot:
       "Do not use for multi-level mega-menus with nested flyouts or persistent application sidebars; keep top-level links short and flat.",
     usage: `import { FoldNav } from "@/components/fold-ui/fold-nav/fold-nav";
@@ -57,7 +57,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     verb: "Turn 180 deg",
     tileRole: "Two-sided reversible sheet",
     summary:
-      "A two-sided sheet that turns 180 degrees by 1:1 horizontal drag or keyboard button, marking the face turned away inert.",
+      "Two faces on one sheet, turning 180 degrees by drag or keyboard.",
     whenNot:
       "Avoid for cards whose users must compare front and back data simultaneously (such as pricing tiers or spec diffs) or cards packed with nested horizontal sliders.",
     usage: `import { FoldCard } from "@/components/fold-ui/fold-card/fold-card";
@@ -85,7 +85,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     verb: "Folio unfold",
     tileRole: "Letter modal from envelope",
     summary:
-      "A modal letter folio that unfolds over a dimmed table with ref-counted scroll lock, LIFO Escape stacking, focus trapping, and upward drag to close.",
+      "A modal letter that unfolds over a dimmed table and drags up to close.",
     whenNot:
       "Avoid for brief non-blocking confirmations (use an inline undo or toast) or full multi-step workflows that belong on their own route.",
     usage: `import { FoldDialog } from "@/components/fold-ui/fold-dialog/fold-dialog";
@@ -112,7 +112,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     verb: "Pocket slip",
     tileRole: "Hinged action sheet",
     summary:
-      "A compact paper action slip hinged beneath its trigger with arrow-key navigation, Escape focus return, and clean sibling handoff.",
+      "A folded action slip that opens beside its trigger and closes on selection.",
     whenNot:
       "Do not use as a searchable select or combobox with dozens of options; keep menus to 3 to 8 short actions.",
     usage: `import { FoldMenu } from "@/components/fold-ui/fold-menu/fold-menu";
@@ -139,7 +139,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     verb: "Leporello leaf",
     tileRole: "Indexed accordion book",
     summary:
-      "Paper index tabs whose active panel unfolds from the seam with roving arrow keys and inert inactive leaves.",
+      "Indexed leaves that turn from the spine with arrow keys.",
     whenNot:
       "Do not use for top-level page routing (use real links) or for more than 5 to 6 tabs that force horizontal scrolling on phones.",
     usage: `import { FoldTabs } from "@/components/fold-ui/fold-tabs/fold-tabs";
@@ -167,7 +167,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     verb: "Concertina pleat",
     tileRole: "Pleated disclosure stack",
     summary:
-      "A pleated stack where each row unfolds from its top crease, navigates by Up/Down/Home/End keys, and resizes cleanly when open content grows.",
+      "Pleated rows that unfold from their top crease and grow with their content.",
     whenNot:
       "Avoid when readers need to scan all answers at once (use flat headings) or inside deeply nested sub-accordions where multiple 3D hinges compete.",
     usage: `import { FoldAccordion } from "@/components/fold-ui/fold-accordion/fold-accordion";
@@ -194,7 +194,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     verb: "Folded edge",
     tileRole: "Slip with hinged error",
     summary:
-      "A form slip whose validation error unfolds on the contrasting folded-back edge beneath the input, wiring aria-invalid and aria-describedby automatically.",
+      "A form slip whose error unfolds on the contrasting reverse edge.",
     whenNot:
       "Avoid folding the input control itself or animating every keystroke; validate on blur or submit so typing stays calm.",
     usage: `import { FoldField } from "@/components/fold-ui/fold-field/fold-field";
@@ -216,7 +216,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     verb: "Corner dog-ear",
     tileRole: "Tactile cut-paper press",
     summary:
-      "A square cut-paper control with immediate pointer-down press travel and a turned corner exposing the paper reverse colour on hover and focus.",
+      "A square cut-paper control whose corner turns to show the dyed back.",
     whenNot:
       "Do not use inside dense icon toolbars or data-table cells where a 44 px minimum target height and folded corner would crowd adjacent controls.",
     usage: `import { FoldButton } from "@/components/fold-ui/fold-button/fold-button";
@@ -238,7 +238,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     verb: "Scroll settle",
     tileRole: "Full-width scroll arrival",
     summary:
-      "A full-width panel that settles gently from an entry tilt down to 0 degrees as it scrolls into view, then strips its 3D transform completely.",
+      "A full-width sheet that tilts into view on scroll and settles flat.",
     whenNot:
       "Do not wrap sticky toolbars, fixed overlays, or tall tables inside FoldSection; keep entry angles subtle (6 to 10 degrees) so long pages stay calm.",
     usage: `import { FoldSection } from "@/components/fold-ui/fold-section/fold-section";

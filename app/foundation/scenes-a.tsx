@@ -6,7 +6,12 @@ import { FoldButton } from "@/registry/fold-ui/fold-button/fold-button";
 import { FoldCard } from "@/registry/fold-ui/fold-card/fold-card";
 import { FoldNav } from "@/registry/fold-ui/fold-nav/fold-nav";
 import { COMPONENT_SPECS } from "./data";
-import { ReferenceDrawer } from "./reference-drawer";
+import {
+  ReferenceDrawer,
+  ReferencePanel,
+  ReferenceToggle,
+  useReferenceDrawer,
+} from "./reference-drawer";
 
 export type ScenesAProps = {
   speed: number;
@@ -25,6 +30,7 @@ export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAPr
 
   const navSpec = COMPONENT_SPECS["fold-nav"];
   const cardSpec = COMPONENT_SPECS["fold-card"];
+  const cardRef = useReferenceDrawer(cardSpec.id);
 
   return (
     <>
@@ -133,173 +139,143 @@ export function ScenesA({ speed, onTogglePageDrawer, pageDrawerOpen }: ScenesAPr
         </div>
       </section>
 
-      {/* SCENE 02: FoldCard — Asymmetric 4/8 split: Seto ferry ticket & Echizen seed packet */}
-      <section id="fold-card" aria-labelledby="fold-card-title" className="frame scroll-mt-20 lg:grid-cols-12">
-        <div className="leaf flex min-w-0 flex-col justify-between gap-4 p-4 sm:gap-6 sm:p-[var(--pad)] lg:col-span-4">
-          <div className="space-y-2 sm:space-y-3">
-            <p className="font-mono text-[0.72rem] uppercase tracking-[0.06em] text-ink-2">
-              {cardSpec.number} · {cardSpec.verb}
-            </p>
-            <h2 id="fold-card-title" className="t-title">
-              {cardSpec.name}
-            </h2>
-            <p className="text-ink-2">{cardSpec.summary}</p>
+      {/* SCENE 02: FoldCard — One full-frame dyed block, one large two-sided ferry ticket */}
+      <section id="fold-card" aria-labelledby="fold-card-title" className="frame scroll-mt-20">
+        <div className="leaf leaf-1 flex min-w-0 flex-col justify-between gap-8 px-5 py-8 sm:px-8 sm:py-12 lg:min-h-[84svh] lg:px-14 lg:py-14">
+          {/* Scene header + corner reference trigger */}
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="max-w-[46ch] space-y-2">
+              <h2
+                id="fold-card-title"
+                className="font-semibold tracking-[-0.035em]"
+                style={{ fontSize: "clamp(2rem, 3.8vw, 3.25rem)", lineHeight: 1.04 }}
+              >
+                {cardSpec.name}
+              </h2>
+              <p className="text-base opacity-85 sm:text-lg">{cardSpec.summary}</p>
+            </div>
+            <ReferenceToggle
+              specId={cardSpec.id}
+              open={cardRef.open}
+              panelId={cardRef.panelId}
+              onToggle={cardRef.toggle}
+            />
           </div>
 
-          <div className="space-y-2.5 border-t border-[var(--rule)] pt-3 sm:space-y-3 sm:pt-4">
-            <p className="hidden font-mono text-[0.7rem] uppercase tracking-[0.05em] text-ink-2 sm:block">
-              Controlled toggle
-            </p>
-            <p className="hidden t-small text-ink-2 sm:block">
-              Drag either specimen sideways, press Turn over on the card, or flip the seed packet
-              externally below.
-            </p>
-            <FoldButton
-              variant="secondary"
-              size="sm"
-              onClick={() => setControlledFlip((v) => !v)}
-              data-testid="controlled-card-toggle"
-              className="text-xs"
-            >
-              <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Flip seed packet ({controlledFlip ? "back" : "front"})</span>
-            </FoldButton>
-          </div>
-        </div>
-
-        {/* 8-col two-object stage (~67% width) */}
-        <div className="leaf grid min-w-0 content-start gap-3.5 bg-[var(--stage)] p-3.5 sm:gap-5 sm:p-[var(--pad)] lg:col-span-8">
+          {/* Dominant single object: ~62% frame width on desktop, no outer demo box */}
           <div
             data-demo-box="fold-card"
-            className="grid min-w-0 gap-3.5 sm:grid-cols-2 sm:gap-5"
+            className="mx-auto flex w-full max-w-[50rem] flex-col items-center gap-5 py-2 lg:w-[64%]"
           >
-            {/* Object A: Uncontrolled Two-Sided Seto Inland Ferry Boarding Pass */}
             <FoldCard
+              size="lg"
               title="Seto Inland Ferry Boarding Pass"
               frontTone="surface"
-              backTone="celadon"
-              speed={speed}
-              front={
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-2 font-mono text-[0.7rem] uppercase tracking-[0.05em] text-ink-2">
-                    <span>SETO LINE · PASS 0812</span>
-                    <span>UNCONTROLLED</span>
-                  </div>
-                  <div>
-                    <p className="text-2xl font-semibold tracking-[-0.03em] text-ink">
-                      Takamatsu to Naoshima
-                    </p>
-                    <p className="mt-1 t-small text-ink-2">
-                      Deck passenger ticket · single crossing
-                    </p>
-                  </div>
-                  <dl className="fold-seam grid grid-cols-3 gap-2 pt-3 font-mono text-xs">
-                    <div>
-                      <dt className="text-[0.65rem] uppercase text-ink-2">Departs</dt>
-                      <dd className="mt-0.5 font-semibold text-ink">08:12</dd>
-                    </div>
-                    <div>
-                      <dt className="text-[0.65rem] uppercase text-ink-2">Pier</dt>
-                      <dd className="mt-0.5 font-semibold text-ink">Berth 02</dd>
-                    </div>
-                    <div>
-                      <dt className="text-[0.65rem] uppercase text-ink-2">Vessel</dt>
-                      <dd className="mt-0.5 font-semibold text-ink">Asahi</dd>
-                    </div>
-                  </dl>
-                  <div className="flex items-center justify-between gap-2 border border-[var(--rule)] bg-[var(--stage)] px-2.5 py-2 font-mono text-[0.68rem] uppercase text-ink-2">
-                    <span>TAKAMATSU PORT</span>
-                    <span className="text-ink">50 MIN CROSSING</span>
-                  </div>
-                </div>
-              }
-              back={
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 font-mono text-[0.7rem] uppercase tracking-[0.05em]">
-                    <span>BOARDING CONDITIONS</span>
-                    <span>REVERSE FACE</span>
-                  </div>
-                  <p className="text-base font-semibold tracking-[-0.015em]">
-                    Gate closes ten minutes before horn.
-                  </p>
-                  <p className="t-small opacity-90">
-                    Bicycles board via the aft ramp at Berth 02. Crossing time is 50 minutes to
-                    Miyanoura Port. Front controls are marked inert while this reverse face is up.
-                  </p>
-                  <p className="fold-seam pt-2.5 font-mono text-[0.7rem] break-all opacity-80">
-                    SETO_PASS_2026_TAKAMATSU_MIYANOURA_0812_BERTH02
-                  </p>
-                </div>
-              }
-            />
-
-            {/* Object B: Controlled Two-Sided Echizen Indigo Seed Packet */}
-            <FoldCard
-              title="Echizen Indigo Seed Packet"
-              frontTone="surface"
-              backTone="ochre"
+              backTone="cypress"
               flipped={controlledFlip}
               onFlippedChange={setControlledFlip}
               speed={speed}
+              className="w-full"
               front={
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-2 font-mono text-[0.7rem] uppercase tracking-[0.05em] text-ink-2">
-                    <span>TADEAI · DYE CROP</span>
-                    <span>CONTROLLED</span>
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-baseline justify-between gap-3">
+                    <span className="text-sm font-medium text-ink-2">Seto Inland Line</span>
+                    <span className="font-mono text-sm tabular-nums text-ink-2">¥620</span>
                   </div>
-                  <div>
-                    <p className="text-2xl font-semibold tracking-[-0.03em] text-ink">
-                      Persicaria tinctoria
+
+                  <div className="space-y-2">
+                    <p
+                      className="font-semibold tracking-[-0.03em] text-ink"
+                      style={{ fontSize: "clamp(1.75rem, 3.2vw, 2.75rem)", lineHeight: 1.08 }}
+                    >
+                      Takamatsu to Naoshima
                     </p>
-                    <p className="mt-1 t-small text-ink-2">
-                      Japanese indigo seed packet · spring sowing
+                    <p className="text-base text-ink-2">
+                      Deck passenger ticket, single crossing to Miyanoura Port.
                     </p>
                   </div>
-                  <dl className="fold-seam grid grid-cols-3 gap-2 pt-3 font-mono text-xs">
+
+                  <dl className="fold-seam grid grid-cols-3 gap-4 pt-5">
                     <div>
-                      <dt className="text-[0.65rem] uppercase text-ink-2">Depth</dt>
-                      <dd className="mt-0.5 font-semibold text-ink">6 mm</dd>
+                      <dt className="text-sm text-ink-2">Departs</dt>
+                      <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink sm:text-xl">
+                        08:12
+                      </dd>
                     </div>
                     <div>
-                      <dt className="text-[0.65rem] uppercase text-ink-2">Space</dt>
-                      <dd className="mt-0.5 font-semibold text-ink">25 cm</dd>
+                      <dt className="text-sm text-ink-2">Crossing</dt>
+                      <dd className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink sm:text-xl">
+                        50 min
+                      </dd>
                     </div>
                     <div>
-                      <dt className="text-[0.65rem] uppercase text-ink-2">Days</dt>
-                      <dd className="mt-0.5 font-semibold text-ink">10 to 14</dd>
+                      <dt className="text-sm text-ink-2">Berth</dt>
+                      <dd className="mt-1 text-lg font-semibold text-ink sm:text-xl">Pier 02</dd>
                     </div>
                   </dl>
-                  <div className="flex items-center justify-between gap-2 border border-[var(--rule)] bg-[var(--stage)] px-2.5 py-2 font-mono text-[0.68rem] uppercase text-ink-2">
-                    <span>FULL SUN · MOIST LOAM</span>
-                    <span className="text-ink">LOT 26-B</span>
-                  </div>
                 </div>
               }
               back={
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2 font-mono text-[0.7rem] uppercase tracking-[0.05em]">
-                    <span>SOWING CALENDAR</span>
-                    <span>REVERSE FACE</span>
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-baseline justify-between gap-3">
+                    <span className="text-sm font-medium opacity-85">Boarding conditions</span>
+                    <span className="font-mono text-sm tabular-nums opacity-85">Pier 02</span>
                   </div>
-                  <p className="text-base font-semibold tracking-[-0.015em]">
-                    First cut when leaves reach deep blue-green.
-                  </p>
-                  <p className="t-small opacity-90">
-                    Sow indoors after late frost in damp loam. Transplant once seedlings hold four
-                    true leaves. Keep soil evenly moist through July; a second leaf harvest follows
-                    six weeks after the first cut.
-                  </p>
-                  <p className="fold-seam pt-2.5 font-mono text-[0.7rem] opacity-85">
-                    State stays synced with the external Flip seed packet control.
-                  </p>
+
+                  <div className="space-y-2">
+                    <p
+                      className="font-semibold tracking-[-0.03em]"
+                      style={{ fontSize: "clamp(1.65rem, 3vw, 2.5rem)", lineHeight: 1.1 }}
+                    >
+                      Gate closes ten minutes before horn.
+                    </p>
+                    <p className="text-base opacity-90">
+                      Bicycles roll onto the aft deck via the starboard ramp. Present this stub at
+                      Miyanoura Pier when disembarking.
+                    </p>
+                  </div>
+
+                  <dl className="fold-seam grid grid-cols-2 gap-4 pt-5 sm:grid-cols-3">
+                    <div>
+                      <dt className="text-sm opacity-80">Vessel</dt>
+                      <dd className="mt-1 text-lg font-semibold">Asahi</dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm opacity-80">Arrival</dt>
+                      <dd className="mt-1 font-mono text-lg font-semibold tabular-nums">09:02</dd>
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <dt className="text-sm opacity-80">Fare</dt>
+                      <dd className="mt-1 font-mono text-lg font-semibold tabular-nums">¥620</dd>
+                    </div>
+                  </dl>
                 </div>
               }
             />
-          </div>
-        </div>
 
-        <div className="leaf lg:col-span-12">
-          <ReferenceDrawer spec={cardSpec} speed={speed} />
+            <div className="flex w-full justify-end pt-1">
+              <FoldButton
+                variant="secondary"
+                size="sm"
+                onClick={() => setControlledFlip((v) => !v)}
+                data-testid="controlled-card-toggle"
+                className="text-sm"
+              >
+                <RotateCw className="h-4 w-4" aria-hidden="true" />
+                <span>{controlledFlip ? "Show front face" : "Turn to dyed back"}</span>
+              </FoldButton>
+            </div>
+          </div>
+
+          <ReferencePanel
+            spec={cardSpec}
+            open={cardRef.open}
+            hashId={cardRef.hashId}
+            panelId={cardRef.panelId}
+            anchorRef={cardRef.anchorRef}
+            onOpen={() => cardRef.setOpen(true)}
+            speed={speed}
+          />
         </div>
       </section>
     </>

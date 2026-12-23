@@ -16,12 +16,13 @@ const NOSCRIPT_CSS = `
 [data-reference-drawer] [data-fold-primitive="crease"] > div {
   transform: none !important;
 }
-[data-opening-face="back"] {
+[data-opening-live="true"] {
   visibility: visible !important;
-  transform: none !important;
-  position: static !important;
   opacity: 1 !important;
-  margin-top: 0.75rem;
+  pointer-events: auto !important;
+}
+[data-opening-rig] {
+  display: none !important;
 }
 `;
 
