@@ -91,7 +91,7 @@ function traced(char: string): StripGlyph {
 /** Emoji, and flags spelled with two regional letters. */
 const PICTURE = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
 /** Panels a letter or an emoji may take before its outline is simplified. */
-const GLYPH_PANELS = 160;
+const GLYPH_PANELS = 280;
 
 /** A character as the browser draws it, in the font's own colours if it has any. */
 function drawn(char: string, font?: FontSpec): StripGlyph | undefined {
