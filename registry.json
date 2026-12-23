@@ -111,6 +111,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/fold-order.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/layout.ts",
           "type": "registry:lib"
         },
@@ -243,6 +247,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/geometry.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/fold-order.ts",
           "type": "registry:lib"
         },
         {
@@ -389,6 +397,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/fold-order.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/layout.ts",
           "type": "registry:lib"
         },
@@ -525,6 +537,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/geometry.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/fold-order.ts",
           "type": "registry:lib"
         },
         {
@@ -698,6 +714,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/geometry.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/fold-order.ts",
           "type": "registry:lib"
         },
         {

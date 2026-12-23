@@ -8,6 +8,7 @@ import {
   type Box,
   type Seed,
 } from "./arrange";
+import { foldOrder, openness, type FoldOrder, type Link } from "./fold-order";
 import { flat, hinge, map, type Joint, type Point, type Pose } from "./geometry";
 import { analyze } from "./skeleton";
 import { CAP, UNIT, stripFromRoute, type Strip, type StripGlyph } from "./strip";
@@ -136,6 +137,79 @@ export type Piece = {
   crease?: Joint;
   tree?: boolean;
 };
+type Links = { list: Link[]; order?: FoldOrder };
+const linked = new WeakMap<Strip, Links>();
+/** Strips moved along a word fold just like the strip they were copied from. */
+const copies = new WeakMap<Strip, Strip>();
+
+/** Every panel of a strip or panel tree with the panel it hangs from, in draw order. */
+function linksOf({ panels, creases, parents }: Strip, root: number): Link[] {
+  const n = panels.length;
+  const list: Link[] = [{ panel: root, parent: -1, depth: 0 }];
+  if (parents) {
+    const children: number[][] = Array.from({ length: n }, () => []);
+    parents.forEach((p, i) => {
+      if (p >= 0 && p < n) children[p].push(i);
+    });
+    const seen = new Set([root]);
+    for (let q = 0; q < list.length; q++)
+      for (const panel of children[list[q].panel]) {
+        if (seen.has(panel)) continue;
+        seen.add(panel);
+        list.push({ panel, parent: q, crease: creases[panel], depth: list[q].depth + 1 });
+      }
+    return list;
+  }
+  for (const dir of [-1, 1]) {
+    let parent = 0;
+    for (let i = root + dir; i >= 0 && i < n; i += dir) {
+      list.push({
+        panel: i,
+        parent,
+        crease: creases[dir === 1 ? i - 1 : i],
+        depth: Math.abs(i - root),
+      });
+      parent = list.length - 1;
+    }
+  }
+  return list;
+}
+
+/** Poses when the panels open one ring after another, outward from the root. */
+function cascade(list: Link[], tree: boolean, t: number, scene: Scene): Pose[] {
+  const deepest = list.reduce((most, { depth }) => Math.max(most, depth), 1);
+  const poses: Pose[] = [flat];
+  // A tree cascades smoothly while keeping its local progress <= 0 at t = 0
+  // and >= 1 at t = 1 for every panel.
+  const stagger = 0.6;
+  for (let i = 1; i < list.length; i++) {
+    const { parent, crease, depth } = list[i];
+    const ring = depth - 1;
+    const local = !tree
+      ? t * deepest - ring
+      : deepest <= 1
+        ? t
+        : (t - (ring / (deepest - 1)) * stagger) / (1 - stagger);
+    poses[i] = hinge(poses[parent], crease!, local, ring, scene);
+  }
+  return poses;
+}
+
+function linksFor(strip: Strip, root: number): Links {
+  const source = copies.get(strip) ?? strip;
+  let links = linked.get(source);
+  if (!links) {
+    const list = linksOf(source, root);
+    const tree = Boolean(source.parents);
+    const order = foldOrder(source.panels, list, (t) => cascade(list, tree, t, OPEN));
+    linked.set(source, (links = { list, order }));
+  }
+  if (source === strip) return links;
+  let own = linked.get(strip);
+  if (!own) linked.set(strip, (own = { list: linksOf(strip, root), order: links.order }));
+  return own;
+}
+
 /** Panel poses of one strip or panel tree hinged open from `root`, in draw order. */
 export function chain(
   strip: Strip,
@@ -143,92 +217,30 @@ export function chain(
   t: number,
   scene: Scene,
 ): Piece[] {
-  const { panels, creases, parents, colors } = strip;
-  if (parents) {
-    const n = panels.length;
-    if (!n) return [];
-    const depth = new Int32Array(n).fill(-1);
-    const children: number[][] = Array.from({ length: n }, () => []);
-    for (let i = 0; i < n; i++) {
-      const p = parents[i];
-      if (p >= 0 && p < n) children[p].push(i);
-    }
-    const queue = [root];
-    depth[root] = 0;
-    for (let q = 0; q < queue.length; q++) {
-      const u = queue[q];
-      for (const v of children[u]) {
-        if (depth[v] < 0) {
-          depth[v] = depth[u] + 1;
-          queue.push(v);
-        }
-      }
-    }
-    let maxDepth = 1;
-    for (let i = 0; i < n; i++) if (depth[i] > maxDepth) maxDepth = depth[i];
-    const poses: Pose[] = new Array(n);
-    poses[root] = flat;
-    const pieces: Piece[] = [
-      {
-        poly: panels[root],
-        pose: flat,
-        odd: false,
-        panel: root,
-        color: colors?.[root],
-        tree: true,
-      },
-    ];
-    // Cascade unfolding smoothly from root out to perimeter while keeping
-    // localT <= 0 at t = 0 and localT >= 1 at t = 1 for every panel.
-    const stagger = 0.6;
-    for (let q = 1; q < queue.length; q++) {
-      const i = queue[q];
-      const p = parents[i];
-      const d = depth[i] - 1;
-      const localT =
-        maxDepth <= 1
-          ? t
-          : (t - (d / (maxDepth - 1)) * stagger) / (1 - stagger);
-      const pose = hinge(poses[p], creases[i], localT, d, scene);
-      poses[i] = pose;
-      pieces.push({
-        poly: panels[i],
-        pose,
-        odd: false,
-        panel: i,
-        color: colors?.[i],
-        crease: creases[i],
-        tree: true,
-      });
-    }
-    return pieces;
-  }
-  const n = panels.length,
-    steps = Math.max(1, root, n - 1 - root);
-  const pieces: Piece[] = [
-    { poly: panels[root], pose: flat, odd: false, panel: root, color: colors?.[root] },
-  ];
-  for (const dir of [-1, 1]) {
-    let pose = flat;
-    for (let i = root + dir; i >= 0 && i < n; i += dir) {
-      const depth = Math.abs(i - root) - 1;
-      pose = hinge(
-        pose,
-        creases[dir === 1 ? i - 1 : i],
-        t * steps - depth,
-        depth,
+  const { panels, colors } = strip;
+  if (!panels.length) return [];
+  const tree = Boolean(strip.parents);
+  const { list, order } = linksFor(strip, root);
+  let poses: Pose[];
+  if (order) {
+    poses = [flat];
+    for (let i = 1; i < list.length; i++)
+      poses[i] = hinge(
+        poses[list[i].parent],
+        list[i].crease!,
+        openness(order, i, t),
+        order.sign[i] > 0 ? 1 : 0,
         scene,
       );
-      pieces.push({
-        poly: panels[i],
-        pose,
-        odd: depth % 2 === 0,
-        panel: i,
-        color: colors?.[i],
-      });
-    }
-  }
-  return pieces;
+  } else poses = cascade(list, tree, t, scene);
+  return list.map(({ panel, crease, depth }, i) => ({
+    poly: panels[panel],
+    pose: poses[i],
+    odd: !tree && depth % 2 === 1,
+    panel,
+    color: colors?.[panel],
+    ...(tree ? { crease, tree } : {}),
+  }));
 }
 
 /** A 2D affine transform in canvas `transform(a, b, c, d, e, f)` order. */
@@ -313,12 +325,14 @@ export function planWord(glyphs: StripGlyph[]): Layout {
   glyphs.forEach((g, j) => {
     const shift = ([px, py]: Point): Point => [px + x, py];
     for (const strip of g.strips) {
-      strips.push({
+      const moved: Strip = {
         panels: strip.panels.map((poly) => poly.map(shift)),
         creases: strip.creases.map(([a, b]) => [shift(a), shift(b)]),
         ...(strip.parents ? { parents: strip.parents } : {}),
         ...(strip.colors && g.preserveColors ? { colors: strip.colors } : {}),
-      });
+      };
+      copies.set(moved, copies.get(strip) ?? strip);
+      strips.push(moved);
       owner.push(j);
     }
     x += g.width + GAP;
