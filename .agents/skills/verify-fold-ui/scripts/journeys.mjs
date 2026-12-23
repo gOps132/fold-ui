@@ -613,28 +613,38 @@ export const FEATURES = [
         await act();
         return filmAgainst(page, canvas, await filming);
       };
-      // A hidden page gets no frames. Only this page thinks it is hidden.
-      const hide = () =>
-        page.evaluate(async () => {
+      // A hidden page gets no frames. Only this page thinks it is hidden, or not even that when `told` is false.
+      const hide = (told) =>
+        page.evaluate(async (told) => {
           const native = window.requestAnimationFrame;
-          const held = [];
+          const cancel = window.cancelAnimationFrame;
+          const held = new Map();
+          let away = false;
           const tell = (hidden) => {
+            away = hidden;
+            if (!told) return;
             Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
             document.dispatchEvent(new Event("visibilitychange"));
           };
-          const hold = (fn) => (now) => (document.hidden ? held.push(fn) : fn(now));
-          window.requestAnimationFrame = (fn) => native(hold(fn));
+          window.requestAnimationFrame = (fn) => {
+            const id = native((now) => (away ? held.set(id, fn) : fn(now)));
+            return id;
+          };
+          window.cancelAnimationFrame = (id) => (held.delete(id), cancel.call(window, id));
           await new Promise((done) => setTimeout(done, 50));
           tell(true);
           await new Promise((done) => setTimeout(done, 1500));
           tell(false);
           window.requestAnimationFrame = native;
-          held.forEach((fn) => native(fn));
+          held.forEach((fn, id) => native((now) => held.delete(id) && fn(now)));
+          await new Promise((done) => setTimeout(done, 100));
+          window.cancelAnimationFrame = cancel;
           delete document.hidden;
-        });
-      for (const [wait, when] of [[150, "before the fold begins"], [750, "during the fold"]]) {
-        const waited = await interrupted(wait, hide);
-        h.check(`hiding the page ${when} leaves the whole fold in the video`, waited.seconds > film.seconds - 0.3 && waited.end < 6, `${waited.seconds.toFixed(2)} s of ${film.seconds.toFixed(2)} s, end ${waited.end.toFixed(1)}`);
+        }, told);
+      for (const [wait, told, when] of [[150, true, "hiding the page before the fold begins"], [750, true, "hiding the page during the fold"], [750, false, "getting no frames during the fold"]]) {
+        const waited = await interrupted(wait, () => hide(told));
+        // Resting starts the spring again, which takes a little longer. The 1.5 s away must not be filmed.
+        h.check(`${when} leaves the whole fold in the video, and not the time away`, waited.seconds > film.seconds - 0.3 && waited.seconds < film.seconds + 1.1 && waited.end < 6, `${waited.seconds.toFixed(2)} s of ${film.seconds.toFixed(2)} s, end ${waited.end.toFixed(1)}`);
       }
       const words = page.locator("#playground-text, textarea, input[type=text]").first();
       const word = await words.inputValue();

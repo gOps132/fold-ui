@@ -4,6 +4,9 @@
 const VIDEO = ["video/mp4;codecs=avc1.4D0033", "video/mp4;codecs=avc1", "video/webm;codecs=vp9", "video/webm"];
 /** Pixels along the longer side of a saved picture, unless the canvas already has more. */
 const PICTURE = 2048;
+/** How often a recording looks whether frames still come, and how many looks without one make it wait. */
+const LOOK = 100;
+const LOOKS = 3;
 
 /** The first kind of video this browser can record, if any. */
 export function videoType(can = globalThis.MediaRecorder?.isTypeSupported?.bind(MediaRecorder)) {
@@ -52,7 +55,7 @@ export type Player = {
 export type Scene = {
   /** Called before each frame with the milliseconds filmed so far: is there more to come? */
   moving(filmed: number): boolean;
-  /** The page is hidden. `moving` is next called once it is back. */
+  /** The page is hidden or gets no frames. `moving` is next called once it does again. */
   rest(): void;
 };
 
@@ -88,7 +91,7 @@ export type Recording = {
 
 /**
  * Records the canvas on a plain `ground` until `scene` has not moved for `hold` milliseconds.
- * While the page is hidden both wait.
+ * While the page is hidden, or the browser gives it no frames for another reason, both wait.
  */
 export function record(
   canvas: HTMLCanvasElement,
@@ -116,17 +119,23 @@ export function record(
   const stop = () => {
     if (recorder.state !== "inactive") recorder.stop();
   };
+  /** Holds the video and the fold. The next frame lets both go on. */
   const wait = () => {
-    if (recorder.state === "inactive") return;
+    if (recorder.state !== "recording") return;
     last = still = undefined;
-    if (document.hidden) {
-      recorder.pause();
-      scene.rest();
-    } else recorder.resume();
+    recorder.pause();
+    scene.rest();
   };
+  const hidden = () => document.hidden && wait();
+  // A browser can stop giving frames without calling the page hidden. Looks are counted, not
+  // milliseconds: a page busy drawing gets no looks either, and that is not a reason to wait.
+  let looks = 0;
+  const watch = setInterval(() => ++looks >= LOOKS && wait(), LOOK);
   const next = (now: number) => {
     frame = requestAnimationFrame(next);
+    looks = 0;
     if (document.hidden) return;
+    if (recorder.state === "paused") recorder.resume();
     paint();
     filmed += now - (last ?? now);
     last = now;
@@ -141,10 +150,11 @@ export function record(
       parts.length ? done(new Blob(parts, { type: type.split(";")[0] })) : fail(new Error("Nothing was recorded."));
   }).finally(() => {
     cancelAnimationFrame(frame);
-    document.removeEventListener("visibilitychange", wait);
+    clearInterval(watch);
+    document.removeEventListener("visibilitychange", hidden);
     stream.getTracks().forEach((track) => track.stop());
   });
-  document.addEventListener("visibilitychange", wait);
+  document.addEventListener("visibilitychange", hidden);
   recorder.start();
   frame = requestAnimationFrame(next);
   return { video, stop };
