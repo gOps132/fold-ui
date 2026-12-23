@@ -18,6 +18,8 @@ export type FoldNavProps = {
   subtitle?: string;
   items: readonly FoldNavItem[];
   action?: React.ReactNode;
+  /** Optional always-visible utility control (shown on desktop and mobile beside the menu toggle). */
+  utility?: React.ReactNode;
   /** Optional expandable index drawer folded beneath the masthead crease. */
   drawerLabel?: string;
   drawerContent?: React.ReactNode;
@@ -51,6 +53,7 @@ export function FoldNav({
   subtitle,
   items,
   action,
+  utility,
   drawerLabel = "Sheet Index",
   drawerContent,
   drawerTone = "ink",
@@ -129,7 +132,7 @@ export function FoldNav({
       ref={navRef}
       data-fold-component="nav"
       className={cn(
-        "z-40 border-b border-[var(--fold-rule)] bg-[var(--fold-ground,var(--paper,var(--fold-surface)))] text-[var(--fold-ink)]",
+        "z-40 border-b border-[var(--fold-rule)] bg-[var(--fold-nav,var(--nav,var(--fold-ground,var(--paper,var(--fold-surface)))))] text-[var(--fold-ink)] transition-colors duration-200",
         sticky && "sticky top-0",
         className,
       )}
@@ -194,6 +197,8 @@ export function FoldNav({
             )}
 
             {action && <div className="hidden shrink-0 sm:block">{action}</div>}
+
+            {utility && <div className="shrink-0">{utility}</div>}
 
             <button
               ref={mobileTriggerRef}

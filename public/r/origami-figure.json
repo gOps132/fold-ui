@@ -179,6 +179,7 @@
   "css": {
     ":root": {
       "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+      "--fold-nav": "var(--nav, var(--fold-surface))",
       "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
       "--fold-ink": "var(--ink, var(--foreground, #111314))",
       "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
@@ -204,6 +205,7 @@
     },
     ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
       "--fold-surface": "#1b2026",
+      "--fold-nav": "#171c22",
       "--fold-stage": "#242b33",
       "--fold-ink": "#efe7d8",
       "--fold-ink-muted": "#b7afa0",

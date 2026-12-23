@@ -12,6 +12,8 @@ export type FoldSectionProps = {
   ariaLabelledBy?: string;
   /** Maximum arrival tilt in degrees before settling flat (default `8`). */
   maxAngle?: number;
+  /** Optional listener receiving the live arrival angle in degrees (`maxAngle` -> `0`). */
+  onAngleChange?: (angle: number) => void;
   /** Spring speed multiplier (0.25 to 4). */
   speed?: number;
   className?: string;
@@ -27,21 +29,27 @@ export function FoldSection({
   id,
   ariaLabelledBy,
   maxAngle = 8,
+  onAngleChange,
   speed,
   className,
   children,
 }: FoldSectionProps) {
   const sectionRef = React.useRef<HTMLElement>(null);
   const innerRef = React.useRef<HTMLDivElement>(null);
+  const onAngleChangeRef = React.useRef(onAngleChange);
+  onAngleChangeRef.current = onAngleChange;
   const reduced = useReducedMotion();
 
   const paint = React.useCallback(
     (p: number, isReduced: boolean) => {
       const inner = innerRef.current;
+      const section = sectionRef.current;
       if (!inner) return;
       if (isReduced || p >= 0.995) {
         inner.style.transform = "";
         inner.style.opacity = "";
+        if (section) section.dataset.foldAngle = "0.0";
+        onAngleChangeRef.current?.(0);
         return;
       }
       // Map scroll entry 0..1 to subtle arrival angle -> 0deg, settling early so text is flat.
@@ -50,6 +58,8 @@ export function FoldSection({
       inner.style.transform =
         angle > 0.08 ? `perspective(1400px) rotateX(${angle.toFixed(2)}deg)` : "";
       inner.style.opacity = (0.78 + t * 0.22).toFixed(3);
+      if (section) section.dataset.foldAngle = angle.toFixed(1);
+      onAngleChangeRef.current?.(angle);
     },
     [maxAngle],
   );

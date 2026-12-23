@@ -85,7 +85,7 @@ export function FoldField({
           id={errorId}
           role="status"
           aria-live="polite"
-          className="mt-1 break-words border-l-2 border-[var(--fold-accent)] bg-[var(--fold-accent)]/10 px-3 py-1.5 text-xs font-medium text-[var(--fold-accent)]"
+          className="break-words border border-t-0 border-[var(--fold-accent)] bg-[var(--fold-accent)] px-3 py-1.5 text-xs font-medium text-[var(--fold-accent-ink)]"
         >
           {error ?? ""}
         </p>
