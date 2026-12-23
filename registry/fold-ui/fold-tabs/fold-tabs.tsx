@@ -21,6 +21,8 @@ export type FoldTabsProps = {
   /** Alias for `defaultValue`. */
   defaultTab?: string;
   onValueChange?: (id: string) => void;
+  /** `"leporello"` renders full-width book leaves with a folded spine and horizontal leaf turn. */
+  variant?: "default" | "leporello";
   tone?: SheetTone;
   /** Paper fibre grain opacity (0 to 1). */
   grain?: number;
@@ -41,6 +43,7 @@ export function FoldTabs({
   defaultValue,
   defaultTab,
   onValueChange,
+  variant = "default",
   tone = "surface",
   grain,
   speed,
@@ -75,12 +78,22 @@ export function FoldTabs({
     }
   };
 
+  const isLeporello = variant === "leporello";
+
   return (
-    <div data-fold-component="tabs" className={cn("min-w-0", className)}>
+    <div
+      data-fold-component="tabs"
+      data-variant={variant}
+      className={cn("min-w-0", className)}
+    >
       <div
         role="tablist"
         aria-label={label}
-        className="flex flex-wrap gap-[var(--fold-seam)] border-b-2 border-[var(--fold-rule-strong)]"
+        className={cn(
+          isLeporello
+            ? "grid grid-cols-2 gap-[var(--fold-seam)] sm:grid-cols-4"
+            : "flex flex-wrap gap-[var(--fold-seam)] border-b-2 border-[var(--fold-rule-strong)]",
+        )}
       >
         {items.map((item, idx) => {
           const selected = item.id === activeId;
@@ -99,30 +112,33 @@ export function FoldTabs({
               onClick={() => select(item.id)}
               onKeyDown={(e) => onTabKeyDown(e, idx)}
               className={cn(
-                "relative flex min-h-12 min-w-0 items-baseline gap-2.5 px-4 py-2.5 text-left transition-colors sm:px-5",
+                "relative flex min-h-12 min-w-0 items-baseline gap-2.5 text-left transition-colors",
+                isLeporello
+                  ? "justify-between px-4 py-3.5 sm:px-6 sm:py-4"
+                  : "px-4 py-2.5 sm:px-5",
                 selected
                   ? "bg-[var(--fold-block-ink)] text-[var(--fold-on-ink)]"
                   : "bg-[var(--fold-stage)] text-[var(--fold-ink)] hover:bg-[var(--fold-surface)]",
               )}
             >
+              <span className="break-words text-base font-semibold sm:text-lg">{item.label}</span>
               {item.code && (
                 <span
                   className={cn(
-                    "shrink-0 font-mono text-xs uppercase tracking-[0.04em]",
+                    "shrink-0 text-sm",
                     selected ? "text-[var(--fold-block-3)]" : "text-[var(--fold-ink-muted)]",
                   )}
                 >
                   {item.code}
                 </span>
               )}
-              <span className="break-words text-sm font-semibold sm:text-base">{item.label}</span>
             </button>
           );
         })}
       </div>
 
       <div className="mt-[var(--fold-seam)]">
-        {items.map((item) => {
+        {items.map((item, idx) => {
           const selected = item.id === activeId;
           return (
             <Crease
@@ -131,8 +147,8 @@ export function FoldTabs({
               edge="top"
               open={selected}
               speed={speed}
-              spring={{ damping: 1, response: 0.28 }}
-              creaseOpacity={0.24}
+              spring={{ damping: 1, response: isLeporello ? 0.34 : 0.28 }}
+              creaseOpacity={isLeporello ? 0.34 : 0.24}
             >
               <div
                 id={`${baseId}-panel-${item.id}`}
@@ -140,9 +156,38 @@ export function FoldTabs({
                 aria-labelledby={`${baseId}-tab-${item.id}`}
                 tabIndex={selected ? 0 : -1}
               >
-                <Sheet tone={tone} grain={grain} speed={speed} padded className="break-words">
-                  {item.panel}
-                </Sheet>
+                {isLeporello ? (
+                  <div className="grid min-w-0 md:grid-cols-12">
+                    <Sheet
+                      tone="stage"
+                      grain={grain}
+                      speed={speed}
+                      className="hidden border-r border-[var(--fold-rule)] p-6 md:col-span-3 md:flex md:flex-col md:justify-between"
+                    >
+                      <span className="text-sm text-[var(--sheet-muted)]">
+                        Leaf {idx + 1} of {items.length}
+                      </span>
+                      <span
+                        className="font-semibold leading-none tracking-[-0.04em] text-[var(--sheet-fg)]"
+                        style={{ fontSize: "clamp(2.5rem, 4vw, 4.25rem)" }}
+                      >
+                        {item.code ?? `0${idx + 1}`}
+                      </span>
+                    </Sheet>
+                    <Sheet
+                      tone={tone}
+                      grain={grain}
+                      speed={speed}
+                      className="min-w-0 break-words p-6 sm:p-10 md:col-span-9"
+                    >
+                      {item.panel}
+                    </Sheet>
+                  </div>
+                ) : (
+                  <Sheet tone={tone} grain={grain} speed={speed} padded className="break-words">
+                    {item.panel}
+                  </Sheet>
+                )}
               </div>
             </Crease>
           );

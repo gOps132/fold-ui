@@ -9,7 +9,7 @@
   "files": [
     {
       "path": "registry/fold-ui/fold-dialog/fold-dialog.tsx",
-      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { X } from \"lucide-react\";\nimport { cn } from \"@/lib/utils\";\nimport { Crease, Sheet, type SheetTone } from \"@/registry/fold-ui/lib/fold-ui/fold-primitives\";\nimport {\n  useBodyScrollLock,\n  useOverlayTop,\n} from \"@/registry/fold-ui/lib/fold-ui/fold-motion\";\n\nexport type FoldDialogProps = {\n  /** Controlled open state. Omit to use uncontrolled mode with `trigger`. */\n  open?: boolean;\n  defaultOpen?: boolean;\n  onOpenChange?: (open: boolean) => void;\n  /** Optional trigger element rendered inline when using uncontrolled or self-contained dialogs. */\n  trigger?: React.ReactNode;\n  title: string;\n  kicker?: string;\n  closeLabel?: string;\n  footerHint?: string;\n  tone?: SheetTone;\n  /** Paper fibre grain opacity (0 to 1). */\n  grain?: number;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  className?: string;\n  children: React.ReactNode;\n};\n\n/**\n * Unfolding letter-folio modal dialog. Handles reference-counted page scroll\n * locking, LIFO topmost Escape handling when multiple dialogs are open,\n * Tab focus trapping, focus return to the invoking trigger on close, upward\n * drag-to-close, and clean teardown if unmounted mid-fold.\n */\nexport function FoldDialog({\n  open: controlledOpen,\n  defaultOpen = false,\n  onOpenChange,\n  trigger,\n  title,\n  kicker,\n  closeLabel = \"Close dialog\",\n  footerHint = \"Drag sheet upward, click outside, or press Escape to fold shut\",\n  tone = \"surface\",\n  grain,\n  speed,\n  className,\n  children,\n}: FoldDialogProps) {\n  const [internalOpen, setInternalOpen] = React.useState(defaultOpen);\n  const open = controlledOpen ?? internalOpen;\n\n  const setOpen = React.useCallback(\n    (next: boolean) => {\n      if (controlledOpen === undefined) setInternalOpen(next);\n      onOpenChange?.(next);\n    },\n    [controlledOpen, onOpenChange],\n  );\n\n  const dialogRef = React.useRef<HTMLDivElement>(null);\n  const closeBtnRef = React.useRef<HTMLButtonElement>(null);\n  const lastFocusedRef = React.useRef<HTMLElement | null>(null);\n  const wasOpenRef = React.useRef(false);\n  const titleId = React.useId();\n  const dialogId = React.useId();\n\n  useBodyScrollLock(open);\n  const isTopOverlay = useOverlayTop(dialogId, open);\n\n  React.useEffect(() => {\n    if (open) {\n      wasOpenRef.current = true;\n      lastFocusedRef.current =\n        document.activeElement instanceof HTMLElement ? document.activeElement : null;\n      const frame = requestAnimationFrame(() => closeBtnRef.current?.focus());\n      return () => cancelAnimationFrame(frame);\n    }\n\n    if (wasOpenRef.current) {\n      wasOpenRef.current = false;\n      const target = lastFocusedRef.current;\n      lastFocusedRef.current = null;\n      if (target && target.isConnected) {\n        target.focus();\n      }\n    }\n  }, [open]);\n\n  // Restore focus if the dialog unmounts while open.\n  React.useEffect(() => {\n    return () => {\n      const target = lastFocusedRef.current;\n      lastFocusedRef.current = null;\n      if (wasOpenRef.current && target && target.isConnected) {\n        target.focus();\n      }\n    };\n  }, []);\n\n  React.useEffect(() => {\n    if (!open) return;\n    const onKey = (e: KeyboardEvent) => {\n      if (!isTopOverlay()) return;\n      if (e.key === \"Escape\") {\n        e.preventDefault();\n        setOpen(false);\n        return;\n      }\n      if (e.key === \"Tab\" && dialogRef.current) {\n        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(\n          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])',\n        );\n        if (!focusables.length) return;\n        const first = focusables[0];\n        const last = focusables[focusables.length - 1];\n        if (e.shiftKey && document.activeElement === first) {\n          e.preventDefault();\n          last.focus();\n        } else if (!e.shiftKey && document.activeElement === last) {\n          e.preventDefault();\n          first.focus();\n        }\n      }\n    };\n    window.addEventListener(\"keydown\", onKey);\n    return () => window.removeEventListener(\"keydown\", onKey);\n  }, [open, isTopOverlay, setOpen]);\n\n  return (\n    <>\n      {trigger && (\n        <span\n          className=\"inline-block\"\n          onClick={() => setOpen(true)}\n        >\n          {trigger}\n        </span>\n      )}\n\n      <div\n        data-fold-component=\"dialog\"\n        data-state={open ? \"open\" : \"closed\"}\n        aria-hidden={!open || undefined}\n        inert={!open || undefined}\n        className={cn(\n          \"fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-200 sm:p-6\",\n          open\n            ? \"bg-black/55 opacity-100\"\n            : \"pointer-events-none bg-black/0 opacity-0\",\n        )}\n        onMouseDown={(e) => {\n          if (e.target === e.currentTarget && isTopOverlay()) {\n            setOpen(false);\n          }\n        }}\n      >\n        <div\n          ref={dialogRef}\n          role=\"dialog\"\n          aria-modal=\"true\"\n          aria-labelledby={titleId}\n          className={cn(\"w-full max-w-2xl min-w-0\", className)}\n        >\n          <Crease\n            mode=\"hinge\"\n            edge=\"top\"\n            open={open}\n            onOpenChange={setOpen}\n            draggable\n            speed={speed}\n            spring={{ damping: 1, response: 0.34 }}\n            creaseOpacity={0.42}\n          >\n            <Sheet\n              tone={tone}\n              grain={grain}\n              speed={speed}\n              className=\"fold-overlay-scroll max-h-[85dvh] overflow-y-auto border-2 border-[var(--fold-rule-strong)] shadow-[8px_8px_0_0_var(--fold-block-ink)]\"\n            >\n              <div className=\"flex items-start justify-between gap-4 border-b border-[var(--fold-rule)] bg-[var(--fold-block-ink)] px-6 py-5 text-[var(--fold-on-ink)]\">\n                <div className=\"min-w-0\">\n                  {kicker && (\n                    <p className=\"font-mono text-xs uppercase tracking-[0.04em] text-[var(--fold-block-3)]\">\n                      {kicker}\n                    </p>\n                  )}\n                  <h2\n                    id={titleId}\n                    className=\"mt-1 break-words text-[clamp(1.2rem,1.05rem+0.5vw,1.5rem)] font-semibold leading-[1.2] tracking-[-0.018em]\"\n                  >\n                    {title}\n                  </h2>\n                </div>\n                <button\n                  ref={closeBtnRef}\n                  type=\"button\"\n                  aria-label={closeLabel}\n                  onClick={() => setOpen(false)}\n                  className=\"inline-flex h-11 w-11 shrink-0 items-center justify-center border border-[var(--fold-on-ink)]/30 text-[var(--fold-on-ink)] transition-colors hover:bg-[var(--fold-accent)] hover:text-[var(--fold-accent-ink)]\"\n                >\n                  <X className=\"h-5 w-5\" />\n                </button>\n              </div>\n              <div className=\"min-w-0 break-words p-6\">{children}</div>\n              {footerHint && (\n                <div className=\"border-t border-[var(--fold-rule)] bg-[var(--fold-stage)] px-6 py-3 text-center\">\n                  <span className=\"font-mono text-xs uppercase tracking-[0.04em] text-[var(--fold-ink-muted)]\">\n                    {footerHint}\n                  </span>\n                </div>\n              )}\n            </Sheet>\n          </Crease>\n        </div>\n      </div>\n    </>\n  );\n}\n",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { X } from \"lucide-react\";\nimport { cn } from \"@/lib/utils\";\nimport { Crease, Sheet, type SheetTone } from \"@/registry/fold-ui/lib/fold-ui/fold-primitives\";\nimport {\n  useBodyScrollLock,\n  useOverlayTop,\n} from \"@/registry/fold-ui/lib/fold-ui/fold-motion\";\n\nexport type FoldDialogProps = {\n  /** Controlled open state. Omit to use uncontrolled mode with `trigger`. */\n  open?: boolean;\n  defaultOpen?: boolean;\n  onOpenChange?: (open: boolean) => void;\n  /** Optional trigger element rendered inline when using uncontrolled or self-contained dialogs. */\n  trigger?: React.ReactNode;\n  title: string;\n  kicker?: string;\n  closeLabel?: string;\n  footerHint?: string;\n  tone?: SheetTone;\n  /** Paper fibre grain opacity (0 to 1). */\n  grain?: number;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  className?: string;\n  children: React.ReactNode;\n};\n\n/**\n * Unfolding letter-folio modal dialog. Handles reference-counted page scroll\n * locking, LIFO topmost Escape handling when multiple dialogs are open,\n * Tab focus trapping, focus return to the invoking trigger on close, upward\n * drag-to-close, and clean teardown if unmounted mid-fold.\n */\nexport function FoldDialog({\n  open: controlledOpen,\n  defaultOpen = false,\n  onOpenChange,\n  trigger,\n  title,\n  kicker,\n  closeLabel = \"Close dialog\",\n  footerHint = \"Drag sheet upward, click outside, or press Escape to fold shut\",\n  tone = \"surface\",\n  grain,\n  speed,\n  className,\n  children,\n}: FoldDialogProps) {\n  const [internalOpen, setInternalOpen] = React.useState(defaultOpen);\n  const open = controlledOpen ?? internalOpen;\n\n  const setOpen = React.useCallback(\n    (next: boolean) => {\n      if (controlledOpen === undefined) setInternalOpen(next);\n      onOpenChange?.(next);\n    },\n    [controlledOpen, onOpenChange],\n  );\n\n  const dialogRef = React.useRef<HTMLDivElement>(null);\n  const closeBtnRef = React.useRef<HTMLButtonElement>(null);\n  const lastFocusedRef = React.useRef<HTMLElement | null>(null);\n  const wasOpenRef = React.useRef(false);\n  const titleId = React.useId();\n  const dialogId = React.useId();\n\n  useBodyScrollLock(open);\n  const isTopOverlay = useOverlayTop(dialogId, open);\n\n  React.useEffect(() => {\n    if (open) {\n      wasOpenRef.current = true;\n      lastFocusedRef.current =\n        document.activeElement instanceof HTMLElement ? document.activeElement : null;\n      const frame = requestAnimationFrame(() => closeBtnRef.current?.focus());\n      return () => cancelAnimationFrame(frame);\n    }\n\n    if (wasOpenRef.current) {\n      wasOpenRef.current = false;\n      const target = lastFocusedRef.current;\n      lastFocusedRef.current = null;\n      if (target && target.isConnected) {\n        target.focus();\n      }\n    }\n  }, [open]);\n\n  // Restore focus if the dialog unmounts while open.\n  React.useEffect(() => {\n    return () => {\n      const target = lastFocusedRef.current;\n      lastFocusedRef.current = null;\n      if (wasOpenRef.current && target && target.isConnected) {\n        target.focus();\n      }\n    };\n  }, []);\n\n  React.useEffect(() => {\n    if (!open) return;\n    const onKey = (e: KeyboardEvent) => {\n      if (!isTopOverlay()) return;\n      if (e.key === \"Escape\") {\n        e.preventDefault();\n        setOpen(false);\n        return;\n      }\n      if (e.key === \"Tab\" && dialogRef.current) {\n        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(\n          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])',\n        );\n        if (!focusables.length) return;\n        const first = focusables[0];\n        const last = focusables[focusables.length - 1];\n        if (e.shiftKey && document.activeElement === first) {\n          e.preventDefault();\n          last.focus();\n        } else if (!e.shiftKey && document.activeElement === last) {\n          e.preventDefault();\n          first.focus();\n        }\n      }\n    };\n    window.addEventListener(\"keydown\", onKey);\n    return () => window.removeEventListener(\"keydown\", onKey);\n  }, [open, isTopOverlay, setOpen]);\n\n  return (\n    <>\n      {trigger && (\n        <span\n          className=\"inline-block\"\n          onClick={() => setOpen(true)}\n        >\n          {trigger}\n        </span>\n      )}\n\n      <div\n        data-fold-component=\"dialog\"\n        data-state={open ? \"open\" : \"closed\"}\n        aria-hidden={!open || undefined}\n        inert={!open || undefined}\n        className={cn(\n          \"fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-200 sm:p-6\",\n          open\n            ? \"bg-black/55 opacity-100\"\n            : \"pointer-events-none bg-black/0 opacity-0\",\n        )}\n        onMouseDown={(e) => {\n          if (e.target === e.currentTarget && isTopOverlay()) {\n            setOpen(false);\n          }\n        }}\n      >\n        <div\n          ref={dialogRef}\n          role=\"dialog\"\n          aria-modal=\"true\"\n          aria-labelledby={titleId}\n          className={cn(\"w-full max-w-2xl min-w-0\", className)}\n        >\n          <Crease\n            mode=\"hinge\"\n            edge=\"top\"\n            open={open}\n            onOpenChange={setOpen}\n            draggable\n            speed={speed}\n            spring={{ damping: 1, response: 0.34 }}\n            creaseOpacity={0.42}\n          >\n            <Sheet\n              tone={tone}\n              grain={grain}\n              speed={speed}\n              className=\"fold-overlay-scroll max-h-[85dvh] overflow-y-auto border-2 border-[var(--fold-rule-strong)] shadow-[8px_8px_0_0_var(--fold-block-ink)]\"\n            >\n              <div className=\"flex items-start justify-between gap-4 border-b border-[var(--fold-rule)] bg-[var(--fold-block-ink)] px-6 py-5 text-[var(--fold-on-ink)]\">\n                <div className=\"min-w-0\">\n                  {kicker && (\n                    <p className=\"text-sm text-[var(--fold-block-3)]\">\n                      {kicker}\n                    </p>\n                  )}\n                  <h2\n                    id={titleId}\n                    className=\"mt-1 break-words text-[clamp(1.2rem,1.05rem+0.5vw,1.5rem)] font-semibold leading-[1.2] tracking-[-0.018em]\"\n                  >\n                    {title}\n                  </h2>\n                </div>\n                <button\n                  ref={closeBtnRef}\n                  type=\"button\"\n                  aria-label={closeLabel}\n                  onClick={() => setOpen(false)}\n                  className=\"inline-flex h-11 w-11 shrink-0 items-center justify-center border border-[var(--fold-on-ink)]/30 text-[var(--fold-on-ink)] transition-colors hover:bg-[var(--fold-accent)] hover:text-[var(--fold-accent-ink)]\"\n                >\n                  <X className=\"h-5 w-5\" />\n                </button>\n              </div>\n              <div className=\"min-w-0 break-words p-6\">{children}</div>\n              {footerHint && (\n                <div className=\"border-t border-[var(--fold-rule)] bg-[var(--fold-stage)] px-6 py-3 text-center\">\n                  <span className=\"text-sm text-[var(--fold-ink-muted)]\">\n                    {footerHint}\n                  </span>\n                </div>\n              )}\n            </Sheet>\n          </Crease>\n        </div>\n      </div>\n    </>\n  );\n}\n",
       "type": "registry:ui"
     },
     {
@@ -98,6 +98,11 @@
         "--sheet-fg": "var(--fold-ink)",
         "--sheet-muted": "var(--fold-ink-muted)",
         "--sheet-rule": "var(--fold-rule)",
+        "--ink": "var(--fold-ink)",
+        "--ink-2": "var(--fold-ink-muted)",
+        "--accent": "var(--fold-accent)",
+        "--rule": "var(--fold-rule)",
+        "--rule-strong": "var(--fold-rule-strong)",
         "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
         "--sheet-glint": "rgb(var(--fold-lit) / 0.08)",
@@ -132,6 +137,9 @@
         "--sheet-fg": "var(--fold-on-ink)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-ink) 76%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-ink) 26%, transparent)",
+        "--ink": "var(--fold-on-ink)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-ink) 78%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-ink) 26%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.22)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.14)",
         "--sheet-glint": "transparent"
@@ -141,6 +149,9 @@
         "--sheet-fg": "var(--fold-accent-ink)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-accent-ink) 84%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-accent-ink) 32%, transparent)",
+        "--ink": "var(--fold-accent-ink)",
+        "--ink-2": "color-mix(in srgb, var(--fold-accent-ink) 84%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-accent-ink) 32%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.18)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.18)",
         "--sheet-glint": "transparent"
@@ -150,6 +161,9 @@
         "--sheet-fg": "var(--fold-on-block-2)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-block-2) 78%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-2) 28%, transparent)",
+        "--ink": "var(--fold-on-block-2)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-block-2) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-block-2) 28%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.2)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.14)",
         "--sheet-glint": "transparent"
@@ -159,6 +173,9 @@
         "--sheet-fg": "var(--fold-on-back)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-back) 78%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-back) 28%, transparent)",
+        "--ink": "var(--fold-on-back)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-back) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-back) 28%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.08)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.26)"
       },
@@ -166,7 +183,10 @@
         "--sheet-bg": "var(--fold-block-3)",
         "--sheet-fg": "var(--fold-on-block-3)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-block-3) 78%, transparent)",
-        "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)"
+        "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)",
+        "--ink": "var(--fold-on-block-3)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-block-3) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)"
       },
       ".fold-btn": {
         "position": "relative",
@@ -200,14 +220,21 @@
         "position": "absolute",
         "top": "0",
         "right": "0",
-        "width": "0.65rem",
-        "height": "0.65rem",
+        "width": "var(--btn-corner, 0.65rem)",
+        "height": "var(--btn-corner, 0.65rem)",
         "background": "var(--btn-back, var(--fold-back))",
         "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
         "transform": "scale(0)",
         "transform-origin": "100% 0",
         "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
         "pointer-events": "none"
+      },
+      ".fold-btn[data-size=\"lg\"]": {
+        "min-height": "4.75rem",
+        "padding": "1.25rem 2.5rem",
+        "font-size": "clamp(1.25rem, 1.05rem + 0.9vw, 1.875rem)",
+        "letter-spacing": "-0.025em",
+        "--btn-corner": "1.35rem"
       },
       ".fold-btn[data-variant=\"primary\"]": {
         "background-color": "var(--fold-accent)",
@@ -223,14 +250,14 @@
       },
       ".fold-btn[data-variant=\"secondary\"]": {
         "background-color": "transparent",
-        "border-color": "var(--sheet-fg, var(--fold-ink))",
-        "color": "var(--sheet-fg, var(--fold-ink))",
+        "border-color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
+        "color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
         "--btn-back": "var(--fold-block-3)"
       },
       ".fold-btn[data-variant=\"ghost\"]": {
         "background-color": "transparent",
         "border-color": "transparent",
-        "color": "var(--sheet-fg, var(--fold-ink))",
+        "color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
         "--btn-back": "var(--fold-back)"
       },
       ".fold-btn:focus-visible::after": {
@@ -242,24 +269,23 @@
       },
       ".fold-turn-stage": {
         "position": "relative",
+        "display": "grid",
         "perspective": "1100px"
       },
       ".fold-turn-leaf": {
         "position": "relative",
+        "display": "grid",
         "width": "100%",
-        "height": "100%",
         "transform-style": "preserve-3d"
       },
       ".fold-face": {
+        "grid-area": "1 / 1",
         "position": "relative",
+        "display": "grid",
+        "min-width": "0",
         "width": "100%",
-        "height": "100%",
         "backface-visibility": "hidden",
         "-webkit-backface-visibility": "hidden"
-      },
-      ".fold-face[data-side=\"back\"]": {
-        "position": "absolute",
-        "inset": "0"
       },
       ".fold-face[data-axis=\"y\"][data-side=\"back\"]": {
         "transform": "rotateY(180deg)"
@@ -283,7 +309,7 @@
         "background-color": "color-mix(in srgb, var(--fold-block-ink) 88%, white)"
       },
       ".fold-btn[data-variant=\"secondary\"]:not(:disabled):hover, .fold-btn[data-variant=\"ghost\"]:not(:disabled):hover": {
-        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--fold-ink)) 8%, transparent)"
+        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--ink, var(--fold-ink))) 10%, transparent)"
       }
     },
     "@media (prefers-reduced-motion: reduce)": {

@@ -6,7 +6,7 @@
   "files": [
     {
       "path": "registry/fold-ui/fold-field/fold-field.tsx",
-      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { Crease } from \"@/registry/fold-ui/lib/fold-ui/fold-primitives\";\n\nexport type FoldFieldProps = {\n  /** Optional explicit input ID. Automatically generated with `useId()` when omitted. */\n  id?: string;\n  label: string;\n  hint?: string;\n  error?: string;\n  required?: boolean;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  className?: string;\n  children: (ariaProps: {\n    id: string;\n    \"aria-invalid\": boolean | undefined;\n    \"aria-describedby\": string | undefined;\n    required: boolean | undefined;\n  }) => React.ReactNode;\n};\n\n/**\n * Form field wrapper with a hinged validation slip that unfolds directly\n * beneath the input baseline when `error` is present. Automatically wires\n * unique `id`, `aria-invalid`, and `aria-describedby` attributes.\n */\nexport function FoldField({\n  id: providedId,\n  label,\n  hint,\n  error,\n  required,\n  speed,\n  className,\n  children,\n}: FoldFieldProps) {\n  const generatedId = React.useId();\n  const id = providedId ?? generatedId;\n  const hintId = `${id}-hint`;\n  const errorId = `${id}-error`;\n  const describedBy =\n    [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(\" \") || undefined;\n\n  return (\n    <div\n      data-fold-component=\"field\"\n      data-invalid={error ? \"true\" : \"false\"}\n      className={cn(\"min-w-0\", className)}\n    >\n      <div className=\"mb-1.5 flex flex-wrap items-baseline justify-between gap-2\">\n        <label htmlFor={id} className=\"min-w-0 break-words text-sm font-semibold text-[var(--sheet-fg,var(--fold-ink))]\">\n          {label}\n          {required && (\n            <span className=\"ml-1 font-mono text-xs text-[var(--fold-accent)]\" aria-hidden=\"true\">\n              *\n            </span>\n          )}\n        </label>\n        {hint && (\n          <span id={hintId} className=\"text-xs text-[var(--sheet-muted,var(--fold-ink-muted))]\">\n            {hint}\n          </span>\n        )}\n      </div>\n\n      {children({\n        id,\n        \"aria-invalid\": error ? true : undefined,\n        \"aria-describedby\": describedBy,\n        required,\n      })}\n\n      <Crease\n        mode=\"hinge\"\n        edge=\"top\"\n        open={Boolean(error)}\n        speed={speed}\n        spring={{ damping: 1, response: 0.28 }}\n        creaseOpacity={0.22}\n      >\n        <p\n          id={errorId}\n          role=\"status\"\n          aria-live=\"polite\"\n          className=\"break-words border border-t-0 border-[var(--fold-accent)] bg-[var(--fold-accent)] px-3 py-1.5 text-xs font-medium text-[var(--fold-accent-ink)]\"\n        >\n          {error ?? \"\"}\n        </p>\n      </Crease>\n    </div>\n  );\n}\n",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { Crease } from \"@/registry/fold-ui/lib/fold-ui/fold-primitives\";\n\nexport type FoldFieldProps = {\n  /** Optional explicit input ID. Automatically generated with `useId()` when omitted. */\n  id?: string;\n  label: string;\n  hint?: string;\n  error?: string;\n  required?: boolean;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  className?: string;\n  children: (ariaProps: {\n    id: string;\n    \"aria-invalid\": boolean | undefined;\n    \"aria-describedby\": string | undefined;\n    required: boolean | undefined;\n  }) => React.ReactNode;\n};\n\n/**\n * Form field wrapper with a hinged validation slip that unfolds directly\n * beneath the input baseline when `error` is present. Automatically wires\n * unique `id`, `aria-invalid`, and `aria-describedby` attributes.\n */\nexport function FoldField({\n  id: providedId,\n  label,\n  hint,\n  error,\n  required,\n  speed,\n  className,\n  children,\n}: FoldFieldProps) {\n  const generatedId = React.useId();\n  const id = providedId ?? generatedId;\n  const hintId = `${id}-hint`;\n  const errorId = `${id}-error`;\n  const describedBy =\n    [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(\" \") || undefined;\n\n  return (\n    <div\n      data-fold-component=\"field\"\n      data-invalid={error ? \"true\" : \"false\"}\n      className={cn(\"min-w-0\", className)}\n    >\n      <div className=\"mb-2 flex flex-wrap items-baseline justify-between gap-2\">\n        <label htmlFor={id} className=\"min-w-0 break-words text-base font-semibold text-[var(--sheet-fg,var(--fold-ink))]\">\n          {label}\n          {required && (\n            <span className=\"ml-1 text-sm text-[var(--fold-accent)]\" aria-hidden=\"true\">\n              *\n            </span>\n          )}\n        </label>\n        {hint && (\n          <span id={hintId} className=\"text-sm text-[var(--sheet-muted,var(--fold-ink-muted))]\">\n            {hint}\n          </span>\n        )}\n      </div>\n\n      {children({\n        id,\n        \"aria-invalid\": error ? true : undefined,\n        \"aria-describedby\": describedBy,\n        required,\n      })}\n\n      <Crease\n        mode=\"hinge\"\n        edge=\"top\"\n        open={Boolean(error)}\n        speed={speed}\n        spring={{ damping: 1, response: 0.28 }}\n        creaseOpacity={0.22}\n      >\n        <p\n          id={errorId}\n          role=\"status\"\n          aria-live=\"polite\"\n          className=\"break-words border border-t-0 border-[var(--fold-accent)] bg-[var(--fold-accent)] px-4 py-2.5 text-sm font-medium text-[var(--fold-accent-ink)]\"\n        >\n          {error ?? \"\"}\n        </p>\n      </Crease>\n    </div>\n  );\n}\n",
       "type": "registry:ui"
     },
     {
@@ -95,6 +95,11 @@
         "--sheet-fg": "var(--fold-ink)",
         "--sheet-muted": "var(--fold-ink-muted)",
         "--sheet-rule": "var(--fold-rule)",
+        "--ink": "var(--fold-ink)",
+        "--ink-2": "var(--fold-ink-muted)",
+        "--accent": "var(--fold-accent)",
+        "--rule": "var(--fold-rule)",
+        "--rule-strong": "var(--fold-rule-strong)",
         "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
         "--sheet-glint": "rgb(var(--fold-lit) / 0.08)",
@@ -129,6 +134,9 @@
         "--sheet-fg": "var(--fold-on-ink)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-ink) 76%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-ink) 26%, transparent)",
+        "--ink": "var(--fold-on-ink)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-ink) 78%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-ink) 26%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.22)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.14)",
         "--sheet-glint": "transparent"
@@ -138,6 +146,9 @@
         "--sheet-fg": "var(--fold-accent-ink)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-accent-ink) 84%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-accent-ink) 32%, transparent)",
+        "--ink": "var(--fold-accent-ink)",
+        "--ink-2": "color-mix(in srgb, var(--fold-accent-ink) 84%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-accent-ink) 32%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.18)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.18)",
         "--sheet-glint": "transparent"
@@ -147,6 +158,9 @@
         "--sheet-fg": "var(--fold-on-block-2)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-block-2) 78%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-2) 28%, transparent)",
+        "--ink": "var(--fold-on-block-2)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-block-2) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-block-2) 28%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.2)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.14)",
         "--sheet-glint": "transparent"
@@ -156,6 +170,9 @@
         "--sheet-fg": "var(--fold-on-back)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-back) 78%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-back) 28%, transparent)",
+        "--ink": "var(--fold-on-back)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-back) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-back) 28%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.08)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.26)"
       },
@@ -163,7 +180,10 @@
         "--sheet-bg": "var(--fold-block-3)",
         "--sheet-fg": "var(--fold-on-block-3)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-block-3) 78%, transparent)",
-        "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)"
+        "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)",
+        "--ink": "var(--fold-on-block-3)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-block-3) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)"
       },
       ".fold-btn": {
         "position": "relative",
@@ -197,14 +217,21 @@
         "position": "absolute",
         "top": "0",
         "right": "0",
-        "width": "0.65rem",
-        "height": "0.65rem",
+        "width": "var(--btn-corner, 0.65rem)",
+        "height": "var(--btn-corner, 0.65rem)",
         "background": "var(--btn-back, var(--fold-back))",
         "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
         "transform": "scale(0)",
         "transform-origin": "100% 0",
         "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
         "pointer-events": "none"
+      },
+      ".fold-btn[data-size=\"lg\"]": {
+        "min-height": "4.75rem",
+        "padding": "1.25rem 2.5rem",
+        "font-size": "clamp(1.25rem, 1.05rem + 0.9vw, 1.875rem)",
+        "letter-spacing": "-0.025em",
+        "--btn-corner": "1.35rem"
       },
       ".fold-btn[data-variant=\"primary\"]": {
         "background-color": "var(--fold-accent)",
@@ -220,14 +247,14 @@
       },
       ".fold-btn[data-variant=\"secondary\"]": {
         "background-color": "transparent",
-        "border-color": "var(--sheet-fg, var(--fold-ink))",
-        "color": "var(--sheet-fg, var(--fold-ink))",
+        "border-color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
+        "color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
         "--btn-back": "var(--fold-block-3)"
       },
       ".fold-btn[data-variant=\"ghost\"]": {
         "background-color": "transparent",
         "border-color": "transparent",
-        "color": "var(--sheet-fg, var(--fold-ink))",
+        "color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
         "--btn-back": "var(--fold-back)"
       },
       ".fold-btn:focus-visible::after": {
@@ -239,24 +266,23 @@
       },
       ".fold-turn-stage": {
         "position": "relative",
+        "display": "grid",
         "perspective": "1100px"
       },
       ".fold-turn-leaf": {
         "position": "relative",
+        "display": "grid",
         "width": "100%",
-        "height": "100%",
         "transform-style": "preserve-3d"
       },
       ".fold-face": {
+        "grid-area": "1 / 1",
         "position": "relative",
+        "display": "grid",
+        "min-width": "0",
         "width": "100%",
-        "height": "100%",
         "backface-visibility": "hidden",
         "-webkit-backface-visibility": "hidden"
-      },
-      ".fold-face[data-side=\"back\"]": {
-        "position": "absolute",
-        "inset": "0"
       },
       ".fold-face[data-axis=\"y\"][data-side=\"back\"]": {
         "transform": "rotateY(180deg)"
@@ -280,7 +306,7 @@
         "background-color": "color-mix(in srgb, var(--fold-block-ink) 88%, white)"
       },
       ".fold-btn[data-variant=\"secondary\"]:not(:disabled):hover, .fold-btn[data-variant=\"ghost\"]:not(:disabled):hover": {
-        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--fold-ink)) 8%, transparent)"
+        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--ink, var(--fold-ink))) 10%, transparent)"
       }
     },
     "@media (prefers-reduced-motion: reduce)": {

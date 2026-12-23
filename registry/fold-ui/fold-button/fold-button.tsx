@@ -4,12 +4,12 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export type FoldButtonVariant = "primary" | "ink" | "indigo" | "secondary" | "ghost";
-export type FoldButtonSize = "md" | "sm";
+export type FoldButtonSize = "lg" | "md" | "sm";
 
 export type FoldButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   /** Visual role on cut paper. `"indigo"` is an alias for `"ink"`. */
   variant?: FoldButtonVariant;
-  /** Compact `"sm"` or default `"md"` padding while preserving comfortable touch targets. */
+  /** `"sm"`, default `"md"`, or large `"lg"` tactile press scale. */
   size?: FoldButtonSize;
 };
 
@@ -31,7 +31,7 @@ export const FoldButton = React.forwardRef<HTMLButtonElement, FoldButtonProps>(
         data-size={size}
         className={cn(
           "fold-btn min-w-0",
-          size === "sm" && "min-h-10 px-3 py-2 text-xs",
+          size === "sm" && "min-h-10 px-3.5 py-2 text-sm",
           className,
         )}
         {...rest}

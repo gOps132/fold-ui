@@ -23,6 +23,7 @@ export type FoldCardProps = {
   backHint?: string;
   title: string;
   axis?: FoldAxis;
+  size?: "md" | "lg";
   draggable?: boolean;
   flipped?: boolean;
   defaultFlipped?: boolean;
@@ -50,6 +51,7 @@ export function FoldCard({
   backHint = "Reverse face",
   title,
   axis = "y",
+  size = "md",
   draggable = true,
   flipped: controlledFlipped,
   defaultFlipped = false,
@@ -69,6 +71,9 @@ export function FoldCard({
     [controlledFlipped, onFlippedChange],
   );
 
+  const faceSizeClass =
+    size === "lg" ? "min-h-[24rem] sm:min-h-[27rem] p-6 sm:p-10" : "min-h-[20rem] p-6";
+
   return (
     <article
       data-fold-component="card"
@@ -83,28 +88,30 @@ export function FoldCard({
         onFlippedChange={setFlipped}
         draggable={draggable}
         speed={speed}
-        className="min-h-[22rem] flex-1"
+        className="flex-1"
       >
         <Face side="front">
           <Sheet
             tone={frontTone}
             grain={grain}
             speed={speed}
-            className="flex min-h-[22rem] flex-col justify-between p-6"
+            className={cn("flex flex-col justify-between", faceSizeClass)}
           >
             <div className="flex min-w-0 flex-1 flex-col break-words">{front}</div>
-            <div className="fold-seam mt-5 flex flex-wrap items-center justify-between gap-3 pt-4">
-              <span className="font-mono text-xs uppercase tracking-[0.04em] text-[var(--sheet-muted)]">
-                {frontHint}
-              </span>
+            <div className="fold-seam mt-6 flex flex-wrap items-center justify-between gap-3 pt-4">
+              {frontHint ? (
+                <span className="text-sm text-[var(--sheet-muted)]">{frontHint}</span>
+              ) : (
+                <span />
+              )}
               <FoldButton
                 variant="secondary"
                 aria-pressed={flipped}
                 aria-label={`${frontActionLabel} ${title}`}
                 onClick={() => setFlipped(true)}
-                className="min-h-10 px-3 text-sm"
+                className="min-h-11 px-4 text-sm"
               >
-                <RotateCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{frontActionLabel}</span>
               </FoldButton>
             </div>
@@ -116,21 +123,23 @@ export function FoldCard({
             tone={backTone}
             grain={grain}
             speed={speed}
-            className="flex min-h-[22rem] flex-col justify-between p-6"
+            className={cn("flex flex-col justify-between", faceSizeClass)}
           >
             <div className="flex min-w-0 flex-1 flex-col break-words">{back}</div>
-            <div className="fold-seam mt-5 flex flex-wrap items-center justify-between gap-3 pt-4">
-              <span className="font-mono text-xs uppercase tracking-[0.04em] text-[var(--sheet-muted)]">
-                {backHint}
-              </span>
+            <div className="fold-seam mt-6 flex flex-wrap items-center justify-between gap-3 pt-4">
+              {backHint ? (
+                <span className="text-sm text-[var(--sheet-muted)]">{backHint}</span>
+              ) : (
+                <span />
+              )}
               <FoldButton
                 variant="ink"
                 aria-pressed={flipped}
                 aria-label={`${backActionLabel} for ${title}`}
                 onClick={() => setFlipped(false)}
-                className="min-h-10 px-3 text-sm"
+                className="min-h-11 px-4 text-sm"
               >
-                <RotateCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{backActionLabel}</span>
               </FoldButton>
             </div>

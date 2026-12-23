@@ -46,6 +46,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
       { prop: "utility / action", type: "ReactNode", defaultVal: "undefined", note: "Utility renders at all viewport widths beside the mobile toggle; action shows from sm upward." },
       { prop: "drawerOpen / mobileOpen", type: "boolean", defaultVal: "uncontrolled", note: "Supports controlled or uncontrolled state via onDrawerOpenChange and onMobileOpenChange." },
       { prop: "sticky", type: "boolean", defaultVal: "true", note: "Set false when embedding inside inline previews." },
+      { prop: "drawerClassName", type: "string", defaultVal: "undefined", note: "Optional classes for sizing or styling the unfolded desktop drawer." },
     ],
   },
   "fold-card": {
@@ -72,6 +73,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
       { prop: "front / back", type: "ReactNode", defaultVal: "required", note: "Primary front content and contrasting reverse face content." },
       { prop: "flipped / defaultFlipped", type: "boolean", defaultVal: "false", note: "Works controlled (flipped + onFlippedChange) or uncontrolled." },
       { prop: "frontTone / backTone", type: "SheetTone", defaultVal: "surface / celadon", note: "Contrasting two-sided paper tones." },
+      { prop: "size", type: "\"md\" | \"lg\"", defaultVal: "\"md\"", note: "Use \"lg\" for large showcase cards or tickets." },
       { prop: "grain / speed", type: "number", defaultVal: "inherited", note: "Per-card texture and spring speed overrides." },
     ],
   },
@@ -126,6 +128,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
       { prop: "label / items", type: "string / FoldMenuItem[]", defaultVal: "required", note: "Trigger text and list of { id, label, detail?, onSelect, disabled? }." },
       { prop: "open / defaultOpen", type: "boolean", defaultVal: "false", note: "Controlled via open + onOpenChange or uncontrolled." },
       { prop: "align / variant", type: "\"left\" | \"right\" / FoldButtonVariant", defaultVal: "\"left\" / \"secondary\"", note: "Dropdown alignment and trigger button variant." },
+      { prop: "panelClassName", type: "string", defaultVal: "undefined", note: "Optional width or positioning classes for the unfolded menu slip." },
     ],
   },
   "fold-tabs": {
@@ -152,6 +155,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
     propsRows: [
       { prop: "label / items", type: "string / FoldTabItem[]", defaultVal: "required", note: "Accessible tablist label and array of { id, label, panel, code? }." },
       { prop: "value / defaultValue", type: "string", defaultVal: "first item", note: "Controlled via value + onValueChange, or uncontrolled via defaultValue." },
+      { prop: "variant", type: "\"default\" | \"leporello\"", defaultVal: "\"default\"", note: "Use \"leporello\" for an open spine-indexed specimen book." },
       { prop: "tone / speed", type: "SheetTone / number", defaultVal: "surface / inherited", note: "Paper surface tone and unfold speed." },
     ],
   },
@@ -178,6 +182,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
       { prop: "items", type: "FoldAccordionItem[]", defaultVal: "required", note: "Each row has id, title, content, plus optional code and summary." },
       { prop: "allowMultiple", type: "boolean", defaultVal: "false", note: "Allows several pleats to remain open simultaneously." },
       { prop: "openIds / defaultOpenId", type: "string[] / string", defaultVal: "none", note: "Controlled via openIds + onOpenIdsChange, or uncontrolled via defaultOpenId(s)." },
+      { prop: "variant", type: "\"default\" | \"timetable\"", defaultVal: "\"default\"", note: "Use \"timetable\" to render item.code at large tabular display scale." },
       { prop: "tone / speed", type: "SheetTone / number", defaultVal: "surface / inherited", note: "Sheet colour and hinge spring speed." },
     ],
   },
@@ -221,7 +226,7 @@ export const COMPONENT_SPECS: Record<string, ComponentSpec> = {
 </FoldButton>`,
     propsRows: [
       { prop: "variant", type: "primary | ink | indigo | secondary | ghost", defaultVal: "primary", note: "Visual weight mapped to --fold-accent, --fold-block-ink, or surface ink." },
-      { prop: "size", type: "\"md\" | \"sm\"", defaultVal: "\"md\"", note: "Controls padding while keeping comfortable touch targets." },
+      { prop: "size", type: "\"lg\" | \"md\" | \"sm\"", defaultVal: "\"md\"", note: "Controls padding, type scale, and corner dog-ear size." },
       { prop: "disabled", type: "boolean", defaultVal: "false", note: "Suppresses active press and corner fold." },
     ],
   },

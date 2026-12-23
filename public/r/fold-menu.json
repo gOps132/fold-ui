@@ -9,7 +9,7 @@
   "files": [
     {
       "path": "registry/fold-ui/fold-menu/fold-menu.tsx",
-      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { ChevronDown } from \"lucide-react\";\nimport { cn } from \"@/lib/utils\";\nimport { Crease, Sheet, type SheetTone } from \"@/registry/fold-ui/lib/fold-ui/fold-primitives\";\nimport {\n  FoldButton,\n  type FoldButtonProps,\n} from \"@/registry/fold-ui/fold-button/fold-button\";\n\nexport type FoldMenuItem = {\n  id: string;\n  label: string;\n  detail?: string;\n  disabled?: boolean;\n  onSelect: () => void;\n};\n\nexport type FoldMenuProps = {\n  label: string;\n  items: readonly FoldMenuItem[];\n  align?: \"left\" | \"right\";\n  variant?: FoldButtonProps[\"variant\"];\n  tone?: SheetTone;\n  /** Controlled open state. */\n  open?: boolean;\n  defaultOpen?: boolean;\n  onOpenChange?: (open: boolean) => void;\n  /** Paper fibre grain opacity (0 to 1). */\n  grain?: number;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  className?: string;\n};\n\n/**\n * Hinged dropdown slip anchored beneath its trigger button. Supports controlled\n * and uncontrolled usage, full keyboard navigation (ArrowDown/ArrowUp/Home/End/\n * Escape/Tab), focus return to trigger on Escape or item selection, and safe\n * coexistence when multiple menus live on the same page.\n */\nexport function FoldMenu({\n  label,\n  items,\n  align = \"left\",\n  variant = \"secondary\",\n  tone = \"surface\",\n  open: controlledOpen,\n  defaultOpen = false,\n  onOpenChange,\n  grain,\n  speed,\n  className,\n}: FoldMenuProps) {\n  const [internalOpen, setInternalOpen] = React.useState(defaultOpen);\n  const open = controlledOpen ?? internalOpen;\n\n  const setOpen = React.useCallback(\n    (next: boolean) => {\n      if (controlledOpen === undefined) setInternalOpen(next);\n      onOpenChange?.(next);\n    },\n    [controlledOpen, onOpenChange],\n  );\n\n  const rootRef = React.useRef<HTMLDivElement>(null);\n  const triggerRef = React.useRef<HTMLButtonElement>(null);\n  const itemRefs = React.useRef<Array<HTMLButtonElement | null>>([]);\n  const pendingFocusIndexRef = React.useRef<number | null>(null);\n  const menuId = React.useId();\n\n  // Child <Crease> clears `inert` and `visibility: hidden` during commit/layout,\n  // so focusing in parent layout effect moves focus synchronously before the\n  // next keyboard event can arrive (avoiding rAF races with rapid ArrowDown).\n  React.useLayoutEffect(() => {\n    if (!open || pendingFocusIndexRef.current === null) return;\n    const idx = pendingFocusIndexRef.current;\n    pendingFocusIndexRef.current = null;\n    itemRefs.current[idx]?.focus();\n  }, [open]);\n\n  React.useEffect(() => {\n    if (!open) return;\n    const onPointerDown = (e: PointerEvent) => {\n      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {\n        // Close without stealing focus from whatever the user clicked next (e.g. another menu).\n        setOpen(false);\n      }\n    };\n    const onKey = (e: KeyboardEvent) => {\n      if (e.key === \"Escape\") {\n        e.preventDefault();\n        setOpen(false);\n        triggerRef.current?.focus();\n      }\n    };\n    document.addEventListener(\"pointerdown\", onPointerDown);\n    window.addEventListener(\"keydown\", onKey);\n    return () => {\n      document.removeEventListener(\"pointerdown\", onPointerDown);\n      window.removeEventListener(\"keydown\", onKey);\n    };\n  }, [open, setOpen]);\n\n  const enabledIndices = React.useMemo(\n    () =>\n      items.reduce<number[]>((acc, item, i) => {\n        if (!item.disabled) acc.push(i);\n        return acc;\n      }, []),\n    [items],\n  );\n\n  const onTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {\n    if (!enabledIndices.length) return;\n    if (e.key === \"ArrowDown\" || e.key === \"ArrowUp\") {\n      e.preventDefault();\n      const targetIndex =\n        e.key === \"ArrowUp\"\n          ? enabledIndices[enabledIndices.length - 1]\n          : enabledIndices[0];\n      if (!open) {\n        pendingFocusIndexRef.current = targetIndex;\n        setOpen(true);\n      } else {\n        itemRefs.current[targetIndex]?.focus();\n      }\n    }\n  };\n\n  const onItemKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {\n    if (!enabledIndices.length) return;\n    const pos = enabledIndices.indexOf(idx);\n    if (e.key === \"ArrowDown\") {\n      e.preventDefault();\n      const next = enabledIndices[(pos + 1) % enabledIndices.length];\n      itemRefs.current[next]?.focus();\n    } else if (e.key === \"ArrowUp\") {\n      e.preventDefault();\n      const prev = enabledIndices[(pos - 1 + enabledIndices.length) % enabledIndices.length];\n      itemRefs.current[prev]?.focus();\n    } else if (e.key === \"Home\") {\n      e.preventDefault();\n      itemRefs.current[enabledIndices[0]]?.focus();\n    } else if (e.key === \"End\") {\n      e.preventDefault();\n      itemRefs.current[enabledIndices[enabledIndices.length - 1]]?.focus();\n    } else if (e.key === \"Tab\") {\n      setOpen(false);\n    }\n  };\n\n  return (\n    <div\n      ref={rootRef}\n      data-fold-component=\"menu\"\n      data-state={open ? \"open\" : \"closed\"}\n      className={cn(\"relative inline-block\", className)}\n    >\n      <FoldButton\n        ref={triggerRef}\n        variant={variant}\n        aria-haspopup=\"menu\"\n        aria-expanded={open}\n        aria-controls={menuId}\n        onClick={() => setOpen(!open)}\n        onKeyDown={onTriggerKeyDown}\n      >\n        <span>{label}</span>\n        <ChevronDown\n          aria-hidden=\"true\"\n          className={cn(\"h-4 w-4 shrink-0 transition-transform duration-200\", open && \"rotate-180\")}\n        />\n      </FoldButton>\n\n      <div\n        className={cn(\n          \"absolute top-full z-30 mt-1 w-64 max-w-[calc(100vw-2rem)]\",\n          align === \"right\" ? \"right-0\" : \"left-0\",\n          !open && \"pointer-events-none\",\n        )}\n      >\n        <Crease\n          mode=\"hinge\"\n          edge=\"top\"\n          open={open}\n          speed={speed}\n          spring={{ damping: 1, response: 0.28 }}\n          creaseOpacity={0.32}\n        >\n          <Sheet\n            tone={tone}\n            grain={grain}\n            speed={speed}\n            id={menuId}\n            role=\"menu\"\n            aria-label={label}\n            className=\"fold-overlay-scroll border border-[var(--fold-rule-strong)] py-1 shadow-[4px_4px_0_0_var(--fold-block-ink)]\"\n          >\n            {items.map((item, idx) => (\n              <button\n                key={item.id}\n                ref={(el) => {\n                  itemRefs.current[idx] = el;\n                }}\n                type=\"button\"\n                role=\"menuitem\"\n                disabled={item.disabled}\n                onClick={() => {\n                  if (item.disabled) return;\n                  item.onSelect();\n                  setOpen(false);\n                  triggerRef.current?.focus();\n                }}\n                onKeyDown={(e) => onItemKeyDown(e, idx)}\n                className=\"flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm text-[var(--sheet-fg,var(--fold-ink))] transition-colors hover:bg-[var(--fold-stage)] focus-visible:bg-[var(--fold-stage)] disabled:cursor-not-allowed disabled:opacity-45\"\n              >\n                <span className=\"min-w-0 break-words font-medium\">{item.label}</span>\n                {item.detail && (\n                  <span className=\"shrink-0 font-mono text-[0.7rem] text-[var(--sheet-muted,var(--fold-ink-muted))]\">\n                    {item.detail}\n                  </span>\n                )}\n              </button>\n            ))}\n          </Sheet>\n        </Crease>\n      </div>\n    </div>\n  );\n}\n",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { ChevronDown } from \"lucide-react\";\nimport { cn } from \"@/lib/utils\";\nimport { Crease, Sheet, type SheetTone } from \"@/registry/fold-ui/lib/fold-ui/fold-primitives\";\nimport {\n  FoldButton,\n  type FoldButtonProps,\n} from \"@/registry/fold-ui/fold-button/fold-button\";\n\nexport type FoldMenuItem = {\n  id: string;\n  label: string;\n  detail?: string;\n  disabled?: boolean;\n  onSelect: () => void;\n};\n\nexport type FoldMenuProps = {\n  label: string;\n  items: readonly FoldMenuItem[];\n  align?: \"left\" | \"right\";\n  variant?: FoldButtonProps[\"variant\"];\n  tone?: SheetTone;\n  /** Controlled open state. */\n  open?: boolean;\n  defaultOpen?: boolean;\n  onOpenChange?: (open: boolean) => void;\n  /** Paper fibre grain opacity (0 to 1). */\n  grain?: number;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  /** Optional class applied to the hinged menu dropdown container. */\n  panelClassName?: string;\n  className?: string;\n};\n\n/**\n * Hinged dropdown slip anchored beneath its trigger button. Supports controlled\n * and uncontrolled usage, full keyboard navigation (ArrowDown/ArrowUp/Home/End/\n * Escape/Tab), focus return to trigger on Escape or item selection, and safe\n * coexistence when multiple menus live on the same page.\n */\nexport function FoldMenu({\n  label,\n  items,\n  align = \"left\",\n  variant = \"secondary\",\n  tone = \"surface\",\n  open: controlledOpen,\n  defaultOpen = false,\n  onOpenChange,\n  grain,\n  speed,\n  panelClassName,\n  className,\n}: FoldMenuProps) {\n  const [internalOpen, setInternalOpen] = React.useState(defaultOpen);\n  const open = controlledOpen ?? internalOpen;\n\n  const setOpen = React.useCallback(\n    (next: boolean) => {\n      if (controlledOpen === undefined) setInternalOpen(next);\n      onOpenChange?.(next);\n    },\n    [controlledOpen, onOpenChange],\n  );\n\n  const rootRef = React.useRef<HTMLDivElement>(null);\n  const triggerRef = React.useRef<HTMLButtonElement>(null);\n  const itemRefs = React.useRef<Array<HTMLButtonElement | null>>([]);\n  const pendingFocusIndexRef = React.useRef<number | null>(null);\n  const menuId = React.useId();\n\n  // Child <Crease> clears `inert` and `visibility: hidden` during commit/layout,\n  // so focusing in parent layout effect moves focus synchronously before the\n  // next keyboard event can arrive (avoiding rAF races with rapid ArrowDown).\n  React.useLayoutEffect(() => {\n    if (!open || pendingFocusIndexRef.current === null) return;\n    const idx = pendingFocusIndexRef.current;\n    pendingFocusIndexRef.current = null;\n    itemRefs.current[idx]?.focus();\n  }, [open]);\n\n  React.useEffect(() => {\n    if (!open) return;\n    const onPointerDown = (e: PointerEvent) => {\n      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {\n        // Close without stealing focus from whatever the user clicked next (e.g. another menu).\n        setOpen(false);\n      }\n    };\n    const onKey = (e: KeyboardEvent) => {\n      if (e.key === \"Escape\") {\n        e.preventDefault();\n        setOpen(false);\n        triggerRef.current?.focus();\n      }\n    };\n    document.addEventListener(\"pointerdown\", onPointerDown);\n    window.addEventListener(\"keydown\", onKey);\n    return () => {\n      document.removeEventListener(\"pointerdown\", onPointerDown);\n      window.removeEventListener(\"keydown\", onKey);\n    };\n  }, [open, setOpen]);\n\n  const enabledIndices = React.useMemo(\n    () =>\n      items.reduce<number[]>((acc, item, i) => {\n        if (!item.disabled) acc.push(i);\n        return acc;\n      }, []),\n    [items],\n  );\n\n  const onTriggerKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {\n    if (!enabledIndices.length) return;\n    if (e.key === \"ArrowDown\" || e.key === \"ArrowUp\") {\n      e.preventDefault();\n      const targetIndex =\n        e.key === \"ArrowUp\"\n          ? enabledIndices[enabledIndices.length - 1]\n          : enabledIndices[0];\n      if (!open) {\n        pendingFocusIndexRef.current = targetIndex;\n        setOpen(true);\n      } else {\n        itemRefs.current[targetIndex]?.focus();\n      }\n    }\n  };\n\n  const onItemKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {\n    if (!enabledIndices.length) return;\n    const pos = enabledIndices.indexOf(idx);\n    if (e.key === \"ArrowDown\") {\n      e.preventDefault();\n      const next = enabledIndices[(pos + 1) % enabledIndices.length];\n      itemRefs.current[next]?.focus();\n    } else if (e.key === \"ArrowUp\") {\n      e.preventDefault();\n      const prev = enabledIndices[(pos - 1 + enabledIndices.length) % enabledIndices.length];\n      itemRefs.current[prev]?.focus();\n    } else if (e.key === \"Home\") {\n      e.preventDefault();\n      itemRefs.current[enabledIndices[0]]?.focus();\n    } else if (e.key === \"End\") {\n      e.preventDefault();\n      itemRefs.current[enabledIndices[enabledIndices.length - 1]]?.focus();\n    } else if (e.key === \"Tab\") {\n      setOpen(false);\n    }\n  };\n\n  return (\n    <div\n      ref={rootRef}\n      data-fold-component=\"menu\"\n      data-state={open ? \"open\" : \"closed\"}\n      className={cn(\"relative inline-block\", className)}\n    >\n      <FoldButton\n        ref={triggerRef}\n        variant={variant}\n        aria-haspopup=\"menu\"\n        aria-expanded={open}\n        aria-controls={menuId}\n        onClick={() => setOpen(!open)}\n        onKeyDown={onTriggerKeyDown}\n      >\n        <span>{label}</span>\n        <ChevronDown\n          aria-hidden=\"true\"\n          className={cn(\"h-4 w-4 shrink-0 transition-transform duration-200\", open && \"rotate-180\")}\n        />\n      </FoldButton>\n\n      <div\n        className={cn(\n          \"absolute top-full z-30 mt-1 w-72 max-w-[calc(100vw-2rem)]\",\n          align === \"right\" ? \"right-0\" : \"left-0\",\n          !open && \"pointer-events-none\",\n          panelClassName,\n        )}\n      >\n        <Crease\n          mode=\"hinge\"\n          edge=\"top\"\n          open={open}\n          speed={speed}\n          spring={{ damping: 1, response: 0.28 }}\n          creaseOpacity={0.32}\n        >\n          <Sheet\n            tone={tone}\n            grain={grain}\n            speed={speed}\n            id={menuId}\n            role=\"menu\"\n            aria-label={label}\n            className=\"fold-overlay-scroll border border-[var(--fold-rule-strong)] py-1 shadow-[4px_4px_0_0_var(--fold-block-ink)]\"\n          >\n            {items.map((item, idx) => (\n              <button\n                key={item.id}\n                ref={(el) => {\n                  itemRefs.current[idx] = el;\n                }}\n                type=\"button\"\n                role=\"menuitem\"\n                disabled={item.disabled}\n                onClick={() => {\n                  if (item.disabled) return;\n                  item.onSelect();\n                  setOpen(false);\n                  triggerRef.current?.focus();\n                }}\n                onKeyDown={(e) => onItemKeyDown(e, idx)}\n                className=\"flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm text-[var(--sheet-fg,var(--fold-ink))] transition-colors hover:bg-[var(--fold-stage)] focus-visible:bg-[var(--fold-stage)] disabled:cursor-not-allowed disabled:opacity-45\"\n              >\n                <span className=\"min-w-0 break-words font-medium\">{item.label}</span>\n                {item.detail && (\n                  <span className=\"shrink-0 text-sm text-[var(--sheet-muted,var(--fold-ink-muted))]\">\n                    {item.detail}\n                  </span>\n                )}\n              </button>\n            ))}\n          </Sheet>\n        </Crease>\n      </div>\n    </div>\n  );\n}\n",
       "type": "registry:ui"
     },
     {
@@ -34,7 +34,7 @@
     },
     {
       "path": "registry/fold-ui/fold-button/fold-button.tsx",
-      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldButtonVariant = \"primary\" | \"ink\" | \"indigo\" | \"secondary\" | \"ghost\";\nexport type FoldButtonSize = \"md\" | \"sm\";\n\nexport type FoldButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {\n  /** Visual role on cut paper. `\"indigo\"` is an alias for `\"ink\"`. */\n  variant?: FoldButtonVariant;\n  /** Compact `\"sm\"` or default `\"md\"` padding while preserving comfortable touch targets. */\n  size?: FoldButtonSize;\n};\n\n/**\n * Tactile cut-paper action button with sharp `0px` edges and a two-sided\n * dog-ear corner crease on hover and keyboard focus.\n */\nexport const FoldButton = React.forwardRef<HTMLButtonElement, FoldButtonProps>(\n  function FoldButton(\n    { variant = \"primary\", size = \"md\", className, type = \"button\", ...rest },\n    ref,\n  ) {\n    return (\n      <button\n        ref={ref}\n        type={type}\n        data-fold-component=\"button\"\n        data-variant={variant}\n        data-size={size}\n        className={cn(\n          \"fold-btn min-w-0\",\n          size === \"sm\" && \"min-h-10 px-3 py-2 text-xs\",\n          className,\n        )}\n        {...rest}\n      />\n    );\n  },\n);\n",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldButtonVariant = \"primary\" | \"ink\" | \"indigo\" | \"secondary\" | \"ghost\";\nexport type FoldButtonSize = \"lg\" | \"md\" | \"sm\";\n\nexport type FoldButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {\n  /** Visual role on cut paper. `\"indigo\"` is an alias for `\"ink\"`. */\n  variant?: FoldButtonVariant;\n  /** `\"sm\"`, default `\"md\"`, or large `\"lg\"` tactile press scale. */\n  size?: FoldButtonSize;\n};\n\n/**\n * Tactile cut-paper action button with sharp `0px` edges and a two-sided\n * dog-ear corner crease on hover and keyboard focus.\n */\nexport const FoldButton = React.forwardRef<HTMLButtonElement, FoldButtonProps>(\n  function FoldButton(\n    { variant = \"primary\", size = \"md\", className, type = \"button\", ...rest },\n    ref,\n  ) {\n    return (\n      <button\n        ref={ref}\n        type={type}\n        data-fold-component=\"button\"\n        data-variant={variant}\n        data-size={size}\n        className={cn(\n          \"fold-btn min-w-0\",\n          size === \"sm\" && \"min-h-10 px-3.5 py-2 text-sm\",\n          className,\n        )}\n        {...rest}\n      />\n    );\n  },\n);\n",
       "type": "registry:ui"
     }
   ],
@@ -103,6 +103,11 @@
         "--sheet-fg": "var(--fold-ink)",
         "--sheet-muted": "var(--fold-ink-muted)",
         "--sheet-rule": "var(--fold-rule)",
+        "--ink": "var(--fold-ink)",
+        "--ink-2": "var(--fold-ink-muted)",
+        "--accent": "var(--fold-accent)",
+        "--rule": "var(--fold-rule)",
+        "--rule-strong": "var(--fold-rule-strong)",
         "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
         "--sheet-glint": "rgb(var(--fold-lit) / 0.08)",
@@ -137,6 +142,9 @@
         "--sheet-fg": "var(--fold-on-ink)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-ink) 76%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-ink) 26%, transparent)",
+        "--ink": "var(--fold-on-ink)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-ink) 78%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-ink) 26%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.22)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.14)",
         "--sheet-glint": "transparent"
@@ -146,6 +154,9 @@
         "--sheet-fg": "var(--fold-accent-ink)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-accent-ink) 84%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-accent-ink) 32%, transparent)",
+        "--ink": "var(--fold-accent-ink)",
+        "--ink-2": "color-mix(in srgb, var(--fold-accent-ink) 84%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-accent-ink) 32%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.18)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.18)",
         "--sheet-glint": "transparent"
@@ -155,6 +166,9 @@
         "--sheet-fg": "var(--fold-on-block-2)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-block-2) 78%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-2) 28%, transparent)",
+        "--ink": "var(--fold-on-block-2)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-block-2) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-block-2) 28%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.2)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.14)",
         "--sheet-glint": "transparent"
@@ -164,6 +178,9 @@
         "--sheet-fg": "var(--fold-on-back)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-back) 78%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-back) 28%, transparent)",
+        "--ink": "var(--fold-on-back)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-back) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-back) 28%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.08)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.26)"
       },
@@ -171,7 +188,10 @@
         "--sheet-bg": "var(--fold-block-3)",
         "--sheet-fg": "var(--fold-on-block-3)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-block-3) 78%, transparent)",
-        "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)"
+        "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)",
+        "--ink": "var(--fold-on-block-3)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-block-3) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)"
       },
       ".fold-btn": {
         "position": "relative",
@@ -205,14 +225,21 @@
         "position": "absolute",
         "top": "0",
         "right": "0",
-        "width": "0.65rem",
-        "height": "0.65rem",
+        "width": "var(--btn-corner, 0.65rem)",
+        "height": "var(--btn-corner, 0.65rem)",
         "background": "var(--btn-back, var(--fold-back))",
         "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
         "transform": "scale(0)",
         "transform-origin": "100% 0",
         "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
         "pointer-events": "none"
+      },
+      ".fold-btn[data-size=\"lg\"]": {
+        "min-height": "4.75rem",
+        "padding": "1.25rem 2.5rem",
+        "font-size": "clamp(1.25rem, 1.05rem + 0.9vw, 1.875rem)",
+        "letter-spacing": "-0.025em",
+        "--btn-corner": "1.35rem"
       },
       ".fold-btn[data-variant=\"primary\"]": {
         "background-color": "var(--fold-accent)",
@@ -228,14 +255,14 @@
       },
       ".fold-btn[data-variant=\"secondary\"]": {
         "background-color": "transparent",
-        "border-color": "var(--sheet-fg, var(--fold-ink))",
-        "color": "var(--sheet-fg, var(--fold-ink))",
+        "border-color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
+        "color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
         "--btn-back": "var(--fold-block-3)"
       },
       ".fold-btn[data-variant=\"ghost\"]": {
         "background-color": "transparent",
         "border-color": "transparent",
-        "color": "var(--sheet-fg, var(--fold-ink))",
+        "color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
         "--btn-back": "var(--fold-back)"
       },
       ".fold-btn:focus-visible::after": {
@@ -247,24 +274,23 @@
       },
       ".fold-turn-stage": {
         "position": "relative",
+        "display": "grid",
         "perspective": "1100px"
       },
       ".fold-turn-leaf": {
         "position": "relative",
+        "display": "grid",
         "width": "100%",
-        "height": "100%",
         "transform-style": "preserve-3d"
       },
       ".fold-face": {
+        "grid-area": "1 / 1",
         "position": "relative",
+        "display": "grid",
+        "min-width": "0",
         "width": "100%",
-        "height": "100%",
         "backface-visibility": "hidden",
         "-webkit-backface-visibility": "hidden"
-      },
-      ".fold-face[data-side=\"back\"]": {
-        "position": "absolute",
-        "inset": "0"
       },
       ".fold-face[data-axis=\"y\"][data-side=\"back\"]": {
         "transform": "rotateY(180deg)"
@@ -288,7 +314,7 @@
         "background-color": "color-mix(in srgb, var(--fold-block-ink) 88%, white)"
       },
       ".fold-btn[data-variant=\"secondary\"]:not(:disabled):hover, .fold-btn[data-variant=\"ghost\"]:not(:disabled):hover": {
-        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--fold-ink)) 8%, transparent)"
+        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--ink, var(--fold-ink))) 10%, transparent)"
       }
     },
     "@media (prefers-reduced-motion: reduce)": {

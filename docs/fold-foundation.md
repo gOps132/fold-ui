@@ -55,13 +55,13 @@ Each component maps an interface state to a physical paper state and lives in it
 
 | Component | Registry slug | Built from | What the fold means | Controlled & uncontrolled |
 | :--- | :--- | :--- | :--- | :--- |
-| `FoldButton` | `fold-button` | Styled `Sheet` corner | Hover/focus turns a small dog-ear revealing the paper's reverse colour | `variant`, `size`, native button |
-| `FoldNav` | `fold-nav` | `Sheet` + `Crease(hinge)` | Masthead crease; desktop sheet index and mobile drawer unfold below the bar | `drawerOpen`, `mobileOpen`, `utility`, `sticky` |
-| `FoldCard` | `fold-card` | `Crease(turn)` + 2 `Face`s + `Sheet` | Front = primary plan; back = secondary notes/specs on contrasting stock | `flipped`, `defaultFlipped`, `onFlippedChange` |
+| `FoldButton` | `fold-button` | Styled `Sheet` corner | Hover/focus turns a small dog-ear revealing the paper's reverse colour | `variant`, `size` (`lg` / `md` / `sm`), native button |
+| `FoldNav` | `fold-nav` | `Sheet` + `Crease(hinge)` | Masthead crease; desktop sheet index and mobile drawer unfold below the bar | `drawerOpen`, `mobileOpen`, `utility`, `sticky`, `drawerClassName` |
+| `FoldCard` | `fold-card` | `Crease(turn)` + 2 `Face`s + `Sheet` | Front = primary plan; back = secondary notes/specs on contrasting stock | `flipped`, `defaultFlipped`, `onFlippedChange`, `size` (`md` / `lg`) |
 | `FoldDialog` | `fold-dialog` | `Crease(hinge)` + `Sheet` | A folded folio opening over a dimmed surface; drag up to dismiss | `open`, `defaultOpen`, `onOpenChange`, `trigger` |
-| `FoldAccordion` | `fold-accordion` | `Sheet` + N `Crease(hinge)` | Concertina pleats expanding and collapsing sequentially along one sheet | `openIds`, `defaultOpenId`, `defaultOpenIds`, `onOpenIdsChange` |
-| `FoldTabs` | `fold-tabs` | Index strip + `Crease(hinge)` | Selecting an index tab unfolds its corresponding leaf | `value`, `defaultValue`, `onValueChange` |
-| `FoldMenu` | `fold-menu` | Trigger + `Crease(hinge)` + `Sheet` | Short action slip hinged immediately beneath its trigger | `open`, `defaultOpen`, `onOpenChange` |
+| `FoldAccordion` | `fold-accordion` | `Sheet` + N `Crease(hinge)` | Concertina pleats expanding and collapsing sequentially along one sheet | `openIds`, `defaultOpenId`, `defaultOpenIds`, `onOpenIdsChange`, `variant` (`default` / `timetable`) |
+| `FoldTabs` | `fold-tabs` | Index strip + `Crease(hinge)` | Selecting an index tab unfolds its corresponding leaf | `value`, `defaultValue`, `onValueChange`, `variant` (`default` / `leporello`) |
+| `FoldMenu` | `fold-menu` | Trigger + `Crease(hinge)` + `Sheet` | Short action slip hinged immediately beneath its trigger | `open`, `defaultOpen`, `onOpenChange`, `panelClassName` |
 | `FoldField` | `fold-field` | Native control + `Crease(hinge)` | Validation error unfolds as a contrasting slip beneath the baseline | Standard form control + `error` prop |
 | `FoldSection` | `fold-section` | `useFoldMotion(bindScroll)` | Folio settles from an entry tilt down to flat `0 deg` on scroll | `maxAngle`, `onAngleChange`, `speed`, `id`, `ariaLabelledBy` |
 

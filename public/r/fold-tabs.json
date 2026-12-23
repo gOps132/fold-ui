@@ -6,7 +6,7 @@
   "files": [
     {
       "path": "registry/fold-ui/fold-tabs/fold-tabs.tsx",
-      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { Crease, Sheet, type SheetTone } from \"@/registry/fold-ui/lib/fold-ui/fold-primitives\";\n\nexport type FoldTabItem = {\n  id: string;\n  code?: string;\n  label: string;\n  panel: React.ReactNode;\n};\n\nexport type FoldTabsProps = {\n  label: string;\n  items: readonly FoldTabItem[];\n  /** Controlled active tab ID. */\n  value?: string;\n  /** Initial active tab ID in uncontrolled mode. */\n  defaultValue?: string;\n  /** Alias for `defaultValue`. */\n  defaultTab?: string;\n  onValueChange?: (id: string) => void;\n  tone?: SheetTone;\n  /** Paper fibre grain opacity (0 to 1). */\n  grain?: number;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  className?: string;\n};\n\n/**\n * Paper index tabs that unfold the selected panel while folding inactive panels\n * shut (`inert` + `aria-hidden`). Supports controlled and uncontrolled usage,\n * ArrowLeft/ArrowRight/Home/End keyboard navigation, and unique ARIA IDs.\n */\nexport function FoldTabs({\n  label,\n  items,\n  value: controlledValue,\n  defaultValue,\n  defaultTab,\n  onValueChange,\n  tone = \"surface\",\n  grain,\n  speed,\n  className,\n}: FoldTabsProps) {\n  const [internalValue, setInternalValue] = React.useState(\n    defaultValue ?? defaultTab ?? items[0]?.id ?? \"\",\n  );\n  const activeId = controlledValue ?? internalValue;\n  const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);\n  const baseId = React.useId();\n\n  const select = React.useCallback(\n    (id: string) => {\n      if (controlledValue === undefined) setInternalValue(id);\n      onValueChange?.(id);\n    },\n    [controlledValue, onValueChange],\n  );\n\n  const onTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {\n    if (!items.length) return;\n    let next = -1;\n    if (e.key === \"ArrowRight\") next = (idx + 1) % items.length;\n    else if (e.key === \"ArrowLeft\") next = (idx - 1 + items.length) % items.length;\n    else if (e.key === \"Home\") next = 0;\n    else if (e.key === \"End\") next = items.length - 1;\n    if (next >= 0) {\n      e.preventDefault();\n      select(items[next].id);\n      tabRefs.current[next]?.focus();\n    }\n  };\n\n  return (\n    <div data-fold-component=\"tabs\" className={cn(\"min-w-0\", className)}>\n      <div\n        role=\"tablist\"\n        aria-label={label}\n        className=\"flex flex-wrap gap-[var(--fold-seam)] border-b-2 border-[var(--fold-rule-strong)]\"\n      >\n        {items.map((item, idx) => {\n          const selected = item.id === activeId;\n          return (\n            <button\n              key={item.id}\n              ref={(el) => {\n                tabRefs.current[idx] = el;\n              }}\n              id={`${baseId}-tab-${item.id}`}\n              type=\"button\"\n              role=\"tab\"\n              aria-selected={selected}\n              aria-controls={`${baseId}-panel-${item.id}`}\n              tabIndex={selected ? 0 : -1}\n              onClick={() => select(item.id)}\n              onKeyDown={(e) => onTabKeyDown(e, idx)}\n              className={cn(\n                \"relative flex min-h-12 min-w-0 items-baseline gap-2.5 px-4 py-2.5 text-left transition-colors sm:px-5\",\n                selected\n                  ? \"bg-[var(--fold-block-ink)] text-[var(--fold-on-ink)]\"\n                  : \"bg-[var(--fold-stage)] text-[var(--fold-ink)] hover:bg-[var(--fold-surface)]\",\n              )}\n            >\n              {item.code && (\n                <span\n                  className={cn(\n                    \"shrink-0 font-mono text-xs uppercase tracking-[0.04em]\",\n                    selected ? \"text-[var(--fold-block-3)]\" : \"text-[var(--fold-ink-muted)]\",\n                  )}\n                >\n                  {item.code}\n                </span>\n              )}\n              <span className=\"break-words text-sm font-semibold sm:text-base\">{item.label}</span>\n            </button>\n          );\n        })}\n      </div>\n\n      <div className=\"mt-[var(--fold-seam)]\">\n        {items.map((item) => {\n          const selected = item.id === activeId;\n          return (\n            <Crease\n              key={item.id}\n              mode=\"hinge\"\n              edge=\"top\"\n              open={selected}\n              speed={speed}\n              spring={{ damping: 1, response: 0.28 }}\n              creaseOpacity={0.24}\n            >\n              <div\n                id={`${baseId}-panel-${item.id}`}\n                role=\"tabpanel\"\n                aria-labelledby={`${baseId}-tab-${item.id}`}\n                tabIndex={selected ? 0 : -1}\n              >\n                <Sheet tone={tone} grain={grain} speed={speed} padded className=\"break-words\">\n                  {item.panel}\n                </Sheet>\n              </div>\n            </Crease>\n          );\n        })}\n      </div>\n    </div>\n  );\n}\n",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { Crease, Sheet, type SheetTone } from \"@/registry/fold-ui/lib/fold-ui/fold-primitives\";\n\nexport type FoldTabItem = {\n  id: string;\n  code?: string;\n  label: string;\n  panel: React.ReactNode;\n};\n\nexport type FoldTabsProps = {\n  label: string;\n  items: readonly FoldTabItem[];\n  /** Controlled active tab ID. */\n  value?: string;\n  /** Initial active tab ID in uncontrolled mode. */\n  defaultValue?: string;\n  /** Alias for `defaultValue`. */\n  defaultTab?: string;\n  onValueChange?: (id: string) => void;\n  /** `\"leporello\"` renders full-width book leaves with a folded spine and horizontal leaf turn. */\n  variant?: \"default\" | \"leporello\";\n  tone?: SheetTone;\n  /** Paper fibre grain opacity (0 to 1). */\n  grain?: number;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  className?: string;\n};\n\n/**\n * Paper index tabs that unfold the selected panel while folding inactive panels\n * shut (`inert` + `aria-hidden`). Supports controlled and uncontrolled usage,\n * ArrowLeft/ArrowRight/Home/End keyboard navigation, and unique ARIA IDs.\n */\nexport function FoldTabs({\n  label,\n  items,\n  value: controlledValue,\n  defaultValue,\n  defaultTab,\n  onValueChange,\n  variant = \"default\",\n  tone = \"surface\",\n  grain,\n  speed,\n  className,\n}: FoldTabsProps) {\n  const [internalValue, setInternalValue] = React.useState(\n    defaultValue ?? defaultTab ?? items[0]?.id ?? \"\",\n  );\n  const activeId = controlledValue ?? internalValue;\n  const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);\n  const baseId = React.useId();\n\n  const select = React.useCallback(\n    (id: string) => {\n      if (controlledValue === undefined) setInternalValue(id);\n      onValueChange?.(id);\n    },\n    [controlledValue, onValueChange],\n  );\n\n  const onTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, idx: number) => {\n    if (!items.length) return;\n    let next = -1;\n    if (e.key === \"ArrowRight\") next = (idx + 1) % items.length;\n    else if (e.key === \"ArrowLeft\") next = (idx - 1 + items.length) % items.length;\n    else if (e.key === \"Home\") next = 0;\n    else if (e.key === \"End\") next = items.length - 1;\n    if (next >= 0) {\n      e.preventDefault();\n      select(items[next].id);\n      tabRefs.current[next]?.focus();\n    }\n  };\n\n  const isLeporello = variant === \"leporello\";\n\n  return (\n    <div\n      data-fold-component=\"tabs\"\n      data-variant={variant}\n      className={cn(\"min-w-0\", className)}\n    >\n      <div\n        role=\"tablist\"\n        aria-label={label}\n        className={cn(\n          isLeporello\n            ? \"grid grid-cols-2 gap-[var(--fold-seam)] sm:grid-cols-4\"\n            : \"flex flex-wrap gap-[var(--fold-seam)] border-b-2 border-[var(--fold-rule-strong)]\",\n        )}\n      >\n        {items.map((item, idx) => {\n          const selected = item.id === activeId;\n          return (\n            <button\n              key={item.id}\n              ref={(el) => {\n                tabRefs.current[idx] = el;\n              }}\n              id={`${baseId}-tab-${item.id}`}\n              type=\"button\"\n              role=\"tab\"\n              aria-selected={selected}\n              aria-controls={`${baseId}-panel-${item.id}`}\n              tabIndex={selected ? 0 : -1}\n              onClick={() => select(item.id)}\n              onKeyDown={(e) => onTabKeyDown(e, idx)}\n              className={cn(\n                \"relative flex min-h-12 min-w-0 items-baseline gap-2.5 text-left transition-colors\",\n                isLeporello\n                  ? \"justify-between px-4 py-3.5 sm:px-6 sm:py-4\"\n                  : \"px-4 py-2.5 sm:px-5\",\n                selected\n                  ? \"bg-[var(--fold-block-ink)] text-[var(--fold-on-ink)]\"\n                  : \"bg-[var(--fold-stage)] text-[var(--fold-ink)] hover:bg-[var(--fold-surface)]\",\n              )}\n            >\n              <span className=\"break-words text-base font-semibold sm:text-lg\">{item.label}</span>\n              {item.code && (\n                <span\n                  className={cn(\n                    \"shrink-0 text-sm\",\n                    selected ? \"text-[var(--fold-block-3)]\" : \"text-[var(--fold-ink-muted)]\",\n                  )}\n                >\n                  {item.code}\n                </span>\n              )}\n            </button>\n          );\n        })}\n      </div>\n\n      <div className=\"mt-[var(--fold-seam)]\">\n        {items.map((item, idx) => {\n          const selected = item.id === activeId;\n          return (\n            <Crease\n              key={item.id}\n              mode=\"hinge\"\n              edge=\"top\"\n              open={selected}\n              speed={speed}\n              spring={{ damping: 1, response: isLeporello ? 0.34 : 0.28 }}\n              creaseOpacity={isLeporello ? 0.34 : 0.24}\n            >\n              <div\n                id={`${baseId}-panel-${item.id}`}\n                role=\"tabpanel\"\n                aria-labelledby={`${baseId}-tab-${item.id}`}\n                tabIndex={selected ? 0 : -1}\n              >\n                {isLeporello ? (\n                  <div className=\"grid min-w-0 md:grid-cols-12\">\n                    <Sheet\n                      tone=\"stage\"\n                      grain={grain}\n                      speed={speed}\n                      className=\"hidden border-r border-[var(--fold-rule)] p-6 md:col-span-3 md:flex md:flex-col md:justify-between\"\n                    >\n                      <span className=\"text-sm text-[var(--sheet-muted)]\">\n                        Leaf {idx + 1} of {items.length}\n                      </span>\n                      <span\n                        className=\"font-semibold leading-none tracking-[-0.04em] text-[var(--sheet-fg)]\"\n                        style={{ fontSize: \"clamp(2.5rem, 4vw, 4.25rem)\" }}\n                      >\n                        {item.code ?? `0${idx + 1}`}\n                      </span>\n                    </Sheet>\n                    <Sheet\n                      tone={tone}\n                      grain={grain}\n                      speed={speed}\n                      className=\"min-w-0 break-words p-6 sm:p-10 md:col-span-9\"\n                    >\n                      {item.panel}\n                    </Sheet>\n                  </div>\n                ) : (\n                  <Sheet tone={tone} grain={grain} speed={speed} padded className=\"break-words\">\n                    {item.panel}\n                  </Sheet>\n                )}\n              </div>\n            </Crease>\n          );\n        })}\n      </div>\n    </div>\n  );\n}\n",
       "type": "registry:ui"
     },
     {
@@ -95,6 +95,11 @@
         "--sheet-fg": "var(--fold-ink)",
         "--sheet-muted": "var(--fold-ink-muted)",
         "--sheet-rule": "var(--fold-rule)",
+        "--ink": "var(--fold-ink)",
+        "--ink-2": "var(--fold-ink-muted)",
+        "--accent": "var(--fold-accent)",
+        "--rule": "var(--fold-rule)",
+        "--rule-strong": "var(--fold-rule-strong)",
         "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
         "--sheet-glint": "rgb(var(--fold-lit) / 0.08)",
@@ -129,6 +134,9 @@
         "--sheet-fg": "var(--fold-on-ink)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-ink) 76%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-ink) 26%, transparent)",
+        "--ink": "var(--fold-on-ink)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-ink) 78%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-ink) 26%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.22)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.14)",
         "--sheet-glint": "transparent"
@@ -138,6 +146,9 @@
         "--sheet-fg": "var(--fold-accent-ink)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-accent-ink) 84%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-accent-ink) 32%, transparent)",
+        "--ink": "var(--fold-accent-ink)",
+        "--ink-2": "color-mix(in srgb, var(--fold-accent-ink) 84%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-accent-ink) 32%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.18)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.18)",
         "--sheet-glint": "transparent"
@@ -147,6 +158,9 @@
         "--sheet-fg": "var(--fold-on-block-2)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-block-2) 78%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-2) 28%, transparent)",
+        "--ink": "var(--fold-on-block-2)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-block-2) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-block-2) 28%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.2)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.14)",
         "--sheet-glint": "transparent"
@@ -156,6 +170,9 @@
         "--sheet-fg": "var(--fold-on-back)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-back) 78%, transparent)",
         "--sheet-rule": "color-mix(in srgb, var(--fold-on-back) 28%, transparent)",
+        "--ink": "var(--fold-on-back)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-back) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-back) 28%, transparent)",
         "--sheet-dip": "rgb(0 0 0 / 0.08)",
         "--sheet-ridge": "rgb(var(--fold-lit) / 0.26)"
       },
@@ -163,7 +180,10 @@
         "--sheet-bg": "var(--fold-block-3)",
         "--sheet-fg": "var(--fold-on-block-3)",
         "--sheet-muted": "color-mix(in srgb, var(--fold-on-block-3) 78%, transparent)",
-        "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)"
+        "--sheet-rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)",
+        "--ink": "var(--fold-on-block-3)",
+        "--ink-2": "color-mix(in srgb, var(--fold-on-block-3) 80%, transparent)",
+        "--rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)"
       },
       ".fold-btn": {
         "position": "relative",
@@ -197,14 +217,21 @@
         "position": "absolute",
         "top": "0",
         "right": "0",
-        "width": "0.65rem",
-        "height": "0.65rem",
+        "width": "var(--btn-corner, 0.65rem)",
+        "height": "var(--btn-corner, 0.65rem)",
         "background": "var(--btn-back, var(--fold-back))",
         "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
         "transform": "scale(0)",
         "transform-origin": "100% 0",
         "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
         "pointer-events": "none"
+      },
+      ".fold-btn[data-size=\"lg\"]": {
+        "min-height": "4.75rem",
+        "padding": "1.25rem 2.5rem",
+        "font-size": "clamp(1.25rem, 1.05rem + 0.9vw, 1.875rem)",
+        "letter-spacing": "-0.025em",
+        "--btn-corner": "1.35rem"
       },
       ".fold-btn[data-variant=\"primary\"]": {
         "background-color": "var(--fold-accent)",
@@ -220,14 +247,14 @@
       },
       ".fold-btn[data-variant=\"secondary\"]": {
         "background-color": "transparent",
-        "border-color": "var(--sheet-fg, var(--fold-ink))",
-        "color": "var(--sheet-fg, var(--fold-ink))",
+        "border-color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
+        "color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
         "--btn-back": "var(--fold-block-3)"
       },
       ".fold-btn[data-variant=\"ghost\"]": {
         "background-color": "transparent",
         "border-color": "transparent",
-        "color": "var(--sheet-fg, var(--fold-ink))",
+        "color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
         "--btn-back": "var(--fold-back)"
       },
       ".fold-btn:focus-visible::after": {
@@ -239,24 +266,23 @@
       },
       ".fold-turn-stage": {
         "position": "relative",
+        "display": "grid",
         "perspective": "1100px"
       },
       ".fold-turn-leaf": {
         "position": "relative",
+        "display": "grid",
         "width": "100%",
-        "height": "100%",
         "transform-style": "preserve-3d"
       },
       ".fold-face": {
+        "grid-area": "1 / 1",
         "position": "relative",
+        "display": "grid",
+        "min-width": "0",
         "width": "100%",
-        "height": "100%",
         "backface-visibility": "hidden",
         "-webkit-backface-visibility": "hidden"
-      },
-      ".fold-face[data-side=\"back\"]": {
-        "position": "absolute",
-        "inset": "0"
       },
       ".fold-face[data-axis=\"y\"][data-side=\"back\"]": {
         "transform": "rotateY(180deg)"
@@ -280,7 +306,7 @@
         "background-color": "color-mix(in srgb, var(--fold-block-ink) 88%, white)"
       },
       ".fold-btn[data-variant=\"secondary\"]:not(:disabled):hover, .fold-btn[data-variant=\"ghost\"]:not(:disabled):hover": {
-        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--fold-ink)) 8%, transparent)"
+        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--ink, var(--fold-ink))) 10%, transparent)"
       }
     },
     "@media (prefers-reduced-motion: reduce)": {

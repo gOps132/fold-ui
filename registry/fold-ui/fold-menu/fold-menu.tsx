@@ -31,6 +31,8 @@ export type FoldMenuProps = {
   grain?: number;
   /** Spring speed multiplier (0.25 to 4). */
   speed?: number;
+  /** Optional class applied to the hinged menu dropdown container. */
+  panelClassName?: string;
   className?: string;
 };
 
@@ -51,6 +53,7 @@ export function FoldMenu({
   onOpenChange,
   grain,
   speed,
+  panelClassName,
   className,
 }: FoldMenuProps) {
   const [internalOpen, setInternalOpen] = React.useState(defaultOpen);
@@ -176,9 +179,10 @@ export function FoldMenu({
 
       <div
         className={cn(
-          "absolute top-full z-30 mt-1 w-64 max-w-[calc(100vw-2rem)]",
+          "absolute top-full z-30 mt-1 w-72 max-w-[calc(100vw-2rem)]",
           align === "right" ? "right-0" : "left-0",
           !open && "pointer-events-none",
+          panelClassName,
         )}
       >
         <Crease
@@ -218,7 +222,7 @@ export function FoldMenu({
               >
                 <span className="min-w-0 break-words font-medium">{item.label}</span>
                 {item.detail && (
-                  <span className="shrink-0 font-mono text-[0.7rem] text-[var(--sheet-muted,var(--fold-ink-muted))]">
+                  <span className="shrink-0 text-sm text-[var(--sheet-muted,var(--fold-ink-muted))]">
                     {item.detail}
                   </span>
                 )}

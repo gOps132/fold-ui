@@ -39,6 +39,8 @@ export type FoldNavProps = {
   speed?: number;
   /** Inner container class (defaults to max-width padded wrapper). */
   containerClassName?: string;
+  /** Optional class applied to the desktop hinged drawer sheet. */
+  drawerClassName?: string;
   className?: string;
 };
 
@@ -67,6 +69,7 @@ export function FoldNav({
   sticky = true,
   speed,
   containerClassName,
+  drawerClassName,
   className,
 }: FoldNavProps) {
   const [internalMobileOpen, setInternalMobileOpen] = React.useState(defaultMobileOpen);
@@ -147,7 +150,7 @@ export function FoldNav({
               {brand}
             </a>
             {subtitle && (
-              <span className="hidden whitespace-nowrap font-mono text-xs uppercase tracking-[0.04em] text-[var(--fold-ink-muted)] 2xl:inline">
+              <span className="hidden whitespace-nowrap text-sm text-[var(--fold-ink-muted)] 2xl:inline">
                 {subtitle}
               </span>
             )}
@@ -161,7 +164,7 @@ export function FoldNav({
                 className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-sm font-medium text-[var(--fold-ink)] transition-colors hover:bg-[var(--fold-surface)] xl:px-3"
               >
                 {item.code && (
-                  <span className="font-mono text-[0.6875rem] text-[var(--fold-ink-muted)]">
+                  <span className="text-sm text-[var(--fold-ink-muted)]">
                     {item.code}
                   </span>
                 )}
@@ -232,7 +235,7 @@ export function FoldNav({
           >
             <Sheet
               tone={drawerTone}
-              className="mb-2 border-t-2 border-[var(--fold-accent)] p-6"
+              className={cn("mb-2 border-t-2 border-[var(--fold-accent)] p-6", drawerClassName)}
             >
               {drawerContent}
             </Sheet>
@@ -261,7 +264,7 @@ export function FoldNav({
                 >
                   <span className="min-w-0 break-words">{item.label}</span>
                   {item.code && (
-                    <span className="shrink-0 font-mono text-xs uppercase tracking-[0.04em] text-[var(--sheet-muted,var(--fold-ink-muted))]">
+                    <span className="shrink-0 text-sm text-[var(--sheet-muted,var(--fold-ink-muted))]">
                       {item.code}
                     </span>
                   )}

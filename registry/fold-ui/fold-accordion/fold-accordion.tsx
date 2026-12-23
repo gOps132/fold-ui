@@ -23,6 +23,8 @@ export type FoldAccordionProps = {
   defaultOpenIds?: readonly string[];
   onOpenIdsChange?: (ids: string[]) => void;
   allowMultiple?: boolean;
+  /** `"timetable"` promotes `item.code` to display-scale tabular typography. */
+  variant?: "default" | "timetable";
   tone?: SheetTone;
   /** Paper fibre grain opacity (0 to 1). */
   grain?: number;
@@ -43,6 +45,7 @@ export function FoldAccordion({
   defaultOpenIds,
   onOpenIdsChange,
   allowMultiple = false,
+  variant = "default",
   tone = "surface",
   grain,
   speed,
@@ -86,12 +89,15 @@ export function FoldAccordion({
     }
   };
 
+  const isTimetable = variant === "timetable";
+
   return (
     <Sheet
       tone={tone}
       grain={grain}
       speed={speed}
       data-fold-component="accordion"
+      data-variant={variant}
       className={cn("divide-y divide-[var(--sheet-rule,var(--fold-rule))]", className)}
     >
       {items.map((item, idx) => {
@@ -111,28 +117,53 @@ export function FoldAccordion({
                 aria-controls={panelId}
                 onClick={() => toggle(item.id)}
                 onKeyDown={(e) => onHeaderKeyDown(e, idx)}
-                className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[var(--fold-stage)]/60 sm:px-6"
+                className={cn(
+                  "flex min-h-14 w-full items-center justify-between gap-4 text-left transition-colors hover:bg-[var(--fold-stage)]/60",
+                  isTimetable ? "px-4 py-5 sm:px-8 sm:py-6" : "px-5 py-4 sm:px-6",
+                )}
               >
-                <span className="flex min-w-0 items-baseline gap-3">
+                <span
+                  className={cn(
+                    "flex min-w-0 items-baseline",
+                    isTimetable ? "flex-wrap gap-x-6 gap-y-1 sm:flex-nowrap sm:items-center" : "gap-3",
+                  )}
+                >
                   {item.code && (
-                    <span className="shrink-0 font-mono text-xs uppercase tracking-[0.04em] text-[var(--fold-accent)]">
+                    <span
+                      className={cn(
+                        "shrink-0 font-mono tabular-nums",
+                        isTimetable
+                          ? "font-semibold leading-none tracking-[-0.04em] text-[var(--fold-accent)]"
+                          : "text-sm text-[var(--fold-accent)]",
+                      )}
+                      style={
+                        isTimetable
+                          ? { fontSize: "clamp(1.75rem, 1.15rem + 2.2vw, 3.25rem)" }
+                          : undefined
+                      }
+                    >
                       {item.code}
                     </span>
                   )}
-                  <span className="min-w-0 break-words text-base font-semibold text-[var(--sheet-fg,var(--fold-ink))] sm:text-lg">
+                  <span
+                    className={cn(
+                      "min-w-0 break-words font-semibold text-[var(--sheet-fg,var(--fold-ink))]",
+                      isTimetable ? "text-lg sm:text-xl" : "text-base sm:text-lg",
+                    )}
+                  >
                     {item.title}
                   </span>
                 </span>
                 <span className="flex shrink-0 items-center gap-3">
                   {item.summary && (
-                    <span className="hidden font-mono text-xs text-[var(--sheet-muted,var(--fold-ink-muted))] sm:inline">
+                    <span className="hidden text-sm text-[var(--sheet-muted,var(--fold-ink-muted))] md:inline">
                       {item.summary}
                     </span>
                   )}
                   <ChevronDown
                     aria-hidden="true"
                     className={cn(
-                      "h-4 w-4 text-[var(--sheet-fg,var(--fold-ink))] transition-transform duration-200",
+                      "h-5 w-5 text-[var(--sheet-fg,var(--fold-ink))] transition-transform duration-200",
                       isOpen && "rotate-180",
                     )}
                   />
@@ -151,7 +182,10 @@ export function FoldAccordion({
                 id={panelId}
                 role="region"
                 aria-labelledby={headingId}
-                className="min-w-0 break-words border-t border-[var(--sheet-rule,var(--fold-rule))] bg-[var(--fold-stage)]/55 px-5 py-5 text-[0.95rem] leading-relaxed text-[var(--sheet-fg,var(--fold-ink))] sm:px-6"
+                className={cn(
+                  "min-w-0 break-words border-t border-[var(--sheet-rule,var(--fold-rule))] bg-[var(--fold-stage)]/55 text-base leading-relaxed text-[var(--sheet-fg,var(--fold-ink))]",
+                  isTimetable ? "px-4 py-5 sm:px-8 sm:py-6" : "px-5 py-5 sm:px-6",
+                )}
               >
                 {item.content}
               </div>

@@ -184,7 +184,7 @@ export function FoldDialog({
               <div className="flex items-start justify-between gap-4 border-b border-[var(--fold-rule)] bg-[var(--fold-block-ink)] px-6 py-5 text-[var(--fold-on-ink)]">
                 <div className="min-w-0">
                   {kicker && (
-                    <p className="font-mono text-xs uppercase tracking-[0.04em] text-[var(--fold-block-3)]">
+                    <p className="text-sm text-[var(--fold-block-3)]">
                       {kicker}
                     </p>
                   )}
@@ -208,7 +208,7 @@ export function FoldDialog({
               <div className="min-w-0 break-words p-6">{children}</div>
               {footerHint && (
                 <div className="border-t border-[var(--fold-rule)] bg-[var(--fold-stage)] px-6 py-3 text-center">
-                  <span className="font-mono text-xs uppercase tracking-[0.04em] text-[var(--fold-ink-muted)]">
+                  <span className="text-sm text-[var(--fold-ink-muted)]">
                     {footerHint}
                   </span>
                 </div>

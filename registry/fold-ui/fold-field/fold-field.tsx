@@ -50,17 +50,17 @@ export function FoldField({
       data-invalid={error ? "true" : "false"}
       className={cn("min-w-0", className)}
     >
-      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-2">
-        <label htmlFor={id} className="min-w-0 break-words text-sm font-semibold text-[var(--sheet-fg,var(--fold-ink))]">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <label htmlFor={id} className="min-w-0 break-words text-base font-semibold text-[var(--sheet-fg,var(--fold-ink))]">
           {label}
           {required && (
-            <span className="ml-1 font-mono text-xs text-[var(--fold-accent)]" aria-hidden="true">
+            <span className="ml-1 text-sm text-[var(--fold-accent)]" aria-hidden="true">
               *
             </span>
           )}
         </label>
         {hint && (
-          <span id={hintId} className="text-xs text-[var(--sheet-muted,var(--fold-ink-muted))]">
+          <span id={hintId} className="text-sm text-[var(--sheet-muted,var(--fold-ink-muted))]">
             {hint}
           </span>
         )}
@@ -85,7 +85,7 @@ export function FoldField({
           id={errorId}
           role="status"
           aria-live="polite"
-          className="break-words border border-t-0 border-[var(--fold-accent)] bg-[var(--fold-accent)] px-3 py-1.5 text-xs font-medium text-[var(--fold-accent-ink)]"
+          className="break-words border border-t-0 border-[var(--fold-accent)] bg-[var(--fold-accent)] px-4 py-2.5 text-sm font-medium text-[var(--fold-accent-ink)]"
         >
           {error ?? ""}
         </p>
