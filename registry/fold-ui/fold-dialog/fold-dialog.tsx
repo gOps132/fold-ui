@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Crease, Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 import {
   useBodyScrollLock,
+  useOverlayDepth,
   useOverlayTop,
 } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
@@ -73,6 +74,7 @@ export function FoldDialog({
 
   useBodyScrollLock(open);
   const isTopOverlay = useOverlayTop(dialogId, open);
+  const depth = useOverlayDepth(dialogId);
 
   React.useEffect(() => {
     if (open) {
@@ -149,6 +151,8 @@ export function FoldDialog({
         data-state={open ? "open" : "closed"}
         aria-hidden={!open || undefined}
         inert={!open || undefined}
+        // Later-opened dialogs stack above earlier ones, whatever the mount order.
+        style={depth > 0 ? { zIndex: 50 + depth } : undefined}
         className={cn(
           "fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-200 sm:p-6",
           open

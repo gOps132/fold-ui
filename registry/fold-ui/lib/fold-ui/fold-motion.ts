@@ -202,20 +202,34 @@ export type OverlayStack = {
   remove(id: string): void;
   isTop(id: string): boolean;
   size(): number;
+  /** Position in the stack (0 = opened first), or -1 when not on it. */
+  indexOf(id: string): number;
+  subscribe(listener: () => void): () => void;
 };
 
 /** LIFO stack tracking open modal overlays so Escape only closes the topmost layer. */
 export function createOverlayStack(): OverlayStack {
   const stack: string[] = [];
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((l) => l());
   return {
     push(id: string) {
       const existing = stack.indexOf(id);
       if (existing >= 0) stack.splice(existing, 1);
       stack.push(id);
+      notify();
     },
     remove(id: string) {
       const idx = stack.indexOf(id);
       if (idx >= 0) stack.splice(idx, 1);
+      notify();
+    },
+    indexOf: (id: string) => stack.indexOf(id),
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     isTop(id: string) {
       return stack.length > 0 && stack[stack.length - 1] === id;
@@ -246,6 +260,15 @@ export function useOverlayTop(id: string, active: boolean): () => boolean {
   }, [id, active]);
 
   return React.useCallback(() => globalOverlayStack.isTop(id), [id]);
+}
+
+/** Stack position of an open overlay (0 = opened first, -1 = not open); re-renders as the stack changes. */
+export function useOverlayDepth(id: string): number {
+  return React.useSyncExternalStore(
+    globalOverlayStack.subscribe,
+    () => globalOverlayStack.indexOf(id),
+    () => -1,
+  );
 }
 
 /** Subscribe cleanly to `prefers-reduced-motion: reduce`. */

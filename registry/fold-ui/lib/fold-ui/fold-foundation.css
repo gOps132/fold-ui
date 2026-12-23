@@ -81,8 +81,9 @@
     --fold-ink-muted: #b7afa0;
     --fold-rule: #3e4752;
     --fold-rule-strong: #efe7d8;
-    --fold-accent: var(--primary, #e8735f);
-    --fold-accent-ink: var(--primary-foreground, #14171a);
+    /* Literal: with no .dark class a stock --primary is still the light near-black. */
+    --fold-accent: #e8735f;
+    --fold-accent-ink: #14171a;
     --fold-face: #d85a47;
     --fold-back: #86aba2;
     --fold-on-back: #111618;

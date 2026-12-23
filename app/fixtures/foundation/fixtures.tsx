@@ -56,6 +56,31 @@ function TabsFixture() {
   );
 }
 
+function SiblingDialogs() {
+  const [a, setA] = React.useState(false);
+  const [b, setB] = React.useState(false);
+  return (
+    <div>
+      <button
+        type="button"
+        id="fx-sib-trigger"
+        onClick={() => {
+          setB(true);
+          setTimeout(() => setA(true), 60);
+        }}
+      >
+        Open B then A
+      </button>
+      <FoldDialog open={a} onOpenChange={setA} title="Sibling A">
+        <input id="fx-sib-a-input" aria-label="Sibling A field" />
+      </FoldDialog>
+      <FoldDialog open={b} onOpenChange={setB} title="Sibling B">
+        <input id="fx-sib-b-input" aria-label="Sibling B field" />
+      </FoldDialog>
+    </div>
+  );
+}
+
 export function Fixtures() {
   const [dialogOpen, setDialogOpen] = React.useState(false);
   return (
@@ -65,7 +90,17 @@ export function Fixtures() {
         brand="Fixture"
         items={[{ href: "#x", label: "X" }]}
         drawerLabel="Index"
-        drawerContent={<p>Drawer content</p>}
+        drawerContent={
+          <div>
+            <p>Drawer content</p>
+            <FoldDialog
+              trigger={<FoldButton id="fx-drawer-dlg-trigger">Open drawer dialog</FoldButton>}
+              title="Drawer dialog"
+            >
+              <input id="fx-drawer-dlg-input" aria-label="Drawer dialog field" />
+            </FoldDialog>
+          </div>
+        }
       />
 
       <section data-fx="accordion-dialog">
@@ -106,6 +141,22 @@ export function Fixtures() {
         >
           <p>Plain</p>
         </FoldDialog>
+      </section>
+
+      <section data-fx="stacked-dialogs">
+        <FoldDialog
+          trigger={<FoldButton id="fx-outer-trigger">Open outer dialog</FoldButton>}
+          title="Outer dialog"
+        >
+          <input id="fx-outer-input" aria-label="Outer field" />
+          <FoldDialog
+            trigger={<FoldButton id="fx-inner-trigger">Open inner dialog</FoldButton>}
+            title="Inner dialog"
+          >
+            <input id="fx-inner-input" aria-label="Inner field" />
+          </FoldDialog>
+        </FoldDialog>
+        <SiblingDialogs />
       </section>
 
       <section data-fx="cards">

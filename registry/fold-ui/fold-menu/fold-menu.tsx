@@ -91,6 +91,8 @@ export function FoldMenu({
     if (!open) return;
     const onPointerDown = (e: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        // A dialog opened from the menu sits above it and is not an outside click.
+        if (!isTopOverlay()) return;
         // Close without stealing focus from whatever the user clicked next (e.g. another menu).
         setOpen(false);
       }
@@ -103,10 +105,10 @@ export function FoldMenu({
         triggerRef.current?.focus();
       }
     };
-    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKey);
     };
   }, [open, setOpen, isTopOverlay]);

@@ -557,6 +557,108 @@ async function runSheetTokenChecks(browser) {
   await ctx.close();
 }
 
+async function runOverlayChecks(browser) {
+  console.log("\n[fix-3] Round 2: dialog inside nav drawer, stacked dialogs, dark OS with stock tokens");
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await ctx.newPage();
+  const { errors } = attachErrorCollector(page);
+  await page.goto(FX, { waitUntil: "networkidle" });
+  const openDialogs = () => page.evaluate(() => document.querySelectorAll('[data-fold-component="dialog"][data-state="open"]').length);
+  const drawerBtn = page.locator('[data-fold-component="nav"] button[aria-controls][aria-expanded]').first();
+  const drawerOpen = async () => (await drawerBtn.getAttribute("aria-expanded")) === "true";
+
+  // Case 1: a dialog inside the drawer is not an outside click.
+  await drawerBtn.click();
+  await page.waitForTimeout(500);
+  check("Drawer opens by click", await drawerOpen());
+  await page.locator("#fx-drawer-dlg-trigger").click();
+  await page.waitForTimeout(600);
+  check("Dialog opens from inside the drawer and the drawer stays open", (await openDialogs()) === 1 && (await drawerOpen()));
+  await page.locator("#fx-drawer-dlg-input").click();
+  await page.waitForTimeout(300);
+  check("Clicking an input in the drawer's dialog keeps the drawer open", await drawerOpen());
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  const afterEsc = await page.evaluate(() => ({ active: document.activeElement?.id, dialogs: document.querySelectorAll('[data-fold-component="dialog"][data-state="open"]').length }));
+  check("Escape closes the dialog; focus returns to its trigger, not body", afterEsc.dialogs === 0 && afterEsc.active === "fx-drawer-dlg-trigger", JSON.stringify(afterEsc));
+  check("Drawer still open after the dialog's Escape", await drawerOpen());
+  await page.locator("#fx-drawer-dlg-trigger").click();
+  await page.waitForTimeout(600);
+  await page.mouse.click(6, 6);
+  await page.waitForTimeout(500);
+  check("Closing the dialog by its backdrop leaves the drawer open", (await openDialogs()) === 0 && (await drawerOpen()));
+  await page.locator("#fx-drawer-dlg-trigger").click();
+  await page.waitForTimeout(600);
+  await page.locator('[data-fold-component="dialog"][data-state="open"] button[aria-label="Close dialog"]').click();
+  await page.waitForTimeout(500);
+  check("Closing the dialog by its close button leaves the drawer open", (await openDialogs()) === 0 && (await drawerOpen()));
+  await page.mouse.click(1000, 600);
+  await page.waitForTimeout(400);
+  check("A real outside click still closes the drawer", !(await drawerOpen()));
+
+  // Case 2: stacked dialogs.
+  await page.goto(FX, { waitUntil: "networkidle" });
+  await page.locator("#fx-outer-trigger").click();
+  await page.waitForTimeout(700);
+  await page.locator("#fx-inner-trigger").click();
+  await page.waitForTimeout(700);
+  const top = await page.evaluate(() => {
+    const i = document.getElementById("fx-inner-input");
+    const r = i.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { hitIsInner: hit === i, dialogs: document.querySelectorAll('[data-fold-component="dialog"][data-state="open"]').length };
+  });
+  check("Nested dialog opens on top: its input is the element at its own centre", top.hitIsInner && top.dialogs === 2, JSON.stringify(top));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
+  const afterInner = await page.evaluate(() => ({
+    active: document.activeElement?.id,
+    open: [...document.querySelectorAll('[data-fold-component="dialog"][data-state="open"]')].length,
+    overflow: getComputedStyle(document.body).overflow,
+  }));
+  check("Closing the inner dialog returns focus to the inner trigger; outer stays open and scroll stays locked", afterInner.active === "fx-inner-trigger" && afterInner.open === 1 && afterInner.overflow === "hidden", JSON.stringify(afterInner));
+  await page.keyboard.press("Tab");
+  const wrapped = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+  check("Outer dialog still traps Tab after the inner closes", wrapped === "Close dialog", String(wrapped));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(600);
+  const afterOuter = await page.evaluate(() => ({ active: document.activeElement?.id, open: document.querySelectorAll('[data-fold-component="dialog"][data-state="open"]').length, overflow: getComputedStyle(document.body).overflow }));
+  check("Escape closes the outer dialog, focus returns to its trigger and scroll unlocks", afterOuter.active === "fx-outer-trigger" && afterOuter.open === 0 && afterOuter.overflow !== "hidden", JSON.stringify(afterOuter));
+  await page.locator("#fx-sib-trigger").click();
+  await page.waitForTimeout(900);
+  const sib = await page.evaluate(() => {
+    const at = (id) => { const e = document.getElementById(id); const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e; };
+    return { a: at("fx-sib-a-input"), b: at("fx-sib-b-input") };
+  });
+  check("Sibling dialogs opened in reverse of mount order: the last opened is on top", sib.a && !sib.b, JSON.stringify(sib));
+  check("Fixture route: no console errors during overlay checks", errors.length === 0, errors.join("; "));
+  await ctx.close();
+
+  // Case 3: dark OS, stock shadcn tokens, no .dark class and no data-theme.
+  const css = readFileSync(new URL("../registry/fold-ui/lib/fold-ui/fold-foundation.css", import.meta.url), "utf8");
+  const dctx = await browser.newContext({ colorScheme: "dark" });
+  const dpage = await dctx.newPage();
+  await dpage.setContent(`<!doctype html><html><head><style>
+    :root{${STOCK.light}} .dark{${STOCK.dark}}
+    ${css}
+    </style></head><body>
+    <div class="fold-sheet" id="sheet" style="padding:8px"><button class="fold-btn" id="btn" data-variant="primary">Primary</button></div>
+    </body></html>`);
+  const dark = await dpage.evaluate(() => {
+    const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const rgb = (v) => { c.clearRect(0,0,1,1); c.fillStyle = "#000"; c.fillStyle = v; c.fillRect(0,0,1,1); const d = c.getImageData(0,0,1,1).data; return [d[0],d[1],d[2]]; };
+    const lum = ([r,g,b]) => { const f = (x) => { x/=255; return x<=0.03928? x/12.92 : ((x+0.055)/1.055)**2.4; }; return 0.2126*f(r)+0.7152*f(g)+0.0722*f(b); };
+    const cr = (a,b) => { const [x,y] = [lum(a),lum(b)].sort((p,q)=>q-p); return (x+0.05)/(y+0.05); };
+    const btn = getComputedStyle(document.getElementById("btn"));
+    const sheet = getComputedStyle(document.getElementById("sheet"));
+    return { text: cr(rgb(btn.color), rgb(btn.backgroundColor)), edge: cr(rgb(btn.backgroundColor), rgb(sheet.backgroundColor)), sheet: sheet.backgroundColor };
+  });
+  check("Dark OS with stock tokens: sheet is dark", dark.sheet !== "rgb(255, 255, 255)" && !/^rgb\((2[0-9]{2}|1[5-9][0-9])/.test(dark.sheet), dark.sheet);
+  check("Dark OS with stock tokens: button text >= 4.5:1", dark.text >= 4.5, `${dark.text.toFixed(2)}:1`);
+  check("Dark OS with stock tokens: button against sheet >= 3:1", dark.edge >= 3, `${dark.edge.toFixed(2)}:1`);
+  await dctx.close();
+}
+
 async function runStockContrast(browser) {
   console.log("\n[fix-1] Item 1: accent contrast on stock shadcn light + dark themes");
   const css = readFileSync(new URL("../registry/fold-ui/lib/fold-ui/fold-foundation.css", import.meta.url), "utf8");
@@ -760,6 +862,7 @@ async function run() {
     if (process.env.FIX_ONLY) {
       await runStockContrast(browser);
       await runSheetTokenChecks(browser);
+      await runOverlayChecks(browser);
       await runFixtureChecks(browser);
       console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
       await browser.close();
@@ -1822,6 +1925,7 @@ async function run() {
     }
     await runStockContrast(browser);
     await runSheetTokenChecks(browser);
+    await runOverlayChecks(browser);
     await runFixtureChecks(browser);
   } finally {
     await browser.close();

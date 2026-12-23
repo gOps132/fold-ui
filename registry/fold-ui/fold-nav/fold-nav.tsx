@@ -120,15 +120,18 @@ export function FoldNav({
     };
     const onDown = (e: PointerEvent) => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
-        if (mobileOpen) setMobileOpen(false);
-        if (drawerOpen) setDrawerOpen(false);
+        // A portaled dialog opened from the drawer is outside navRef but is not an outside
+        // click: only the topmost overlay may close. Capture phase, so the stack is read
+        // before any handler of this same press can close the dialog.
+        if (mobileOpen && mobileIsTop()) setMobileOpen(false);
+        if (drawerOpen && drawerIsTop()) setDrawerOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("pointerdown", onDown, true);
     return () => {
       window.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("pointerdown", onDown, true);
     };
   }, [mobileOpen, drawerOpen, setMobileOpen, setDrawerOpen, drawerIsTop, mobileIsTop]);
 
