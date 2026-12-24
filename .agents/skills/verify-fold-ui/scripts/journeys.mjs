@@ -74,84 +74,78 @@ async function settleCanvas(page, selector, { timeout = 12000, interval = 200, s
   return { moved, settled, last };
 }
 
-// True when every ViewportUnfold sheet on screen is flat (none or identity) and
-// at least one is on screen. Returns the count, or null while still unfolding.
-async function onScreenSheetsFlat(page) {
-  return page.evaluate(() => {
-    const sheets = [...document.querySelectorAll('[data-slot="viewport-unfold-sheet"]')];
-    const onScreen = sheets.filter((el) => {
-      const r = el.getBoundingClientRect();
-      return r.bottom > 0 && r.top < innerHeight && r.height > 0;
-    });
-    const flat = (el) => {
-      const t = getComputedStyle(el).transform;
-      return t === "none" || t === "matrix(1, 0, 0, 1, 0, 0)";
-    };
-    return onScreen.length > 0 && onScreen.every(flat) ? onScreen.length : null;
-  });
-}
-
 const noErrors = (h, name, errors) =>
   h.check(`${name}: no console or page errors`, errors.length === 0, errors.join(" / "));
 
 export const FEATURES = [
   {
     slug: "landing-page",
-    title: "Landing page: hero, nav, sections, sheet unfold",
+    title: "Front page: hero, nav, sections, settings list, agent letter, /sdk redirect",
     async run(h) {
-      // Desktop: content, nav, sections, and the sheet laying out as it scrolls in.
       const { page, errors } = await h.open("/", { width: 1280 });
-      await page.locator("#hero-title").waitFor();
-      const title = await page.locator("#hero-title").textContent();
-      h.check("hero title renders", title.includes("Components for React and shadcn/ui that"), title);
-
-      const navLabels = await page.locator('nav[aria-label="Sections"] a').allInnerTexts();
-      h.check("section nav has Components, Origami text, Origami SVG, Install",
-        ["Components", "Origami text", "Origami SVG", "Install"].every((l) => navLabels.some((n) => n.trim() === l)),
-        navLabels.join(", "));
-
-      for (const id of ["top", "components", "origami-text", "origami-svg", "install"]) {
+      const title = page.getByRole("heading", { level: 1 });
+      await title.waitFor();
+      h.check("hero title renders", (await title.textContent()) === "Interface components that fold like paper.");
+      const nav = page.getByRole("navigation", { name: "Main" });
+      const labels = await nav.getByRole("link").allInnerTexts();
+      h.check("nav has Components, Write your own, Install, GitHub",
+        ["Components", "Write your own", "Install", "GitHub"].every((l) => labels.some((n) => n.trim() === l)), labels.join(", "));
+      for (const id of ["top", "components", "element", "install"]) {
         h.check(`section #${id} is on the page`, (await page.locator(`#${id}`).count()) === 1);
       }
-      for (const slug of ["fold-drawer", "scroll-fold-stack", "viewport-unfold"]) {
-        h.check(`component article #${slug} renders`, (await page.locator(`#${slug}`).count()) === 1);
+      for (const name of ["Style it from CSS", "Fold it by scrolling", "Hand it to an agent"]) {
+        h.check(`section "${name}" is on the page`, (await page.getByRole("heading", { name, level: 2 }).count()) === 1);
       }
-
+      await page.waitForTimeout(3000);
       await h.shot(page, "hero");
 
-      await page.locator('nav[aria-label="Sections"] a', { hasText: "Components" }).first().click();
-      const current = await h.waitFor(() =>
-        page.locator('nav[aria-label="Sections"] a[aria-current="true"]').allInnerTexts().then((t) => t.join("|")), { timeout: 4000 });
-      h.check("nav marks the current section with aria-current", /Components/.test(current ?? ""), current);
+      const mark = await page.locator("[data-dock]").boundingBox();
+      const clip = { x: mark.x, y: mark.y, width: Math.max(mark.width, 8), height: Math.max(mark.height, 8) };
+      const before = await page.screenshot({ clip });
+      await page.mouse.wheel(0, 1400);
+      const docked = await h.waitFor(async () => !(await title.isVisible()) && !before.equals(await page.screenshot({ clip })), { timeout: 15000 });
+      h.check("scrolling folds the hero into the nav mark", Boolean(docked));
+      await h.shot(page, "docked");
 
-      await h.shot(page, "components-in-view");
+      const trigger = page.getByRole("button", { name: /^All \d+ paper settings$/ });
+      const table = page.getByRole("table", { name: /paper settings/ });
+      await trigger.scrollIntoViewIfNeeded();
+      const count = Number((await trigger.innerText()).match(/\d+/)[0]);
+      h.check("the settings list starts folded shut", (await trigger.getAttribute("aria-expanded")) === "false" && (await table.filter({ visible: true }).count()) === 0);
+      await trigger.click();
+      h.check(`it opens to ${count} rows`, Boolean(await h.waitFor(async () => (await table.getByRole("row").count()) === count + 1, { timeout: 5000 })));
+      await h.shot(page, "settings-open");
+      await trigger.press("Enter");
+      h.check("Enter folds it shut", Boolean(await h.waitFor(async () => (await table.filter({ visible: true }).count()) === 0, { timeout: 10000 })));
 
-      // Sections wrapped in ViewportUnfold lay flat as they come on screen.
-      await page.locator('nav[aria-label="Sections"] a', { hasText: "Origami text" }).first().click();
-      const flat = await h.waitFor(() => onScreenSheetsFlat(page), { timeout: 8000 });
-      h.check("sheets on screen after the Origami text jump end flat", Boolean(flat), `on-screen flat count ${flat}`);
-      await h.shot(page, "origami-text-in-view");
-      noErrors(h, "landing page desktop", errors);
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
+      const letter = page.locator(".s-letter");
+      await letter.evaluate((n) => n.scrollIntoView({ block: "center" }));
+      const sealed = (shut) => h.waitFor(async () => ((await letter.getAttribute("data-sealed")) !== null) === shut, { timeout: 15000 });
+      h.check("the letter opens when scrolled to", Boolean(await sealed(false)));
+      await page.waitForTimeout(1500);
+      await h.shot(page, "letter-open");
+      await page.locator(".l-low .s-copy").click();
+      h.check("Copy seals the letter", Boolean(await sealed(true)));
+      h.check("the prompt is on the clipboard", (await page.evaluate(() => navigator.clipboard.readText())).includes("/llms.txt"));
+      await page.waitForTimeout(1500);
+      await h.shot(page, "letter-sealed");
+      await page.getByRole("button", { name: "Open the letter" }).click();
+      h.check("the seal opens it again", Boolean(await sealed(false)));
 
-      // Mobile: no horizontal overflow and the Menu drawer opens and closes.
+      await page.goto(new URL("/sdk#calendar", page.url()).href, { waitUntil: "networkidle" });
+      const at = new URL(page.url());
+      h.check("/sdk redirects to / and keeps the hash", at.pathname === "/" && at.hash === "#calendar", at.href);
+      noErrors(h, "front page desktop", errors);
+
       const mobile = await h.open("/", { width: 375, height: 812 });
       const m = mobile.page;
-      await m.locator("#hero-title").waitFor();
+      await m.getByRole("heading", { level: 1 }).waitFor();
       const overflow = await m.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       h.check("375px: no horizontal overflow", overflow <= 0, `overflow ${overflow}px`);
-      const menu = m.getByRole("button", { name: "Menu", exact: true });
-      await menu.click();
-      // The Menu nav stays in the DOM when closed (FoldDrawer), so count() proves
-      // nothing: check that the nav is visible and then hidden again.
-      const menuNav = m.locator('nav[aria-label="Menu"]');
-      const menuShown = await h.waitFor(() => menuNav.isVisible(), { timeout: 4000 });
-      const menuLinks = await menuNav.locator("a").count();
-      h.check("Menu opens to a visible nav with 7 links", Boolean(menuShown) && menuLinks === 7, `visible ${menuShown}, links ${menuLinks}`);
-      await h.shot(m, "menu-open");
-      await m.keyboard.press("Escape");
-      h.check("Escape closes the Menu drawer (nav hidden, aria-expanded=false)",
-        await h.waitFor(async () => (await menu.getAttribute("aria-expanded")) === "false" && !(await menuNav.isVisible()), { timeout: 4000 }));
-      noErrors(h, "landing page mobile", mobile.errors);
+      await m.waitForTimeout(3000);
+      await h.shot(m, "mobile");
+      noErrors(h, "front page mobile", mobile.errors);
     },
   },
 
@@ -159,14 +153,15 @@ export const FEATURES = [
     slug: "theme-switch",
     title: "Colour palette switch changes the ground and persists",
     async run(h) {
-      const { page, errors } = await h.open("/", { width: 1280 });
+      const { page, errors } = await h.open("/playground", { width: 1280 });
       const trigger = page.locator('button[aria-label^="Colours:"]').first();
       await trigger.waitFor();
       const before = await page.evaluate(() => document.documentElement.dataset.theme);
       const groundBefore = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
 
       await trigger.click();
-      const menu = page.locator('[role="menu"][aria-label="Colour palettes"]');
+      // /playground has the switch twice: the header's, and one among its controls.
+      const menu = page.locator('[role="menu"][aria-label="Colour palettes"]').first();
       h.check("trigger opens the Colour palettes menu", await h.waitFor(async () => menu.isVisible(), { timeout: 3000 }));
       h.check("trigger reports aria-expanded=true", (await trigger.getAttribute("aria-expanded")) === "true");
 
@@ -214,7 +209,7 @@ export const FEATURES = [
     slug: "component-demos",
     title: "Component demos: FoldDrawer, ScrollFoldStack, ViewportUnfold",
     async run(h) {
-      const { page, errors } = await h.open("/", { width: 1280 });
+      const { page, errors } = await h.open("/fixtures/motion", { width: 1280 });
 
       // FoldDrawer: the Details button opens and folds the spec sheet.
       const details = page.locator("#fold-drawer button", { hasText: /^(Details|Hide details)$/ }).first();
@@ -280,7 +275,7 @@ export const FEATURES = [
         h.check("scrolling the stack folds at least one flap (data-folded=true)", Boolean(folded), folded ? folded.join(",") : "none folded");
       }
 
-      // ViewportUnfold: the receipt content is reachable and the Components sheet lays flat.
+      // ViewportUnfold: the receipt content is reachable and its sheet lays flat.
       const receipt = page.locator("#viewport-unfold", { hasText: "Paper & Co." }).first();
       await receipt.scrollIntoViewIfNeeded();
       h.check("UnfoldDemo receipt shows the order details", await h.waitFor(async () =>
@@ -299,63 +294,35 @@ export const FEATURES = [
 
   {
     slug: "origami-text",
-    title: "Origami text: hero word, text input, examples, /origami-engine",
+    title: "Origami text: the word on the stage, your own word, /origami-engine",
     async run(h) {
-      const { page, errors } = await h.open("/", { width: 1280 });
+      const { page, errors } = await h.open("/#origami-text", { width: 1280 });
+      const stage = page.locator("#stage");
+      await stage.scrollIntoViewIfNeeded();
+      const canvas = "#stage canvas";
+      const paper = page.locator(canvas).first();
+      await paper.waitFor();
+      await page.waitForTimeout(3000); // the word is built, then folds itself
+      const intro = await settleCanvas(page, canvas, { timeout: 20000 });
+      h.check("the word folds itself and settles", intro.settled, `moved=${intro.moved} settled=${intro.settled}`);
+      await h.shot(page, "word-folded");
 
-      // The hero word folds itself as a demo: its button goes aria-pressed=true.
-      const heroWord = page.locator('[aria-label="Fold the word"]').first();
-      await heroWord.scrollIntoViewIfNeeded();
-      const pressed = await h.waitFor(async () => (await heroWord.getAttribute("aria-pressed")) === "true", { timeout: 15000 });
-      h.check("hero word self-demo reaches the folded state (aria-pressed=true)", pressed);
-      await h.shot(page, "hero-folded");
-
-      // Text section. Scrolling it in runs an intro fold; wait for it to finish
-      // before clicking, or the click reverses the intro mid-flight.
-      const section = page.locator("#origami-text");
-      await section.scrollIntoViewIfNeeded();
-      const canvas = "#origami-text canvas";
-      const intro = await settleCanvas(page, canvas, { timeout: 15000 });
-      h.check("the section's intro fold settles", intro.settled, `moved=${intro.moved} settled=${intro.settled}`);
-
-      const input = section.getByLabel("Your text");
-      await input.fill("Hello");
-      h.check("text input accepts typed text", (await input.inputValue()) === "Hello");
-      await h.shot(page, "text-typed");
-
-      const toggleBtn = section.getByRole("button", { name: /^(Fold|Unfold)$/ }).first();
-      h.check("text section has a Fold/Unfold toggle", (await toggleBtn.count()) === 1);
-      const start = (await toggleBtn.textContent())?.trim();
-      const target = start === "Fold" ? "Unfold" : "Fold";
-
-      // First click: the canvas moves, reaches an end state, and the label flips.
-      const watchA = settleCanvas(page, canvas);
-      await toggleBtn.click();
-      const a = await watchA;
-      h.check(`${start} animates the canvas and it reaches an end state`, a.moved && a.settled, `moved=${a.moved} settled=${a.settled}`);
-      const afterA = (await toggleBtn.textContent())?.trim();
-      h.check(`after ${start}, the toggle reads ${target}`, afterA === target, `label ${afterA}`);
-      await h.shot(page, "text-first-state");
-
-      // Second click: the same thing back the other way.
-      const watchB = settleCanvas(page, canvas);
-      await toggleBtn.click();
-      const b = await watchB;
-      h.check(`${target} animates the canvas back to an end state`, b.moved && b.settled, `moved=${b.moved} settled=${b.settled}`);
-      const afterB = (await toggleBtn.textContent())?.trim();
-      h.check(`after ${target}, the toggle reads ${start}`, afterB === start, `label ${afterB}`);
-      await h.shot(page, "text-second-state");
-
-      // An example chip replaces the text.
-      const examples = section.locator('[aria-label="Examples"] button');
-      const ex = examples.filter({ hasText: "折り紙" }).first();
-      if ((await ex.count()) === 1) {
-        await ex.click();
-        h.check("an example chip sets the input text", (await input.inputValue()) === "折り紙", await input.inputValue());
-      } else {
-        h.check("Examples list offers 折り紙", false, `count ${await ex.count()}`);
+      for (const move of ["unfolds", "folds"]) {
+        const before = await canvasHash(page, canvas);
+        await paper.click();
+        const seen = await settleCanvas(page, canvas);
+        h.check(`a press ${move} the word and it reaches an end state`, seen.last !== before && seen.settled, `changed=${seen.last !== before} settled=${seen.settled}`);
       }
-      noErrors(h, "origami text (landing)", errors);
+
+      const input = stage.getByRole("textbox", { name: "Your word" });
+      for (const word of ["Hello", "折り紙"]) {
+        await input.fill(word);
+        await stage.getByRole("button", { name: "Fold it" }).click();
+        h.check(`typing ${word} folds that word`, Boolean(await h.waitFor(async () => (await paper.getAttribute("aria-label"))?.startsWith(`${word},`), { timeout: 8000 })));
+        await settleCanvas(page, canvas, { timeout: 20000 });
+      }
+      await h.shot(page, "word-typed");
+      noErrors(h, "origami text (front page)", errors);
 
       // The engine page: its own input, strip and crease styles, progress, copy.
       const eng = await h.open("/origami-engine", { width: 1280 });
@@ -378,44 +345,44 @@ export const FEATURES = [
 
   {
     slug: "origami-svg",
-    title: "Origami SVG: samples, markup input, fallback message, toggle",
+    title: "Origami SVG: samples, markup input, fallback message, OrigamiSvg toggle",
     async run(h) {
-      const { page, errors } = await h.open("/", { width: 1280 });
-      const section = page.locator("#origami-svg");
-      await section.scrollIntoViewIfNeeded();
-      const live = section.locator('p[aria-live="polite"]').first();
+      const { page, errors } = await h.open("/playground", { width: 1280 });
+      await page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true }).click();
+      const canvas = 'section[aria-label="Preview"] canvas';
+      const live = page.locator('[aria-live="polite"]').filter({ hasText: /panels/ }).first();
 
-      const ring = section.getByRole("button", { name: "Ring", exact: true });
+      const ring = page.getByRole("list", { name: "Shapes" }).getByRole("button", { name: "Ring", exact: true });
       await ring.click();
       h.check("Ring sample is selected (aria-pressed=true)", await h.waitFor(async () => (await ring.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
       const described = await h.waitFor(async () => {
         const t = (await live.textContent()) ?? "";
-        return /shape/.test(t) && /point/.test(t) && /strip/.test(t) ? t : null;
-      }, { timeout: 4000 });
-      h.check("description reports shapes, points and strips", Boolean(described), described ?? (await live.textContent()));
+        return /panels/.test(t) && /Islands/.test(t) && /Holes/.test(t) ? t : null;
+      }, { timeout: 8000 });
+      h.check("description reports panels, islands and holes", Boolean(described), described);
+      await h.shot(page, "ring");
 
-      const label = await section.locator("canvas[role=img]").first().getAttribute("aria-label");
-      h.check("the SVG canvas is labelled with the sample", /Ring/.test(label ?? ""), label);
-      await h.shot(page, "ring-folded");
+      await page.getByRole("textbox", { name: "SVG markup" }).fill("this is not svg");
+      const fallback = await h.waitFor(async () => /using a square sheet/.test((await live.textContent()) ?? ""), { timeout: 8000 });
+      h.check("invalid markup falls back to a square sheet with the message", Boolean(fallback), await live.textContent());
+      await h.shot(page, "invalid-fallback");
+      noErrors(h, "origami svg (playground)", errors);
 
-      const toggle = section.locator('[data-slot="origami-svg-toggle"]').first();
-      const beforeToggle = await canvasHash(page, "#origami-svg canvas");
-      const watching = settleCanvas(page, "#origami-svg canvas");
-      await toggle.click();
+      // The OrigamiSvg component itself, with its own Fold / Unfold button.
+      const fixture = await h.open("/fixtures/motion", { width: 1280 });
+      const fp = fixture.page;
+      const own = "#origami-svg canvas";
+      await fp.locator("#origami-svg").scrollIntoViewIfNeeded();
+      h.check("the SVG canvas is labelled with the shape", /Ring/.test((await fp.locator(own).getAttribute("aria-label")) ?? ""));
+      await settleCanvas(fp, own, { timeout: 15000 });
+      const before = await canvasHash(fp, own);
+      const watching = settleCanvas(fp, own);
+      await fp.locator('[data-slot="origami-svg-toggle"]').click();
       const moved = await watching;
       h.check("toggle animates the SVG and it settles", moved.moved && moved.settled, `moved=${moved.moved} settled=${moved.settled}`);
-      h.check("toggle changes the canvas picture", moved.last !== beforeToggle);
-      await h.shot(page, "ring-toggled");
-
-      const markup = section.getByLabel("SVG markup");
-      await markup.fill("this is not svg");
-      const fallback = await h.waitFor(async () => {
-        const t = (await live.textContent()) ?? "";
-        return /so it folds a plain square instead\./.test(t) ? t : null;
-      }, { timeout: 4000 });
-      h.check("invalid markup falls back to a plain square with the message", Boolean(fallback), fallback ?? (await live.textContent()));
-      await h.shot(page, "invalid-fallback");
-      noErrors(h, "origami svg", errors);
+      h.check("toggle changes the canvas picture", moved.last !== before);
+      await h.shot(fp, "ring-toggled");
+      noErrors(h, "origami svg component", fixture.errors);
     },
   },
 
@@ -663,12 +630,12 @@ export const FEATURES = [
   },
   {
     slug: "sdk",
-    title: "Origami SDK page and element",
+    title: "Origami SDK: the editor, CSS and scroll sections on /, and the element",
     async run(h) {
-      const { page, errors } = await h.open("/sdk", { width: 1280 });
-      const paper = page.locator('[data-slot="sdk-stage"] fold-origami');
+      const { page, errors } = await h.open("/", { width: 1280 });
+      const paper = page.locator("#element .s-stage fold-origami");
       const markup = page.getByRole("textbox", { name: "HTML" });
-      const problems = page.locator('[data-slot="sdk-problems"]');
+      const problems = page.locator("#element .s-says");
       // A new sample is a new element, put in place after a short pause.
       const sample = async (name) => {
         const old = await paper.elementHandle();
@@ -683,8 +650,9 @@ export const FEATURES = [
       const changes = (from, at = paper) =>
         h.waitFor(async () => (await picture(at)) !== from, { timeout: 5000 }).then(Boolean);
 
+      // The editor sits below the component stage; it is built, and autoplays, once it is near.
+      await page.locator("#element").scrollIntoViewIfNeeded();
       await paper.waitFor();
-      // The editor sits below the component stage and autoplay waits to be seen.
       await paper.scrollIntoViewIfNeeded();
       h.check("the paper folds itself", Boolean(await folded()), `progress ${await progress()}`);
       h.check("the first sample has no problems", /No problems/.test(await problems.textContent()));
@@ -701,12 +669,15 @@ export const FEATURES = [
       await page.keyboard.press("Enter");
       h.check("Enter folds it again", Boolean(await folded()));
 
+      await sample("Every step");
+      await folded();
+      await h.waitFor(() => paper.evaluate((el) => !el.animating), { timeout: 5000 });
       const before = await picture();
       await markup.fill((await markup.inputValue()).replace("#2d3047", "#c8553d"));
       h.check("editing a step restyles the paper", await changes(before));
       h.check("editing keeps it folded", (await progress()) > 0.999);
 
-      await sample("Simplest");
+      await sample("Drawing");
       await folded();
       // Until the paper is at rest a new style shows with its next frame, not at once.
       await h.waitFor(() => paper.evaluate((el) => !el.animating), { timeout: 5000 });
@@ -739,7 +710,7 @@ export const FEATURES = [
       });
       h.check("taken away while folding, it comes back as a whole shape", Number.isInteger(halfway), `progress ${halfway}`);
 
-      await sample("With mistakes");
+      await sample("Mistakes");
       const told = await h.waitFor(async () => /Did you mean surface\?/.test(await problems.textContent()), { timeout: 5000 });
       h.check("mistakes are named with the right spelling", Boolean(told), await problems.textContent());
       await h.shot(page, "mistakes");
@@ -752,13 +723,17 @@ export const FEATURES = [
       h.check("markup without the element says so", Boolean(await h.waitFor(async () => /There is no <fold-origami>/.test(await problems.textContent()), { timeout: 5000 })));
 
       const dressed = page.getByRole("region", { name: "Style it from CSS" }).locator("fold-origami");
+      await page.getByRole("region", { name: "Style it from CSS" }).locator(".s-screen").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await h.waitFor(async () => (await dressed.count()) === 3, { timeout: 10000 });
       await dressed.last().scrollIntoViewIfNeeded();
       h.check("the CSS examples fold when they come into view", Boolean(await h.waitFor(() => dressed.evaluateAll((all) => all.length === 3 && all.every((el) => el.progress > 0.999)), { timeout: 20000 })));
       const looks = await Promise.all([0, 1, 2].map((i) => picture(dressed.nth(i))));
       h.check("the CSS examples look different", new Set(looks).size === 3);
       await h.shot(page, "css");
 
-      const turned = page.locator('[data-slot="sdk-scroll"] fold-origami');
+      const turned = page.locator("[data-scroll-track] fold-origami");
+      await page.locator("[data-scroll-track]").scrollIntoViewIfNeeded();
+      await turned.waitFor();
       /** Scrolls to a share of the tall section's way past, and reads the paper there. */
       const passed = (share) =>
         turned.evaluate(async (el, share) => {
@@ -829,28 +804,35 @@ export const FEATURES = [
       h.check("the schema is served as JSON", schema.ok() && Boolean((await schema.json()).properties));
       noErrors(h, "sdk", errors);
 
-      const phone = await h.open("/sdk", { width: 390 });
+      const phone = await h.open("/", { width: 390 });
       h.check("no sideways scrolling on a phone", await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       noErrors(h, "sdk on a phone", phone.errors);
     },
   },
   {
     slug: "components",
-    title: "The 18 components on /sdk: index, stage, hash and llms.txt",
+    title: "The 18 components on /: index, stage, hash and llms.txt",
     async run(h) {
-      const { page, errors } = await h.open("/sdk", { width: 1440, height: 900 });
+      const { page, errors } = await h.open("/", { width: 1440, height: 900 });
       const tabs = page.getByRole("tablist", { name: "Components" }).getByRole("tab");
       h.check("the index lists 18 components", (await tabs.count()) === 18);
+      const onStage = (id) => h.waitFor(() => page.locator(`#stage[aria-labelledby="t-${id}"] .d-face > *`).count(), { timeout: 8000 });
       await tabs.first().focus();
       let shown = 0;
       for (let i = 0; i < 18; i++) {
         const id = (await tabs.nth(i).getAttribute("id")).slice(2);
-        if (await h.waitFor(() => page.locator(`.sdk-face[data-component="${id}"] > *`).count(), { timeout: 8000 })) shown++;
+        if (await await onStage(id)) shown++;
         if (i < 17) await page.keyboard.press("ArrowDown");
       }
       h.check("arrow keys show every component", shown === 18, `${shown} of 18`);
-      await page.goto(new URL("/sdk#calendar", page.url()).href, { waitUntil: "networkidle" });
-      h.check("a link with a hash opens that component", Boolean(await h.waitFor(() => page.locator('.sdk-face[data-component="calendar"]').count(), { timeout: 5000 })));
+      let clicked = 0;
+      for (let i = 0; i < 18; i++) {
+        await tabs.nth(i).click();
+        if ((await tabs.nth(i).getAttribute("aria-selected")) === "true" && (await onStage((await tabs.nth(i).getAttribute("id")).slice(2)))) clicked++;
+      }
+      h.check("a click shows every component", clicked === 18, `${clicked} of 18`);
+      await page.goto(new URL("/#calendar", page.url()).href, { waitUntil: "networkidle" });
+      h.check("a link with a hash opens that component", Boolean(await h.waitFor(() => page.locator('#stage[aria-labelledby="t-fold-calendar"]').count(), { timeout: 5000 })));
       h.check("no sideways scrolling", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await h.shot(page, "calendar");
 
@@ -859,7 +841,7 @@ export const FEATURES = [
       h.check("/llms.txt includes the components alongside the origami SDK", guide.ok() && /fold-origami/.test(text) && /fold-foundation/.test(text));
       noErrors(h, "components", errors);
 
-      const phone = await h.open("/sdk", { width: 390, height: 844 });
+      const phone = await h.open("/", { width: 390, height: 844 });
       h.check("no sideways scrolling on a phone", await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await h.shot(phone.page, "mobile");
       noErrors(h, "components on a phone", phone.errors);

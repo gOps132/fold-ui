@@ -453,6 +453,18 @@ async function hero(width) {
   await context.close();
 }
 
+/** The three CSS examples each draw a heart big enough to read. */
+async function dressed(width) {
+  const { page, context } = await open(width);
+  await page.locator(".s-screen").evaluate((n) => n.scrollIntoView({ block: "start" }));
+  await wait(page, 4000);
+  const sizes = await page.locator(".s-heart fold-origami").evaluateAll((all) =>
+    all.map((el) => [el.offsetWidth, el.offsetHeight, el.shadowRoot.querySelector("canvas").width]));
+  check(sizes.length === 3 && sizes.every(([w, h, c]) => w >= 150 && h >= 100 && c > 0), `${width} CSS examples: three hearts drawn ${JSON.stringify(sizes)}`);
+  if (SHOTS) await page.locator(".s-screen").screenshot({ path: `${SHOTS}/dressed-${width}.png` });
+  await context.close();
+}
+
 /** Every link and command on the page, as printed. */
 async function links(width) {
   const { page, context } = await open(width);
@@ -544,6 +556,7 @@ for (const width of [1440, 390]) {
   await settings(width);
   await hero(width);
   await links(width);
+  await dressed(width);
 
   const still = await open(width, { reduced: true });
   for (const id of ["switch", "card", "progress"]) {

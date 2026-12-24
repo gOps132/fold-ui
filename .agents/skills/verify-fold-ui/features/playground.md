@@ -34,4 +34,4 @@ Open `/playground` from the header. Press Play to watch the preview fold; drag P
 
 - Shapes only renders in SVG source mode. The journey switches first.
 - Progress is an `<input type="range">` inside a `<label>` that also holds the `<output>`. `getByLabel("Progress", { exact: true })` did not match it in practice, so the journey finds the range input directly.
-- The palette control is only checked for presence here; the full palette menu is covered by `theme-switch` on `/`.
+- The palette control is only checked for presence here; the full palette menu is covered by `theme-switch`, also on `/playground`.

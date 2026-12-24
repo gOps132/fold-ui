@@ -1,11 +1,11 @@
 ---
 name: verify-fold-ui
-description: Build and run the fold-ui site (production build on a free port), drive it like a visitor with Playwright (landing page, palette switch, component demos, origami text and SVG folds, playground), and keep screenshots plus a pass/fail report. Use before claiming any UI change to fold-ui works, or when asked to run, screenshot, or check the app in a browser.
+description: Build and run the fold-ui site (production build on a free port), drive it like a visitor with Playwright (front page and its components, palette switch, component demos, origami text and SVG folds, playground), and keep screenshots plus a pass/fail report. Use before claiming any UI change to fold-ui works, or when asked to run, screenshot, or check the app in a browser.
 ---
 
 # verify-fold-ui
 
-Launches fold-ui and drives it through the same controls a visitor uses. Every check is an observable behaviour: an element renders, a fold reaches its end state, the palette changes the page ground, a nav link marks itself current. Screenshots and a report are kept as evidence.
+Launches fold-ui and drives it through the same controls a visitor uses. Every check is an observable behaviour: an element renders, a fold reaches its end state, the palette changes the page ground, a letter seals after copying. Screenshots and a report are kept as evidence.
 
 Run it from the repo root. The owner can run it from either path:
 
@@ -50,7 +50,7 @@ If Chromium is missing: `pnpm exec playwright install chromium`.
 
 `scripts/drive.mjs` opens a headless Chromium context per feature (1280×900 unless a journey asks for another width) and runs the journeys in `scripts/journeys.mjs`. Journeys use only what a visitor can reach:
 
-- roles and accessible names (`getByRole("button", { name: "Unread" })`, `nav[aria-label="Sections"]`, `[role="menuitemradio"]`);
+- roles and accessible names (`getByRole("button", { name: "Unread" })`, `nav[aria-label="Main"]`, `[role="menuitemradio"]`);
 - visible text and labels (`getByLabel("Your text")`, "Hide details");
 - stable `data-slot` hooks where the registry already sets them (`viewport-unfold-sheet`, `scroll-fold-flap-wrap`, `origami-svg-toggle`);
 - the state a visitor sees: `aria-pressed`, `aria-expanded`, `aria-current`, `data-theme` on `<html>`, `localStorage["fold-ui:theme"]`, the canvas picture.

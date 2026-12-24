@@ -16,12 +16,12 @@ The colour palette control in the header. It changes the page ground and remembe
 
 ## How to get to it (user POV)
 
-On `/`, click the colour swatches with the palette name (for example "Lacquer") in the header. A menu of palettes opens. Pick one: the page ground changes. Reload to see that it stayed.
+On `/playground`, click the colour swatches with the palette name (for example "Lacquer") in the header. A menu of palettes opens. Pick one: the page ground changes. Reload to see that it stayed.
 
 ## Driving it with Playwright
 
 - `page.locator('button[aria-label^="Colours:"]').first()` for the trigger.
-- `page.locator('[role="menu"][aria-label="Colour palettes"]')` and `[role="menuitemradio"]` for items. The journey picks the first item whose `aria-checked` is not `"true"`.
+- `page.locator('[role="menu"][aria-label="Colour palettes"]').first()` and `[role="menuitemradio"]` for items. The journey picks the first item whose `aria-checked` is not `"true"`.
 - `document.documentElement.dataset.theme` for the current palette.
 - The ground: `getComputedStyle(document.documentElement).backgroundColor`. The change is polled because the colour transitions over 0.24 s.
 - `localStorage.getItem("fold-ui:theme")`.
@@ -30,4 +30,4 @@ On `/`, click the colour swatches with the palette name (for example "Lacquer") 
 
 - Palette colour values are in `app/theme.css` (one `:root[data-theme="ID"]` block each). Palette ids are in `lib/themes.ts`. These two files must agree; the journey checks the count against `lib/themes.ts` only.
 - The journey always picks a palette other than the current one, so the ground check compares two different colours.
-- `/playground` also has a palette control, but this feature only covers `/`.
+- `/playground` has two palette controls; the journey uses the first, in the header. The front page has a fixed palette and no control.

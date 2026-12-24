@@ -11,19 +11,20 @@
 
 ## How to get to it (user POV)
 
-Choose **SDK** in the header of the landing page (or in its mobile menu), or go to `/sdk`. The component index at the top of the page has its own [journey](components.md).
+Open `/` and scroll to "Write it yourself", or choose **Write your own** in the header. `/sdk` redirects to `/`. The component stage above has its own [journey](components.md).
 
 ## Driving it with Playwright
 
-- The paper: `[data-slot="sdk-stage"] fold-origami`. Read `el.progress` and `el.problems` with `evaluate`.
+- The paper: `#element .s-stage fold-origami`. Read `el.progress` and `el.problems` with `evaluate`.
 - The markup: `getByRole("textbox", { name: "HTML" })`. Changes apply after a 250 ms pause.
-- The problems: `[data-slot="sdk-problems"]`.
-- Samples are buttons with `aria-pressed`, such as **Simplest** and **With mistakes**.
+- The problems: `#element .s-says`.
+- Samples are buttons with `aria-pressed`, such as **Drawing**, **Every step** and **Mistakes**.
 
 ## Gotchas
 
-- The paper in `[data-slot="sdk-scroll"]` follows the scroll position at once, so read `el.progress` one frame after scrolling.
+- The paper in `[data-scroll-track]` follows the scroll position at once, so read `el.progress` one frame after scrolling.
 - The canvas is in the element's shadow root. `canvasHash` cannot see it: read `el.shadowRoot.querySelector("canvas")`.
+- The editor, the CSS screen and the scroll paper are built only once they are near. Scroll to each section first.
 - `autoplay` waits until the paper is on screen. Scroll to it before waiting for progress.
 - Choosing a sample makes a new element; typing changes the one that is there. Event listeners are lost on a new sample.
 - `el.ready` is `false` while shapes are worked out in the background; wait for it before reading `el.report` or comparing pictures.

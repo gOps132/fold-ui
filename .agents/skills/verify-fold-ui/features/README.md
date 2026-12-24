@@ -4,14 +4,14 @@ Each feature has a journey in `scripts/journeys.mjs`, keyed by the slug below. R
 
 | Slug | Journey covers | Route |
 | --- | --- | --- |
-| [`landing-page`](landing-page.md) | Hero, section nav, section presence, sheet unfold, mobile menu, overflow | `/` |
-| [`theme-switch`](theme-switch.md) | Colour palette menu, ground change, persistence, keyboard close | `/` |
-| [`component-demos`](component-demos.md) | FoldDrawer details, ScrollFoldStack inbox and flaps, ViewportUnfold receipt | `/` |
-| [`origami-text`](origami-text.md) | Hero word self-demo, text fold and unfold, examples, `/origami-engine` | `/`, `/origami-engine` |
-| [`origami-svg`](origami-svg.md) | SVG samples, description, toggle, invalid markup fallback | `/` |
+| [`landing-page`](landing-page.md) | Hero and its dock, header nav, sections, settings list, agent letter, `/sdk` redirect, overflow | `/` |
+| [`theme-switch`](theme-switch.md) | Colour palette menu, ground change, persistence, keyboard close | `/playground` |
+| [`component-demos`](component-demos.md) | FoldDrawer details, ScrollFoldStack inbox and flaps, ViewportUnfold receipt | `/fixtures/motion` |
+| [`origami-text`](origami-text.md) | Word on the stage, fold and unfold, your own word, `/origami-engine` | `/`, `/origami-engine` |
+| [`origami-svg`](origami-svg.md) | SVG samples, description, invalid markup fallback, `OrigamiSvg` toggle | `/playground`, `/fixtures/motion` |
 | [`playground`](playground.md) | Preview play to 100%, Source switch, Shapes, Config and React outputs | `/playground` |
-| [`sdk`](sdk.md) | Live element editor, problems, safe markup, CSS styling, guide and schema | `/sdk` |
-| [`components`](components.md) | All 18 components from the index, hash links, `/llms.txt` | `/sdk` |
+| [`sdk`](sdk.md) | Live element editor, problems, safe markup, CSS styling, guide and schema | `/` |
+| [`components`](components.md) | All 18 components from the index, hash links, `/llms.txt` | `/` |
 
 Not yet covered: `/origami-lab` (see [`origami-text`](origami-text.md#gotchas)).
 

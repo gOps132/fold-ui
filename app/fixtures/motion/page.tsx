@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DrawerDemo, StackDemo, UnfoldDemo } from "./demos";
+import { DrawerDemo, StackDemo, SvgDemo, UnfoldDemo } from "./demos";
 
 // Test-only route for scripts/e2e.mjs. Not linked from any navigation, not indexed.
 export const metadata: Metadata = {
@@ -14,6 +14,7 @@ export default function Page() {
       <article id="fold-drawer"><h2>FoldDrawer</h2><h3>Demo</h3><DrawerDemo /></article>
       <article id="scroll-fold-stack"><h2>ScrollFoldStack</h2><h3>Demo</h3><StackDemo /></article>
       <article id="viewport-unfold"><h2>ViewportUnfold</h2><h3>Demo</h3><UnfoldDemo /></article>
+      <article id="origami-svg"><h2>OrigamiSvg</h2><h3>Demo</h3><SvgDemo /></article>
       {/* Room to scroll the last sheet out of view and back, and for the page to take over. */}
       <div style={{ height: "100vh" }} />
     </main>

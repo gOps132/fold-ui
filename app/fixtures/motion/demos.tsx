@@ -3,6 +3,7 @@
 // The demos from the earlier landing page, kept so their browser checks still have a subject.
 
 import * as React from "react";
+import { OrigamiSvg } from "@/registry/fold-ui/origami-svg/origami-svg";
 import { FoldDrawer } from "@/registry/fold-ui/fold-drawer/fold-drawer";
 import { ScrollFoldFlap, ScrollFoldStack } from "@/registry/fold-ui/scroll-fold-stack/scroll-fold-stack";
 import { ViewportUnfold } from "@/registry/fold-ui/viewport-unfold/viewport-unfold";
@@ -249,4 +250,10 @@ function Receipt() {
           <p className="mt-6 t-small text-ink-2">Thank you. Keep this receipt for returns.</p>
         </div>
   );
+}
+
+const RING = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><circle cx="50" cy="50" r="34" fill="none" stroke="#a62c37" stroke-width="20"/></svg>`;
+
+export function SvgDemo() {
+  return <OrigamiSvg svg={RING} label="Ring" />;
 }
