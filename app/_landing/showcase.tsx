@@ -79,6 +79,10 @@ const GROUPS: [string, string, string[]][] = [
 ];
 const ORDER = GROUPS.flatMap(([, tint, names]) => names.map((name) => ({ ...ENTRIES.find((e) => e.name === name)!, tint })));
 
+/** `#calendar` is the link the page writes; a component's registry name works too. */
+const hashOf = (entry: Entry) => entry.name.toLowerCase();
+const indexOf = (hash: string) => ORDER.findIndex((e) => hash === `#${hashOf(e)}` || hash === `#${e.id}`);
+
 const install = (id: string) => `npx shadcn@latest add https://fold-ui.cedrake.dev/r/${id}.json`;
 
 function Command({ id }: { id: string }) {
@@ -107,18 +111,22 @@ export function Showcase({ children }: { children?: React.ReactNode }) {
   const tabs = React.useRef<(HTMLButtonElement | null)[]>([]);
   const entry = ORDER[picked];
 
-  function pick(next: number) {
-    if (next === picked) return;
-    if (scene.current && face.current) {
+  const current = React.useRef(0);
+
+  /** Bring a component to the stage, folding the old one away when `animate`. */
+  function pick(next: number, animate = true) {
+    if (next === current.current) return;
+    current.current = next;
+    if (animate && scene.current && face.current) {
       finish(scene.current);
       before.current = snapshot(face.current);
     }
     setPicked(next);
-    setSettled(false);
-    setSide(side === "front" ? "back" : "front");
+    setSettled(!animate);
+    setSide((was) => (was === "front" ? "back" : "front"));
     const tab = tabs.current[next];
     const list = tab?.closest<HTMLElement>(".d-list");
-    if (tab && list) list.scrollTo({ left: tab.offsetLeft - list.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior: "smooth" });
+    if (tab && list) list.scrollTo({ left: tab.offsetLeft - list.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior: animate ? "smooth" : "auto" });
   }
 
   React.useLayoutEffect(() => {
@@ -127,12 +135,36 @@ export function Showcase({ children }: { children?: React.ReactNode }) {
     if (old && scene.current && face.current) foldSwap(scene.current, face.current, old, ORDER[picked].fold, 760, () => setSettled(true));
   }, [picked]);
 
+  // Back, forward and hand-edited hashes. Other hashes, such as #install, change nothing.
+  const follow = React.useEffectEvent(() => {
+    const next = window.location.hash ? indexOf(window.location.hash) : 0;
+    if (next >= 0) pick(next);
+  });
+  const land = React.useEffectEvent(() => {
+    const next = indexOf(window.location.hash);
+    if (next < 0) return;
+    pick(next, false);
+    document.getElementById("components")?.scrollIntoView();
+  });
+  React.useEffect(() => {
+    const frame = requestAnimationFrame(() => land());
+    const onChange = () => follow();
+    window.addEventListener("popstate", onChange);
+    window.addEventListener("hashchange", onChange);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate", onChange);
+      window.removeEventListener("hashchange", onChange);
+    };
+  }, []);
+
   function onKeyDown(event: React.KeyboardEvent) {
     const last = ORDER.length - 1;
     const next = { ArrowDown: picked + 1, ArrowRight: picked + 1, ArrowUp: picked - 1, ArrowLeft: picked - 1, Home: 0, End: last }[event.key];
     if (next === undefined) return;
     event.preventDefault();
     const to = next < 0 ? last : next > last ? 0 : next;
+    window.history.replaceState(null, "", `#${hashOf(ORDER[to])}`);
     pick(to);
     tabs.current[to]?.focus({ preventScroll: true });
   }
@@ -167,7 +199,10 @@ export function Showcase({ children }: { children?: React.ReactNode }) {
                     <button
                       key={name} ref={(el) => { tabs.current[i] = el; }} type="button" role="tab" id={`t-${ORDER[i].id}`}
                       aria-selected={i === picked} aria-controls="stage" tabIndex={i === picked ? 0 : -1}
-                      className="d-item d-m" onClick={() => pick(i)}
+                      className="d-item d-m" onClick={() => {
+                        if (i !== picked) window.history.pushState(null, "", `#${hashOf(ORDER[i])}`);
+                        pick(i);
+                      }}
                     >
                       {name}
                     </button>
