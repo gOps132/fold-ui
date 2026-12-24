@@ -197,11 +197,12 @@ export function defineFoldOrigami(name = "fold-origami") {
 
     connectedCallback() {
       // Set before the element was defined, these would hide the real ones.
-      for (const key of ["options", "progress"] as const) {
+      for (const key of ["options", "progress", "scroll"] as const) {
         if (!Object.hasOwn(this, key)) continue;
-        const value = this[key];
-        delete (this as Partial<Record<typeof key, unknown>>)[key];
-        (this as Record<typeof key, unknown>)[key] = value;
+        const own = this as unknown as Record<string, unknown>;
+        const value = own[key];
+        delete own[key];
+        own[key] = value;
       }
       this.#changes.observe(this, { attributes: true, childList: true, characterData: true, subtree: true });
       this.#later();
@@ -338,5 +339,17 @@ export function defineFoldOrigami(name = "fold-origami") {
       this.#ready()?.refresh();
     }
   }
+  // Every element already has a scroll() method, so React 19 assigns a `scroll` prop as a property
+  // instead of writing the attribute. Reading still gives the method; assigning sets the attribute.
+  Object.defineProperty(FoldOrigami.prototype, "scroll", {
+    configurable: true,
+    get: () => HTMLElement.prototype.scroll,
+    set(this: HTMLElement, value: unknown) {
+      // A replacement method stays a method.
+      if (typeof value === "function") Object.defineProperty(this, "scroll", { configurable: true, writable: true, value });
+      else if (value === null || value === undefined || value === false) this.removeAttribute("scroll");
+      else this.setAttribute("scroll", value === true ? "" : String(value));
+    },
+  });
   customElements.define(name, FoldOrigami);
 }
