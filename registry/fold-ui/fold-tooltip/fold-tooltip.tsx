@@ -115,7 +115,7 @@ export function FoldTooltip({ content, children, grain, speed, className }: Fold
           ref={sheet}
           id={id}
           role="tooltip"
-          className="relative block border border-[var(--fold-rule-strong)] bg-[var(--fold-ink)] px-3 py-1.5 text-sm leading-snug text-[var(--fold-on-ink)]"
+          className="relative block border border-[var(--fold-rule-strong)] bg-[var(--fold-ink)] px-3 py-1.5 text-sm leading-snug text-[var(--fold-surface)]"
           style={{ transformOrigin: place.below ? "50% 0%" : "50% 100%" }}
         >
           <Grain />

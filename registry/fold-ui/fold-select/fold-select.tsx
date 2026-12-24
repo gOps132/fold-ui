@@ -202,7 +202,7 @@ export function FoldSelect({
               aria-selected={i === chosen}
               className={cn(
                 "relative flex cursor-pointer select-none items-center justify-between gap-3 border-x border-b border-[var(--fold-rule-strong)] px-3 [backface-visibility:hidden] first:border-t",
-                i === active ? "bg-[var(--fold-ink)] text-[var(--fold-on-ink)]" : "bg-[var(--fold-surface)]",
+                i === active ? "bg-[var(--fold-ink)] text-[var(--fold-surface)]" : "bg-[var(--fold-surface)]",
               )}
               style={{ height: ROW, ...row(i) }}
               onPointerMove={() => setActive(i)}

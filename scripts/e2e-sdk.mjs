@@ -309,6 +309,42 @@ for (const width of [1440, 390]) {
   }
   check(still.errors.length === 0, `${width} reduced motion: no console errors ${still.errors.join(" | ")}`);
   await still.context.close();
+
+  // Inverted paper (tooltip, chosen option, toast) stays readable in dark.
+  const dark = await open(width);
+  await dark.page.evaluate(() => document.documentElement.classList.add("dark"));
+  for (const [id, key, selector] of [
+    ["tooltip", null, '[role="tooltip"]'],
+    ["select", "ArrowDown", '[role="option"][aria-selected="true"]'],
+    ["toast", "Enter", '[data-fold-toast]'],
+  ]) {
+    await dark.page.locator(`#t-${id}`).click();
+    await settled(dark.page);
+    await press(dark.page, "Tab");
+    if (key) await press(dark.page, key);
+    await wait(dark.page, 800);
+    const ratio = await dark.page.evaluate((selector) => {
+      const luminance = (rgb) =>
+        rgb.match(/[\d.]+/g).slice(0, 3)
+          .map((v) => v / 255)
+          .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const painted = (n) => getComputedStyle(n).backgroundColor !== "rgba(0, 0, 0, 0)";
+      // Every painted surface on the stage that holds its own text.
+      const seen = [...document.querySelectorAll(selector)]
+        .flatMap((root) => [root, ...root.querySelectorAll("*")])
+        .filter((n) => n.checkVisibility({ visibilityProperty: true }) && [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()))
+        .map((n) => {
+          let under = n;
+          while (under && !painted(under)) under = under.parentElement;
+          const [a, b] = [luminance(getComputedStyle(n).color), luminance(getComputedStyle(under).backgroundColor)];
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        });
+      return seen.length ? Math.min(...seen) : 0;
+    }, selector);
+    check(ratio >= 4.5, `${width} dark ${id}: text contrast ${ratio.toFixed(2)}`);
+  }
+  await dark.context.close();
 }
 
 await browser.close();

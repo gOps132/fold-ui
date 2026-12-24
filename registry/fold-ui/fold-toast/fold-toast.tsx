@@ -133,7 +133,7 @@ export function FoldToast({
       >
         <div
           aria-hidden="true"
-          className="relative border border-[var(--fold-rule-strong)] bg-[var(--fold-ink)] px-4 py-3 text-sm leading-snug text-[var(--fold-on-ink)] [backface-visibility:hidden]"
+          className="relative border border-[var(--fold-rule-strong)] bg-[var(--fold-ink)] px-4 py-3 text-sm leading-snug text-[var(--fold-surface)] [backface-visibility:hidden]"
           style={leaf(-90, 120)}
         >
           <Grain />
