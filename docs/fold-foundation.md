@@ -1,6 +1,6 @@
 # Fold Foundation: Installable Folding Primitives and Components
 
-*Live documentation at `/sdk` · Full example page at `/concept` · Registry source in `registry/fold-ui/`*
+*Every component running on the [front page](https://fold-ui.cedrake.dev/) · Registry source in `registry/fold-ui/`*
 
 Most web component libraries treat the interface as nested boxes that appear, slide, or fade. Fold Foundation starts from a different physical contract: **content lives on two-sided sheets of paper connected by creases**. Surfaces unfold into view, turn over to expose their reverse side, or pleat shut while conserving physical length.
 
@@ -22,6 +22,9 @@ Plain building blocks and all seventeen components use pure CSS 3D transforms an
 Install the full plain bundle or any individual item with the shadcn CLI:
 
 ```sh
+# All eighteen components on the front page, including the drawer and the origami ones
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json
+
 # All plain building blocks and seventeen components (zero origami solver files)
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-foundation.json
 
@@ -55,23 +58,23 @@ Each component maps an interface state to a physical paper state and lives in it
 
 | Component | Registry slug | Built from | What the fold means | Controlled & uncontrolled |
 | :--- | :--- | :--- | :--- | :--- |
-| `FoldButton` | `fold-button` | Styled `Sheet` corner | Hover/focus turns a small dog-ear revealing the paper's reverse colour | `variant`, `size` (`lg` / `md` / `sm`; `sm` keeps a 44 px target), any native button attribute |
+| `FoldButton` | `fold-button` | Styled `Sheet` + peeled corner | The corner peels up toward the pointer and shows the reverse colour | `variant`, `size` (`lg` / `md` / `sm`; `sm` keeps a 44 px target), any native button attribute, `turned`, `turnedVariant` |
 | `FoldNav` | `fold-nav` | `Sheet` + `Crease(hinge)` | Masthead crease; desktop sheet index and mobile drawer unfold below the bar | `drawerOpen`, `mobileOpen`, `defaultDrawerOpen`, `defaultMobileOpen`, `utility`, `action`, `sticky`, `brandHref`, `subtitle`, `drawerTone`, `mobileTone`, `speed`, `drawerClassName`, `containerClassName`, `className` |
-| `FoldCard` | `fold-card` | `Crease(turn)` + 2 `Face`s + `Sheet` | Front = primary plan; back = secondary notes/specs on contrasting stock | `title` (required), `flipped`, `defaultFlipped`, `onFlippedChange`, `size` (`md` / `lg`), `axis`, `draggable`, `frontTone`, `backTone`, `frontActionLabel`, `backActionLabel`, `frontHint`, `backHint`, `grain`, `speed`, `className`. Focus inside the card follows the turn to the other face's button. |
-| `FoldDialog` | `fold-dialog` | `Crease(hinge)` + `Sheet` | A folded folio opening over a dimmed surface; drag up to dismiss | `open`, `defaultOpen`, `onOpenChange`, `trigger`, `title`, `kicker`, `tone`, `grain`, `speed`, `closeLabel`, `footerHint`, `className`. Portaled to `document.body` after mount; tokens set on a non-root ancestor are not inherited. |
-| `FoldAccordion` | `fold-accordion` | `Sheet` + N `Crease(hinge)` | Concertina pleats expanding and collapsing sequentially along one sheet | `openIds`, `defaultOpenId`, `defaultOpenIds`, `onOpenIdsChange`, `allowMultiple`, `variant` (`default` / `timetable`), `tone`, `grain`, `speed`, `className` |
-| `FoldTabs` | `fold-tabs` | Index strip + `Crease(hinge)` | Selecting an index tab unfolds its corresponding leaf | `value`, `defaultValue` (alias `defaultTab`), `onValueChange`, `variant` (`default` / `leporello`), `tone`, `grain`, `speed`, `className`. A value matching no item falls back to the first item. |
-| `FoldMenu` | `fold-menu` | Trigger + `Crease(hinge)` + `Sheet` | Short action slip hinged immediately beneath its trigger | `open`, `defaultOpen`, `onOpenChange`, `align`, `variant`, `tone`, `grain`, `speed`, `panelClassName`, `className`. Joins the overlay stack, so Escape closes the top overlay only. |
-| `FoldField` | `fold-field` | Native control + `Crease(hinge)` | Validation error unfolds as a contrasting slip beneath the baseline | Render prop receives `id`, `aria-invalid`, `aria-describedby`, `required`; plus `error`, `hint`, `required`, `speed`, `className` |
+| `FoldCard` | `fold-card` | `Crease(turn)` + 2 `Face`s + `Sheet` | Front = primary plan; back = secondary notes/specs on contrasting stock | `title` (required), `flipped`, `defaultFlipped`, `onFlippedChange`, `size` (`md` / `lg`), `axis`, `draggable`, `frontTone`, `backTone`, `frontActionLabel`, `backActionLabel`, `frontHint`, `backHint`, `grain`, `speed`, `className`. Focus inside the card follows the turn to the other face's button. Leans toward the mouse unless `tilt={false}`. |
+| `FoldDialog` | `fold-dialog` | Three hinged panels | A letter that unfolds in three from its origin and folds back to it | `open`, `defaultOpen`, `onOpenChange`, `trigger`, `title`, `kicker`, `tone`, `grain`, `speed`, `closeLabel`, `footerHint`, `className`. Portaled to `document.body` after mount; tokens set on a non-root ancestor are not inherited. `origin`, `actions`. |
+| `FoldAccordion` | `fold-accordion` | Ruled rows + pleated panels | Ruled rows that open like a folded letter, optionally in named panels | `openIds`, `defaultOpenId`, `defaultOpenIds`, `onOpenIdsChange`, `allowMultiple`, `variant` (`default` / `timetable`), `tone`, `grain`, `speed`, `className` |
+| `FoldTabs` | `fold-tabs` | Folder tabs + turning leaf | Folder tabs; the page turns like a leaf in a book | `value`, `defaultValue` (alias `defaultTab`), `onValueChange`, `variant` (`default` / `leporello`), `tone`, `grain`, `speed`, `className`. A value matching no item falls back to the first item. |
+| `FoldMenu` | `fold-menu` | Trigger + hinged panels | A folded sheet of rows that opens below its button | `open`, `defaultOpen`, `onOpenChange`, `align`, `variant`, `tone`, `grain`, `speed`, `panelClassName`, `className`. Joins the overlay stack, so Escape closes the top overlay only. |
+| `FoldField` | `fold-field` | Native control + `Crease(hinge)` | Validation error unfolds as a contrasting slip beneath the baseline | Render prop receives `id`, `aria-invalid`, `aria-describedby`, `required`; plus `error`, `hint`, `required`, `speed`, `className`, `progress` |
 | `FoldSection` | `fold-section` | `useFoldMotion(bindScroll)` | Folio settles from an entry tilt down to flat `0 deg` on scroll | `maxAngle` (8), `onAngleChange`, `speed`, `id`, `ariaLabelledBy`, `className` |
-| `FoldTooltip` | `fold-tooltip` | Hinged tab | A short note folds up beside its word | `content`, `children` (one focusable element), `grain`, `speed`, `className`. Opens on hover and focus, Escape dismisses, linked by `aria-describedby`. |
-| `FoldSelect` | `fold-select` | Trigger + hinged panels | The list unfolds above and below the choice | `label`, `options`, `value`, `defaultValue`, `onValueChange`, `placeholder`, `name`, `disabled`. Arrows, Home, End, type-ahead, Enter, Escape. |
-| `FoldCheckbox` | `fold-checkbox` | Native checkbox + two faces | The square turns over corner to corner | `checked`, `defaultChecked`, `onCheckedChange`, `label`, any input attribute |
-| `FoldSwitch` | `fold-switch` | Native input with `role="switch"` + flap | One flap turns from the plain side to the coloured side | `checked`, `defaultChecked`, `onCheckedChange`, `label`, any input attribute |
+| `FoldTooltip` | `fold-tooltip` | Hinged tab | A short note folds up beside its word | `content`, `children` (one focusable element), `grain`, `speed`, `className`. Opens on hover and focus, Escape dismisses, linked by `aria-describedby`. `art` adds a second leaf. |
+| `FoldSelect` | `fold-select` | Trigger + hinged panels | The list unfolds above and below the choice | `label`, `options`, `value`, `defaultValue`, `onValueChange`, `placeholder`, `name`, `disabled`. Arrows, Home, End, type-ahead, Enter, Escape. Options take `detail` and `art`; `hideLabel`. |
+| `FoldCheckbox` | `fold-checkbox` | Native checkbox + two faces | The four corners fold in to the middle | `checked`, `defaultChecked`, `onCheckedChange`, `label`, any input attribute, `detail` |
+| `FoldSwitch` | `fold-switch` | Native input with `role="switch"` + flap | One flap turns from the plain side to the coloured side | `checked`, `defaultChecked`, `onCheckedChange`, `label`, any input attribute, `detail` |
 | `FoldNumber` | `fold-number` | Buttons + folding page | Half the page folds down to the next number | `label`, `value`, `defaultValue`, `onValueChange`, `min`, `max`, `step`, `name`, `disabled` |
 | `FoldCalendar` | `fold-calendar` | Date grid + folding month | Months lift like pages on a wall calendar | `value`, `defaultValue`, `onValueChange`, `min`, `max`, `today`, `locale`, `weekStartsOn`. Arrows, Page Up/Down, Home, End. |
 | `FoldToast` | `fold-toast` | Polite live region + slip | A slip folds up from the edge and offers undo | `open`, `defaultOpen`, `onOpenChange`, `onUndo`, `undoLabel`, `duration`. The timer pauses on hover and focus. |
-| `FoldProgress` | `fold-progress` | `role="progressbar"` strip | Parts turn over one at a time | `label`, `value`, `max`, `parts`, `showValue` |
+| `FoldProgress` | `fold-progress` | `role="progressbar"` strip | A pleated strip draws flat as the value grows | `label`, `value`, `max`, `parts`, `showValue` |
 
 ---
 
@@ -115,9 +118,9 @@ Override appearance globally, per section, or per `<Sheet>` using props or CSS c
 
 ## 6. Origami Engine vs. Plain CSS 3D Folds (Measured)
 
-Measured headless on `/concept` (Chromium 1440x900, Next.js production build, Apple Silicon):
+Measured headless on a draft page that has since been removed (Chromium 1440x900, Next.js production build, Apple Silicon):
 
-| Mechanism | Example on `/concept` | Compile / Setup | Facets | Frame Time (Mean / P95 / Max) | Frames > 20 ms |
+| Mechanism | Example | Compile / Setup | Facets | Frame Time (Mean / P95 / Max) | Frames > 20 ms |
 | :--- | :--- | ---: | ---: | ---: | ---: |
 | **CSS 3D `Crease(hinge)`** | `FoldAccordion` pleat (33 frames) | `0 ms` | 1 DOM plane | `15.89 / 16.80 / 16.80 ms` | `0` |
 | **CSS 3D `Crease(turn)`** | `FoldCard` 1:1 drag flip (62 frames) | `0 ms` | 2 DOM faces | `16.21 / 16.70 / 16.80 ms` | `0` |
@@ -174,3 +177,747 @@ export function SpecimenBlock({ flipped, onFlip, compassSvg }: Props) {
 - **Engine constraints when pairing `<OrigamiFigure>`**: `solver.ts` queues worker jobs sequentially, so mounting multiple `<OrigamiFigure>` instances on one page serializes compilation; keep complex curved SVGs out of critical fold paths.
 
 Folding works best as a disciplined layout and disclosure grammar: CSS 3D single hinges and two-sided turns for everyday UI, paired sparingly with the uncut-sheet canvas engine for signature moments.
+
+---
+
+## Each component
+
+Install one, import it from your own `components/ui`, and pass the props below.
+
+### Button (`fold-button`)
+
+The corner lifts when you reach for it. Do not use it to move to another page. Use a link.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json
+```
+
+```tsx
+"use client";
+
+import { FoldButton } from "@/components/ui/fold-button";
+
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap justify-center gap-4">
+      <FoldButton size="lg">Order samples</FoldButton>
+      <FoldButton size="lg" variant="secondary">
+        See papers
+      </FoldButton>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` | `"primary" \| "ink" \| "indigo" \| "secondary" \| "ghost"` | Colour and weight. |
+| `size` | `"lg" \| "md" \| "sm"` | Height and padding. |
+| `type` | `string` | Defaults to "button". |
+| `…props` | `button attributes` | Passed to the native button. |
+| `turned` | `ReactNode` | What is on the other side. A press turns the sheet over before onClick runs. |
+| `turnedVariant` | `same as variant` | Colour of the other side. |
+
+### Menu (`fold-menu`)
+
+A folded sheet of rows that opens below its button. Do not use it to pick a value in a form. Use Select.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-menu.json
+```
+
+```tsx
+"use client";
+
+import { useState } from "react";
+
+import { FoldMenu } from "@/components/ui/fold-menu";
+
+export default function Demo() {
+  const [done, setDone] = useState("");
+  return (
+    <div className="mb-40 grid justify-items-center gap-3">
+      <FoldMenu
+        label="Sheet options"
+        items={[
+          { id: "duplicate", label: "Duplicate", detail: "Cut a second sheet", onSelect: () => setDone("Duplicated.") },
+          { id: "move", label: "Move", detail: "Put it in another stack", onSelect: () => setDone("Moved.") },
+          { id: "archive", label: "Archive", detail: "Fold it away", onSelect: () => setDone("Archived.") },
+        ]}
+      />
+      <p role="status" className="min-h-5 text-sm">
+        {done}
+      </p>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Text on the trigger. |
+| `items` | `{ id, label, detail?, icon?, disabled?, onSelect }[]` | The actions. |
+| `align` | `"left" \| "right"` | Edge the panel lines up with. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or not. |
+| `variant, tone` | `string` | Trigger and panel colour. |
+| `panelClassName` | `string` | Classes on the panel. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Tooltip (`fold-tooltip`)
+
+A tab folds up beside the word it explains. Do not hide anything the reader needs. Touch users may never open it.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-tooltip.json
+```
+
+```tsx
+"use client";
+
+import { FoldTooltip } from "@/components/ui/fold-tooltip";
+
+export default function Demo() {
+  const word = "underline decoration-dotted underline-offset-4";
+  return (
+    <p className="max-w-[30ch] text-center text-lg leading-loose">
+      A{" "}
+      <FoldTooltip content="Grams per square metre">
+        <button type="button" className={word}>
+          30 gsm
+        </button>
+      </FoldTooltip>{" "}
+      sheet with a{" "}
+      <FoldTooltip content="The uneven edge left by the mould">
+        <button type="button" className={word}>
+          deckle
+        </button>
+      </FoldTooltip>{" "}
+      on all four sides.
+    </p>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `content` | `ReactNode` | A short description. |
+| `children` | `ReactElement` | One focusable element that forwards its props. |
+| `art` | `ReactNode` | A small picture on a second leaf. Decoration only. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Field (`fold-field`)
+
+A mistake folds down a slip that says how to fix it. Do not use it around a checkbox or switch. They carry their own label.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-field.json
+```
+
+```tsx
+"use client";
+
+import { useState } from "react";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import { FoldField } from "@/components/ui/fold-field";
+
+export default function Demo() {
+  const [email, setEmail] = useState("");
+  const [result, setResult] = useState<"error" | "ok" | null>(null);
+  return (
+    <form
+      noValidate
+      className="grid w-full max-w-xs gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        setResult(/^\S+@\S+\.\S+$/.test(email) ? "ok" : "error");
+      }}
+    >
+      <FoldField
+        label="Email"
+        hint={result === "ok" ? "Looks right." : "We write once, when it ships."}
+        error={result === "error" ? "Enter an email like name@example.com." : undefined}
+      >
+        {(props) => (
+          <input
+            {...props}
+            type="email"
+            autoComplete="email"
+            className="min-h-11 w-full border border-current bg-transparent px-3.5"
+            value={email}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setResult(null);
+            }}
+          />
+        )}
+      </FoldField>
+      <FoldButton type="submit" variant="ink">
+        Check
+      </FoldButton>
+    </form>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Visible label. |
+| `hint` | `ReactNode` | Help shown under the control. |
+| `error` | `ReactNode` | Shown on a folded slip. Marks the control invalid. |
+| `required` | `boolean` | Passed to the control. |
+| `children` | `(props) => ReactNode` | Spread the props on your input. |
+| `progress` | `number` | How complete the answer is, 0 to 1. The end of the strip folds over as it rises. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Select (`fold-select`)
+
+The list opens above and below what you already chose. Not for two or three choices, or long lists that need search.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-select.json
+```
+
+```tsx
+"use client";
+
+import { FoldSelect } from "@/components/ui/fold-select";
+
+export default function Demo() {
+  return (
+    <div className="my-28 w-full max-w-xs">
+      <FoldSelect
+        label="Sheet size"
+        name="size"
+        defaultValue="half"
+        options={[
+          { value: "postcard", label: "Postcard" },
+          { value: "letter", label: "Letter" },
+          { value: "half", label: "Half sheet" },
+          { value: "full", label: "Full sheet" },
+          { value: "roll", label: "Roll" },
+        ]}
+      />
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Visible label. |
+| `options` | `{ value, label, detail?, art? }[]` | The choices. |
+| `value, defaultValue, onValueChange` | `string, string, function` | Controlled or not. |
+| `placeholder` | `string` | Shown when nothing is chosen. "Choose" by default. |
+| `name, disabled` | `string, boolean` | Form behaviour. |
+| `hideLabel` | `boolean` | Keep the label for screen readers only. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Checkbox (`fold-checkbox`)
+
+The four corners fold in to the middle. For a setting that applies at once, use Switch.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-checkbox.json
+```
+
+```tsx
+"use client";
+
+import { FoldCheckbox } from "@/components/ui/fold-checkbox";
+
+export default function Demo() {
+  return (
+    <fieldset className="grid gap-1">
+      <legend className="mb-2 font-medium">Papers in the sample pack</legend>
+      <FoldCheckbox name="paper" value="kozo" label="Kozo" defaultChecked />
+      <FoldCheckbox name="paper" value="gampi" label="Gampi" />
+      <FoldCheckbox name="paper" value="mitsumata" label="Mitsumata" />
+    </fieldset>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `ReactNode` | Text beside the box. Without it, set aria-label. |
+| `checked, defaultChecked, onCheckedChange` | `boolean, boolean, function` | Controlled or not. |
+| `…props` | `input attributes` | name, value, disabled and the rest. |
+| `detail` | `ReactNode` | A second line under the label. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Switch (`fold-switch`)
+
+One flap, two sides. Off is plain, on is coloured. Not for choices that wait for a submit button. Use Checkbox.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-switch.json
+```
+
+```tsx
+"use client";
+
+import { FoldSwitch } from "@/components/ui/fold-switch";
+
+export default function Demo() {
+  return (
+    <div className="grid w-full max-w-xs gap-3">
+      <FoldSwitch label="Email me when it ships" defaultChecked />
+      <FoldSwitch label="Save my paper choices" />
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `ReactNode` | Text beside the switch. Without it, set aria-label. |
+| `checked, defaultChecked, onCheckedChange` | `boolean, boolean, function` | Controlled or not. |
+| `…props` | `input attributes` | name, disabled and the rest. |
+| `detail` | `ReactNode` | A second line under the label. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Number (`fold-number`)
+
+Half the page folds down to the next number. Not for large or exact amounts people would type, such as prices.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-number.json
+```
+
+```tsx
+"use client";
+
+import { FoldNumber } from "@/components/ui/fold-number";
+
+export default function Demo() {
+  return <FoldNumber label="Sheets" name="sheets" defaultValue={12} min={1} max={99} />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Visible label. |
+| `value, defaultValue, onValueChange` | `number, number, function` | Controlled or not. |
+| `min, max, step` | `number` | Limits and increment. |
+| `name, disabled` | `string, boolean` | Form behaviour. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Calendar (`fold-calendar`)
+
+Months lift like pages on a wall calendar. Not for dates people know by heart, such as a birthday. Use a text field.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-calendar.json
+```
+
+```tsx
+"use client";
+
+import { useState } from "react";
+
+import { FoldCalendar } from "@/components/ui/fold-calendar";
+
+export default function Demo() {
+  const [day, setDay] = useState<Date | null>(null);
+  return <FoldCalendar value={day} onValueChange={setDay} />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `value, defaultValue, onValueChange` | `Date, Date, function` | Controlled or not. |
+| `min, max` | `Date` | First and last day that can be picked. |
+| `today` | `Date` | The day marked as today. |
+| `locale, weekStartsOn` | `string, number` | "en" and 0 (Sunday) by default. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Card (`fold-card`)
+
+Two sides of one sheet. Turn it, or drag it over. Do not hide required information on the back.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-card.json
+```
+
+```tsx
+"use client";
+
+import { FoldCard } from "@/components/ui/fold-card";
+
+export default function Demo() {
+  return (
+    <FoldCard
+      className="w-full max-w-xs"
+      title="Kozo paper"
+      frontTone="surface"
+      backTone="ink"
+      frontActionLabel="Turn over"
+      backActionLabel="Turn back"
+      frontHint=""
+      backHint=""
+      front={
+        <>
+          <h3 className="text-2xl">Kozo</h3>
+          <p>Mulberry fibre. Long, strong and slow to tear.</p>
+        </>
+      }
+      back={
+        <>
+          <h3 className="text-2xl">Details</h3>
+          <p>30 gsm, 50 by 70 cm, undyed, sold in tens.</p>
+        </>
+      }
+    />
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `front, back` | `ReactNode` | The two faces. |
+| `title` | `string` | Names the card. |
+| `frontTone, backTone` | `SheetTone` | Paper colour of each face. |
+| `frontActionLabel, backActionLabel` | `string` | Button text. |
+| `frontHint, backHint` | `string` | Small print beside the button. |
+| `flipped, defaultFlipped, onFlippedChange` | `boolean, boolean, function` | Controlled or not. |
+| `axis, size, draggable` | `"x" \| "y", "md" \| "lg", boolean` | How it turns. |
+| `tilt` | `boolean` | Lean toward the mouse. On by default. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Dialog (`fold-dialog`)
+
+A letter that unfolds in three and folds back to where it came from. Not for messages that need no answer. Use Toast.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-dialog.json
+```
+
+```tsx
+"use client";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import { FoldDialog } from "@/components/ui/fold-dialog";
+
+export default function Demo() {
+  return (
+    <FoldDialog
+      title="Order samples"
+      origin="trigger"
+      footerHint=""
+      trigger={<FoldButton size="lg">Order samples</FoldButton>}
+    >
+      <p>Three small sheets, one of each fibre: kozo, gampi and mitsumata.</p>
+    </FoldDialog>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `title` | `string` | Heading and accessible name. |
+| `trigger` | `ReactElement` | The button that opens it. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or not. |
+| `origin` | `"center" \| "trigger"` | Where it unfolds from. |
+| `footerHint, closeLabel, kicker` | `string` | Small text. |
+| `tone` | `SheetTone` | Paper colour. |
+| `actions` | `(close) => ReactNode` | Buttons at the foot of the letter. close folds it shut. |
+| `children` | `ReactNode` | The letter. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Drawer (`fold-drawer`)
+
+Hangs from one crease and moves the page as it opens. Not for something that must cover the page. Use Dialog.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-drawer.json
+```
+
+```tsx
+"use client";
+
+import { useState } from "react";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import { FoldDrawer } from "@/components/ui/fold-drawer";
+
+export default function Demo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="grid w-full max-w-xs justify-items-center">
+      <FoldButton variant="ink" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Fold away" : "Show delivery"}
+      </FoldButton>
+      <FoldDrawer open={open} className="mt-3 w-full" contentClassName="border border-current p-4">
+        <h3 className="font-medium">Flat post, three days</h3>
+        <p className="text-sm">Sheets travel between two boards, so nothing arrives creased.</p>
+      </FoldDrawer>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or not. |
+| `orientation` | `"vertical" \| "horizontal"` | Which way it hangs. |
+| `angle, perspective, spring` | `number, number, object` | The fold itself. |
+| `flapClassName, contentClassName` | `string` | Classes on the panel. |
+| `pleats` | `boolean` | Fold the panel as a concertina. |
+| `pull` | `boolean` | Show a grip that the pointer can pull. |
+| `className` | `string` | Classes on the outer element. |
+
+### Toast (`fold-toast`)
+
+A slip folds up from the edge, with time to undo. Not for errors that need fixing. It leaves on its own.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-toast.json
+```
+
+```tsx
+"use client";
+
+import { useState } from "react";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import { FoldToast } from "@/components/ui/fold-toast";
+
+export default function Demo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <FoldButton variant="secondary" onClick={() => setOpen(true)}>
+        Archive sheet
+      </FoldButton>
+      <FoldToast open={open} onOpenChange={setOpen} onUndo={() => setOpen(false)}>
+        Sheet archived.
+      </FoldToast>
+    </>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `children` | `ReactNode` | The message. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Keep it mounted and set open. |
+| `onUndo, undoLabel` | `function, string` | Adds the undo button. |
+| `duration` | `number` | Milliseconds on screen. 5000 by default. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Tabs (`fold-tabs`)
+
+Folder tabs. The page turns like a leaf in a book. Do not use it for steps that must happen in order.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-tabs.json
+```
+
+```tsx
+"use client";
+
+import { FoldTabs } from "@/components/ui/fold-tabs";
+
+export default function Demo() {
+  return (
+    <FoldTabs
+      className="w-full max-w-md"
+      label="Folds"
+      items={[
+        { id: "valley", label: "Valley", panel: <p>The paper folds toward you and hides its face.</p> },
+        { id: "mountain", label: "Mountain", panel: <p>The paper folds away and keeps its face out.</p> },
+        { id: "reverse", label: "Reverse", panel: <p>A folded corner is pushed back between the layers.</p> },
+      ]}
+    />
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Names the tab list. |
+| `items` | `{ id, code?, label, panel }[]` | One tab each. |
+| `value, defaultValue, onValueChange` | `string, string, function` | Controlled or not. |
+| `variant` | `"default" \| "leporello"` | Layout. |
+| `tone` | `SheetTone` | Paper colour. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Accordion (`fold-accordion`)
+
+Rows that open like a folded letter. Do not fold away text that most readers need.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-accordion.json
+```
+
+```tsx
+"use client";
+
+import { FoldAccordion } from "@/components/ui/fold-accordion";
+
+export default function Demo() {
+  return (
+    <FoldAccordion
+      className="w-full max-w-md"
+      defaultOpenId="grain"
+      items={[
+        { id: "grain", title: "Does grain matter?", content: <p>Yes. Paper folds cleanly along the grain.</p> },
+        { id: "weight", title: "Which weight folds best?", content: <p>Thin and long fibred, about 30 gsm.</p> },
+        { id: "storage", title: "How should I store it?", content: <p>Flat, dry and out of the sun.</p> },
+      ]}
+    />
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `items` | `{ id, code?, title, summary?, content?, pleats? }[]` | One row each. pleats is a list of panels, used instead of content. |
+| `openIds, defaultOpenId, defaultOpenIds, onOpenIdsChange` | `string[], string, string[], function` | Controlled or not. |
+| `allowMultiple` | `boolean` | Let several rows stay open. |
+| `variant` | `"default" \| "timetable"` | Layout. |
+| `tone` | `SheetTone` | Paper colour. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Progress (`fold-progress`)
+
+A pleated strip that draws flat as the value grows. Not for work with no known length.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-progress.json
+```
+
+```tsx
+"use client";
+
+import { useState } from "react";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import { FoldProgress } from "@/components/ui/fold-progress";
+
+export default function Demo() {
+  const [value, setValue] = useState(35);
+  return (
+    <div className="grid w-full max-w-sm justify-items-center gap-5">
+      <FoldProgress className="w-full" label="Folding the order" value={value} showValue />
+      <FoldButton variant="secondary" onClick={() => setValue(value >= 100 ? 0 : Math.min(100, value + 20))}>
+        {value >= 100 ? "Start again" : "Continue"}
+      </FoldButton>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Names the bar. |
+| `value, max` | `number` | max is 100 by default. |
+| `parts` | `number` | Segments in the strip. 16 by default. |
+| `showValue` | `boolean` | Print the percentage. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+### Text (`origami-text`)
+
+Any word, each letter folded from one strip of paper. Not for body text or anything read at a glance.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-text.json
+```
+
+```tsx
+"use client";
+
+import { OrigamiText } from "@/components/ui/origami-text";
+
+export default function Demo() {
+  return (
+    <OrigamiText
+      text="unfold"
+      caption={null}
+      label="unfold, folded from paper. Press to unfold or fold."
+      className="w-full"
+      canvasClassName="block h-64 w-full cursor-grab touch-pan-y select-none"
+    />
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `text` | `string` | The word. |
+| `label` | `string` | What a screen reader hears. |
+| `preset, scene` | `string, object` | How the paper moves and looks. |
+| `caption` | `ReactNode` | null removes the caption row. |
+| `themed` | `boolean` | Take --fold-face and --fold-back. On by default. |
+| `canvasClassName` | `string` | Size of the drawing. |
+
+### Figure (`origami-figure`)
+
+Any drawing, folded from one uncut sheet. Not for icons or small sizes. The folds need room.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-figure.json
+```
+
+```tsx
+"use client";
+
+import { OrigamiFigure } from "@/components/ui/origami-figure";
+
+const STAR = '<svg viewBox="0 0 240 240"><polygon points="120,16 149,88 224,94 166,142 184,218 120,178 56,218 74,142 16,94 91,88" fill="#a62c37"/></svg>';
+const VIEW = { tilt: 18, turn: 0 };
+
+export default function Demo() {
+  return (
+    <div className="h-80 w-full">
+      <OrigamiFigure
+        targets={STAR}
+        label="One uncut square of paper folding into a star"
+        face="#a62c37"
+        grain={0.14}
+        view={VIEW}
+        autoplay
+        orbit
+      />
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `targets` | `string \| string[]` | SVG markup to fold into. |
+| `label` | `string` | What a screen reader hears. |
+| `face, back, grain` | `string, string, number` | The paper. |
+| `view, orbit` | `{ tilt, turn }, boolean` | Camera, and dragging it. |
+| `autoplay, scroll, progress` | `boolean, boolean, number` | What drives the fold. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
