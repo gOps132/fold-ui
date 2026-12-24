@@ -58,7 +58,16 @@ const inside = (locator) =>
     nodes.length > 0 &&
     nodes.every((n) => {
       const r = n.getBoundingClientRect();
-      return r.width > 0 && r.left >= -0.5 && r.right <= document.documentElement.clientWidth + 0.5;
+      // On screen, and not cut off by an ancestor that clips sideways.
+      let left = 0;
+      let right = document.documentElement.clientWidth;
+      for (let e = n.parentElement; e && e !== document.documentElement; e = e.parentElement) {
+        if (getComputedStyle(e).overflowX === "visible") continue;
+        const box = e.getBoundingClientRect();
+        left = Math.max(left, box.left);
+        right = Math.min(right, box.right);
+      }
+      return r.width > 0 && r.left >= left - 0.5 && r.right <= right + 0.5;
     }),
   );
 

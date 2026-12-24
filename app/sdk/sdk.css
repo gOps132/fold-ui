@@ -152,6 +152,11 @@ html:root:has(.sdk) .fold-sheet { background-image: var(--washi); }
 
 .sdk-end { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; padding-block: 2rem 3rem; border-top: 1px solid var(--rule); font-size: 0.9375rem; color: var(--ink-2); }
 
+/* On a phone the clip sits at the screen edge, so overlays can use the margin. */
+@media (max-width: 51.99rem) {
+  .sdk-show.sdk-wrap { width: 100%; padding-inline: var(--gutter); }
+}
+
 @media (min-width: 52rem) {
   .sdk-hero-foot { grid-template-columns: 1.25fr 1fr; }
   .sdk-show { grid-template-columns: 13rem minmax(0, 1fr); gap: 0 clamp(3rem, 8vw, 7rem); align-items: start; }
