@@ -339,6 +339,28 @@ test("complex 5,000-node path simplifies within fidelity panel budget and report
   assert.ok(report.warnings.some((w) => w.startsWith("Simplified")));
 });
 
+test("shapes too thin or too many to simplify still fold, within the panel budget", () => {
+  const svg = (body) => `<svg viewBox="0 0 200 200">${body}</svg>`;
+  const bars = Array.from({ length: 100 }, (_, i) => `<rect x="10" y="${i * 2}" width="180" height="0.3"/>`);
+  const dots = (n) =>
+    Array.from({ length: n }, (_, i) => `<circle cx="${5 + (i % 30) * 6.5}" cy="${5 + Math.floor(i / 30) * 6.5}" r="2"/>`);
+  for (const [body, maxPanels, tall] of [
+    [bars, 90, 90],
+    [dots(900), 280, 90],
+    [dots(120), 40, 45], // four rows of thirty
+    [dots(900), 8, 60],
+  ]) {
+    const { glyph, report } = foldSvg(svg(body.join("")), { maxPanels });
+    const panels = glyph.strips.reduce((sum, strip) => sum + strip.panels.length, 0);
+    assert.equal(report.fallback ?? false, false);
+    assert.ok(panels <= maxPanels, `${panels} panels, budget ${maxPanels}`);
+    assert.ok(panels > maxPanels / 2, `only ${panels} of ${maxPanels} panels used`);
+    const ys = glyph.strips.flatMap((strip) => strip.panels.flat().map(([, y]) => y));
+    const height = Math.max(...ys) - Math.min(...ys);
+    assert.ok(height > tall, `covers only ${height} of the height`);
+  }
+});
+
 test("never throws: junk, empty and oversized input fall back or simplify", () => {
   for (const junk of [
     "",

@@ -91,7 +91,7 @@ function traced(char: string): StripGlyph {
 /** Emoji, and flags spelled with two regional letters. */
 const PICTURE = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
 /** Panels a letter or an emoji may take before its outline is simplified. */
-const GLYPH_PANELS = 160;
+const GLYPH_PANELS = 280;
 
 /** A character as the browser draws it, in the font's own colours if it has any. */
 function drawn(char: string, font?: FontSpec): StripGlyph | undefined {
@@ -246,7 +246,14 @@ function folded(chars: string[], s: Scene, material: Material): Glyph {
           layer,
         };
       });
-      for (const i of paintOrder(faces)) panel(ctx, list[i], view, seamWidth, unit, lift);
+      // Each strip is a sheet of its own. Held apart along the line of sight they never
+      // meet, and look the same, so they are painted whole, one over the other.
+      for (let from = 0, to; from < list.length; from = to) {
+        to = from + 1;
+        while (to < list.length && list[to].strip === list[from].strip) to++;
+        for (const i of paintOrder(faces.slice(from, to)))
+          panel(ctx, list[from + i], view, seamWidth, unit, lift);
+      }
     },
   };
 }

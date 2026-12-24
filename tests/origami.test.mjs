@@ -163,12 +163,15 @@ test("a flick projects past the midpoint, overshoots once, and settles", () => {
 test("grabbing mid-flight continues from the live value without a jump", () => {
   const clock = fakeClock();
   const { e } = engine(clock);
+  assert.equal(e.goal, undefined);
   e.play();
+  assert.equal(e.goal, 1, "a rebuild can finish the fold it interrupts");
   for (let i = 0; i < 8; i++) clock.advance();
   const live = e.progress;
   assert.ok(live > 0 && live < 1);
   assert.equal(e.grab(clock.now()), live);
   assert.equal(e.animating, false);
+  assert.equal(e.goal, undefined);
   assert.equal(e.progress, live);
   e.drag(live, clock.now());
   assert.equal(e.progress, live);

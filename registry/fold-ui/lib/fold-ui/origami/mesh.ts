@@ -55,7 +55,6 @@ export type MeshResult = {
 const CLIP_PRECISION = 3;
 export const NORM_SIZE = 1000;
 
-const toPathD = (ring: Point[]): PathD => ring.map(([x, y]) => ({ x, y }));
 const fromPathD = (path: PathD): Point[] => path.map(({ x, y }) => [x, y]);
 
 export const ringSignedArea = (ring: Point[]): number => {
@@ -409,9 +408,10 @@ export function resolveLayers(
 /**
  * Visvalingam-Whyatt simplification for a closed ring, preserving at least
  * `minPoints` vertices. Removes vertices in order of smallest triangle area
- * until the target count is reached (minimizing silhouette area loss / IoU).
+ * until the target count is reached (minimizing silhouette area loss / IoU),
+ * or until the next one would change the area by more than `maxArea`.
  */
-export function simplifyRingVW(ring: Point[], targetCount: number): Point[] {
+export function simplifyRingVW(ring: Point[], targetCount: number, maxArea = Infinity): Point[] {
   const n = ring.length;
   const minKeep = Math.max(3, targetCount);
   if (n <= minKeep) return ring;
@@ -482,6 +482,7 @@ export function simplifyRingVW(ring: Point[], targetCount: number): Point[] {
   while (remaining > minKeep && heapArea.length) {
     const [a, idx] = pop();
     if (!alive[idx] || a !== effArea[idx]) continue;
+    if (a > maxArea) break;
     alive[idx] = 0;
     remaining--;
     if (a > maxRemoved) maxRemoved = a;
@@ -506,38 +507,41 @@ export function simplifyRingVW(ring: Point[], targetCount: number): Point[] {
   return out;
 }
 
+/** Range of area one removed vertex may change, in normalized units. */
+const MIN_CHANGE = 0.02;
+const MAX_CHANGE = 5000;
+/** Outlines smaller than this many allowed changes are left out. */
+const SCRAP = 4;
+/** Regions thinner than this on average are too thin to see. */
+const SLIVER = NORM_SIZE * 0.002;
+
+/** Whether a region is only the trace left where two outlines nearly agree. */
+function isSliver(region: PolygonRegion, area: number): boolean {
+  const size = Math.abs(ringSignedArea(region.outer));
+  if (size < area) return true;
+  let around = 0;
+  region.outer.forEach(([x, y], i) => {
+    const [u, v] = region.outer[(i + 1) % region.outer.length];
+    around += Math.hypot(u - x, v - y);
+  });
+  // Twice the area over the outline is the mean width of a long thin shape.
+  return (2 * size) / around < SLIVER;
+}
+
 /**
- * Simplify all regions globally to fit approximately `targetVertices`, then
- * re-validate each region with Clipper2 so no self-intersections remain.
+ * Simplify each layer on its own, before what lies under another is cut away.
+ * The cut then follows the simplified outlines, so neighbouring colours still
+ * meet, and a scrap too small to keep shows the layer below instead of a hole.
+ * `area` is the largest change allowed per vertex, in normalized units.
  */
-function simplifyRegions(regions: PolygonRegion[], targetVertices: number): PolygonRegion[] {
-  const totalVerts = regions.reduce(
-    (sum, r) => sum + r.outer.length + r.holes.reduce((h, r2) => h + r2.length, 0),
-    0,
-  );
-  if (totalVerts <= targetVertices) return regions;
-
-  const ratio = Math.max(0.02, targetVertices / totalVerts);
-  const out: PolygonRegion[] = [];
-
-  for (const region of regions) {
-    const outerTarget = Math.max(4, Math.round(region.outer.length * ratio));
-    const outer = simplifyRingVW(region.outer, outerTarget);
-    const holes = region.holes
-      .map((h) => simplifyRingVW(h, Math.max(3, Math.round(h.length * ratio))))
-      .filter((h) => h.length >= 3 && Math.abs(ringSignedArea(h)) > 0.25);
-
-    const subject: PathsD = [toPathD(outer), ...holes.map(toPathD)];
-    const tree = new PolyTreeD();
-    booleanOpDWithPolyTree(
-      ClipType.Union,
-      subject,
-      null,
-      tree,
-      FillRule.EvenOdd,
-      CLIP_PRECISION,
-    );
-    extractRegionsFromTree(tree, region.color, out);
+function simplifyLayers(layers: PaintLayer[], area: number, scale: number): PaintLayer[] {
+  const limit = area / (scale * scale);
+  const out: PaintLayer[] = [];
+  for (const layer of layers) {
+    const rings = layer.rings
+      .filter((ring) => Math.abs(ringSignedArea(ring)) > limit * SCRAP)
+      .map((ring) => simplifyRingVW(ring, 3, limit));
+    if (rings.length) out.push({ ...layer, rings });
   }
   return out;
 }
@@ -918,6 +922,51 @@ function buildTrees(
 }
 
 /**
+ * Last resort when no allowed change meets the budget: thin every outline to
+ * its share of the budget, then keep the largest regions that still fit.
+ * Regions of similar size are taken spread out, so a field of dots loses some
+ * everywhere instead of its last rows. Never empty when given a region.
+ */
+function fitRegions(regions: PolygonRegion[], maxPanels: number): PolygonRegion[] {
+  const kept = regions
+    .map((region, i) => ({
+      region,
+      size: Math.round(Math.log2(Math.abs(ringSignedArea(region.outer)) + 1e-9)),
+      spread: (i * 0.6180339887) % 1,
+    }))
+    .sort((a, b) => b.size - a.size || a.spread - b.spread)
+    .slice(0, maxPanels)
+    .map(({ region }) => region);
+  const points = kept.reduce(
+    (sum, r) => sum + r.outer.length + r.holes.reduce((h, ring) => h + ring.length, 0),
+    0,
+  );
+  const ratio = Math.min(1, (maxPanels * 1.35) / points);
+  const thin = (ring: Point[], least: number) =>
+    simplifyRingVW(ring, Math.max(least, Math.round(ring.length * ratio)));
+
+  const out: PolygonRegion[] = [];
+  let left = maxPanels;
+  for (const region of kept) {
+    if (!left) break;
+    const next = {
+      ...region,
+      outer: thin(region.outer, 4),
+      holes: region.holes.map((hole) => thin(hole, 3)),
+    };
+    const panels = decomposeRegion(next).reduce((sum, strip) => sum + strip.panels.length, 0);
+    if (!panels || panels > left) continue;
+    out.push(next);
+    left -= panels;
+  }
+  // An outline of n points makes at most n - 2 panels, so this always fits.
+  if (!out.length && kept.length) {
+    out.push({ ...kept[0], outer: simplifyRingVW(kept[0].outer, maxPanels), holes: [] });
+  }
+  return out;
+}
+
+/**
  * Full pipeline from resolved PaintLayers to foldable panel-tree Strips
  * respecting `options.maxPanels` via Visvalingam-Whyatt simplification.
  */
@@ -926,7 +975,7 @@ export function buildMesh(
   options: MeshOptions,
   clipBox?: BBox,
 ): MeshResult {
-  const { regions: initial } = resolveLayers(layers, clipBox);
+  const { regions: initial, scale } = resolveLayers(layers, clipBox);
   if (!initial.length) {
     return { strips: [], holes: 0, panels: 0, points: 0, simplified: false };
   }
@@ -969,27 +1018,31 @@ export function buildMesh(
   if (panels > maxPanels) {
     simplified = true;
     originalPanels ??= panels;
-    const cap = Math.max(4, Math.floor(maxPanels / 2));
-    const source =
-      initial.length > cap
-        ? [...initial]
-            .sort((a, b) => Math.abs(ringSignedArea(b.outer)) - Math.abs(ringSignedArea(a.outer)))
-            .slice(0, cap)
-        : initial;
-    let targetVerts = Math.max(12, Math.round(maxPanels * 1.35));
-    for (let attempt = 0; attempt < 6 && (!strips.length || panels > maxPanels); attempt++) {
-      const next = simplifyRegions(source, targetVerts);
-      if (!next.length) break;
+    // Panels fall as the allowed change grows: find the smallest that fits.
+    let low = Math.log(MIN_CHANGE),
+      high = Math.log(MAX_CHANGE);
+    strips = [];
+    for (let attempt = 0; attempt < 10; attempt++) {
+      // Halfway with nothing that fits, nothing will: leave it to fitRegions.
+      if (attempt === 5 && (!strips.length || panels > maxPanels)) break;
+      const area = Math.exp(attempt ? (low + high) / 2 : high);
+      const next = resolveLayers(simplifyLayers(layers, area, scale), clipBox).regions.filter(
+        (r) => !isSliver(r, area),
+      );
       const res = decomposeAll(next);
-      if (res.strips.length) {
+      const fits = res.panels <= maxPanels;
+      if (res.strips.length && (fits || !strips.length || res.panels < panels)) {
         current = next;
         strips = res.strips;
         panels = res.panels;
       }
-      targetVerts = Math.max(
-        10,
-        Math.round(targetVerts * (maxPanels / Math.max(panels, maxPanels + 1)) * 0.8),
-      );
+      if (!attempt) continue;
+      if (fits) high = Math.log(area);
+      else low = Math.log(area);
+    }
+    if (!strips.length || panels > maxPanels) {
+      current = fitRegions(strips.length ? current : initial, maxPanels);
+      ({ strips, panels } = decomposeAll(current));
     }
   }
 

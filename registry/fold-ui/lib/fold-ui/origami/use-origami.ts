@@ -25,6 +25,7 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
   const introduced = React.useRef(false);
   const demoed = React.useRef(false);
   const touched = React.useRef(false);
+  const resume = React.useRef<number | undefined>(undefined);
   const [formed, setFormed] = React.useState(true);
 
   const fonts = useFonts([input]);
@@ -48,9 +49,9 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
     };
 
     const size = () => {
-      const { width, height } = el.getBoundingClientRect();
-      const w = Math.round(width * devicePixelRatio);
-      const h = Math.round(height * devicePixelRatio);
+      // Layout size, not the on-screen box: a parent may be mid-turn in 3D.
+      const w = Math.round(el.clientWidth * devicePixelRatio);
+      const h = Math.round(el.clientHeight * devicePixelRatio);
       if (el.width !== w || el.height !== h) {
         el.width = w;
         el.height = h;
@@ -86,6 +87,7 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
     let intro: IntersectionObserver | undefined;
     if (introduced.current) {
       e.seek(previous ?? 1);
+      if (resume.current !== undefined) e.animateTo(resume.current);
     } else {
       e.seek(0);
       intro = new IntersectionObserver(
@@ -115,6 +117,9 @@ export function useOrigami(input: Scene, { themed = false, demo = false } = {}) 
     engine.current = e;
 
     return () => {
+      // A rebuild (fonts, theme, scene) must finish the fold it interrupts. An
+      // interrupted rehearsal ends folded, because its timers go with it.
+      resume.current = e.goal === undefined ? undefined : touched.current ? e.goal : 1;
       cancelled = true;
       timers.forEach(clearTimeout);
       el.removeEventListener("pointerdown", touch);
