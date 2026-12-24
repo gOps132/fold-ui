@@ -58,10 +58,7 @@ html:root:has(.d) {
 
 .d-end { border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; padding-block: 2rem 3rem; font-size: 0.9375rem; color: var(--ink-2); }
 
-.d-input { width: 100%; min-height: 2.75rem; border: 1px solid var(--ink); background: var(--sheet); padding-inline: 0.875rem; }
-
 @media (min-width: 52rem) {
-  .d-hero-foot { grid-template-columns: 1.25fr 1fr; }
   .d-show { grid-template-columns: 13rem minmax(0, 1fr); gap: 0 clamp(3rem, 8vw, 7rem); }
   .d-list { flex-direction: column; gap: 0; overflow: visible; margin: 0; padding: 0; }
   .d-item { border: 0; min-height: 3.1rem; font-size: 1.625rem; }
@@ -76,13 +73,11 @@ html:root:has(.d) {
 .d-scene { position: relative; }
 .d-face { position: relative; display: grid; min-height: 34rem; background-color: var(--sheet); background-image: var(--washi); }
 .d-face[data-side="back"] { background-color: var(--tint); background-image: var(--washi); border-color: rgb(var(--shade) / 0.22); }
-.d-soon { font-size: 0.9375rem; color: var(--ink-2); border-bottom: 1px solid var(--rule); min-height: 3rem; display: flex; align-items: center; }
 @media (min-width: 52rem) {
   .d-group { display: grid; padding-bottom: 1.1rem; }
   .d-group > span { display: block; font-size: 0.8125rem; color: var(--ink-2); padding-bottom: 0.2rem; }
   .d-item { font-size: 1.3125rem; min-height: 2.05rem; }
   .d-stage { position: sticky; top: 7rem; align-self: start; }
-  .d-soon { margin-top: -0.75rem; }
 }
 
 [class^="k-"] i { font-style: normal; }
@@ -102,13 +97,6 @@ html:root:has(.d) {
 .d-sentence .fold-tip { font-family: var(--font-kaku), sans-serif; color: var(--ink); --fold-ink: var(--ink); }
 .d-sentence .fold-tip b { font-size: 1.125rem; font-weight: 500; }
 .d-sentence { max-width: 15em; margin-top: 6rem; font-size: clamp(1.625rem, 1.2rem + 2vw, 2.5rem); line-height: 1.75; text-align: center; text-wrap: balance; }
-
-
-
-
-.k-step { display: grid; place-items: center; height: 3.5rem; border: 1px solid var(--ink); background: var(--sheet); cursor: pointer; }
-.k-step:hover:not(:disabled) { background: var(--ink); color: var(--sheet); }
-.k-step:disabled { opacity: 0.4; cursor: default; }
 
 .d [data-fold-component="card"] .fold-card-name { font-family: var(--font-mincho), "Hiragino Mincho ProN", serif; }
 .d [data-fold-component="calendar"] .fold-calendar-title { font-family: var(--font-mincho), "Hiragino Mincho ProN", serif; }
@@ -137,15 +125,6 @@ html:root:has(.d) {
 .k-row i { position: absolute; inset: 0; backface-visibility: hidden; background: var(--sheet) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M.5.5h99v99H.5z' fill='none' stroke='%2316202a'/%3E%3Cpath d='M20 78 50 22 80 78z' fill='%23a62c37'/%3E%3Cpath d='M50 22 80 78H50z' fill='%2316202a' fill-opacity='.25'/%3E%3C/svg%3E") 0 0 / 200% 200%; }
 .k-row i + i { background: var(--fold-back); box-shadow: inset 0 0 0 1px var(--ink); transform: rotateY(180deg); }
 .k-slot { width: min(24rem, 74vw); height: 4.5rem; perspective: 900px; }
-.k-toast { display: flex; height: 100%; transform-origin: top; transform-style: preserve-3d; }
-.k-said { flex: 1; display: grid; align-content: center; gap: 0.5rem; padding-inline: 1.25rem; background: var(--ink); color: var(--sheet); }
-.k-time { display: flex; gap: 0.3rem; }
-.k-time i { width: 0.6rem; height: 0.6rem; background: var(--fold-back); transition: transform 240ms; }
-.k-time i[data-on="false"] { transform: rotateX(90deg); }
-.k-undo { position: relative; width: 7rem; transform-origin: left; transform-style: preserve-3d; }
-.k-undo > * { position: absolute; inset: 0; backface-visibility: hidden; background: var(--accent); color: var(--accent-ink); font-size: 1.125rem; font-weight: 500; }
-.k-undo button { cursor: pointer; }
-.k-undo i { background: var(--fold-back); transform: rotateY(180deg); }
 
 .k-faq [data-title] { font-family: var(--font-mincho), serif; }
 .k-load :is([data-label], [data-value]) { font-family: var(--font-mincho), serif; font-variant-numeric: lining-nums tabular-nums; }
