@@ -1,0 +1,415 @@
+"use client";
+
+import * as React from "react";
+import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
+
+/**
+ * One uncut sheet in a Miura fold, with a picture on each run of faces: the faces turned left carry `left`,
+ * the faces turned right carry `right`. Every cell leans on its own spring, so the turn travels as a wave.
+ */
+const OPEN = Math.PI / 3; // how steep the pleats stand when the sheet is open
+const SHUT = 1.535;
+const LEAN = 0.9; // short of 1, so a sliver of the other picture always shows
+const ZIG = 0.3; // how far each row slants when open, and when shut
+const ZAG = 1.2;
+
+function word(text: string, paper: string, back: string, w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const s = { ...presets.crisp, connection: "word", text, paper, back, shading: 0.5, shadow: 0.2, grain: 0.1 } as Scene;
+  renderer(c, [...text], s)([...text].map(() => 1));
+  return c;
+}
+
+/** A sheet of paper with a folded word laid on it, as large as it goes. */
+function picture(text: string, ground: string, paper: string, back: string, fibre: string, w: number, h: number, area: { w: number; h: number; y: number }) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const x = c.getContext("2d")!;
+  x.fillStyle = ground;
+  x.fillRect(0, 0, w, h);
+  let n = 7;
+  const r = () => (n = (n * 16807) % 2147483647) / 2147483647;
+  x.strokeStyle = fibre;
+  x.lineWidth = Math.max(1, w / 1800);
+  for (let i = 0; i < (w * h) / 5200; i++) {
+    const [a, b, t, l] = [r() * w, r() * h, r() * 6.3, 8 + r() * 26];
+    x.beginPath(); x.moveTo(a, b);
+    x.quadraticCurveTo(a + Math.cos(t) * l, b + Math.sin(t) * l, a + Math.cos(t + 0.7) * l * 1.6, b + Math.sin(t + 0.7) * l * 1.6);
+    x.stroke();
+  }
+  // Trim the word to its paper, then lay it as large as the sheet allows.
+  const big = word(text, paper, back, Math.round(w), Math.round(h));
+  const px = big.getContext("2d")!.getImageData(0, 0, big.width, big.height).data;
+  let [l, t, rr, b] = [big.width, big.height, 0, 0];
+  for (let i = 3, k = 0; i < px.length; i += 4, k++) if (px[i] > 200) {
+    const u = k % big.width, v = (k / big.width) | 0;
+    if (u < l) l = u; if (u > rr) rr = u; if (v < t) t = v; if (v > b) b = v;
+  }
+  const k = Math.min(area.w / (rr - l), area.h / (b - t));
+  const sharp = word(text, paper, back, Math.round(w * k), Math.round(h * k));
+  x.drawImage(sharp, w / 2 - ((l + rr) / 2) * k, area.y - ((t + b) / 2) * k);
+  return c;
+}
+
+const VERT = `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec4 t; layout(location=3) in float side;
+uniform vec2 view; uniform float eye, reach; uniform vec3 mid; uniform vec3 lx, ly, lz; uniform bool light;
+out vec4 vt; out vec3 vl; flat out vec3 vn; flat out float vs;
+void main() {
+  vt = t; vn = n; vs = side;
+  vec3 m = p - mid; vl = vec3(dot(m, lx), dot(m, ly), -dot(m, lz)) / reach;
+  if (light) { gl_Position = vec4(vl, 1.); vl = vl * .5 + .5; return; }
+  vl = vl * .5 + .5;
+  float w = 1. - p.z / eye;
+  gl_Position = vec4(p.xy / view, -p.z / eye * .5 * w, w);
+}`;
+const FRAG = `#version 300 es
+precision highp float; precision highp sampler2DShadow;
+in vec4 vt; in vec3 vl; flat in vec3 vn; flat in float vs;
+uniform sampler2D a, b, c0; uniform float fresh, mark; uniform vec3 ca, cb; uniform sampler2DShadow depth; uniform vec3 lz; uniform bool light;
+out vec4 o;
+float lit(float bias) {
+  float s = 0., e = .5 / 2048.;
+  for (int i = 0; i < 4; i++) s += texture(depth, vec3(vl.xy + e * vec2(i & 1, i >> 1) * 2. - e, vl.z - bias));
+  if (any(lessThan(vl, vec3(0.))) || any(greaterThan(vl, vec3(1.)))) s = 4.; // outside the shadow map nothing is in shade
+  return s / 4.;
+}
+void main() {
+  if (light) return;
+  vec3 ink = vec3(22., 32., 42.) / 255.;
+  bool odd = vs > 5.; float side = odd ? vs - 10. : vs;
+  if (side > 1.5) { float k = (1. - lit(.001)) * .13 * (1. - mark); o = vec4(ink * k, k); return; }
+  vec3 c = side < .5 ? texture(a, vt.xy).rgb : mix(texture(c0, vt.xy).rgb, texture(b, vt.xy).rgb, fresh);
+  vec3 n = normalize(vn);
+  if (!gl_FrontFacing) { n = -n; c = vec3(251., 251., 249.) / 255.; }
+  c = mix(c, odd ? cb : ca, mark);
+  // Flat tone per face, then one hard shadow from the neighbouring folds.
+  float d = dot(n, lz);
+  float s = mix(d > 0. ? lit(.0035) : 0., 1., mark);
+  c = mix(ink, c, clamp(.66 + .44 * max(d, 0.), 0., 1.)) * mix(.84, 1., s);
+  // Worn paper along each crease.
+  vec2 g = min(vt.zw, 1. - vt.zw) / fwidth(vt.zw);
+  c = mix(c, vec3(.98), .3 * (1. - mark) * (1. - smoothstep(.3, 1.3, min(g.x, g.y))));
+  o = vec4(c, 1.);
+}`;
+
+const unit = (v: number[]) => { const l = Math.hypot(...v); return v.map((k) => k / l); };
+const LZ = unit([-0.1, 0.56, 0.82]);
+const LX = unit([LZ[2], 0, -LZ[0]]);
+const LY = [LZ[1] * LX[2] - LZ[2] * LX[1], LZ[2] * LX[0] - LZ[0] * LX[2], LZ[0] * LX[1] - LZ[1] * LX[0]];
+const MAP = 2048;
+
+function painter(el: HTMLCanvasElement) {
+  const gl = el.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true });
+  if (!gl) return null;
+  const prog = gl.createProgram()!;
+  for (const [kind, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
+    const s = gl.createShader(kind)!;
+    gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(prog, s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const at = (n: string) => gl.getUniformLocation(prog, n);
+  const u = { view: at("view"), eye: at("eye"), reach: at("reach"), light: at("light"), mid: at("mid"), fresh: at("fresh"), mark: at("mark"), ca: at("ca"), cb: at("cb"), b: at("b"), c0: at("c0") };
+  gl.uniform3fv(at("lx"), LX); gl.uniform3fv(at("ly"), LY); gl.uniform3fv(at("lz"), LZ);
+  gl.uniform1i(at("a"), 0); gl.uniform1i(at("b"), 1); gl.uniform1i(at("depth"), 2); gl.uniform1i(at("c0"), 3);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  [3, 3, 4, 1].reduce((o, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 44, o); return o + n * 4; }, 0);
+  const pics = [gl.createTexture(), gl.createTexture(), gl.createTexture()];
+  let top = 1, under = 3; // texture units of the newest and the previous right-hand picture
+  const map = gl.createTexture(), fb = gl.createFramebuffer();
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, map);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, MAP, MAP);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, map, 0);
+  gl.drawBuffers([gl.NONE]);
+  gl.enable(gl.DEPTH_TEST);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  const sharp = gl.getExtension("EXT_texture_filter_anisotropic");
+  return {
+    /** Prints the left picture (0), or a new right picture (1) over the last one. */
+    print(img: HTMLCanvasElement, side: 0 | 1) {
+      if (side) { [top, under] = [under, top]; gl.uniform1i(u.b, top); gl.uniform1i(u.c0, under); }
+      const unit = side ? top : 0;
+      gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, pics[unit === 3 ? 2 : unit]);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    },
+    /** `data` holds the sheet, then six vertices of table for the shadow to land on. */
+    paint(data: Float32Array, W: number, H: number, reach: number, mid: number[], fresh: number, mark: number, ca: number[], cb: number[]) {
+      const n = data.length / 11;
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      gl.uniform2f(u.view, W / 2, H / 2); gl.uniform1f(u.eye, W * 4); gl.uniform1f(u.reach, reach); gl.uniform3fv(u.mid, mid); gl.uniform1f(u.fresh, fresh);
+      gl.uniform1f(u.mark, mark); gl.uniform3fv(u.ca, ca); gl.uniform3fv(u.cb, cb);
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, MAP, MAP);
+      gl.uniform1i(u.light, 1); gl.disable(gl.BLEND); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, n - 6);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, el.width, el.height);
+      gl.bindTexture(gl.TEXTURE_2D, map);
+      gl.uniform1i(u.light, 0); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.BLEND); gl.depthMask(false); gl.drawArrays(gl.TRIANGLES, n - 6, 6);
+      gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, 0, n - 6);
+    },
+  };
+}
+
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+type Spring = { x: number; v: number; to: number; k: number; c: number };
+const spring = (x: number, k: number, c: number): Spring => ({ x, v: 0, to: x, k, c });
+/** Moves a spring one step and says whether it is still going. */
+const step = (s: Spring, dt: number) => {
+  s.v += ((s.to - s.x) * s.k - s.v * s.c) * dt; s.x += s.v * dt;
+  if (Math.abs(s.to - s.x) + Math.abs(s.v) > 0.002) return true;
+  s.x = s.to; s.v = 0; return false;
+};
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const MARK = 26; // px, the parked mark
+const CATCH = 0.55, LET_GO = 0.4; // scroll progress where the header takes the packet, and where it gives it back
+const FIBRE = "rgba(251,251,249,.14)";
+const smooth = (t: number) => { const v = clamp(t); return v * v * (3 - 2 * v); };
+type Print = { text: string; ground: string; paper: string; back: string };
+
+/** `left` stays; each time it comes round again the hidden side is printed with the next of `rights`. */
+export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
+  const ref = React.useRef<HTMLCanvasElement>(null);
+  const flip = React.useRef<(x?: number, y?: number) => void>(() => {});
+  const [says, setSays] = React.useState(left.text);
+
+  React.useEffect(() => {
+    const el = ref.current!, box = el.parentElement!, dockAt = document.querySelector("[data-dock]");
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const gl = painter(el);
+    let begin = 0, later = 0, turn = 0, cyc = 0, W = 0, H = 0, N = 0, M = 0, w = 0, s = 0, wide = 0, tall = 0, frame = 0, last = 0;
+    let cells: Spring[] = [], due: number[] = [];
+    let data = new Float32Array(0), pt = new Float32Array(0);
+    let now = still ? 1 : -1, finger: { x: number; y: number } | null = null, shut = 0;
+    let area = { w: 0, h: 0, y: 0 }, size: [number, number] = [0, 0], fine = 1;
+    const lens = spring(0, 120, 20); // how much the pointer turns the paper under it
+    const grip = spring(0, 170, 14); // how far a press gathers the sheet
+    const pack = spring(still ? 0 : 1, 34, 8.2); // 1 is the folded packet, 0 the open sheet
+    const away = spring(0, 210, 29); // follows the scroll and folds the sheet up
+    const dock = spring(0, 190, 23); // 1 is parked beside the name; the header pulls it in and holds it
+    const leanX = spring(0, 240, 17), leanY = spring(0, 240, 17); // the parked mark pulled off its place
+    const swell = spring(0, 300, 15); // the parked mark opening a little under the pointer
+    let held = false, landed = false;
+    const fresh = spring(1, 60, 16);
+    const yaw = spring(0, 60, 13), pitch = spring(0, 60, 13);
+
+    const ink = (p: Print) => picture(p.text, p.ground, p.paper, p.back, FIBRE, ...size, area);
+    const setup = () => {
+      const nw = el.clientWidth, nh = el.clientHeight;
+      if (!nw || (nw === W && nh === H)) return;
+      const d = Math.min(2, devicePixelRatio);
+      W = nw; H = nh; el.width = Math.round(W * d); el.height = Math.round(H * d);
+      const small = W < 700;
+      const [n, m] = small ? [9, 12] : [22, 11];
+      // The sheet runs off the page on three sides and starts under the header.
+      const head = box.getBoundingClientRect().top + scrollY, label = box.nextElementSibling!.getBoundingClientRect().top + scrollY;
+      wide = W * 1.12; tall = (H - head) * 1.1; cyc = H / 2 - head - tall / 2;
+      const f = LEAN * (Math.PI / 2 - OPEN);
+      w = wide / (n * 2 * Math.cos(OPEN) * Math.cos(f));
+      s = tall / m / Math.cos(ZIG);
+      fine = Math.min(d, 1.5);
+      size = [Math.round(wide * fine), Math.round(tall * fine)];
+      area = { w: W * 0.84 * fine, h: (label - head) * 0.72 * fine, y: ((label - head) / 2) * fine };
+      const first = ink(left);
+      if (!gl) { el.getContext("2d")?.drawImage(first, (W - wide) / 2 * d, head * d, wide * d, tall * d); return; }
+      gl.print(first, 0);
+      gl.print(ink(rights[turn % rights.length]), 1);
+      if (n !== N || m !== M) {
+        N = n; M = m;
+        cells = Array.from({ length: N * (M + 1) }, () => spring(now, 95, 13));
+        due = cells.map(() => 0);
+        data = new Float32Array((N * 2 * M * 6 + 6) * 11);
+        pt = new Float32Array((N * 2 + 1) * (M + 1) * 3);
+      }
+      wake();
+    };
+
+    // The turn starts where the paper was touched and travels out from there.
+    const send = (to: number, x: number, y: number, wait = 0) => {
+      now = to;
+      setSays(to > 0 ? left.text : rights[turn % rights.length].text);
+      clearTimeout(later);
+      // Once the right-hand side is hidden again, print the next one on it.
+      if (to > 0 && gl && !still) later = window.setTimeout(() => { gl.print(ink(rights[++turn % rights.length]), 1); fresh.x = 0; wake(); }, wait + 2100);
+      if (still) { cells.forEach((c) => { c.x = c.to = to; }); el.animate([{ opacity: 0 }, { opacity: 1 }], 180); wake(); return; }
+      const t = performance.now() + wait;
+      for (let i = 0; i < N; i++) for (let j = 0; j <= M; j++)
+        due[i * (M + 1) + j] = t + Math.hypot(((i + 0.5) / N - x) * wide, (j / M - y) * tall) / wide * 800;
+      wake();
+    };
+
+    const draw = (t: number) => {
+      const dt = Math.min(0.032, (t - last) / 1000 || 0.016);
+      last = t;
+      let busy = false;
+      for (const q of [lens, grip, pack, yaw, pitch, away, fresh, dock, leanX, leanY, swell]) if (step(q, dt)) busy = true;
+      const gone = smooth(away.x / CATCH), trip = clamp(dock.x), mark = smooth((dock.x - 0.4) / 0.5);
+      if (held && !landed && dock.x > 0.97) { landed = true; swell.v -= 7; busy = true; } // the click as it seats
+      const shutBy = 1 - (1 - clamp(pack.x, -0.12)) * (1 - gone) * (1 - clamp(grip.x, -0.25) * 0.5);
+      const a = OPEN + (SHUT - OPEN) * shutBy, zig = ZIG + (ZAG - ZIG) * clamp(shutBy);
+      const dy = s * Math.cos(zig), slant = (s * Math.sin(zig)) / 2, rise = w * Math.sin(a);
+      const print = (s * Math.sin(ZIG)) / 2 / wide;
+      const tip = gone * 0.9 + clamp(pack.x) * 1.05, spin = clamp(pack.x) * -0.7;
+      const [cy, sy] = [Math.cos(yaw.x), Math.sin(yaw.x)], [cx, sx] = [Math.cos(pitch.x - tip), Math.sin(pitch.x - tip)];
+      const [cz, sz] = [Math.cos(spin), Math.sin(spin)];
+
+      const cols = N * 2 + 1;
+      // Shut, the packet shrinks to a mark and parks beside the name in the header.
+      const long = Math.max(N * 2 * w * Math.cos(SHUT) + s, M * s * Math.cos(ZAG));
+      const slot = dockAt?.getBoundingClientRect();
+      const name = dockAt?.nextElementSibling as HTMLElement | null;
+      if (name) name.style.transform = `translate(${dock.x * (MARK + 10) + leanX.x * 0.75}px, ${leanY.x * 0.4}px)`;
+      el.style.zIndex = shut > 0.38 || dock.x > 0.01 ? "7" : "";
+      const size1 = 1 + ((slot ? MARK * 1.3 : 36) / long - 1) * trip;
+      const open = 1 - clamp(shutBy);
+      const goX = slot ? (slot.left + slot.width / 2 - W / 2) * dock.x + leanX.x : 0;
+      const goY = (cyc * open) * (1 - trip) + (slot ? (H / 2 - slot.top - slot.height / 2) * dock.x - leanY.x : 0);
+      // The mark is the same sheet with most of its creases flattened: four panels, two rows.
+      const big = MARK * (1 + swell.x * 0.14), folds = [0, 1, 2, 3, 4].map((k) => Math.round((k * N) / 2)), waist = Math.round(M / 2);
+      const place = (i: number, j: number) => {
+        let k = 0; while (k < 3 && i > folds[k + 1]) k++;
+        const e = (i - folds[k]) / (folds[k + 1] - folds[k]), down = j <= waist ? j / waist / 2 : 0.5 + (j - waist) / (M - waist) / 2;
+        const ridge = k % 2 ? 1 - e : e, point = 1 - Math.abs(down - 0.5) * 2;
+        return [((k + e) / 4 - 0.5) * big * 0.8 + (point - 0.5) * big * 0.2 - leanX.x * (down - 0.5) * 0.5, (0.5 - down) * big, (ridge - 0.5) * big * 0.16];
+      };
+      for (let j = 0; j <= M; j++) {
+        let x = 0;
+        for (let i = 0; i < N; i++) {
+          const k = i * (M + 1) + j, c = cells[k];
+          if (due[k]) { busy = true; if (t >= due[k]) due[k] = 0; }
+          if (!due[k]) {
+            let near = 0;
+            if (finger && lens.x > 0.01) {
+              const r = Math.hypot(((i + 0.5) / N - finger.x) * wide, (j / M - finger.y) * tall) / Math.min(270, wide * 0.3);
+              near = clamp(1.5 - r) * lens.x;
+            }
+            c.to = now * (1 - 2 * clamp(near));
+          }
+          if (step(c, dt)) busy = true;
+          const f = clamp(c.x, -1.08, 1.08) * LEAN * (Math.PI / 2 - a);
+          const lift = Math.min(26, Math.abs(c.v) * 2.6) * (1 - clamp(shutBy)); // paper rides up as the wave passes
+          const o = (j * cols + i * 2) * 3;
+          pt[o] = x; pt[o + 2] = i ? (pt[o + 2] + lift) / 2 : lift;
+          x += w * Math.cos(a - f);
+          pt[o + 3] = x; pt[o + 5] = rise + lift;
+          x += w * Math.cos(a + f);
+          pt[o + 6] = x; pt[o + 8] = lift;
+        }
+        const y = (M / 2 - j) * dy, off = (j % 2 ? slant : -slant) - x / 2;
+        for (let i = 0; i < cols; i++) {
+          const o = (j * cols + i) * 3;
+          const X = pt[o] + off, Z = pt[o + 2] - rise / 2;
+          const x1 = X * cz - y * sz, y1 = X * sz + y * cz;
+          const x2 = x1 * cy + Z * sy, z2 = Z * cy - x1 * sy;
+          pt[o] = x2 * size1; pt[o + 1] = (y1 * cx - z2 * sx) * size1; pt[o + 2] = (y1 * sx + z2 * cx) * size1;
+          if (mark > 0) place(i, j).forEach((v, k) => { pt[o + k] += (v - pt[o + k]) * mark; });
+          // Parked far from the middle of the view, perspective would make the edges ragged; cancel it.
+          const flat = 1 - (pt[o + 2] / (W * 4)) * mark;
+          pt[o] = (pt[o] + goX) * flat; pt[o + 1] = (pt[o + 1] + goY) * flat;
+        }
+      }
+      let q = 0;
+      for (let j = 0; j < M; j++) for (let i = 0; i < N * 2; i++) {
+        const p = [j * cols + i, (j + 1) * cols + i, (j + 1) * cols + i + 1, j * cols + i + 1].map((k) => k * 3);
+        const e = [0, 1, 2].map((k) => pt[p[2] + k] - pt[p[0] + k]), g = [0, 1, 2].map((k) => pt[p[3] + k] - pt[p[1] + k]);
+        const n = [e[1] * g[2] - e[2] * g[1], e[2] * g[0] - e[0] * g[2], e[0] * g[1] - e[1] * g[0]];
+        for (const v of [0, 1, 2, 0, 2, 3]) {
+          const r = v > 1 ? 1 : 0, b = v === 1 || v === 2 ? 1 : 0;
+          data.set([
+            pt[p[v]], pt[p[v] + 1], pt[p[v] + 2], n[0], n[1], n[2],
+            ((i >> 1) + r) / N + ((j + b) % 2 ? print : -print), (j + b) / M, r, b, (i % 2) + ((i >= folds[1] && i < folds[2]) || i >= folds[3] ? 10 : 0),
+          ], q);
+          q += 11;
+        }
+      }
+      const R = W * 1.2, floor = (-rise / 2 - 18) * size1;
+      for (const [x, y] of [[-R, -R], [R, -R], [R, R], [-R, -R], [R, R], [-R, R]]) { data.set([x, y, floor, 0, 0, 1, 0, 0, 0, 0, 2], q); q += 11; }
+      gl!.paint(data, W, H, Math.hypot(wide, tall) * 0.62 * size1, [goX, goY, 0], clamp(fresh.x), mark, rgb(left.ground), rgb(rights[turn % rights.length].ground));
+      frame = busy ? requestAnimationFrame(draw) : 0;
+    };
+    const wake = () => { if (!frame && gl && N) { last = 0; frame = requestAnimationFrame(draw); } };
+
+    const where = (e: { clientX: number; clientY: number }) => {
+      return { x: (e.clientX - (W - wide) / 2) / wide, y: (e.clientY - box.getBoundingClientRect().top) / tall };
+    };
+    const move = (e: PointerEvent) => {
+      if (still || e.pointerType === "touch") return;
+      finger = where(e);
+      lens.to = 1; yaw.to = (finger.x - 0.5) * 0.2; pitch.to = (finger.y - 0.5) * 0.24;
+      wake();
+    };
+    const leave = () => { lens.to = grip.to = yaw.to = pitch.to = 0; wake(); };
+    const down = () => { if (!still) { grip.to = 1; wake(); } };
+    const up = () => { grip.to = 0; wake(); };
+    const scroll = () => {
+      if (still) { el.style.transform = `translateY(${-scrollY}px)`; return; }
+      const v = clamp((scrollY - H * 0.03) / (H * 0.85));
+      if (v === shut) return;
+      shut = away.to = v;
+      if (!held && v >= CATCH) { held = true; landed = false; }
+      else if (held && v <= LET_GO) held = false;
+      // Close by, the packet already leans toward the header. Held, it stretches before it comes away.
+      const near = clamp((v - LET_GO) / (CATCH - LET_GO));
+      dock.to = held ? 1 : near * near * 0.08;
+      leanY.to = held ? (1 - near) * 9 : 0; leanX.to = 0;
+      if (v > 0.02) lens.to = 0;
+      // The label clears before the packet flies up, so the packet can pass in front of everything.
+      const label = box.nextElementSibling as HTMLElement;
+      label.style.opacity = String(1 - smooth((v - 0.12) / 0.26));
+      label.style.visibility = v > 0.38 ? "hidden" : "";
+      wake();
+    };
+    // The parked mark reaches for a pointer that comes close, and springs back when it goes.
+    const attract = (e: PointerEvent) => {
+      if (still || !held || !dockAt || e.pointerType === "touch") return;
+      const b = dockAt.getBoundingClientRect(), dx = e.clientX - b.left - b.width / 2, dy = e.clientY - b.top - b.height / 2;
+      const pull = clamp(1 - Math.hypot(dx, dy) / 120);
+      const x = dx * pull * 0.32, y = dy * pull * 0.32;
+      if (x === leanX.to && y === leanY.to && pull === swell.to) return;
+      leanX.to = x; leanY.to = y; swell.to = pull; wake();
+    };
+    flip.current = (x, y) => {
+      const p = x === undefined ? { x: 0.5, y: 0.5 } : where({ clientX: x, clientY: y! });
+      if (!still) grip.v += 3;
+      lens.x = 0; // the paper under the pointer already shows the other side
+      send(-now, p.x, p.y);
+    };
+
+    setup();
+    if (!still && gl) { pack.to = 1; begin = window.setTimeout(() => { pack.to = 0; wake(); }, 250); send(1, 0, 1, 1500); }
+    scroll();
+    const seen = new ResizeObserver(setup);
+    seen.observe(el);
+    const on = { pointermove: move, pointerleave: leave, pointerdown: down, pointerup: up, pointercancel: leave } as Record<string, (e: PointerEvent) => void>;
+    for (const k in on) box.addEventListener(k, on[k] as EventListener);
+    addEventListener("scroll", scroll, { passive: true });
+    addEventListener("pointermove", attract, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame); clearTimeout(begin); clearTimeout(later); seen.disconnect();
+      for (const k in on) box.removeEventListener(k, on[k] as EventListener);
+      removeEventListener("scroll", scroll); removeEventListener("pointermove", attract);
+    };
+  }, [left, rights]);
+
+  return (
+    <button
+      type="button" className="d-pleats"
+      aria-label={`A folded sheet of paper that reads “${says}” from this side. Press to see the other side.`}
+      onClick={(e) => (e.detail ? flip.current(e.clientX, e.clientY) : flip.current())}
+    >
+      <canvas ref={ref} aria-hidden />
+    </button>
+  );
+}

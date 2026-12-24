@@ -538,7 +538,7 @@ export function Playground() {
             <p className="t-lead max-w-[44ch]">
               Fold text, paste any SVG, or chain letters and shapes together from one standard sheet. Choose a palette
               to change both faces of the paper. To use it in your own page, see the{" "}
-              <Link href="/sdk" className="underline underline-offset-4">SDK</Link>.
+              <Link href="/" className="underline underline-offset-4">SDK</Link>.
             </p>
           </div>
         </div>

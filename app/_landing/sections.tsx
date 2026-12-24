@@ -1,0 +1,336 @@
+"use client";
+
+import * as React from "react";
+import { Code, Command, CopyButton } from "@/components/landing/copy";
+import { defineFoldOrigami, type FoldOrigamiElement } from "@/registry/fold-ui/lib/fold-ui/origami/element";
+import { copyInto, parseMarkup } from "./markup";
+import { clamp, pleat, PleatBox, still, useSpring } from "./kit";
+
+declare module "react" {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace JSX {
+    interface IntrinsicElements {
+      "fold-origami": React.DetailedHTMLProps<React.HTMLAttributes<FoldOrigamiElement>, FoldOrigamiElement> & {
+        label?: string; autoplay?: ""; scroll?: string; surface?: string;
+      };
+      "fold-step": { at: string; tilt?: string; turn?: string };
+    }
+  }
+}
+
+const SITE = "https://fold-ui.cedrake.dev";
+const STAR_PATH = "M50 5 61 38 96 38 68 59 79 93 50 72 21 93 32 59 4 38 39 38Z";
+
+/** True once the element has come within `margin` of the screen. */
+function useNear(margin: string) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [near, setNear] = React.useState(false);
+  React.useEffect(() => {
+    const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); seen.disconnect(); } }, { rootMargin: margin });
+    seen.observe(ref.current!);
+    return () => seen.disconnect();
+  }, [margin]);
+  return [ref, near] as const;
+}
+
+/* 1. The element, written live. */
+const STAR = `  <svg viewBox="0 0 100 100">
+    <path d="M50 5 61 38 96 38 68 59
+      79 93 50 72 21 93 32 59 4 38
+      39 38Z"/>
+  </svg>`;
+const SAMPLES = [
+  { name: "Drawing", markup: `<fold-origami label="Star" autoplay>\n${STAR}\n</fold-origami>` },
+  { name: "Word", markup: `<fold-origami text="fold"\n  font="Georgia, serif" font-weight="700"\n  autoplay>\n</fold-origami>` },
+  { name: "Emoji", markup: `<fold-origami label="Fox" text="🦊"\n  tilt="35" turn="15"\n  orbit autoplay>\n</fold-origami>` },
+  {
+    name: "Every step",
+    markup: `<fold-origami label="Star"\n  surface="table" autoplay>\n${STAR}
+  <fold-step at="sheet" back="#f3e9d2"
+    tilt="50" turn="-30"></fold-step>
+  <fold-step at="strip" back="#c8553d"
+    shading="1"></fold-step>
+  <fold-step at="figure" paper="#2d3047"
+    tilt="0" turn="0"></fold-step>
+</fold-origami>`,
+  },
+  { name: "Two shapes", markup: `<fold-origami label="Star, then ring"\n  autoplay>\n${STAR}\n  <svg viewBox="0 0 100 100">\n    <circle cx="50" cy="50" r="34" fill="none"\n      stroke="#000" stroke-width="20"/>\n  </svg>\n</fold-origami>` },
+  { name: "Mistakes", markup: `<fold-origami label="Star"\n  surfaces="table" preset="crips"\n  autoplay>\n${STAR}\n</fold-origami>` },
+];
+
+export function Editor() {
+  const [sample, setSample] = React.useState(0);
+  const [markup, setMarkup] = React.useState(SAMPLES[0].markup);
+  const [problems, setProblems] = React.useState<string[] | null>(null);
+  const [box, near] = useNear("300px");
+  const stage = React.useRef<HTMLDivElement>(null);
+  const field = React.useId();
+
+  React.useEffect(() => {
+    if (!near) return;
+    defineFoldOrigami();
+    // Folding takes a moment to work out, so wait for a pause in the typing.
+    const timer = window.setTimeout(() => {
+      const place = stage.current, next = parseMarkup(markup);
+      if (!place) return;
+      if (!next) { place.replaceChildren(); setProblems(["There is no <fold-origami> element in this markup."]); return; }
+      const old = place.querySelector<FoldOrigamiElement>("fold-origami");
+      const shown = old && place.dataset.sample === String(sample) ? old : document.createElement("fold-origami") as FoldOrigamiElement;
+      place.dataset.sample = String(sample);
+      copyInto(next, shown);
+      shown.classList.add("h-full");
+      if (shown !== old) place.replaceChildren(shown);
+      setProblems(shown.problems);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [markup, sample, near]);
+
+  return (
+    <section id="element" aria-labelledby="s-write" className="s-sec d-wrap">
+      <div className="s-top">
+        <h2 id="s-write" className="s-h2 d-m">Write it yourself</h2>
+        <p className="d-lead">One HTML element folds any drawing, word or emoji from a single uncut sheet. Change the markup and the paper follows.</p>
+      </div>
+      <ul aria-label="Examples" className="s-picks">
+        {SAMPLES.map(({ name, markup: text }, i) => (
+          <li key={name}><button type="button" aria-pressed={sample === i} className="d-item d-m" onClick={() => { setSample(i); setMarkup(text); }}>{name}</button></li>
+        ))}
+      </ul>
+      <div ref={box} className="s-bench">
+        <div className="s-paper">
+          <div ref={stage} className="s-stage" />
+          <button type="button" className="s-btn" onClick={() => stage.current?.querySelector<FoldOrigamiElement>("fold-origami")?.toggle()}>Fold or unfold</button>
+        </div>
+        <div className="s-source">
+          <div className="s-bar"><label htmlFor={field}>HTML</label><CopyButton text={markup} /></div>
+          <textarea id={field} value={markup} spellCheck={false} autoComplete="off" autoCapitalize="off" onChange={(e) => setMarkup(e.target.value)} />
+          <div aria-live="polite" className="s-says" data-bad={!!problems?.length}>
+            {problems?.length ? <ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul> : problems && <p>No problems found.</p>}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* 2. One heart on a folding screen, restyled by CSS alone. */
+const DRESSES: { name: string; css: string; style: Record<string, string> }[] = [
+  { name: "Your theme", css: "Nothing to write", style: {} },
+  { name: "Flat print", css: "--fold-shading: 0;\n--fold-lines: off;\n--fold-grain: 0;", style: { "--fold-shading": "0", "--fold-shadow": "0", "--fold-ambient": "1", "--fold-lines": "off", "--fold-thickness": "0", "--fold-grain": "0" } },
+  { name: "Rough paper", css: "--fold-face: #f3e9d2;\n--fold-back: #c8553d;\n--fold-grain: 0.2;", style: { "--fold-face": "#f3e9d2", "--fold-back": "#c8553d", "--fold-grain": "0.2", "--fold-shading": "1", "--fold-line-width": "0.9" } },
+];
+
+export function StyleScreen() {
+  const box = React.useRef<HTMLDivElement>(null);
+  const panels = React.useRef<(HTMLElement | null)[]>([]);
+  const [flat, setFlat] = React.useState(false);
+
+  // The screen opens as it is scrolled up to, and closes on the way back.
+  React.useEffect(() => {
+    defineFoldOrigami();
+    let raf = 0;
+    const draw = () => {
+      raf = 0;
+      const el = box.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect(), H = innerHeight, tall = matchMedia("(max-width: 51.99rem)").matches;
+      const p = still() ? 1 : clamp((H * 0.98 - r.top) / Math.min(H * 0.62, r.height));
+      const a = (1 - p) ** 1.4 * 80, sizes = panels.current.map((n) => (tall ? n!.offsetHeight : n!.offsetWidth));
+      pleat(panels.current, sizes, sizes.map(() => a), tall ? "y" : "x");
+      if (p === 1) setFlat(true);
+    };
+    const ask = () => { raf ||= requestAnimationFrame(draw); };
+    draw();
+    addEventListener("scroll", ask, { passive: true });
+    addEventListener("resize", ask);
+    return () => { cancelAnimationFrame(raf); removeEventListener("scroll", ask); removeEventListener("resize", ask); };
+  }, []);
+
+  return (
+    <section aria-labelledby="s-css" className="s-sec d-wrap">
+      <div className="s-top">
+        <h2 id="s-css" className="s-h2 d-m">Style it from CSS</h2>
+        <p className="d-lead">Every paper setting is a custom property. Your theme, a class or a media query can change it.</p>
+      </div>
+      <div ref={box} className="s-screen">
+        {DRESSES.map(({ name, css, style }, i) => (
+          <div key={name} ref={(el) => { panels.current[i] = el; }} className="s-panel k-panel" data-i={i}>
+            <div className="s-heart">
+              {flat && (
+                <fold-origami label={`Heart, ${name.toLowerCase()}`} autoplay="" style={style as React.CSSProperties} className="block h-full">
+                  <svg viewBox="0 0 24 24" className="h-full w-full" fill="var(--fold-face)"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13Z" /></svg>
+                </fold-origami>
+              )}
+            </div>
+            <h3 className="d-m">{name}</h3>
+            <pre>{css}</pre>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/* 3. The scrollbar folds the paper. */
+const SCROLL = `<section class="track">
+  <fold-origami scroll=".track" label="Star">
+    <svg>…</svg>
+  </fold-origami>
+</section>`;
+
+
+export function ScrollFold() {
+  const [track, near] = useNear("600px");
+  React.useEffect(() => defineFoldOrigami(), []);
+  return (
+    <section aria-labelledby="s-scroll" className="s-scroll">
+      <div ref={track} className="s-track" data-scroll-track="">
+        <div className="s-hold d-wrap">
+          <div className="s-words">
+            <h2 id="s-scroll" className="s-h2 d-m">Fold it by scrolling</h2>
+            <p className="d-lead">Add <code>scroll</code> and the page turns the fold, forwards and back.</p>
+            <Code code={SCROLL} file="index.html" />
+          </div>
+          <div className="s-star">
+            {near && (
+              <fold-origami scroll="[data-scroll-track]" label="Star" surface="table" className="block h-full">
+                <svg viewBox="0 0 100 100" className="h-full w-full" fill="var(--fold-face)"><path d={STAR_PATH} /></svg>
+                <fold-step at="sheet" tilt="50" turn="-30" />
+                <fold-step at="figure" tilt="0" turn="0" />
+              </fold-origami>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* 4. The brief for an agent is a letter, so it arrives folded in thirds. */
+const PROMPT = `Read ${SITE}/llms.txt, then add a folded paper <describe the shape> to this page. Style it <describe the look>. Check it with element.problems before you finish.`;
+
+/** A sheet folded in three and held by a paper seal. It opens to be read; copying folds it shut and seals it again. */
+export function AgentLetter() {
+  const [box, near] = useNear("0px 0px -45% 0px");
+  const [open, setOpen] = React.useState(false);
+  const [sealed, setSealed] = React.useState(true);
+  const [said, setSaid] = React.useState<"" | "copied" | "failed">("");
+  const top = React.useRef<HTMLDivElement>(null), mid = React.useRef<HTMLDivElement>(null), low = React.useRef<HTMLDivElement>(null);
+  const copyRef = React.useRef<HTMLButtonElement>(null), sealRef = React.useRef<HTMLButtonElement>(null);
+
+  // The bottom flap may only move once the top one is past upright, or the two sheets would cross.
+  useSpring(open ? 1 : 0, (p) => {
+    const ease = (t: number) => t * t * (3 - 2 * t);
+    const up = 1 - ease(clamp(p / 0.6)), down = 1 - ease(clamp((p - 0.35) / 0.65));
+    const fold = (el: HTMLElement | null, by: number, sign: number, lift: number) => {
+      el?.style.setProperty("transform", `translateZ(${(by * lift).toFixed(2)}px) rotateX(${(sign * by * 180).toFixed(2)}deg)`);
+      el?.style.setProperty("--dim", (Math.sin(by * Math.PI) * 0.17).toFixed(3));
+    };
+    fold(low.current, down, 1, 1);
+    fold(top.current, up, -1, 2);
+    mid.current?.style.setProperty("--dim", (Math.max(up, down) * 0.12).toFixed(3));
+    if (!open && p < 0.008) setSealed(true);
+  }, { k: 40, c: 12.6 });
+
+  // The seal has to come off before the paper can move.
+  const unseal = React.useCallback(() => { setSealed(false); setSaid(""); }, []);
+  React.useEffect(() => {
+    if (!near) return;
+    const t = setTimeout(unseal, still() ? 0 : 450);
+    return () => clearTimeout(t);
+  }, [near, unseal]);
+  React.useEffect(() => {
+    if (sealed || said === "copied") return;
+    const t = setTimeout(() => setOpen(true), still() ? 0 : 240);
+    return () => clearTimeout(t);
+  }, [sealed, said]);
+
+  // Keyboard focus follows the one control that still works.
+  React.useLayoutEffect(() => {
+    const [from, to] = sealed ? [copyRef.current, sealRef.current] : [sealRef.current, copyRef.current];
+    if (document.activeElement === from) to?.focus({ preventScroll: true });
+  }, [sealed]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(PROMPT);
+      setSaid("copied");
+      setOpen(false);
+    } catch {
+      setSaid("failed");
+    }
+  }
+
+  return (
+    <section aria-labelledby="s-agent" className="s-sec s-split d-wrap">
+      <div className="s-words">
+        <h2 id="s-agent" className="s-h2 d-m">Hand it to an agent</h2>
+        <p className="d-lead">The guide turns wishes like “calmer” or “on a table” into settings. The checker says in plain words what is wrong.</p>
+        <p className="s-links"><a href="/llms.txt">Styling guide</a><a href="/origami.schema.json">JSON Schema</a></p>
+      </div>
+      <div ref={box} className="s-letter" data-sealed={sealed || undefined}>
+        <div className="l-sheet">
+          <div ref={mid} className="l-part l-mid" inert={sealed}><div className="l-face"><p>{PROMPT}</p></div></div>
+          <div ref={low} className="l-part l-low" inert={sealed}>
+            <div className="l-face">
+              <button ref={copyRef} type="button" className="s-copy" onClick={copy}>{said === "copied" ? "Copied" : "Copy the letter"}</button>
+              <span role="status">{said === "failed" && "Your browser blocked the copy. Select the text above instead."}</span>
+            </div>
+            <div className="l-face l-back" />
+          </div>
+          <div ref={top} className="l-part l-top" inert={sealed}>
+            <div className="l-face"><h3 className="d-m">To your agent,</h3></div>
+            <div className="l-face l-back" aria-hidden><span className="d-m">For your agent</span></div>
+          </div>
+          <button ref={sealRef} type="button" className="l-seal" aria-label="Open the letter" inert={!sealed} onClick={unseal}>
+            <svg viewBox="-50 -50 100 100" aria-hidden>
+              {Array.from({ length: 8 }, (_, i) => <path key={i} d="M0 0-20.7-50H20.7Z" transform={`rotate(${i * 45})`} fill={["#a62c37", "#8d222d"][i % 2]} />)}
+              <path d="M0-37 37 0 0 37-37 0Z" fill="#b8404a" /><path d="M0-37 37 0H0Z" fill="#a62c37" /><path d="M0 37-37 0H0Z" fill="#a62c37" />
+              {[-15, 1].map((x) => <path key={x} d={`M${x}-17H${x + 7}L${x + 14} 0 ${x + 7} 17H${x}L${x + 7} 0Z`} fill="#fbfbf9" />)}
+            </svg>
+          </button>
+        </div>
+        <p className="l-said" role="status">{sealed && said === "copied" && <><b className="d-m">Copied. Paste it to your agent.</b> Press the seal to read it again.</>}</p>
+      </div>
+    </section>
+  );
+}
+
+/* 5. Install. */
+const SETUP = `import { defineFoldOrigami } from "@/lib/fold-ui/origami/element";
+
+defineFoldOrigami();`;
+
+export function Install({ settings }: { settings: { css: string; step: string; values: string }[] }) {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <section id="install" aria-labelledby="s-install" className="s-sec d-wrap">
+      <div className="s-top">
+        <h2 id="s-install" className="s-h2 d-m">Install</h2>
+        <p className="d-lead">The source is copied into your project, so you can change any of it.</p>
+      </div>
+      <div className="s-two">
+        <div className="s-words">
+          <h3 className="d-m">The components</h3>
+          <p className="d-lead">For React with shadcn/ui.</p>
+          <Command command={`npx shadcn@latest add ${SITE}/r/fold-ui.json`} />
+        </div>
+        <div className="s-words">
+          <h3 className="d-m">The element</h3>
+          <p className="d-lead">Plain HTML. It needs a bundler, but not React.</p>
+          <Command command={`npx shadcn@latest add ${SITE}/r/origami-sdk.json`} />
+          <Code code={SETUP} file="main.ts" />
+        </div>
+      </div>
+      <div className="s-more">
+        <h3><button type="button" id="s-all" aria-expanded={open} aria-controls="s-rows" className="k-ask d-m" onClick={() => setOpen(!open)}><span>All {settings.length} paper settings</span><i aria-hidden className="k-arrow" data-open={open} /></button></h3>
+        <PleatBox open={open} id="s-rows" role="table" aria-labelledby="s-all" className="s-rows">
+          {[
+            <div key="head" role="row" className="s-row s-row-head"><span role="columnheader">In CSS</span><span role="columnheader">In a step</span><span role="columnheader">Values</span></div>,
+            ...settings.map((s) => <div key={s.css} role="row" className="s-row"><code role="cell">{s.css}</code><code role="cell">{s.step}</code><span role="cell">{s.values}</span></div>),
+          ]}
+        </PleatBox>
+      </div>
+    </section>
+  );
+}

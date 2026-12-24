@@ -1,20 +1,21 @@
 import type { Metadata, Viewport } from "next";
-import { Azeret_Mono, Bricolage_Grotesque } from "next/font/google";
+import { M_PLUS_1_Code, Shippori_Mincho, Zen_Kaku_Gothic_New } from "next/font/google";
 import "./globals.css";
 import { ThemeScript } from "@/components/landing/theme-switch";
 
-// Variable with the optical-size axis, so display sizes get the tighter display cut.
-const bricolage = Bricolage_Grotesque({
-  variable: "--font-bricolage",
+const mincho = Shippori_Mincho({
+  variable: "--font-mincho",
   subsets: ["latin"],
-  axes: ["opsz"],
+  weight: ["500", "600", "700", "800"],
 });
 
-const azeretMono = Azeret_Mono({
-  variable: "--font-azeret-mono",
+const kaku = Zen_Kaku_Gothic_New({
+  variable: "--font-kaku",
   subsets: ["latin"],
-  weight: ["400", "500"],
+  weight: ["400", "500", "700"],
 });
+
+const code = M_PLUS_1_Code({ variable: "--font-code", subsets: ["latin"], weight: ["400", "500"] });
 
 export const metadata: Metadata = {
   title: "fold-ui: folding components for React and shadcn/ui",
@@ -23,7 +24,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#f9f5e2",
+  themeColor: "#eef0ef",
   colorScheme: "light",
 };
 
@@ -37,7 +38,7 @@ export default function RootLayout({
       lang="en"
       data-theme="221"
       suppressHydrationWarning
-      className={`${bricolage.variable} ${azeretMono.variable} antialiased`}
+      className={`${mincho.variable} ${kaku.variable} ${code.variable} antialiased`}
     >
       <head>
         <ThemeScript />

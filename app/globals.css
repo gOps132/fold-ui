@@ -78,8 +78,8 @@
   --color-border: var(--border);
   --color-signal: var(--signal);
   --color-signal-foreground: var(--signal-foreground);
-  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-azeret-mono), ui-monospace, monospace;
+  --font-sans: var(--font-kaku), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
   --shadow-lift: var(--lift);
 }
 
