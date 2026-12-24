@@ -545,6 +545,16 @@
         "background": "var(--fold-surface)",
         "border-inline": "1px solid var(--fold-ink)"
       },
+      ".fold-accordion-pleats .fold-pleat-panel": {
+        "height": "auto",
+        "min-height": "var(--fold-panel, 4rem)",
+        "padding-block": "0.75rem",
+        "border": "0"
+      },
+      ".fold-accordion-pleats .fold-pleat-panel:first-child": {
+        "background": "var(--fold-back)",
+        "font-size": "1.25rem"
+      },
       ".fold-field-strip": {
         "position": "relative",
         "display": "flex",

@@ -122,9 +122,9 @@ html:root:has(.d) {
 .k-arrow { flex: none; width: 0.7rem; height: 0.7rem; border-right: 1.5px solid; border-bottom: 1.5px solid; rotate: 45deg; translate: 0 -0.2rem; transition: rotate 260ms, translate 260ms; }
 .k-arrow[data-open="true"] { rotate: 225deg; translate: 0 0.2rem; }
 .k-trigger { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 4rem; padding-inline: 1.5rem; background: var(--ink); color: var(--sheet); font-size: 1.375rem; cursor: pointer; position: relative; z-index: 1; }
-:is(.k-panel, .fold-pleat-panel) { position: absolute; inset-inline: 0; top: 0; height: 4rem; display: flex; align-items: center; gap: 1.5rem; padding-inline: 1.5rem; transform-origin: top; background: var(--sheet); border-inline: 1px solid var(--ink); }
-:is(.k-panel, .fold-pleat-panel):nth-child(even) { background: color-mix(in srgb, var(--fold-back) 45%, var(--sheet)); }
-:is(.k-panel, .fold-pleat-panel) b { flex: none; width: 3rem; font-size: 1.25rem; font-weight: 500; }
+:is(.k-panel, .fold-pleat-panel):not(.fold-accordion-pleats > *) { position: absolute; inset-inline: 0; top: 0; height: 4rem; display: flex; align-items: center; gap: 1.5rem; padding-inline: 1.5rem; transform-origin: top; background: var(--sheet); border-inline: 1px solid var(--ink); }
+:is(.k-panel, .fold-pleat-panel):not(.fold-accordion-pleats > *):nth-child(even) { background: color-mix(in srgb, var(--fold-back) 45%, var(--sheet)); }
+:is(.k-panel, .fold-pleat-panel):not(.fold-accordion-pleats > *) b { flex: none; width: 3rem; font-size: 1.25rem; font-weight: 500; }
 
 .k-archive { display: grid; justify-items: center; gap: 1.75rem; }
 .k-table { width: 13rem; height: 13rem; perspective: 900px; }
@@ -147,6 +147,7 @@ html:root:has(.d) {
 .k-undo button { cursor: pointer; }
 .k-undo i { background: var(--fold-back); transform: rotateY(180deg); }
 
+.k-faq [data-title] { font-family: var(--font-mincho), serif; }
 .k-folds [role="tab"] { font-family: var(--font-mincho), serif; font-size: clamp(1.0625rem, 4.4vw, 1.375rem); }
 .k-folds [role="tab"] span { font-size: inherit; }
 .k-folds .fold-sheet { padding: 0; background-image: none; }
@@ -157,12 +158,8 @@ html:root:has(.d) {
 .k-stripbox i, .k-bar i { position: absolute; left: 0; top: 0; height: 100%; transform-origin: left; background: var(--accent); }
 .k-stripbox i::after, .k-bar i::after { content: ""; position: absolute; inset: 0; background: rgb(var(--shade)); opacity: var(--dim, 0); }
 
-.k-rows { width: min(34rem, 100%); border-bottom: 1px solid var(--ink); }
 .k-ask { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 4.5rem; border-top: 1px solid var(--ink); font-size: 1.375rem; font-weight: 500; text-align: left; cursor: pointer; position: relative; z-index: 1; }
 .k-ask[aria-expanded="true"] { color: var(--accent); }
-.k-answer :is(.k-panel, .fold-pleat-panel) { border: 0; background: var(--fold-back); }
-.k-answer :is(.k-panel, .fold-pleat-panel):first-child { font-size: 1.25rem; }
-.k-answer :is(.k-panel, .fold-pleat-panel) + :is(.k-panel, .fold-pleat-panel) { background: var(--sheet); }
 
 .k-load { display: grid; gap: 1.5rem; width: min(36rem, 100%); }
 .k-pct { font-size: 4.5rem; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }

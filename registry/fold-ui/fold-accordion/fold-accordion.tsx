@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PleatBox } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { Crease, Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 
 export type FoldAccordionItem = {
@@ -10,7 +11,9 @@ export type FoldAccordionItem = {
   code?: string;
   title: string;
   summary?: string;
-  content: React.ReactNode;
+  content?: React.ReactNode;
+  /** The answer as panels that unfold on alternating creases. Used instead of `content`. */
+  pleats?: readonly React.ReactNode[];
 };
 
 export type FoldAccordionProps = {
@@ -34,7 +37,7 @@ export type FoldAccordionProps = {
 };
 
 /**
- * Pleated concertina accordion sharing one `<Sheet>`. Supports controlled and
+ * Ruled rows on one `<Sheet>` whose answers unfold from under the question. Supports controlled and
  * uncontrolled modes, ArrowUp/ArrowDown/Home/End keyboard navigation, unique
  * instance IDs, and dynamic content height changes while open.
  */
@@ -90,6 +93,7 @@ export function FoldAccordion({
   };
 
   const isTimetable = variant === "timetable";
+  const ruled = !isTimetable && tone === "surface";
 
   return (
     <Sheet
@@ -98,14 +102,23 @@ export function FoldAccordion({
       speed={speed}
       data-fold-component="accordion"
       data-variant={variant}
-      className={cn("divide-y divide-[var(--sheet-rule,var(--fold-rule))]", className)}
+      className={cn(
+        ruled
+          ? "border-0 border-b border-[var(--fold-ink)] bg-transparent shadow-none [background-image:none]"
+          : "divide-y divide-[var(--sheet-rule,var(--fold-rule))]",
+        className,
+      )}
     >
       {items.map((item, idx) => {
         const isOpen = openIds.includes(item.id);
         const headingId = `${baseId}-head-${item.id}`;
         const panelId = `${baseId}-panel-${item.id}`;
         return (
-          <div key={item.id} data-state={isOpen ? "open" : "closed"}>
+          <div
+            key={item.id}
+            data-state={isOpen ? "open" : "closed"}
+            className={cn(ruled && "border-t border-[var(--fold-ink)]")}
+          >
             <h3>
               <button
                 ref={(el) => {
@@ -119,7 +132,9 @@ export function FoldAccordion({
                 onKeyDown={(e) => onHeaderKeyDown(e, idx)}
                 className={cn(
                   "flex min-h-14 w-full items-center justify-between gap-4 text-left transition-colors hover:bg-[var(--fold-stage)]/60",
-                  isTimetable ? "px-4 py-5 sm:px-8 sm:py-6" : "px-5 py-4 sm:px-6",
+                  isTimetable ? "px-4 py-5 sm:px-8 sm:py-6" : "py-4",
+                  ruled ? "relative z-[1] min-h-[4.5rem]" : !isTimetable && "px-5 sm:px-6",
+                  ruled && isOpen && "[&_[data-title]]:text-[var(--fold-accent)] [&_svg]:text-[var(--fold-accent)]",
                 )}
               >
                 <span
@@ -146,9 +161,10 @@ export function FoldAccordion({
                     </span>
                   )}
                   <span
+                    data-title=""
                     className={cn(
-                      "min-w-0 break-words font-semibold text-[var(--sheet-fg,var(--fold-ink))]",
-                      isTimetable ? "text-lg sm:text-xl" : "text-base sm:text-lg",
+                      "min-w-0 break-words text-[var(--sheet-fg,var(--fold-ink))]",
+                      isTimetable ? "text-lg font-semibold sm:text-xl" : "text-[1.375rem] font-medium leading-snug",
                     )}
                   >
                     {item.title}
@@ -162,6 +178,7 @@ export function FoldAccordion({
                   )}
                   <ChevronDown
                     aria-hidden="true"
+                    strokeWidth={1.5}
                     className={cn(
                       "h-5 w-5 text-[var(--sheet-fg,var(--fold-ink))] transition-transform duration-200",
                       isOpen && "rotate-180",
@@ -170,26 +187,39 @@ export function FoldAccordion({
                 </span>
               </button>
             </h3>
-            <Crease
-              mode="hinge"
-              edge="top"
-              open={isOpen}
-              speed={speed}
-              spring={{ damping: 1, response: 0.36 }}
-              creaseOpacity={0.28}
-            >
-              <div
+            {item.pleats ? (
+              <PleatBox
+                open={isOpen}
                 id={panelId}
                 role="region"
                 aria-labelledby={headingId}
-                className={cn(
-                  "min-w-0 break-words border-t border-[var(--sheet-rule,var(--fold-rule))] bg-[var(--fold-stage)]/55 text-base leading-relaxed text-[var(--sheet-fg,var(--fold-ink))]",
-                  isTimetable ? "px-4 py-5 sm:px-8 sm:py-6" : "px-5 py-5 sm:px-6",
-                )}
+                className="fold-accordion-pleats min-w-0 break-words text-[var(--sheet-fg,var(--fold-ink))]"
               >
-                {item.content}
-              </div>
-            </Crease>
+                {[...item.pleats]}
+              </PleatBox>
+            ) : (
+              <Crease
+                mode="hinge"
+                edge="top"
+                open={isOpen}
+                speed={speed}
+                spring={{ damping: 1, response: 0.36 }}
+                creaseOpacity={0.28}
+              >
+                <div
+                  id={panelId}
+                  role="region"
+                  aria-labelledby={headingId}
+                  className={cn(
+                    "min-w-0 break-words text-base leading-relaxed text-[var(--sheet-fg,var(--fold-ink))]",
+                    ruled ? "bg-[var(--fold-back)] px-6 py-5" : "border-t border-[var(--sheet-rule,var(--fold-rule))] bg-[var(--fold-stage)]/55",
+                    isTimetable ? "px-4 py-5 sm:px-8 sm:py-6" : !ruled && "px-5 py-5 sm:px-6",
+                  )}
+                >
+                  {item.content}
+                </div>
+              </Crease>
+            )}
           </div>
         );
       })}

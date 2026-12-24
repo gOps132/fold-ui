@@ -495,6 +495,19 @@
     border-inline: 1px solid var(--fold-ink);
   }
 
+  /* Accordion answers: as tall as their words, the first leaf turned to show its back. */
+  .fold-accordion-pleats .fold-pleat-panel {
+    height: auto;
+    min-height: var(--fold-panel, 4rem);
+    padding-block: 0.75rem;
+    border: 0;
+  }
+
+  .fold-accordion-pleats .fold-pleat-panel:first-child {
+    background: var(--fold-back);
+    font-size: 1.25rem;
+  }
+
   /* The first leaf starts at the top of the list. */
   /* Field: a strip to write on, an end that turns over, and a slip for a wrong answer. */
   .fold-field-strip {

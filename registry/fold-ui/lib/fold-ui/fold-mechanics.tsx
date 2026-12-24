@@ -169,12 +169,20 @@ export function pleat(panels: (HTMLElement | null)[], sizes: number[], angles: n
 export function PleatBox({ open, children, className = "", ...rest }: { open: boolean; children: React.ReactNode[] } & Omit<React.ComponentProps<"div">, "children">) {
   const box = React.useRef<HTMLDivElement>(null);
   const panels = React.useRef<(HTMLElement | null)[]>([]);
+  const [, reflow] = React.useState(0);
   useSpring(open ? 1 : 0, (p) => {
-    const el = box.current, h = panels.current[0]?.offsetHeight ?? 0, a = Math.acos(clamp(p)) / rad;
+    const el = box.current, a = Math.acos(clamp(p)) / rad;
     if (!el) return;
-    el.style.height = `${pleat(panels.current, children.map(() => h), children.map(() => a), "y")}px`;
+    el.style.height = `${pleat(panels.current, children.map((_, i) => panels.current[i]?.offsetHeight ?? 0), children.map(() => a), "y")}px`;
     el.style.visibility = p < 0.004 ? "hidden" : "visible";
   }, { k: 150, c: 23 });
+  // A narrower page wraps the words and makes a panel taller, so the pleats are laid out again.
+  React.useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => reflow((n) => n + 1));
+    panels.current.forEach((panel) => panel && watch.observe(panel));
+    return () => watch.disconnect();
+  }, [children.length]);
   return (
     <div {...rest} ref={box} inert={!open} className={`fold-pleats ${className}`}>
       {children.map((c, i) => <div key={i} ref={(el) => { panels.current[i] = el; }} className="fold-pleat-panel">{c}</div>)}
