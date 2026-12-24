@@ -785,6 +785,101 @@
         "box-shadow": "none",
         "opacity": "1"
       },
+      ".fold-dialog": {
+        "visibility": "hidden"
+      },
+      ".fold-dialog-letter": {
+        "display": "grid",
+        "grid-template-rows": "auto minmax(0, 1fr) auto",
+        "max-height": "100%",
+        "perspective": "1400px",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-dialog-third": {
+        "position": "relative",
+        "display": "grid",
+        "min-height": "0",
+        "transform-style": "preserve-3d"
+      },
+      ".fold-dialog-head": {
+        "transform-origin": "bottom",
+        "z-index": "1"
+      },
+      ".fold-dialog-foot": {
+        "transform-origin": "top",
+        "z-index": "1"
+      },
+      ".fold-dialog-face": {
+        "display": "flex",
+        "align-items": "center",
+        "gap": "1rem",
+        "min-height": "min(11rem, 26dvh)",
+        "padding": "1.75rem",
+        "border": "1px solid var(--fold-ink)",
+        "backface-visibility": "hidden",
+        "font-size": "1.125rem",
+        "line-height": "1.6"
+      },
+      ".fold-dialog-body": {
+        "border-block": "0",
+        "overflow-y": "auto"
+      },
+      ".fold-dialog-head > .fold-dialog-face": {
+        "border-bottom-color": "var(--fold-rule)",
+        "touch-action": "none"
+      },
+      ".fold-dialog-foot > .fold-dialog-face": {
+        "border-top-color": "var(--fold-rule)"
+      },
+      ".fold-dialog-title": {
+        "font-size": "clamp(1.75rem, 8vw, 2.25rem)",
+        "font-weight": "500",
+        "line-height": "1.2"
+      },
+      ".fold-dialog-back": {
+        "position": "absolute",
+        "inset": "0",
+        "display": "flex",
+        "align-items": "center",
+        "justify-content": "center",
+        "font-size": "1.75rem",
+        "font-style": "normal",
+        "background": "var(--fold-back)",
+        "border": "1px solid var(--fold-ink)",
+        "backface-visibility": "hidden",
+        "transform": "rotateX(180deg)"
+      },
+      ".fold-drawer-panel": {
+        "display": "flex",
+        "align-items": "center",
+        "gap": "1.5rem",
+        "min-height": "4rem",
+        "padding-inline": "1.5rem",
+        "background": "var(--fold-surface)",
+        "border-inline": "1px solid var(--fold-ink)"
+      },
+      ".fold-drawer-panel:nth-child(even)": {
+        "background": "color-mix(in srgb, var(--fold-back) 45%, var(--fold-surface))"
+      },
+      ".fold-drawer-pull": {
+        "position": "relative",
+        "z-index": "1",
+        "display": "grid",
+        "place-items": "center",
+        "height": "1.75rem",
+        "background": "var(--fold-surface)",
+        "border": "1px solid var(--fold-ink)",
+        "cursor": "grab",
+        "touch-action": "none"
+      },
+      ".fold-drawer-pull:active": {
+        "cursor": "grabbing"
+      },
+      ".fold-drawer-pull i": {
+        "width": "3rem",
+        "height": "5px",
+        "border-block": "1px solid var(--fold-ink)"
+      },
       ".fold-card-tilt": {
         "transition": "transform 180ms ease-out"
       },

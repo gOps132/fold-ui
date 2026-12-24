@@ -4,9 +4,9 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Crease, Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
+import { Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
+import { clamp, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import {
-  computeDialogOriginOffset,
   resolveDialogLayerDepth,
   useBodyScrollLock,
   useOverlayDepth,
@@ -60,13 +60,18 @@ export type FoldDialogProps = {
   /** Spring speed multiplier (0.25 to 4). */
   speed?: number;
   className?: string;
+  /** Buttons for the foot of the letter. `close` folds it shut. */
+  actions?: (close: () => void) => React.ReactNode;
   children: React.ReactNode | ((ctx: FoldDialogRenderContext) => React.ReactNode);
 };
 
 const subscribeNever = () => () => {};
+const ease = (t: number) => t * t * (3 - 2 * t);
+/** How far a finger travels up the head of the letter to fold it from open to shut. */
+const DRAG_RANGE = 260;
 
 /**
- * Unfolding letter-folio modal dialog. Handles reference-counted page scroll
+ * A letter folded in thirds that flies out and opens as a modal dialog. Handles reference-counted page scroll
  * locking, LIFO topmost Escape handling when multiple dialogs are open,
  * z-index layer retention until close finishes, Tab focus trapping, focus
  * return to the invoking trigger on close, upward drag-to-close, optional
@@ -91,6 +96,7 @@ export function FoldDialog({
   grain,
   speed,
   className,
+  actions,
   children,
 }: FoldDialogProps) {
   const [internalOpen, setInternalOpen] = React.useState(defaultOpen);
@@ -128,15 +134,9 @@ export function FoldDialog({
     setLatchedDepth(0);
   }
 
-  const handleCloseSettle = React.useCallback(
-    (progress: number) => {
-      if (progress === 0 && !open) {
-        setLatchedDepth(0);
-      }
-    },
-    [open],
-  );
-
+  const overlayRef = React.useRef<HTMLDivElement>(null);
+  const headRef = React.useRef<HTMLDivElement>(null);
+  const footRef = React.useRef<HTMLDivElement>(null);
   const effectiveDepth = resolveDialogLayerDepth({
     open,
     liveDepth: depth,
@@ -265,13 +265,54 @@ export function FoldDialog({
     () => false,
   );
 
-  const originOffset =
-    origin === "trigger" && !isCustomRender && !reduced && mounted
-      ? computeDialogOriginOffset(originRect, {
-          width: window.innerWidth,
-          height: window.innerHeight,
-        })
-      : { dx: 0, dy: 0 };
+  // Where the folded letter starts: over its trigger, or a little small in the middle.
+  const spring = useSpring(
+    open ? 1 : 0,
+    (p) => {
+      const root = overlayRef.current;
+      const letter = dialogRef.current;
+      const head = headRef.current;
+      const foot = footRef.current;
+      if (!root || !letter || !head || !foot) return;
+      const shown = open || p >= 0.004;
+      root.style.visibility = shown ? "visible" : "";
+      const source = triggerWrapRef.current;
+      if (source) source.style.opacity = shown && origin === "trigger" && !reduced ? "0" : "";
+      const fly = ease(clamp(p / 0.45));
+      root.style.backgroundColor = `rgb(var(--fold-shade, 22 32 42) / ${(0.45 * fly).toFixed(3)})`;
+      letter.style.transform = "";
+      if (!reduced && fly < 1) {
+        let x = 0;
+        let y = 0;
+        let s = 0.6;
+        if (origin === "trigger" && originRect) {
+          const box = letter.getBoundingClientRect();
+          x = originRect.left + originRect.width / 2 - (box.left + box.width / 2);
+          y = originRect.top + originRect.height / 2 - (box.top + box.height / 2);
+          s = box.width ? originRect.width / box.width : s;
+        }
+        letter.style.transform = `translate(${x * (1 - fly)}px, ${y * (1 - fly)}px) scale(${s + (1 - s) * fly})`;
+      }
+      head.style.transform = reduced ? "" : `rotateX(${-177 * (1 - ease(clamp((p - 0.3) / 0.38)))}deg)`;
+      foot.style.transform = reduced ? "" : `rotateX(${179.4 * (1 - ease(clamp((p - 0.58) / 0.4)))}deg)`;
+      if (!shown && latchedDepth !== 0) setLatchedDepth(0);
+    },
+    { k: 62 * (speed ?? 1) ** 2, c: 15.5 * (speed ?? 1) },
+  );
+  // Moving to document.body after mount makes a new node, which needs painting.
+  React.useLayoutEffect(() => spring.set(spring.get()), [mounted, spring]);
+  React.useEffect(() => {
+    if (open && reduced) overlayRef.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], 180);
+  }, [open, reduced]);
+
+  // Dragging the head of the letter upward folds it; far enough and it closes.
+  const drag = React.useRef<number | null>(null);
+  const release = () => {
+    if (drag.current === null) return;
+    drag.current = null;
+    if (spring.get() < 0.6) setOpen(false);
+    else spring.to(1);
+  };
 
   const close = React.useCallback(() => setOpen(false), [setOpen]);
   const overlayInteractive = open || (isCustomRender && isPresent);
@@ -313,6 +354,7 @@ export function FoldDialog({
     </div>
   ) : (
     <div
+      ref={overlayRef}
       data-fold-component="dialog"
       data-state={open ? "open" : "closed"}
       data-origin={origin}
@@ -322,10 +364,8 @@ export function FoldDialog({
       // and hold their layer until the closing fold finishes.
       style={overlayStyle}
       className={cn(
-        "fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-200 sm:p-6",
-        open
-          ? "bg-black/55 opacity-100"
-          : "pointer-events-none bg-black/0 opacity-0",
+        "fold-dialog fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6",
+        !open && "pointer-events-none",
         backdropClassName,
       )}
       onMouseDown={(e) => {
@@ -341,69 +381,54 @@ export function FoldDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        style={
-          origin === "trigger" && !reduced && (originOffset.dx !== 0 || originOffset.dy !== 0)
-            ? {
-                transform: open
-                  ? "translate3d(0px, 0px, 0px)"
-                  : `translate3d(${originOffset.dx.toFixed(1)}px, ${originOffset.dy.toFixed(1)}px, 0px)`,
-                transition: "transform 340ms cubic-bezier(0.22, 1, 0.36, 1)",
-              }
-            : undefined
-        }
-        className={cn("w-full max-w-2xl min-w-0", className)}
+        className={cn("fold-dialog-letter w-full max-w-md min-w-0", className)}
       >
-        <Crease
-          mode="hinge"
-          edge="top"
-          open={open}
-          onOpenChange={setOpen}
-          onSettle={handleCloseSettle}
-          draggable
-          speed={speed}
-          spring={{ damping: 1, response: 0.34 }}
-          creaseOpacity={0.42}
-        >
+        <div ref={headRef} data-fold-flap="" className="fold-dialog-third fold-dialog-head">
           <Sheet
             tone={tone}
             grain={grain}
-            speed={speed}
-            className="fold-overlay-scroll max-h-[85dvh] overflow-y-auto border-2 border-[var(--fold-rule-strong)] shadow-[8px_8px_0_0_var(--fold-block-ink)]"
+            className="fold-dialog-face justify-between"
+            onPointerDown={(e: React.PointerEvent<HTMLElement>) => {
+              if ((e.target as Element).closest("button")) return;
+              drag.current = e.clientY;
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+            }}
+            onPointerMove={(e: React.PointerEvent) => {
+              if (drag.current !== null) spring.set(clamp(1 + (e.clientY - drag.current) / DRAG_RANGE));
+            }}
+            onPointerUp={release}
+            onPointerCancel={release}
           >
-            <div className="flex items-start justify-between gap-4 border-b border-[var(--fold-rule)] bg-[var(--fold-block-ink)] px-6 py-5 text-[var(--fold-on-ink)]">
-              <div className="min-w-0">
-                {kicker && (
-                  <p className="text-sm text-[var(--fold-block-3)]">
-                    {kicker}
-                  </p>
-                )}
-                <h2
-                  id={titleId}
-                  className="mt-1 break-words text-[clamp(1.2rem,1.05rem+0.5vw,1.5rem)] font-semibold leading-[1.2] tracking-[-0.018em]"
-                >
-                  {title}
-                </h2>
-              </div>
-              <button
-                ref={closeBtnRef}
-                type="button"
-                aria-label={closeLabel}
-                onClick={() => setOpen(false)}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center border border-[var(--fold-on-ink)]/30 text-[var(--fold-on-ink)] transition-colors hover:bg-[var(--fold-accent)] hover:text-[var(--fold-accent-ink)]"
-              >
-                <X className="h-5 w-5" />
-              </button>
+            <div className="min-w-0">
+              {kicker && <p className="text-sm text-[var(--fold-ink-muted)]">{kicker}</p>}
+              <h2 id={titleId} className="fold-dialog-title break-words">
+                {title}
+              </h2>
             </div>
-            <div className="min-w-0 break-words p-6">{children}</div>
-            {footerHint && (
-              <div className="border-t border-[var(--fold-rule)] bg-[var(--fold-stage)] px-6 py-3 text-center">
-                <span className="text-sm text-[var(--fold-ink-muted)]">
-                  {footerHint}
-                </span>
-              </div>
-            )}
+            <button
+              ref={closeBtnRef}
+              type="button"
+              aria-label={closeLabel}
+              onClick={() => setOpen(false)}
+              className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-[var(--fold-ink)] hover:bg-[var(--fold-accent)] hover:text-[var(--fold-accent-ink)]"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </Sheet>
-        </Crease>
+          <i aria-hidden className="fold-dialog-back" />
+        </div>
+        <div className="fold-dialog-third">
+          <Sheet tone={tone} grain={grain} className="fold-dialog-face fold-dialog-body fold-overlay-scroll">
+            <div className="min-w-0 flex-1 break-words">{children}</div>
+          </Sheet>
+        </div>
+        <div ref={footRef} data-fold-flap="" className="fold-dialog-third fold-dialog-foot">
+          <Sheet tone={tone} grain={grain} className="fold-dialog-face flex-col items-start justify-center">
+            {actions && <div className="flex w-full items-center gap-4 whitespace-nowrap">{actions(close)}</div>}
+            {footerHint && <span className="w-full text-center text-sm text-[var(--fold-ink-muted)]">{footerHint}</span>}
+          </Sheet>
+          <i aria-hidden className="fold-dialog-back">{title}</i>
+        </div>
       </div>
     </div>
   );

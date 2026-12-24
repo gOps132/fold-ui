@@ -117,30 +117,14 @@ html:root:has(.d) {
 .k-specs dt { opacity: 0.8; }
 
 .k-seal { width: min(20rem, 74vw); height: 8rem; font-size: 1.75rem; font-weight: 500; background: var(--fold-back); color: var(--ink); border: 1px solid var(--ink); cursor: pointer; }
-.k-dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; padding: 1rem; background: none; border: 0; overflow: hidden; color: var(--ink); }
-.k-dialog[open] { display: grid; place-items: center; }
-.k-dialog::backdrop { background: none; }
-.k-dim { position: absolute; inset: 0; background: rgb(var(--shade)); opacity: 0; }
-.k-letter { position: relative; width: min(28rem, 100%); height: 33rem; max-height: 100%; display: grid; grid-template-rows: repeat(3, 1fr); perspective: 1400px; }
-.k-third { position: relative; transform-style: preserve-3d; }
-.k-third[data-at="head"] { transform-origin: bottom; z-index: 1; }
-.k-third[data-at="foot"] { transform-origin: top; z-index: 1; }
-.k-third > * { position: absolute; inset: 0; display: flex; align-items: center; gap: 1rem; padding: 1.75rem; background: var(--sheet); background-image: var(--washi); border: 1px solid var(--ink); backface-visibility: hidden; font-size: 1.125rem; line-height: 1.6; }
-.k-third[data-at="head"] > div { justify-content: space-between; border-bottom-color: var(--rule); }
-.k-third:not([data-at]) > div { border-block: 0; }
-.k-third[data-at="foot"] > div { border-top-color: var(--rule); }
-.k-third > i { background-color: var(--fold-back); transform: rotateX(180deg); justify-content: center; font-size: 1.75rem; }
-.k-third h2 { white-space: nowrap; font-size: clamp(1.75rem, 8vw, 2.25rem); font-weight: 500; }
-.k-third button { white-space: nowrap; }
-.k-x { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; cursor: pointer; }
 
 .k-drawer { width: min(28rem, 100%); }
+.k-arrow { flex: none; width: 0.7rem; height: 0.7rem; border-right: 1.5px solid; border-bottom: 1.5px solid; rotate: 45deg; translate: 0 -0.2rem; transition: rotate 260ms, translate 260ms; }
+.k-arrow[data-open="true"] { rotate: 225deg; translate: 0 0.2rem; }
+.k-trigger { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 4rem; padding-inline: 1.5rem; background: var(--ink); color: var(--sheet); font-size: 1.375rem; cursor: pointer; position: relative; z-index: 1; }
 :is(.k-panel, .fold-pleat-panel) { position: absolute; inset-inline: 0; top: 0; height: 4rem; display: flex; align-items: center; gap: 1.5rem; padding-inline: 1.5rem; transform-origin: top; background: var(--sheet); border-inline: 1px solid var(--ink); }
 :is(.k-panel, .fold-pleat-panel):nth-child(even) { background: color-mix(in srgb, var(--fold-back) 45%, var(--sheet)); }
-:is(.k-panel, .fold-pleat-panel) b { width: 3rem; font-size: 1.25rem; font-weight: 500; }
-.k-pull { position: relative; z-index: 1; display: grid; place-items: center; height: 1.75rem; background: var(--sheet); border: 1px solid var(--ink); cursor: grab; touch-action: none; }
-.k-pull:active { cursor: grabbing; }
-.k-pull i { width: 3rem; height: 5px; border-block: 1px solid var(--ink); }
+:is(.k-panel, .fold-pleat-panel) b { flex: none; width: 3rem; font-size: 1.25rem; font-weight: 500; }
 
 .k-archive { display: grid; justify-items: center; gap: 1.75rem; }
 .k-table { width: 13rem; height: 13rem; perspective: 900px; }
@@ -195,7 +179,7 @@ html:root:has(.d) {
 
 @media (prefers-reduced-motion: reduce) {
   [class^="k-"], [class^="k-"] * { transition-duration: 0s !important; transition-delay: 0s !important; }
-  .k-dialog[open], .fold-pleats { animation: k-fade 180ms; }
+  .fold-pleats { animation: k-fade 180ms; }
   @keyframes k-fade { from { opacity: 0; } }
 }
 
@@ -297,3 +281,5 @@ html:root:has(.d) {
   .s-letter[data-sealed] .l-sheet { animation: none; }
   .l-seal, .s-letter[data-sealed] .l-seal, .s-letter[data-sealed] .l-seal:hover { transform: translateZ(4px); transition: opacity 0.18s; }
 }
+
+[data-fold-component="dialog"] :is(.fold-dialog-title, .fold-dialog-back) { font-family: var(--font-mincho), serif; }

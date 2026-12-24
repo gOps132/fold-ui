@@ -2,20 +2,32 @@
 
 import { useState } from "react";
 
-import { FoldButton } from "@/registry/fold-ui/fold-button/fold-button";
 import { FoldDrawer } from "@/registry/fold-ui/fold-drawer/fold-drawer";
+
+const STEPS = [
+  ["Mon", "Packed between two boards"],
+  ["Tue", "With the carrier"],
+  ["Wed", "At your local depot"],
+  ["Thu", "At your door, uncreased"],
+];
 
 export default function Demo() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="grid w-full max-w-xs justify-items-center">
-      <FoldButton variant="ink" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? "Fold away" : "Show delivery"}
-      </FoldButton>
-      <FoldDrawer open={open} className="mt-3 w-full" contentClassName="border border-current p-4">
-        <h3 className="font-medium">Flat post, three days</h3>
-        <p className="text-sm">Sheets travel between two boards, so nothing arrives creased.</p>
+    <div className="k-drawer">
+      <button type="button" className="k-trigger d-m" aria-expanded={open} aria-controls="k-steps" onClick={() => setOpen(!open)}>
+        <span>Delivery, four days</span>
+        <i aria-hidden className="k-arrow" data-open={open} />
+      </button>
+      <FoldDrawer id="k-steps" pleats pull open={open} onOpenChange={setOpen}>
+        {STEPS.map(([when, what]) => (
+          <div key={when} className="flex items-center gap-6">
+            <b className="d-m">{when}</b>
+            <span>{what}</span>
+          </div>
+        ))}
       </FoldDrawer>
+      <p className="mt-5 text-center text-ink-2">Free over ten sheets.</p>
     </div>
   );
 }
