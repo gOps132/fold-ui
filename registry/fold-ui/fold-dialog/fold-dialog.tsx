@@ -178,27 +178,38 @@ export function FoldDialog({
     first?.focus();
   }, [initialFocusRef]);
 
+  // Held in a ref so a new `initialFocusRef` cannot restart the effect below mid-dialog.
+  const focusFirstRef = React.useRef(focusFirst);
+  React.useLayoutEffect(() => {
+    focusFirstRef.current = focusFirst;
+  }, [focusFirst]);
+
   React.useEffect(() => {
     if (open) {
-      wasOpenRef.current = true;
-      lastFocusedRef.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      const frame = requestAnimationFrame(() => focusFirst());
+      // Remember the invoker only as the dialog opens. Later, the focused element is
+      // something inside it, or `body` once a submitted form has removed its button.
+      if (!wasOpenRef.current) {
+        wasOpenRef.current = true;
+        const active = document.activeElement;
+        lastFocusedRef.current =
+          active instanceof HTMLElement && active !== document.body ? active : null;
+      }
+      const frame = requestAnimationFrame(() => focusFirstRef.current());
       return () => cancelAnimationFrame(frame);
     }
 
     if (wasOpenRef.current) {
       wasOpenRef.current = false;
       const target =
-        (lastFocusedRef.current && lastFocusedRef.current.isConnected
-          ? lastFocusedRef.current
-          : originRef?.current) ?? null;
+        (lastFocusedRef.current?.isConnected ? lastFocusedRef.current : null) ??
+        originRef?.current ??
+        triggerWrapRef.current?.querySelector<HTMLElement>("button, a[href], input, [tabindex]");
       lastFocusedRef.current = null;
-      if (target && target.isConnected) {
+      if (target?.isConnected) {
         target.focus();
       }
     }
-  }, [open, focusFirst, originRef]);
+  }, [open, originRef]);
 
   // Restore focus if the dialog unmounts while open.
   React.useEffect(() => {
