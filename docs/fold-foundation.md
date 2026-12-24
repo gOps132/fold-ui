@@ -1,10 +1,10 @@
 # Fold Foundation: Installable Folding Primitives and Components
 
-*Live documentation at `/foundation` · Full example page at `/concept` · Registry source in `registry/fold-ui/`*
+*Live documentation at `/sdk` · Full example page at `/concept` · Registry source in `registry/fold-ui/`*
 
 Most web component libraries treat the interface as nested boxes that appear, slide, or fade. Fold Foundation starts from a different physical contract: **content lives on two-sided sheets of paper connected by creases**. Surfaces unfold into view, turn over to expose their reverse side, or pleat shut while conserving physical length.
 
-Plain building blocks and all nine components use pure CSS 3D transforms and **never import the origami solver or canvas engine**. Only `origami-figure` depends on `origami-sdk`.
+Plain building blocks and all seventeen components use pure CSS 3D transforms and **never import the origami solver or canvas engine**. Only `origami-figure` depends on `origami-sdk`.
 
 ---
 
@@ -15,14 +15,14 @@ Plain building blocks and all nine components use pure CSS 3D transforms and **n
 | Shared spring, drag, scroll & scroll-lock driver | `registry/fold-ui/lib/fold-ui/fold-motion.ts` | `fold-primitives` | No (uses only self-contained `origami/scroll.ts`) |
 | Portable paper tokens & `@layer components` CSS | `registry/fold-ui/lib/fold-ui/fold-foundation.css` | `fold-primitives` (inlined via `registry.json` `cssVars` & `css`) | No |
 | Core building blocks (`Sheet`, `Crease`, `Face`) | `registry/fold-ui/lib/fold-ui/fold-primitives.tsx` | `fold-primitives` | No |
-| Nine plain components (one file per component) | `registry/fold-ui/fold-*/fold-*.tsx` | `fold-button`, `fold-nav`, `fold-card`, `fold-dialog`, `fold-accordion`, `fold-tabs`, `fold-menu`, `fold-field`, `fold-section` | No |
-| Complete plain bundle (primitives + all 9 components) | All plain items above | `fold-foundation` | No |
+| Seventeen plain components (one file per component) | `registry/fold-ui/fold-*/fold-*.tsx` | `fold-button`, `fold-nav`, `fold-card`, `fold-dialog`, `fold-accordion`, `fold-tabs`, `fold-menu`, `fold-field`, `fold-section` | No |
+| Complete plain bundle (primitives + all 17 components) | All plain items above | `fold-foundation` | No |
 | Uncut-sheet canvas figure | `registry/fold-ui/origami-figure/origami-figure.tsx` | `origami-figure` | Yes (`origami-sdk`) |
 
 Install the full plain bundle or any individual item with the shadcn CLI:
 
 ```sh
-# All plain building blocks and nine components (zero origami solver files)
+# All plain building blocks and seventeen components (zero origami solver files)
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-foundation.json
 
 # Individual plain items
@@ -49,7 +49,7 @@ Everything in Fold Foundation composes from four plain building blocks (plus `Or
 
 ---
 
-## 3. The Nine Plain Components
+## 3. The Plain Components
 
 Each component maps an interface state to a physical paper state and lives in its own registry item under `registry/fold-ui/<slug>/<slug>.tsx`:
 
@@ -64,6 +64,14 @@ Each component maps an interface state to a physical paper state and lives in it
 | `FoldMenu` | `fold-menu` | Trigger + `Crease(hinge)` + `Sheet` | Short action slip hinged immediately beneath its trigger | `open`, `defaultOpen`, `onOpenChange`, `align`, `variant`, `tone`, `grain`, `speed`, `panelClassName`, `className`. Joins the overlay stack, so Escape closes the top overlay only. |
 | `FoldField` | `fold-field` | Native control + `Crease(hinge)` | Validation error unfolds as a contrasting slip beneath the baseline | Render prop receives `id`, `aria-invalid`, `aria-describedby`, `required`; plus `error`, `hint`, `required`, `speed`, `className` |
 | `FoldSection` | `fold-section` | `useFoldMotion(bindScroll)` | Folio settles from an entry tilt down to flat `0 deg` on scroll | `maxAngle` (8), `onAngleChange`, `speed`, `id`, `ariaLabelledBy`, `className` |
+| `FoldTooltip` | `fold-tooltip` | Hinged tab | A short note folds up beside its word | `content`, `children` (one focusable element), `grain`, `speed`, `className`. Opens on hover and focus, Escape dismisses, linked by `aria-describedby`. |
+| `FoldSelect` | `fold-select` | Trigger + hinged panels | The list unfolds above and below the choice | `label`, `options`, `value`, `defaultValue`, `onValueChange`, `placeholder`, `name`, `disabled`. Arrows, Home, End, type-ahead, Enter, Escape. |
+| `FoldCheckbox` | `fold-checkbox` | Native checkbox + two faces | The square turns over corner to corner | `checked`, `defaultChecked`, `onCheckedChange`, `label`, any input attribute |
+| `FoldSwitch` | `fold-switch` | Native input with `role="switch"` + flap | One flap turns from the plain side to the coloured side | `checked`, `defaultChecked`, `onCheckedChange`, `label`, any input attribute |
+| `FoldNumber` | `fold-number` | Buttons + folding page | Half the page folds down to the next number | `label`, `value`, `defaultValue`, `onValueChange`, `min`, `max`, `step`, `name`, `disabled` |
+| `FoldCalendar` | `fold-calendar` | Date grid + folding month | Months lift like pages on a wall calendar | `value`, `defaultValue`, `onValueChange`, `min`, `max`, `today`, `locale`, `weekStartsOn`. Arrows, Page Up/Down, Home, End. |
+| `FoldToast` | `fold-toast` | Polite live region + slip | A slip folds up from the edge and offers undo | `open`, `defaultOpen`, `onOpenChange`, `onUndo`, `undoLabel`, `duration`. The timer pauses on hover and focus. |
+| `FoldProgress` | `fold-progress` | `role="progressbar"` strip | Parts turn over one at a time | `label`, `value`, `max`, `parts`, `showValue` |
 
 ---
 

@@ -833,143 +833,34 @@ export const FEATURES = [
     },
   },
   {
-    slug: "foundation",
-    title: "Fold Foundation components reference: opening sheet, 9 scenes, palettes, llms.txt",
+    slug: "components",
+    title: "The 18 components on /sdk: index, stage, hash and llms.txt",
     async run(h) {
-      const { page, errors } = await h.open("/foundation/components", { width: 1440, height: 900 });
-      await page.getByRole("heading", { name: /One sheet\. Nine components\./i, level: 1 }).waitFor();
-
-      const ids = [
-        "index",
-        "fold-nav",
-        "fold-card",
-        "fold-dialog",
-        "fold-menu",
-        "fold-tabs",
-        "fold-accordion",
-        "fold-field",
-        "fold-button",
-        "fold-section",
-        "primitives",
-        "origami-figure",
-        "closing",
-      ];
-      for (const id of ids) {
-        h.check(`section #${id} renders`, (await page.locator(`#${id}`).count()) === 1);
+      const { page, errors } = await h.open("/sdk", { width: 1440, height: 900 });
+      const tabs = page.getByRole("tablist", { name: "Components" }).getByRole("tab");
+      h.check("the index lists 18 components", (await tabs.count()) === 18);
+      await tabs.first().focus();
+      let shown = 0;
+      for (let i = 0; i < 18; i++) {
+        const id = (await tabs.nth(i).getAttribute("id")).slice(2);
+        if (await h.waitFor(() => page.locator(`.sdk-face[data-component="${id}"] > *`).count(), { timeout: 8000 })) shown++;
+        if (i < 17) await page.keyboard.press("ArrowDown");
       }
-      h.check("object index has 9 folded-paper tiles", (await page.locator("[data-index-tile]").count()) === 9);
-      h.check("zero origami canvas on initial /foundation load", (await page.locator("#origami-figure canvas").count()) === 0);
+      h.check("arrow keys show every component", shown === 18, `${shown} of 18`);
+      await page.goto(new URL("/sdk#calendar", page.url()).href, { waitUntil: "networkidle" });
+      h.check("a link with a hash opens that component", Boolean(await h.waitFor(() => page.locator('.sdk-face[data-component="calendar"]').count(), { timeout: 5000 })));
+      h.check("no sideways scrolling", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await h.shot(page, "calendar");
 
-      const dupIds = await page.evaluate(() => {
-        const seen = new Map();
-        for (const el of document.querySelectorAll("[id]")) {
-          if (el.id) seen.set(el.id, (seen.get(el.id) ?? 0) + 1);
-        }
-        return [...seen.entries()].filter(([, n]) => n > 1).map(([id]) => id);
-      });
-      h.check("no duplicate DOM ids on /foundation", dupIds.length === 0, dupIds.join(", "));
-      h.check("1440px: no horizontal overflow", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      await h.shot(page, "hero");
-
-      // Opening packet unfolds into live controls
-      await page.getByTestId("opening-packet-trigger").click();
-      h.check("Opening packet unfolds into working controls", Boolean(await h.waitFor(async () =>
-        Number((await page.getByTestId("opening-sheet").getAttribute("data-fold-progress")) ?? "0") >= 0.998, { timeout: 4000 })));
-      await h.shot(page, "folded");
-
-      // FoldCard flip + inert handoff
-      const card = page.locator('#fold-card [data-fold-component="card"]').first();
-      await card.scrollIntoViewIfNeeded();
-      await card.getByRole("button", { name: /Turn over/i }).first().click();
-      h.check("FoldCard flips and swaps inert between front and back faces", Boolean(await h.waitFor(async () =>
-        card.evaluate((el) => {
-          const f = el.querySelector('[data-fold-primitive="face"][data-side="front"]');
-          const b = el.querySelector('[data-fold-primitive="face"][data-side="back"]');
-          return Boolean(f?.inert && !b?.inert);
-        }), { timeout: 4000 })));
-
-      // FoldDialog stacked LIFO Escape + ref-counted scroll lock + focus return
-      const open1 = page.getByTestId("open-controlled-dialog");
-      await open1.scrollIntoViewIfNeeded();
-      await open1.click();
-      const d1 = page.getByRole("dialog", { name: /Winter Kozo Proofing Letter/i });
-      h.check("Dialog 1 opens and locks root scroll without locking body", Boolean(await h.waitFor(async () =>
-        (await d1.isVisible()) && (await page.evaluate(() => document.documentElement.style.overflow === "hidden" && document.body.style.overflow === "")), { timeout: 4000 })));
-      await page.getByTestId("open-stacked-dialog").click();
-      const d2 = page.getByRole("dialog", { name: /Wax seal check/i });
-      h.check("Stacked Dialog 2 opens above Dialog 1", Boolean(await h.waitFor(() => d2.isVisible(), { timeout: 4000 })));
-      await page.keyboard.press("Escape");
-      h.check("First Escape closes Dialog 2 only and keeps root scroll locked", Boolean(await h.waitFor(async () =>
-        !(await d2.isVisible()) && (await d1.isVisible()) && (await page.evaluate(() => document.documentElement.style.overflow === "hidden" && document.body.style.overflow === "")), { timeout: 4000 })));
-      await page.keyboard.press("Escape");
-      h.check("Second Escape closes Dialog 1, unlocks scroll, and returns focus to trigger", Boolean(await h.waitFor(async () =>
-        !(await d1.isVisible()) && (await page.evaluate(() => document.documentElement.style.overflow === "" && document.body.style.overflow === "")) && (await open1.evaluate((el) => document.activeElement === el)), { timeout: 4000 })));
-
-      // FoldMenu sibling switching + Escape focus return
-      const menuA = page.locator("#fold-menu").getByRole("button", { name: /^District:/i });
-      const menuB = page.locator("#fold-menu").getByRole("button", { name: /^Stock:/i });
-      await menuA.scrollIntoViewIfNeeded();
-      await menuA.click();
-      await menuB.click();
-      h.check("Opening Stock menu closes District menu cleanly", Boolean(await h.waitFor(async () =>
-        (await menuA.getAttribute("aria-expanded")) === "false" && (await menuB.getAttribute("aria-expanded")) === "true", { timeout: 4000 })));
-      await page.keyboard.press("Escape");
-      h.check("Escape closes Stock menu and returns focus to trigger", Boolean(await h.waitFor(async () =>
-        (await menuB.getAttribute("aria-expanded")) === "false" && (await menuB.evaluate((el) => document.activeElement === el)), { timeout: 4000 })));
-
-      // FoldTabs keyboard + inert inactive panel
-      const tabs = page.locator("#fold-tabs").getByRole("tab");
-      await tabs.nth(0).scrollIntoViewIfNeeded();
-      await tabs.nth(0).focus();
-      await page.keyboard.press("ArrowRight");
-      h.check("FoldTabs ArrowRight selects second tab and marks first panel inert", Boolean(await h.waitFor(async () =>
-        (await tabs.nth(1).getAttribute("aria-selected")) === "true" &&
-        (await page.locator('#fold-tabs [data-fold-mode="hinge"]').nth(0).evaluate((el) => el.inert)), { timeout: 4000 })));
-
-      // FoldAccordion dynamic height + inert closed row
-      const acc = page.locator("#fold-accordion");
-      await acc.scrollIntoViewIfNeeded();
-      const accHinge0 = acc.locator('[data-fold-mode="hinge"]').nth(0);
-      const accBefore = await accHinge0.evaluate((el) => el.getBoundingClientRect().height);
-      await page.getByTestId("accordion-grow-btn").click();
-      h.check("FoldAccordion grows when content changes while open", Boolean(await h.waitFor(async () =>
-        (await accHinge0.evaluate((el) => el.getBoundingClientRect().height)) > accBefore + 20, { timeout: 4000 })));
-      h.check("Closed accordion row is inert", await acc.locator('[data-fold-mode="hinge"]').nth(1).evaluate((el) => el.inert));
-
-      // FoldField validation slip
-      await page.getByTestId("field-submit-btn").scrollIntoViewIfNeeded();
-      await page.getByTestId("field-submit-btn").click();
-      h.check("FoldField unfolds validation error with aria-invalid=true", Boolean(await h.waitFor(async () =>
-        (await page.getByTestId("field-email-input").getAttribute("aria-invalid")) === "true", { timeout: 4000 })));
-
-      // PaperControls: Wada palette + Dark paper toggle
-      await page.evaluate(() => window.scrollTo(0, 0));
-      const bgBefore = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-      await page.getByTestId("paper-controls-trigger").click();
-      await page.locator('[data-palette-id="211"]').click();
-      const bgPalette = await h.waitFor(async () => {
-        const bg = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
-        return bg !== bgBefore ? bg : null;
-      }, { timeout: 3000 });
-      h.check("Wada palette switch updates html background", Boolean(bgPalette), `${bgBefore} -> ${bgPalette}`);
-      await page.keyboard.press("Escape");
-      await h.shot(page, "palette");
-
-      // /llms.txt serves both SDK and Fold Foundation guides
       const guide = await page.request.get(new URL("/llms.txt", page.url()).href);
       const text = await guide.text();
-      h.check("/llms.txt includes Fold Foundation alongside Origami SDK", guide.ok() && /fold-origami/.test(text) && /fold-foundation/.test(text));
-      noErrors(h, "foundation desktop", errors);
+      h.check("/llms.txt includes the components alongside the origami SDK", guide.ok() && /fold-origami/.test(text) && /fold-foundation/.test(text));
+      noErrors(h, "components", errors);
 
-      // Tablet 768px & Phone 390px overflow checks
-      const tablet = await h.open("/foundation/components", { width: 768, height: 1024 });
-      h.check("768px: no horizontal overflow", await tablet.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      noErrors(h, "foundation tablet", tablet.errors);
-
-      const phone = await h.open("/foundation/components", { width: 390, height: 844 });
-      h.check("390px: no horizontal overflow", await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const phone = await h.open("/sdk", { width: 390, height: 844 });
+      h.check("no sideways scrolling on a phone", await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await h.shot(phone.page, "mobile");
-      noErrors(h, "foundation phone", phone.errors);
+      noErrors(h, "components on a phone", phone.errors);
     },
   },
 ];

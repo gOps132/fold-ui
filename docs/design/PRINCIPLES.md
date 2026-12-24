@@ -15,12 +15,16 @@ The folding surfaces are washi, an opaque, fibrous paper, set against woven clot
 
 ## 2. One sheet, partitioned (the cover of Wada's dictionary)
 
+This section is for every page except `/sdk`, which is laid out as described at the end of it.
+
 The reference is the Seigensha cover of *A Dictionary of Color Combinations*: a kraft ground, one contained rectangle split into flat colour blocks of different sizes, thin even gutters of the ground between them, the title inside a block in the ground colour and the small text in another block.
 
 - **One frame.** `main` is a single `.frame`. Every section, the hero included, is a set of blocks (`.leaf`) that partition the same 12 columns. Nothing floats on the ground and nothing sits outside a block except the header and the frame's own margin.
 - **One gutter.** Blocks are separated by `--seam` (4px on the landing page) of the ground, everywhere: between blocks in a row, between rows, between sections. Square corners.
 - **Different sizes, one container.** The hero is a tall title block, the widest block for the folding word, two small blocks for the lead and the combination, and a full-width block for the install command. Each section opens with a title block (4 columns, in colour), a one-column textile and a lead block (7 columns, paper), then its working blocks.
 - **Colour blocks and paper blocks.** A colour block (`.leaf-1`, `.leaf-2`, `.leaf-3`) is a flat book colour carrying headings and lead text. Working content (demos, code, controls) sits in paper blocks (`.leaf`, `--sheet`; demos on `--stage`), because code and controls need the calmest ground.
+
+**`/sdk` is an index and one stage.** A grouped index of components sits beside one stage sheet that shows the chosen one. Choosing another folds the sheet to show it, each component with its own fold. The face of the sheet alternates between paper and a back tinted by group. The rest of the page is one column with thin rules, without colour blocks or gutters.
 
 ## 3. Ma (間): the space is part of the work
 
@@ -29,6 +33,8 @@ Empty space is placed, not left over. It lives inside blocks (`--pad`, 16 to 28p
 ## 4. Kanso (簡素): only what is needed
 
 Remove before adding. One display face and one text face (Bricolage Grotesque, set with optical sizing for both roles) and Azeret Mono for code only. Three type sizes per section at most (display or title, name, text) plus code. Display type sits inside a colour block in the ground colour; small supporting text sits in a different block. One action is primary per surface. Advanced controls sit one level down (the "Paper, feel and order" disclosure), not in the first view.
+
+`/sdk` uses Shippori Mincho for display and the index, Zen Kaku Gothic New for text and M PLUS 1 Code for code, with one fixed palette: cool washi, sumi ink, one red, pale blue on the back of the paper and a muted tint per group. The palette switch and section 8 do not apply there.
 
 ## 5. Shibui (渋い): quiet until touched
 

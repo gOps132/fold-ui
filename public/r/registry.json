@@ -6978,7 +6978,7 @@
       "name": "fold-foundation",
       "type": "registry:ui",
       "title": "Fold Foundation",
-      "description": "The complete plain-HTML folding foundation: Sheet, Crease, Face, useFoldMotion, and all nine CSS 3D components. No origami solver or canvas engine.",
+      "description": "The complete plain-HTML folding foundation: Sheet, Crease, Face, useFoldMotion, and all seventeen CSS 3D components. No origami solver or canvas engine.",
       "dependencies": [
         "react-dom",
         "lucide-react"
@@ -7386,7 +7386,7 @@
       "name": "fold-ui",
       "type": "registry:ui",
       "title": "fold-ui",
-      "description": "Everything: FoldDrawer, ScrollFoldStack, ViewportUnfold, OrigamiText, OrigamiSvg, OrigamiChain, OrigamiFigure, the nine Fold Foundation components, and the shared paper, foundation, and origami libs.",
+      "description": "Everything: FoldDrawer, ScrollFoldStack, ViewportUnfold, OrigamiText, OrigamiSvg, OrigamiChain, OrigamiFigure, the seventeen Fold Foundation components, and the shared paper, foundation, and origami libs.",
       "dependencies": [
         "react-dom",
         "clipper2-ts",

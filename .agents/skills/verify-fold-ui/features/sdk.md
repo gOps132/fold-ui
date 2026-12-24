@@ -11,7 +11,7 @@
 
 ## How to get to it (user POV)
 
-Choose **SDK** in the header of the landing page (or in its mobile menu), or go to `/sdk`.
+Choose **SDK** in the header of the landing page (or in its mobile menu), or go to `/sdk`. The component index at the top of the page has its own [journey](components.md).
 
 ## Driving it with Playwright
 

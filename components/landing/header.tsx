@@ -14,7 +14,6 @@ export const SECTIONS = [
 
 /** Places outside this page. */
 const PAGES = [
-  { href: "/foundation", label: "Foundation" },
   { href: "/sdk", label: "SDK" },
   { href: "/playground", label: "Playground" },
 ];

@@ -2,7 +2,7 @@
   "$schema": "https://ui.shadcn.com/schema/registry-item.json",
   "name": "fold-foundation",
   "title": "Fold Foundation",
-  "description": "The complete plain-HTML folding foundation: Sheet, Crease, Face, useFoldMotion, and all nine CSS 3D components. No origami solver or canvas engine.",
+  "description": "The complete plain-HTML folding foundation: Sheet, Crease, Face, useFoldMotion, and all seventeen CSS 3D components. No origami solver or canvas engine.",
   "dependencies": [
     "react-dom",
     "lucide-react"

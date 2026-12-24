@@ -1231,10 +1231,10 @@ export function OrihonPage() {
           <div className="fold-seam mt-8 flex flex-wrap items-center justify-between gap-3 pt-5 text-xs text-[#c7d0cc]">
             <span>© ORIHON Cartography Press · All sheets printed uncut recto-verso.</span>
             <Link
-              href="/foundation"
+              href="/sdk"
               className="inline-flex items-center gap-1 font-mono text-[0.7rem] text-[var(--c-celadon)] underline decoration-[var(--c-celadon)]/60 underline-offset-4 hover:text-[var(--c-sheet)]"
             >
-              <span>Built with fold-ui Foundation</span>
+              <span>Built with fold-ui</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
