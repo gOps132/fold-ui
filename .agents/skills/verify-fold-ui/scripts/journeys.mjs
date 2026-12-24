@@ -146,7 +146,7 @@ export const FEATURES = [
       const menuNav = m.locator('nav[aria-label="Menu"]');
       const menuShown = await h.waitFor(() => menuNav.isVisible(), { timeout: 4000 });
       const menuLinks = await menuNav.locator("a").count();
-      h.check("Menu opens to a visible nav with 8 links", Boolean(menuShown) && menuLinks === 8, `visible ${menuShown}, links ${menuLinks}`);
+      h.check("Menu opens to a visible nav with 7 links", Boolean(menuShown) && menuLinks === 7, `visible ${menuShown}, links ${menuLinks}`);
       await h.shot(m, "menu-open");
       await m.keyboard.press("Escape");
       h.check("Escape closes the Menu drawer (nav hidden, aria-expanded=false)",
@@ -684,6 +684,8 @@ export const FEATURES = [
         h.waitFor(async () => (await picture(at)) !== from, { timeout: 5000 }).then(Boolean);
 
       await paper.waitFor();
+      // The editor sits below the component stage and autoplay waits to be seen.
+      await paper.scrollIntoViewIfNeeded();
       h.check("the paper folds itself", Boolean(await folded()), `progress ${await progress()}`);
       h.check("the first sample has no problems", /No problems/.test(await problems.textContent()));
       await h.shot(page, "folded");

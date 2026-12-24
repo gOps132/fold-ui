@@ -10,7 +10,7 @@ The home page at `/`: hero, section navigation, sections present, the sheet-unfo
 - Clicking a section link sets `aria-current="true"` on that link.
 - Sheets that are on screen after the Origami text jump are flat (computed transform `none` or identity).
 - At 375px, no horizontal overflow.
-- Mobile "Menu" button opens the `nav[aria-label="Menu"]` drawer: the nav is visible and has 8 links. Escape closes it: the nav is hidden and `aria-expanded` returns to `false`.
+- Mobile "Menu" button opens the `nav[aria-label="Menu"]` drawer: the nav is visible and has 7 links. Escape closes it: the nav is hidden and `aria-expanded` returns to `false`.
 - No console errors or page errors on desktop or mobile.
 - Screenshots: `landing-page-hero.png`, `landing-page-components-in-view.png`, `landing-page-origami-text-in-view.png`, `landing-page-menu-open.png`.
 
