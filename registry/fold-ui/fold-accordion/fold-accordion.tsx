@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PleatBox } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { Crease, Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
@@ -117,7 +116,6 @@ export function FoldAccordion({
           <div
             key={item.id}
             data-state={isOpen ? "open" : "closed"}
-            className={cn(ruled && "border-t border-[var(--fold-ink)]")}
           >
             <h3>
               <button
@@ -133,8 +131,8 @@ export function FoldAccordion({
                 className={cn(
                   "flex min-h-14 w-full items-center justify-between gap-4 text-left transition-colors hover:bg-[var(--fold-stage)]/60",
                   isTimetable ? "px-4 py-5 sm:px-8 sm:py-6" : "py-4",
-                  ruled ? "relative z-[1] min-h-[4.5rem]" : !isTimetable && "px-5 sm:px-6",
-                  ruled && isOpen && "[&_[data-title]]:text-[var(--fold-accent)] [&_svg]:text-[var(--fold-accent)]",
+                  ruled ? "relative z-[1] min-h-[4.5rem] border-t border-[var(--fold-ink)]" : !isTimetable && "px-5 sm:px-6",
+                  ruled && isOpen && "[&_[data-title]]:text-[var(--fold-accent)] [&_[data-arrow]]:text-[var(--fold-accent)]",
                 )}
               >
                 <span
@@ -176,12 +174,12 @@ export function FoldAccordion({
                       {item.summary}
                     </span>
                   )}
-                  <ChevronDown
+                  <span
                     aria-hidden="true"
-                    strokeWidth={1.5}
+                    data-arrow=""
                     className={cn(
-                      "h-5 w-5 text-[var(--sheet-fg,var(--fold-ink))] transition-transform duration-200",
-                      isOpen && "rotate-180",
+                      "h-[0.7rem] w-[0.7rem] border-b-[1.5px] border-r-[1.5px] border-current text-[var(--sheet-fg,var(--fold-ink))] transition-[rotate,translate] duration-[260ms]",
+                      isOpen ? "translate-y-[0.2rem] rotate-[225deg]" : "-translate-y-[0.2rem] rotate-45",
                     )}
                   />
                 </span>

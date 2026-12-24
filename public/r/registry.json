@@ -5598,9 +5598,7 @@
       "type": "registry:ui",
       "title": "Fold Accordion",
       "description": "Pleated concertina disclosure stack with hinged CSS 3D leaves, ResizeObserver height tracking, controlled or uncontrolled state, and arrow-key navigation.",
-      "dependencies": [
-        "lucide-react"
-      ],
+      "dependencies": [],
       "files": [
         {
           "path": "registry/fold-ui/fold-accordion/fold-accordion.tsx",
