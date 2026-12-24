@@ -64,3 +64,11 @@ for (const item of items.filter((i) => i.css?.["@layer components"]?.[".fold-she
     }
   });
 }
+
+test("every item installs the component rules that fold-foundation.css has", async () => {
+  const { synced } = await import("../scripts/registry-css.mjs");
+  const want = synced(JSON.parse(readFileSync("registry.json", "utf8")));
+  for (const item of items.filter((i) => i.css)) {
+    assert.deepEqual(item.css, want.items.find((i) => i.name === item.name).css, `${item.name}: run node scripts/registry-css.mjs`);
+  }
+});

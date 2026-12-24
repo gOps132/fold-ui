@@ -110,8 +110,8 @@
         "position": "absolute",
         "top": "0",
         "right": "0",
-        "width": "0.65rem",
-        "height": "0.65rem",
+        "width": "var(--btn-corner, 0.65rem)",
+        "height": "var(--btn-corner, 0.65rem)",
         "background": "var(--btn-back, var(--fold-back))",
         "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
         "transform": "rotate(90deg)",
@@ -119,47 +119,71 @@
         "transition": "transform 200ms cubic-bezier(0.23, 1, 0.32, 1)",
         "pointer-events": "none"
       },
-      ".fold-btn[data-variant=\"primary\"]": {
+      ".fold-btn[data-size=\"lg\"]": {
+        "min-height": "4.75rem",
+        "padding": "1.25rem 2.5rem",
+        "font-size": "clamp(1.25rem, 1.05rem + 0.9vw, 1.875rem)",
+        "letter-spacing": "-0.025em",
+        "--btn-corner": "1.35rem"
+      },
+      ".fold-btn[data-variant=\"primary\"], .fold-btn-under[data-variant=\"primary\"]": {
         "background-color": "var(--fold-accent)",
         "border-color": "var(--fold-accent)",
         "color": "var(--fold-accent-ink)",
         "--btn-back": "var(--fold-back)"
       },
-      ".fold-btn[data-variant=\"ink\"], .fold-btn[data-variant=\"indigo\"]": {
+      ".fold-btn[data-variant=\"ink\"], .fold-btn-under[data-variant=\"ink\"], .fold-btn[data-variant=\"indigo\"], .fold-btn-under[data-variant=\"indigo\"]": {
         "background-color": "var(--fold-block-ink)",
         "border-color": "var(--fold-block-ink)",
         "color": "var(--fold-on-ink)",
         "--btn-back": "var(--fold-accent)"
       },
-      ".fold-btn[data-variant=\"secondary\"]": {
+      ".fold-btn[data-variant=\"secondary\"], .fold-btn-under[data-variant=\"secondary\"]": {
         "background-color": "transparent",
-        "border-color": "var(--sheet-fg, var(--fold-ink))",
-        "color": "var(--sheet-fg, var(--fold-ink))",
+        "border-color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
+        "color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
         "--btn-back": "var(--fold-block-3)"
       },
-      ".fold-btn[data-variant=\"ghost\"]": {
+      ".fold-btn[data-variant=\"ghost\"], .fold-btn-under[data-variant=\"ghost\"]": {
         "background-color": "transparent",
         "border-color": "transparent",
-        "color": "var(--sheet-fg, var(--fold-ink))",
+        "color": "var(--sheet-fg, var(--ink, var(--fold-ink)))",
         "--btn-back": "var(--fold-back)"
       },
       ".fold-btn:focus-visible::after": {
         "transform": "rotate(0deg)"
+      },
+      ".fold-btn[data-fold-peel]::after": {
+        "display": "none"
+      },
+      ".fold-btn-under": {
+        "position": "absolute",
+        "inset": "-1px",
+        "display": "flex",
+        "align-items": "center",
+        "justify-content": "center",
+        "gap": "inherit",
+        "border": "1px solid",
+        "clip-path": "polygon(0 0, 0 0, 0 0)",
+        "pointer-events": "none"
+      },
+      ".fold-btn-under[data-variant=\"secondary\"], .fold-btn-under[data-variant=\"ghost\"]": {
+        "background-color": "var(--fold-surface)"
       }
     },
     "@media (hover: hover)": {
       ".fold-btn:not(:disabled):hover::after": {
         "transform": "rotate(0deg)"
       },
-      ".fold-btn[data-variant=\"primary\"]:not(:disabled):hover": {
+      ".fold-btn[data-variant=\"primary\"]:not([data-fold-peel], :disabled):hover": {
         "background-color": "color-mix(in srgb, var(--fold-accent) 88%, black)",
         "border-color": "color-mix(in srgb, var(--fold-accent) 88%, black)"
       },
-      ".fold-btn[data-variant=\"ink\"]:not(:disabled):hover, .fold-btn[data-variant=\"indigo\"]:not(:disabled):hover": {
+      ".fold-btn[data-variant=\"ink\"]:not([data-fold-peel], :disabled):hover, .fold-btn[data-variant=\"indigo\"]:not([data-fold-peel], :disabled):hover": {
         "background-color": "color-mix(in srgb, var(--fold-block-ink) 88%, white)"
       },
-      ".fold-btn[data-variant=\"secondary\"]:not(:disabled):hover, .fold-btn[data-variant=\"ghost\"]:not(:disabled):hover": {
-        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--fold-ink)) 8%, transparent)"
+      ".fold-btn[data-variant=\"secondary\"]:not([data-fold-peel], :disabled):hover, .fold-btn[data-variant=\"ghost\"]:not([data-fold-peel], :disabled):hover": {
+        "background-color": "color-mix(in srgb, var(--sheet-fg, var(--ink, var(--fold-ink))) 10%, transparent)"
       }
     },
     "@media (prefers-reduced-motion: reduce)": {
