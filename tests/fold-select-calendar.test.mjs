@@ -1,6 +1,6 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { assertFocus, cleanup, click, focus, key, render, setReducedMotion, wait, React } from "./helpers/dom.mjs";
+import { assertFocus, cleanup, click, focus, key, render, setReducedMotion, wait, React, pointer } from "./helpers/dom.mjs";
 const { FoldSelect } = await import("@/registry/fold-ui/fold-select/fold-select");
 const { FoldCalendar } = await import("@/registry/fold-ui/fold-calendar/fold-calendar");
 
@@ -169,6 +169,29 @@ test("the calendar page does not turn under reduced motion", async () => {
   const { box } = await calendar();
   await click(box.querySelector('button[aria-label="Next month"]'));
   assert.doesNotMatch(box.innerHTML, /rotate/);
+});
+
+test("the days around a month are there too, and choosing one turns to its month", async () => {
+  const { box, seen, title } = await calendar();
+  const eleventh = [...box.querySelectorAll('[role="grid"] button')].filter((b) => b.textContent === "11").at(-1);
+  assert.equal(eleventh.getAttribute("aria-label"), "Saturday, April 11, 2026");
+  assert.ok(eleventh.hasAttribute("data-out"));
+  await click(eleventh);
+  assert.equal(seen[0].getMonth(), 3);
+  assert.equal(title(), "April 2026");
+});
+
+test("pointing at a month button lifts the corner and shows that month underneath", async () => {
+  const { box, title } = await calendar();
+  const next = box.querySelector('button[aria-label="Next month"]');
+  await pointer(next, "pointerover", { pointerType: "mouse" });
+  const under = box.querySelector("[data-fold-peek]");
+  assert.equal(under.getAttribute("aria-hidden"), "true");
+  assert.equal(under.querySelectorAll("button").length, 0);
+  assert.equal(title(), "March 2026");
+  await pointer(next, "pointerout", { pointerType: "mouse" });
+  await wait(600);
+  assert.equal(box.querySelector("[data-fold-peek]"), null);
 });
 
 test("select options can carry a detail and a picture, and say their place in the list", async () => {
