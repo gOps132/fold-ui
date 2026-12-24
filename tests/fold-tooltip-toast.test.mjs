@@ -136,3 +136,28 @@ test("a toast does not turn under reduced motion", async () => {
   assert.doesNotMatch(box.innerHTML, /rotate/);
   assert.match(box.innerHTML, /opacity 180ms/);
 });
+
+test("a toast counts its seconds down, and stops counting while held", async () => {
+  const { panel } = await toast({ duration: 2000 });
+  const on = () => panel.querySelectorAll('[data-fold-toast-time] i[data-on="true"]').length;
+  assert.equal(on(), 2);
+  await wait(1100);
+  assert.equal(on(), 1);
+  await pointer(panel, "pointerover");
+  await wait(1100);
+  assert.equal(on(), 1);
+});
+
+test("a toast folds open flat, and is gone from sight once folded away", async () => {
+  const Host = () => {
+    const [open, setOpen] = React.useState(false);
+    return h("div", null, h("button", { type: "button", onClick: () => setOpen(true) }, "Archive"), h(FoldToast, { open }, "Message archived"));
+  };
+  const box = await render(h(Host));
+  const slip = box.querySelector("[data-fold-toast] [data-fold-flap]");
+  assert.equal(slip.style.visibility, "hidden");
+  await click(button(box, "Archive"));
+  await wait(900);
+  assert.equal(slip.style.visibility, "visible");
+  assert.equal(slip.style.transform, "rotateX(0deg)");
+});

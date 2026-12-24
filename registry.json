@@ -17394,7 +17394,7 @@
       "name": "fold-toast",
       "type": "registry:ui",
       "title": "Fold Toast",
-      "description": "A message with undo that unfolds from the bottom edge and is read politely.",
+      "description": "A message on a slip that folds down, with an undo flap and a square for each second left. Read politely.",
       "dependencies": [],
       "files": [
         {

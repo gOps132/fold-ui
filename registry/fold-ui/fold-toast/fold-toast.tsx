@@ -4,6 +4,9 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { foldVars, Grain } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
 import { useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { clamp, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
+
+const ease = (t: number) => t * t * (3 - 2 * t);
 
 export type FoldToastProps = {
   /** The message. */
@@ -26,8 +29,9 @@ export type FoldToastProps = {
 };
 
 /**
- * A short message in two panels that unfold from the bottom edge. Keep it
- * mounted and switch `open`, so screen readers hear the message arrive.
+ * A short message on a slip that folds down, with its undo turning out from the
+ * end and one square for each second left. Keep it mounted and switch `open`,
+ * so screen readers hear the message arrive.
  */
 export function FoldToast({
   children,
@@ -49,6 +53,11 @@ export function FoldToast({
   const panel = React.useRef<HTMLDivElement>(null);
   const cameFrom = React.useRef<HTMLElement | null>(null);
   const left = React.useRef(duration);
+  // One square for each second, up to ten.
+  const marks = clamp(Math.round(duration / 1000), 1, 10);
+  const [on, setOn] = React.useState(marks);
+  const slip = React.useRef<HTMLDivElement>(null);
+  const turn = React.useRef<HTMLDivElement>(null);
 
   // A toast that closed under the pointer must not start the next one paused.
   if (!shown && (hover || focused)) {
@@ -67,6 +76,12 @@ export function FoldToast({
     onChange.current?.(false);
   }, []);
 
+  // Opening starts the count again. Closing leaves the squares as they are while it folds away.
+  const [was, setWas] = React.useState({ shown, duration });
+  if (was.shown !== shown || was.duration !== duration) {
+    setWas({ shown, duration });
+    if (shown) setOn(marks);
+  }
   React.useEffect(() => {
     left.current = duration;
   }, [shown, duration]);
@@ -75,30 +90,42 @@ export function FoldToast({
   React.useEffect(() => {
     if (!shown || paused) return;
     const started = performance.now();
-    const timer = setTimeout(close, left.current);
+    const step = duration / marks;
+    let timer: ReturnType<typeof setTimeout>;
+    const next = (remaining: number) => {
+      const count = Math.ceil(remaining / step);
+      timer = setTimeout(() => {
+        const now = left.current - (performance.now() - started);
+        if (now <= 1) return close();
+        setOn(Math.ceil(now / step));
+        next(now);
+      }, remaining - (count - 1) * step);
+    };
+    next(left.current);
     return () => {
       clearTimeout(timer);
       left.current = Math.max(0, left.current - (performance.now() - started));
     };
-  }, [shown, paused, close]);
+  }, [shown, paused, close, duration, marks]);
 
-  const leaf = (angle: number, delay: number): React.CSSProperties => {
-    if (reduced) return { opacity: shown ? 1 : 0, transition: "opacity 180ms" };
-    const time = `calc(320ms / var(--fold-speed, 1))`;
-    const wait = `calc(${shown ? delay : 0}ms / var(--fold-speed, 1))`;
-    return {
-      transform: `rotateX(${shown ? 0 : angle}deg)`,
-      transformOrigin: "50% 100%",
-      opacity: shown ? 1 : 0,
-      transition: `transform ${time} cubic-bezier(.3,.1,.2,1) ${wait}, opacity ${time} linear ${wait}`,
-    };
-  };
+  useSpring(
+    shown ? 1 : 0,
+    (p) => {
+      const sheet = slip.current;
+      if (!sheet) return;
+      // Reduced motion: nothing turns, and the panel below does the fading.
+      sheet.style.visibility = reduced || p >= 0.004 ? "visible" : "hidden";
+      sheet.style.transform = reduced ? "" : `rotateX(${-(1 - ease(clamp(p / 0.6))) * 92}deg)`;
+      if (turn.current) turn.current.style.transform = reduced ? "" : `rotateY(${-(1 - ease(clamp((p - 0.45) / 0.55))) * 179}deg)`;
+    },
+    { k: 120, c: 21 },
+  );
 
   return (
     <div
       data-fold-component="toast"
       data-state={shown ? "open" : "closed"}
-      className={cn("pointer-events-none fixed inset-x-0 bottom-4 z-50 mx-auto w-[min(19rem,100%_-_1.5rem)]", className)}
+      className={cn("pointer-events-none fixed inset-x-0 bottom-4 z-50 mx-auto w-[min(24rem,100%_-_1.5rem)]", className)}
       style={foldVars(grain, speed)}
     >
       <div role="status" aria-live="polite" className="sr-only">
@@ -109,12 +136,13 @@ export function FoldToast({
         data-fold-toast=""
         inert={!shown}
         aria-hidden={shown ? undefined : true}
-        className={cn("grid", shown && "pointer-events-auto")}
-        style={{
-          perspective: 700,
-          visibility: shown ? "visible" : "hidden",
-          transition: shown ? undefined : `visibility 0s linear calc(${reduced ? 180 : 320}ms / var(--fold-speed, 1))`,
-        }}
+        className={cn("h-full", shown && "pointer-events-auto")}
+        // The spring hides the slip once it has folded away. Without motion, this waits out the fade.
+        style={
+          reduced
+            ? { opacity: shown ? 1 : 0, visibility: shown ? "visible" : "hidden", transition: shown ? "opacity 180ms" : "opacity 180ms, visibility 0s linear 180ms" }
+            : { perspective: 900 }
+        }
         onPointerEnter={() => setHover(true)}
         onPointerLeave={() => setHover(false)}
         onFocus={(e) => {
@@ -131,29 +159,36 @@ export function FoldToast({
           close();
         }}
       >
-        <div
-          aria-hidden="true"
-          className="relative border border-[var(--fold-rule-strong)] bg-[var(--fold-ink)] px-4 py-3 text-sm leading-snug text-[var(--fold-surface)] [backface-visibility:hidden]"
-          style={leaf(-90, 120)}
-        >
-          <Grain />
-          <span className="relative block break-words">{children}</span>
-        </div>
-        {onUndo && (
-          <div className="relative border border-t-0 border-[var(--fold-rule-strong)] bg-[var(--fold-surface)] [backface-visibility:hidden]" style={leaf(-90, 0)}>
+        <div ref={slip} data-fold-flap="" className="flex h-full min-h-18 origin-top text-base [transform-style:preserve-3d]">
+          <div aria-hidden="true" className="relative grid min-w-0 flex-1 content-center gap-2 bg-[var(--fold-ink)] px-5 py-3 leading-snug text-[var(--fold-surface)] [backface-visibility:hidden]">
             <Grain />
-            <button
-              type="button"
-              className="relative min-h-11 w-full px-4 text-left text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--fold-accent)]"
-              onClick={() => {
-                onUndo();
-                close();
-              }}
-            >
-              {undoLabel}
-            </button>
+            <span className="relative block break-words">{children}</span>
+            <span data-fold-toast-time="" className="relative flex gap-[0.3rem]">
+              {Array.from({ length: marks }, (_, i) => (
+                <i
+                  key={i}
+                  data-on={i < on}
+                  className={cn("size-2.5 bg-[var(--fold-back)]", reduced ? i >= on && "opacity-0" : cn("transition-transform duration-[240ms]", i >= on && "[transform:rotateX(90deg)]"))}
+                />
+              ))}
+            </span>
           </div>
-        )}
+          {onUndo && (
+            <div ref={turn} className="relative w-28 shrink-0 origin-left [transform-style:preserve-3d]">
+              <button
+                type="button"
+                className="absolute inset-0 cursor-pointer bg-[var(--fold-accent)] text-lg font-medium text-[var(--fold-accent-ink)] [backface-visibility:hidden] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-current"
+                onClick={() => {
+                  onUndo();
+                  close();
+                }}
+              >
+                {undoLabel}
+              </button>
+              {!reduced && <i aria-hidden="true" className="absolute inset-0 bg-[var(--fold-back)] [backface-visibility:hidden] [transform:rotateY(180deg)]" />}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
