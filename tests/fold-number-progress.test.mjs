@@ -1,6 +1,6 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { cleanup, click, key, blur, focus, render, setReducedMotion, wait, React, window } from "./helpers/dom.mjs";
+import { cleanup, click, key, blur, focus, pointer, render, setReducedMotion, wait, React, window } from "./helpers/dom.mjs";
 const { FoldNumber } = await import("@/registry/fold-ui/fold-number/fold-number");
 const { FoldProgress } = await import("@/registry/fold-ui/fold-progress/fold-progress");
 
@@ -105,4 +105,22 @@ test("progress parts do not turn under reduced motion", async () => {
   const box = await render(h(FoldProgress, { label: "Upload", value: 50 }));
   assert.doesNotMatch(box.innerHTML, /rotate/);
   assert.match(box.innerHTML, /opacity 180ms/);
+});
+
+test("pointing at a step button lifts a flap toward that number without changing it", async () => {
+  const box = await render(h(FoldNumber, { label: "Seats", defaultValue: 2 }));
+  const more = button(box, "Increase Seats");
+  await pointer(more, "pointerover", { pointerType: "mouse" });
+  const flap = box.querySelector("[data-fold-turning]");
+  assert.equal(flap.textContent, "23");
+  assert.equal(field(box).value, "2");
+  await pointer(more, "pointerout", { pointerType: "mouse" });
+  await wait(600);
+  assert.equal(box.querySelector("[data-fold-turning]"), null);
+});
+
+test("a number says its new value out loud", async () => {
+  const box = await render(h(FoldNumber, { label: "Seats", defaultValue: 2 }));
+  await click(button(box, "Increase Seats"));
+  assert.equal(box.querySelector('[role="status"]').textContent, "3");
 });

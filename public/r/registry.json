@@ -1170,6 +1170,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -2259,6 +2370,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -3141,6 +3363,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -4019,6 +4352,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -4896,6 +5340,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -5769,6 +6324,117 @@
           },
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
+          },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
           },
           ".fold-menu-list": {
             "position": "relative",
@@ -6656,6 +7322,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -7533,6 +8310,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -8402,6 +9290,117 @@
           },
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
+          },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
           },
           ".fold-menu-list": {
             "position": "relative",
@@ -9277,6 +10276,117 @@
           },
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
+          },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
           },
           ".fold-menu-list": {
             "position": "relative",
@@ -10155,6 +11265,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -11032,6 +12253,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -11906,6 +13238,117 @@
           },
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
+          },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
           },
           ".fold-menu-list": {
             "position": "relative",
@@ -12786,6 +14229,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -13660,6 +15214,117 @@
           },
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
+          },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
           },
           ".fold-menu-list": {
             "position": "relative",
@@ -14538,6 +16203,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -15414,6 +17190,117 @@
           },
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
+          },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
           },
           ".fold-menu-list": {
             "position": "relative",
@@ -16397,6 +18284,117 @@
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
           },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
+          },
           ".fold-menu-list": {
             "position": "relative",
             "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -17346,6 +19344,117 @@
           },
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
+          },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
           },
           ".fold-menu-list": {
             "position": "relative",
@@ -18458,6 +20567,117 @@
           },
           ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
             "background": "var(--fold-ink)"
+          },
+          ".fold-number": {
+            "display": "inline-grid",
+            "gap": "1rem",
+            "width": "min(20rem, 100%)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-count": {
+            "position": "relative",
+            "height": "var(--fold-number-height, 15rem)",
+            "perspective": "1100px",
+            "font-size": "calc(var(--fold-number-height, 15rem) * 1.76 / var(--fold-digits, 2.4))",
+            "line-height": "var(--fold-number-height, 15rem)",
+            "text-align": "center",
+            "font-variant-numeric": "lining-nums tabular-nums"
+          },
+          ".fold-number-half": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "overflow": "hidden",
+            "border": "1px solid var(--fold-ink)",
+            "border-bottom-color": "var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-number-half > span:first-child": {
+            "position": "absolute",
+            "inset": "-1px 0 auto",
+            "height": "var(--fold-number-height, 15rem)"
+          },
+          ".fold-number-half[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "border-color": "var(--fold-ink)",
+            "border-top": "0"
+          },
+          ".fold-number-half[data-bottom=\"true\"] > span:first-child": {
+            "top": "calc(var(--fold-number-height, 15rem) / -2)"
+          },
+          ".fold-number-turning": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-fade": {
+            "position": "absolute",
+            "inset": "0"
+          },
+          ".fold-number-turn": {
+            "position": "absolute",
+            "inset": "0 0 50%",
+            "transform-origin": "bottom",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-number-turn[data-bottom=\"true\"]": {
+            "inset": "50% 0 0",
+            "transform-origin": "top"
+          },
+          ".fold-number-turn > .fold-number-half": {
+            "inset": "0",
+            "backface-visibility": "hidden"
+          },
+          ".fold-number-turn > .fold-number-half + .fold-number-half": {
+            "transform": "rotateX(180deg)",
+            "background": "var(--fold-back)"
+          },
+          ".fold-number-input": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "appearance": "textfield",
+            "background": "transparent",
+            "color": "transparent",
+            "caret-color": "var(--fold-ink)",
+            "text-align": "center",
+            "font": "inherit"
+          },
+          ".fold-number-input::selection": {
+            "background": "transparent"
+          },
+          ".fold-number-input::-webkit-inner-spin-button, .fold-number-input::-webkit-outer-spin-button": {
+            "appearance": "none"
+          },
+          ".fold-number-input[data-typing=\"true\"]": {
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-number-input:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step": {
+            "display": "grid",
+            "place-items": "center",
+            "height": "3.5rem",
+            "border": "1px solid var(--fold-ink)",
+            "background": "var(--fold-surface)",
+            "cursor": "pointer"
+          },
+          ".fold-number-step:hover:not(:disabled)": {
+            "background": "var(--fold-ink)",
+            "color": "var(--fold-surface)"
+          },
+          ".fold-number-step:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "4px"
+          },
+          ".fold-number-step:disabled": {
+            "cursor": "default",
+            "opacity": "0.4"
           },
           ".fold-menu-list": {
             "position": "relative",

@@ -15,6 +15,8 @@ html:root:has(.d) {
 .d { --wrap: min(72rem, 100% - 2 * var(--gutter)); min-height: 100svh; }
 .d-wrap { width: var(--wrap); margin-inline: auto; }
 .d-m { font-family: var(--font-mincho), "Hiragino Mincho ProN", serif; }
+.d [data-fold-component="number"] .fold-number-count { font-family: var(--font-mincho), "Hiragino Mincho ProN", serif; }
+.d [data-fold-component="number"] { width: min(20rem, 74vw); }
 .d [data-fold-component="select"] .fold-select-name { font-family: var(--font-mincho), "Hiragino Mincho ProN", serif; }
 .d a, .d button { -webkit-tap-highlight-color: transparent; }
 .d :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
@@ -104,15 +106,6 @@ html:root:has(.d) {
 
 
 
-.k-count { position: relative; width: min(20rem, 74vw); height: 15rem; perspective: 1100px; font-size: 11rem; line-height: 15rem; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
-.k-half { position: absolute; inset: 0 0 50%; overflow: hidden; background: var(--sheet); border: 1px solid var(--ink); border-bottom-color: var(--rule); }
-.k-half span { position: absolute; inset: -1px 0 auto; height: 15rem; }
-.k-half[data-bottom="true"] { inset: 50% 0 0; border-color: var(--ink); border-top: 0; }
-.k-half[data-bottom="true"] span { top: -7.5rem; }
-.k-turn { position: absolute; inset: 0 0 50%; transform-origin: bottom; transform-style: preserve-3d; }
-.k-turn[data-bottom="true"] { inset: 50% 0 0; transform-origin: top; }
-.k-turn .k-half { inset: 0; backface-visibility: hidden; }
-.k-turn .k-half + .k-half { transform: rotateX(180deg); background: var(--fold-back); }
 .k-step { display: grid; place-items: center; height: 3.5rem; border: 1px solid var(--ink); background: var(--sheet); cursor: pointer; }
 .k-step:hover:not(:disabled) { background: var(--ink); color: var(--sheet); }
 .k-step:disabled { opacity: 0.4; cursor: default; }
