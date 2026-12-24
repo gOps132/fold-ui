@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Crease, Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
+import type { SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
+import { Leaves, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
+import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
 import {
   FoldButton,
   type FoldButtonProps,
@@ -14,12 +15,14 @@ export type FoldMenuItem = {
   id: string;
   label: string;
   detail?: string;
+  /** A small picture beside the label. */
+  icon?: React.ReactNode;
   disabled?: boolean;
   onSelect: () => void;
 };
 
 export type FoldMenuProps = {
-  label: string;
+  label: React.ReactNode;
   items: readonly FoldMenuItem[];
   align?: "left" | "right";
   variant?: FoldButtonProps["variant"];
@@ -38,7 +41,7 @@ export type FoldMenuProps = {
 };
 
 /**
- * Hinged dropdown slip anchored beneath its trigger button. Supports controlled
+ * A strip of leaves that unfolds one at a time beneath its trigger button. Supports controlled
  * and uncontrolled usage, full keyboard navigation (ArrowDown/ArrowUp/Home/End/
  * Escape/Tab), focus return to trigger on Escape or item selection, and safe
  * coexistence when multiple menus live on the same page.
@@ -73,15 +76,23 @@ export function FoldMenu({
   const itemRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const pendingFocusIndexRef = React.useRef<number | null>(null);
   const menuId = React.useId();
+  const triggerId = React.useId();
+  const leaves = React.useRef<Array<HTMLElement | null>>([]);
+  useSpring(
+    open ? 1 : 0,
+    (p) => unfold(leaves.current, items.length, p),
+    { k: 110 * (speed ?? 1) ** 2, c: 19 * (speed ?? 1) },
+  );
   // Join the shared overlay stack so Escape closes only the topmost overlay
   // (a menu inside a dialog closes first; a second Escape closes the dialog).
   const isTopOverlay = useOverlayTop(menuId, open);
 
-  // Child <Crease> clears `inert` and `visibility: hidden` during commit/layout,
-  // so focusing in parent layout effect moves focus synchronously before the
-  // next keyboard event can arrive (avoiding rAF races with rapid ArrowDown).
+  // The leaves are shown before the spring's first frame, so focus moves before
+  // the next keyboard event can arrive.
   React.useLayoutEffect(() => {
-    if (!open || pendingFocusIndexRef.current === null) return;
+    if (!open) return;
+    for (const leaf of leaves.current) if (leaf) leaf.style.visibility = "visible";
+    if (pendingFocusIndexRef.current === null) return;
     const idx = pendingFocusIndexRef.current;
     pendingFocusIndexRef.current = null;
     itemRefs.current[idx]?.focus();
@@ -182,6 +193,7 @@ export function FoldMenu({
     >
       <FoldButton
         ref={triggerRef}
+        id={triggerId}
         variant={variant}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -190,39 +202,30 @@ export function FoldMenu({
         onKeyDown={onTriggerKeyDown}
       >
         <span>{label}</span>
-        <ChevronDown
-          aria-hidden="true"
-          className={cn("h-4 w-4 shrink-0 transition-transform duration-200", open && "rotate-180")}
-        />
+        <i aria-hidden="true" className="fold-menu-arrow" data-open={open} />
       </FoldButton>
 
       <div
         ref={panelRef}
+        inert={!open}
         className={cn(
-          "absolute top-full z-30 mt-1 w-72 max-w-[calc(100vw-2rem)]",
+          "absolute top-full z-30 w-72 min-w-full max-w-[calc(100vw-2rem)]",
           align === "right" ? "right-0" : "left-0",
           !open && "pointer-events-none",
           panelClassName,
         )}
       >
-        <Crease
-          mode="hinge"
-          edge="top"
-          open={open}
-          speed={speed}
-          spring={{ damping: 1, response: 0.28 }}
-          creaseOpacity={0.32}
+        <div
+          id={menuId}
+          role="menu"
+          aria-labelledby={triggerId}
+          data-tone={tone}
+          className="fold-menu-list fold-overlay-scroll"
+          style={foldVars(grain, speed, { "--fold-leaves": items.length } as React.CSSProperties)}
         >
-          <Sheet
-            tone={tone}
-            grain={grain}
-            speed={speed}
-            id={menuId}
-            role="menu"
-            aria-label={label}
-            className="fold-overlay-scroll border border-[var(--fold-rule-strong)] py-1 shadow-[4px_4px_0_0_var(--fold-block-ink)]"
-          >
-            {items.map((item, idx) => (
+          <Leaves
+            at={leaves}
+            items={items.map((item, idx) => (
               <button
                 key={item.id}
                 ref={(el) => {
@@ -230,6 +233,7 @@ export function FoldMenu({
                 }}
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 disabled={item.disabled}
                 onClick={() => {
                   if (item.disabled) return;
@@ -238,18 +242,17 @@ export function FoldMenu({
                   triggerRef.current?.focus();
                 }}
                 onKeyDown={(e) => onItemKeyDown(e, idx)}
-                className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2 text-left text-sm text-[var(--sheet-fg,var(--fold-ink))] transition-colors hover:bg-[var(--fold-stage)] focus-visible:bg-[var(--fold-stage)] disabled:cursor-not-allowed disabled:opacity-45"
+                className="fold-menu-item"
               >
-                <span className="min-w-0 break-words font-medium">{item.label}</span>
-                {item.detail && (
-                  <span className="shrink-0 text-sm text-[var(--sheet-muted,var(--fold-ink-muted))]">
-                    {item.detail}
-                  </span>
-                )}
+                {item.icon && <span aria-hidden="true" className="flex shrink-0">{item.icon}</span>}
+                <span className="grid min-w-0 text-left">
+                  <b>{item.label}</b>
+                  {item.detail && <small>{item.detail}</small>}
+                </span>
               </button>
             ))}
-          </Sheet>
-        </Crease>
+          />
+        </div>
       </div>
     </div>
   );

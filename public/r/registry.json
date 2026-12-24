@@ -2881,6 +2881,10 @@
         {
           "path": "registry/fold-ui/fold-button/fold-button.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
