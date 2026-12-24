@@ -3,7 +3,7 @@
 import * as React from "react";
 
 /** The paper mechanics every piece shares: a spring, a peeled corner, a chain of leaves and a row of pleats. */
-export const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 const rad = Math.PI / 180;
 
@@ -51,18 +51,19 @@ export const cut = (poly: P[], keep: (p: P) => number): P[] =>
   });
 
 /** Pulls one corner of a sheet toward a point. The crease is where paper would really bend: halfway between the two. */
-export function peeler(box: HTMLElement, top: HTMLElement, svg: SVGSVGElement) {
+export function peeler(box: HTMLElement, under: HTMLElement, svg: SVGSVGElement) {
   const [cast, flap, dim] = Array.from(svg.children) as SVGPolygonElement[];
   let c: P = [1, 0], d: P = [0, 0], v: P = [0, 0], goal: P = [0, 0], next: { c: P; goal: P } | null = null;
   let raf = 0, last = 0, sweep: { from: P; t0: number; done: () => void } | null = null;
   const draw = () => {
     const W = box.offsetWidth, H = box.offsetHeight, L = Math.hypot(d[0], d[1]);
     svg.style.visibility = L < 0.6 ? "hidden" : "visible";
-    if (L < 0.6) { top.style.clipPath = ""; return; }
+    if (L < 0.6) { under.style.clipPath = "polygon(0 0,0 0,0 0)"; return; }
     const n: P = [d[0] / L, d[1] / L], at = (p: P) => p[0] * n[0] + p[1] * n[1];
     const m = at([c[0] * W, c[1] * H]) + L / 2, sheet: P[] = [[0, 0], [W, 0], [W, H], [0, H]];
     const str = (poly: P[], unit = "", dx = 0, dy = 0) => poly.map((p) => `${(p[0] + dx).toFixed(1)}${unit} ${(p[1] + dy).toFixed(1)}${unit}`).join(",");
-    top.style.clipPath = `polygon(${str(cut(sheet, (p) => at(p) - m), "px") || "0 0"})`;
+    // The sheet under shows through where the corner has lifted away.
+    under.style.clipPath = `polygon(${str(cut(sheet, (p) => m - at(p)), "px") || "0 0"})`;
     const over = cut(sheet, (p) => m - at(p)).map((p): P => { const k = 2 * (m - at(p)); return [p[0] + k * n[0], p[1] + k * n[1]]; });
     svg.style.overflow = sweep ? "hidden" : "visible";
     cast.setAttribute("points", str(over, "", 3 * n[0], 3 * n[1] + 3));
@@ -120,16 +121,16 @@ export function peeler(box: HTMLElement, top: HTMLElement, svg: SVGSVGElement) {
 }
 
 export function Flap({ ref }: { ref: React.Ref<SVGSVGElement> }) {
-  return <svg ref={ref} className="k-flap" aria-hidden><polygon /><polygon /><polygon /></svg>;
+  return <svg ref={ref} className="fold-flap" aria-hidden><polygon /><polygon /><polygon /></svg>;
 }
 
 /** Leaves joined end to end, each hinged to the one before. */
 export function Leaves({ items, dir = "down", at }: { items: React.ReactNode[]; dir?: "up" | "down"; at: React.RefObject<(HTMLElement | null)[]> }) {
   const leaf = (i: number): React.ReactNode =>
     i < items.length && (
-      <div role="none" className="k-leaf" data-dir={dir} ref={(el) => { at.current[i] = el; }}>
-        <div role="none" className="k-face">{items[i]}</div>
-        <i className="k-back" aria-hidden />
+      <div role="none" className="fold-leaf" data-dir={dir} ref={(el) => { at.current[i] = el; }}>
+        <div role="none" className="fold-leaf-face">{items[i]}</div>
+        <i className="fold-leaf-back" aria-hidden />
         {leaf(i + 1)}
       </div>
     );
@@ -175,8 +176,8 @@ export function PleatBox({ open, children, className = "", ...rest }: { open: bo
     el.style.visibility = p < 0.004 ? "hidden" : "visible";
   }, { k: 150, c: 23 });
   return (
-    <div {...rest} ref={box} inert={!open} className={`k-pleats ${className}`}>
-      {children.map((c, i) => <div key={i} ref={(el) => { panels.current[i] = el; }} className="k-panel">{c}</div>)}
+    <div {...rest} ref={box} inert={!open} className={`fold-pleats ${className}`}>
+      {children.map((c, i) => <div key={i} ref={(el) => { panels.current[i] = el; }} className="fold-pleat-panel">{c}</div>)}
     </div>
   );
 }

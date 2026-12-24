@@ -274,7 +274,8 @@
     --btn-corner: 1.35rem;
   }
 
-  .fold-btn[data-variant="primary"] {
+  .fold-btn[data-variant="primary"],
+  .fold-btn-under[data-variant="primary"] {
     background-color: var(--fold-accent);
     border-color: var(--fold-accent);
     color: var(--fold-accent-ink);
@@ -282,21 +283,25 @@
   }
 
   .fold-btn[data-variant="ink"],
-  .fold-btn[data-variant="indigo"] {
+  .fold-btn-under[data-variant="ink"],
+  .fold-btn[data-variant="indigo"],
+  .fold-btn-under[data-variant="indigo"] {
     background-color: var(--fold-block-ink);
     border-color: var(--fold-block-ink);
     color: var(--fold-on-ink);
     --btn-back: var(--fold-accent);
   }
 
-  .fold-btn[data-variant="secondary"] {
+  .fold-btn[data-variant="secondary"],
+  .fold-btn-under[data-variant="secondary"] {
     background-color: transparent;
     border-color: var(--sheet-fg, var(--ink, var(--fold-ink)));
     color: var(--sheet-fg, var(--ink, var(--fold-ink)));
     --btn-back: var(--fold-block-3);
   }
 
-  .fold-btn[data-variant="ghost"] {
+  .fold-btn[data-variant="ghost"],
+  .fold-btn-under[data-variant="ghost"] {
     background-color: transparent;
     border-color: transparent;
     color: var(--sheet-fg, var(--ink, var(--fold-ink)));
@@ -305,6 +310,54 @@
 
   .fold-btn:focus-visible::after {
     transform: rotate(0deg);
+  }
+
+  /* The React button lifts a whole corner instead of the small dog-ear. */
+  .fold-btn[data-fold-peel]::after {
+    display: none;
+  }
+
+  .fold-btn-under {
+    position: absolute;
+    inset: -1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: inherit;
+    border: 1px solid;
+    clip-path: polygon(0 0, 0 0, 0 0);
+    pointer-events: none;
+  }
+
+  .fold-btn-under[data-variant="secondary"],
+  .fold-btn-under[data-variant="ghost"] {
+    background-color: var(--fold-surface);
+  }
+
+  .fold-flap {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .fold-flap polygon {
+    fill: rgb(var(--fold-shade) / 0.18);
+  }
+
+  .fold-flap polygon + polygon {
+    fill: var(--fold-flap, var(--fold-back));
+    stroke: rgb(var(--fold-shade) / 0.55);
+    stroke-width: 1;
+    stroke-linejoin: round;
+  }
+
+  .fold-flap polygon + polygon + polygon {
+    fill: rgb(var(--fold-shade) / 0.06);
+    stroke: none;
   }
 
   /* Crease seam divider: valley rule + lit paper ridge. */
@@ -356,16 +409,16 @@
   .fold-btn:not(:disabled):hover::after {
     transform: rotate(0deg);
   }
-  .fold-btn[data-variant="primary"]:not(:disabled):hover {
+  .fold-btn[data-variant="primary"]:not([data-fold-peel], :disabled):hover {
     background-color: color-mix(in srgb, var(--fold-accent) 88%, black);
     border-color: color-mix(in srgb, var(--fold-accent) 88%, black);
   }
-  .fold-btn[data-variant="ink"]:not(:disabled):hover,
-  .fold-btn[data-variant="indigo"]:not(:disabled):hover {
+  .fold-btn[data-variant="ink"]:not([data-fold-peel], :disabled):hover,
+  .fold-btn[data-variant="indigo"]:not([data-fold-peel], :disabled):hover {
     background-color: color-mix(in srgb, var(--fold-block-ink) 88%, white);
   }
-  .fold-btn[data-variant="secondary"]:not(:disabled):hover,
-  .fold-btn[data-variant="ghost"]:not(:disabled):hover {
+  .fold-btn[data-variant="secondary"]:not([data-fold-peel], :disabled):hover,
+  .fold-btn[data-variant="ghost"]:not([data-fold-peel], :disabled):hover {
     background-color: color-mix(in srgb, var(--sheet-fg, var(--ink, var(--fold-ink))) 10%, transparent);
   }
 }

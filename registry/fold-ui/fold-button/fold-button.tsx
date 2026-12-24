@@ -1,7 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { cn } from "@/lib/utils";
+import { Flap, peeler, still } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 
 export type FoldButtonVariant = "primary" | "ink" | "indigo" | "secondary" | "ghost";
 export type FoldButtonSize = "lg" | "md" | "sm";
@@ -11,22 +13,44 @@ export type FoldButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: FoldButtonVariant;
   /** `"sm"`, default `"md"`, or large `"lg"` tactile press scale. */
   size?: FoldButtonSize;
+  /** What is on the other side. It shows as the corner lifts, and a press turns the sheet over before `onClick` runs. */
+  turned?: React.ReactNode;
+  /** Colour of the other side. */
+  turnedVariant?: FoldButtonVariant;
 };
 
 /**
  * Tactile cut-paper action button with sharp `0px` edges and a two-sided
- * dog-ear corner crease on hover and keyboard focus.
+ * corner that lifts toward the pointer and on keyboard focus.
  */
 export const FoldButton = React.forwardRef<HTMLButtonElement, FoldButtonProps>(
   function FoldButton(
-    { variant = "primary", size = "md", className, type = "button", ...rest },
+    { variant = "primary", size = "md", className, type = "button", turned, turnedVariant, children, ...rest },
     ref,
   ) {
+    const box = React.useRef<HTMLButtonElement>(null);
+    const under = React.useRef<HTMLSpanElement>(null);
+    const flap = React.useRef<SVGSVGElement>(null);
+    const peel = React.useRef<ReturnType<typeof peeler> | null>(null);
+    React.useImperativeHandle(ref, () => box.current!, []);
+    React.useEffect(() => {
+      const next = peeler(box.current!, under.current!, flap.current!);
+      peel.current = next;
+      return next.stop;
+    }, []);
+
+    const lean = (e: React.PointerEvent<HTMLButtonElement>, press = false) => {
+      if (e.pointerType !== "mouse" || rest.disabled) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      peel.current?.lean(e.clientX - r.left, e.clientY - r.top, press);
+    };
+
     return (
       <button
-        ref={ref}
+        ref={box}
         type={type}
         data-fold-component="button"
+        data-fold-peel=""
         data-variant={variant}
         data-size={size}
         className={cn(
@@ -35,7 +59,28 @@ export const FoldButton = React.forwardRef<HTMLButtonElement, FoldButtonProps>(
           className,
         )}
         {...rest}
-      />
+        onPointerMove={(e) => { rest.onPointerMove?.(e); lean(e); }}
+        onPointerDown={(e) => { rest.onPointerDown?.(e); lean(e, true); }}
+        onPointerUp={(e) => { rest.onPointerUp?.(e); lean(e); }}
+        onPointerLeave={(e) => { rest.onPointerLeave?.(e); peel.current?.rest(); }}
+        onBlur={(e) => { rest.onBlur?.(e); peel.current?.rest(); }}
+        onFocus={(e) => {
+          rest.onFocus?.(e);
+          if (!rest.disabled && e.currentTarget.matches(":focus-visible")) peel.current?.pull([1, 0], [-28, 20]);
+        }}
+        onClick={(e) => {
+          // Without another side, or without motion or layout, the press lands at once.
+          if (turned === undefined || still() || !e.currentTarget.getClientRects().length) return rest.onClick?.(e);
+          e.preventDefault();
+          peel.current?.sweep(() => flushSync(() => rest.onClick?.(e)));
+        }}
+      >
+        {children}
+        <span ref={under} className="fold-btn-under" data-variant={turnedVariant ?? variant} aria-hidden="true">
+          {turned}
+        </span>
+        <Flap ref={flap} />
+      </button>
     );
   },
 );

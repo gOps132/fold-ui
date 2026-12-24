@@ -4,7 +4,7 @@ import * as React from "react";
 import { Code, Command, CopyButton } from "@/components/landing/copy";
 import { defineFoldOrigami, type FoldOrigamiElement } from "@/registry/fold-ui/lib/fold-ui/origami/element";
 import { copyInto, parseMarkup } from "./markup";
-import { clamp, pleat, PleatBox, still, useSpring } from "./kit";
+import { clamp, pleat, PleatBox, still, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 
 declare module "react" {
   // eslint-disable-next-line @typescript-eslint/no-namespace

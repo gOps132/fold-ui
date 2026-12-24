@@ -84,11 +84,6 @@ html:root:has(.d) {
 
 [class^="k-"] i { font-style: normal; }
 /* The pieces. Every one moves by turning about a crease. */
-.k-flap { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; visibility: hidden; pointer-events: none; }
-.k-flap polygon { fill: rgb(var(--shade) / 0.18); }
-.k-flap polygon + polygon { fill: var(--flap, var(--fold-back)); stroke: rgb(var(--shade) / 0.55); stroke-width: 1; stroke-linejoin: round; }
-.k-flap polygon + polygon + polygon { fill: rgb(var(--shade) / 0.06); stroke: none; }
-
 .k-leaf { position: absolute; left: 0; right: 0; top: 100%; height: var(--leaf); transform-origin: top; transform-style: preserve-3d; }
 .k-leaf[data-dir="up"] { top: auto; bottom: 100%; transform-origin: bottom; }
 .k-face, .k-back { position: absolute; inset: 0; backface-visibility: hidden; border: 1px solid var(--ink); }
@@ -103,9 +98,8 @@ html:root:has(.d) {
 .k-arrow[data-open="true"] { rotate: 225deg; translate: 0 0.2rem; }
 .k-trigger { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 4rem; padding-inline: 1.5rem; background: var(--ink); color: var(--sheet); font-size: 1.375rem; cursor: pointer; position: relative; z-index: 1; }
 
-.k-pad { position: relative; width: min(24rem, 100%); min-width: min(24rem, 74vw); height: 7.5rem; font-size: clamp(1.625rem, 1.4rem + 0.8vw, 1.875rem); font-weight: 500; cursor: pointer; --flap: #a5c8d1; }
-.k-sheet { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0.75rem; background: var(--accent); color: var(--accent-ink); background-image: var(--washi); }
-.k-sheet[data-on="true"] { background-color: var(--sheet); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.d-pad.fold-btn { width: min(24rem, 100%); min-width: min(24rem, 74vw); height: 7.5rem; gap: 0.75rem; font-size: clamp(1.625rem, 1.4rem + 0.8vw, 1.875rem); font-weight: 500; --fold-flap: #a5c8d1; --fold-accent: var(--accent); --fold-accent-ink: var(--accent-ink); }
+.d-pad.fold-btn, .d-pad .fold-btn-under { background-image: var(--washi); }
 
 .k-menu { position: relative; width: min(22rem, 100%); }
 .k-option { display: flex; align-items: center; gap: 1.25rem; width: 100%; height: 100%; padding-inline: 1.5rem; cursor: pointer; line-height: 1.3; }

@@ -621,6 +621,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
           "type": "registry:lib"
         }
@@ -943,6 +947,10 @@
         {
           "path": "registry/fold-ui/fold-button/fold-button.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -1108,7 +1116,10 @@
             "display": "none"
           }
         }
-      }
+      },
+      "dependencies": [
+        "react-dom"
+      ]
     },
     {
       "name": "fold-nav",
@@ -1116,7 +1127,8 @@
       "title": "Fold Nav",
       "description": "Masthead navigation bar with a hinged desktop index drawer and a hinged mobile menu flap. Opaque paper surfaces, unique ARIA IDs, Escape focus return.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "react-dom"
       ],
       "files": [
         {
@@ -1133,6 +1145,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
           "type": "registry:lib"
         },
         {
@@ -1459,7 +1475,8 @@
       "title": "Fold Card",
       "description": "Two-sided reversible paper card that turns 180 degrees via pointer drag or explicit keyboard button, marking the away-facing side inert.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "react-dom"
       ],
       "files": [
         {
@@ -1476,6 +1493,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
           "type": "registry:lib"
         },
         {
@@ -1823,6 +1844,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
           "type": "registry:lib"
         }
@@ -2162,6 +2187,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
           "type": "registry:lib"
         }
@@ -2498,6 +2527,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
           "type": "registry:lib"
         }
@@ -2817,7 +2850,8 @@
       "title": "Fold Menu",
       "description": "Hinged paper action menu with WAI-ARIA arrow/Home/End/Escape navigation, outside-click dismissal, and safe coexistence when multiple menus share a page.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "react-dom"
       ],
       "files": [
         {
@@ -2834,6 +2868,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
           "type": "registry:lib"
         },
         {
@@ -3177,6 +3215,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
           "type": "registry:lib"
         }
@@ -3502,6 +3544,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
           "type": "registry:lib"
         },
         {
@@ -3839,6 +3885,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
           "type": "registry:lib"
         },
         {
@@ -4181,6 +4231,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
           "type": "registry:lib"
         },
@@ -4517,6 +4571,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
           "type": "registry:lib"
         },
         {
@@ -4857,6 +4915,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
           "type": "registry:lib"
         },
@@ -5194,6 +5256,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
           "type": "registry:lib"
         },
@@ -5528,6 +5594,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
           "type": "registry:lib"
         },
         {
@@ -5870,6 +5940,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
           "type": "registry:lib"
         },
@@ -6206,6 +6280,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
           "type": "registry:lib"
         },
         {
@@ -6997,6 +7075,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
           "type": "registry:lib"
         },
@@ -7564,6 +7646,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
           "type": "registry:lib"
         },
         {
