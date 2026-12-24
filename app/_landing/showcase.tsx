@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { finish, foldSwap, snapshot, type Fold } from "./folds";
+import { finish, foldSwap, snapshot, type Fold } from "@/registry/fold-ui/lib/fold-ui/fold-swap";
 import { Pleats } from "./pleats";
 import AccordionDemo from "./demos/accordion";
 import ButtonDemo from "./demos/button";

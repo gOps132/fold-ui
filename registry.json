@@ -6748,6 +6748,10 @@
           "type": "registry:ui"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-swap.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/fold-primitives.tsx",
           "type": "registry:lib"
         },
@@ -22284,6 +22288,10 @@
           "type": "registry:ui"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/fold-swap.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/fold-menu/fold-menu.tsx",
           "type": "registry:ui"
         },
@@ -23697,6 +23705,10 @@
         {
           "path": "registry/fold-ui/fold-tabs/fold-tabs.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-swap.ts",
+          "type": "registry:lib"
         },
         {
           "path": "registry/fold-ui/fold-menu/fold-menu.tsx",

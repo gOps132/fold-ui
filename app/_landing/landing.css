@@ -147,10 +147,10 @@ html:root:has(.d) {
 .k-undo button { cursor: pointer; }
 .k-undo i { background: var(--fold-back); transform: rotateY(180deg); }
 
-.k-tabs { display: flex; gap: 0.25rem; }
-.k-tabs button { flex: 1; min-width: 0; height: 3.25rem; font-size: clamp(1.0625rem, 4.4vw, 1.375rem); border: 1px solid var(--ink); border-bottom: 0; background: rgb(var(--shade) / 0.08); cursor: pointer; clip-path: polygon(0 0, calc(100% - 0.9rem) 0, 100% 0.9rem, 100% 100%, 0 100%); }
-.k-tabs button[aria-selected="true"] { background: var(--ink); color: var(--sheet); }
-.k-page { display: grid; gap: 0.5rem; padding: 1.5rem; min-height: 21rem; background: var(--sheet); border: 1px solid var(--ink); text-align: center; font-size: 1.375rem; align-content: center; }
+.k-folds [role="tab"] { font-family: var(--font-mincho), serif; font-size: clamp(1.0625rem, 4.4vw, 1.375rem); }
+.k-folds [role="tab"] span { font-size: inherit; }
+.k-folds .fold-sheet { padding: 0; background-image: none; }
+.k-page { display: grid; gap: 0.5rem; padding: 1.5rem; min-height: calc(21rem - 2px); text-align: center; font-size: 1.375rem; align-content: center; }
 .k-stripzone { display: grid; place-items: center; height: 13rem; touch-action: pan-y; }
 .k-stripbox { width: min(22rem, 100%); height: 7rem; perspective: 800px; }
 .k-stripbox > div { position: relative; height: 100%; transform-style: preserve-3d; }

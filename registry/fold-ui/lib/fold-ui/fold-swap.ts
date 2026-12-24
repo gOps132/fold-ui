@@ -80,7 +80,7 @@ export function foldSwap(scene: HTMLElement, live: HTMLElement, old: HTMLElement
   const world = el(top, "position:absolute;inset:0;transform-style:preserve-3d");
   const cover = (r: Rect) => paint(el(world, box(r) + "overflow:hidden"), old, r);
   const shade = (into: HTMLElement, keys: number[], timing: KeyframeAnimationOptions) => {
-    const s = el(into, "position:absolute;inset:0;background:rgb(var(--shade))");
+    const s = el(into, "position:absolute;inset:0;background:rgb(var(--fold-shade))");
     anims.push(s.animate({ opacity: keys }, timing));
   };
   /** One rigid panel: old paper in front, new paper behind. */
@@ -176,13 +176,13 @@ export function foldSwap(scene: HTMLElement, live: HTMLElement, old: HTMLElement
       const ns = "http://www.w3.org/2000/svg";
       const svg = document.createElementNS(ns, "svg");
       svg.setAttribute("style", `position:absolute;inset:0;width:${W}px;height:${H}px;overflow:hidden`);
-      const [cast, back, dim] = ["rgb(var(--shade) / .14)", tint, "rgb(var(--shade) / .07)"].map((fill) => {
+      const [cast, back, dim] = ["rgb(var(--fold-shade) / .14)", tint, "rgb(var(--fold-shade) / .07)"].map((fill) => {
         const p = document.createElementNS(ns, "polygon");
         p.setAttribute("style", `fill:${fill}`);
         svg.append(p);
         return p;
       });
-      dim.style.stroke = "rgb(var(--shade) / .35)";
+      dim.style.stroke = "rgb(var(--fold-shade) / .35)";
       top.append(svg);
       const str = (poly: number[][], dx = 0, dy = 0, unit = "") => poly.map((p) => `${(p[0] + dx).toFixed(1)}${unit} ${(p[1] + dy).toFixed(1)}${unit}`).join(",");
       const from = performance.now();
