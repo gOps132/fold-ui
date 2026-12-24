@@ -121,31 +121,6 @@ html:root:has(.d) {
 .k-mid { position: absolute; inset: 0; visibility: hidden; }
 .k-list[data-open="true"] .k-mid { visibility: visible; }
 
-.k-check { position: relative; display: flex; align-items: center; gap: 1.75rem; cursor: pointer; line-height: 1.35; }
-.k-check input { position: absolute; opacity: 0; width: 5rem; height: 5rem; cursor: pointer; }
-.k-check input:focus-visible + .k-blintz { outline: 2px solid var(--accent); outline-offset: 5px; }
-.k-blintz { position: relative; flex: none; width: 5rem; height: 5rem; perspective: 420px; pointer-events: none; transform-style: flat; }
-.k-blintz > b { position: absolute; inset: 0; background: var(--fold-back); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-.k-blintz > span { position: absolute; inset: 0; transform-style: preserve-3d; }
-.k-blintz > span > i { position: absolute; inset: 0; transform-origin: 25% 25%; transform-style: preserve-3d; transition: transform 420ms cubic-bezier(.3, .1, .2, 1); transform: rotate3d(1, -1, 0, 0deg); }
-.k-blintz > span:nth-of-type(2) > i { transition-delay: 60ms; }
-.k-blintz > span:nth-of-type(3) > i { transition-delay: 120ms; }
-.k-blintz > span:nth-of-type(4) > i { transition-delay: 180ms; }
-.k-blintz i i { position: absolute; inset: 0; backface-visibility: hidden; background: var(--sheet); border: 1px solid var(--ink); clip-path: polygon(0 0, 50% 0, 0 50%); }
-.k-blintz i i + i { background: var(--accent); border: 0; clip-path: polygon(50% 0, 50% 50%, 0 50%); transform-origin: 25% 25%; transform: rotate3d(1, -1, 0, 180deg); }
-.k-blintz svg { position: absolute; inset: 0; margin: auto; color: var(--accent-ink); opacity: 0; transition: opacity 120ms; }
-.k-check input:checked + .k-blintz svg { opacity: 1; transition-delay: 460ms; }
-.k-check input:checked + .k-blintz > span > i { transform: rotate3d(1, -1, 0, var(--in, 180deg)); }
-@media (hover: hover) {
-  .k-check:hover input:not(:checked) + .k-blintz > span:nth-of-type(2) > i { transform: rotate3d(1, -1, 0, 48deg); }
-}
-
-.k-switch { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; cursor: pointer; line-height: 1.35; }
-.k-track { position: relative; flex: none; width: 9rem; height: 4.5rem; border: 1px solid var(--ink); background: rgb(var(--shade) / 0.1); perspective: 600px; touch-action: pan-y; cursor: grab; }
-.k-track:active { cursor: grabbing; }
-.k-track > span { position: absolute; inset: 0 50% 0 0; transform-origin: right; transform-style: preserve-3d; }
-.k-track > span i { position: absolute; inset: 0; backface-visibility: hidden; background: var(--sheet); box-shadow: 0 0 0 1px var(--ink); }
-.k-track > span i + i { background: var(--accent); border: 0; transform: rotateY(180deg); }
 
 .k-count { position: relative; width: min(20rem, 74vw); height: 15rem; perspective: 1100px; font-size: 11rem; line-height: 15rem; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
 .k-half { position: absolute; inset: 0 0 50%; overflow: hidden; background: var(--sheet); border: 1px solid var(--ink); border-bottom-color: var(--rule); }

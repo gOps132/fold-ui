@@ -7,7 +7,7 @@
   "files": [
     {
       "path": "registry/fold-ui/fold-switch/fold-switch.tsx",
-      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { foldVars, Grain } from \"@/registry/fold-ui/lib/fold-ui/fold-piece\";\nimport { useReducedMotion } from \"@/registry/fold-ui/lib/fold-ui/fold-motion\";\n\nexport type FoldSwitchProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, \"type\" | \"role\" | \"size\"> & {\n  /** Text beside the switch. Without it, pass `aria-label`. */\n  label?: React.ReactNode;\n  onCheckedChange?: (checked: boolean) => void;\n  /** Paper fibre grain opacity (0 to 1). */\n  grain?: number;\n  /** Fold speed multiplier (0.25 to 4). */\n  speed?: number;\n};\n\n/**\n * One flap with two sides on a native `role=\"switch\"` checkbox. Off shows the\n * plain side on the left; on turns the flap over to the red side on the right.\n */\nexport const FoldSwitch = React.forwardRef<HTMLInputElement, FoldSwitchProps>(function FoldSwitch(\n  { label, onCheckedChange, onChange, grain, speed, className, style, ...rest },\n  ref,\n) {\n  const reduced = useReducedMotion();\n  return (\n    <label\n      data-fold-component=\"switch\"\n      className={cn(\"flex min-h-11 cursor-pointer select-none items-center justify-between gap-6 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50\", className)}\n      style={foldVars(grain, speed, style)}\n    >\n      {label && <span className=\"min-w-0 break-words\">{label}</span>}\n      <span className=\"relative ml-auto block h-9 w-[4.5rem] shrink-0 [perspective:220px]\">\n        <input\n          ref={ref}\n          type=\"checkbox\"\n          role=\"switch\"\n          className=\"peer absolute inset-0 z-10 m-0 cursor-[inherit] opacity-0\"\n          onChange={(e) => {\n            onChange?.(e);\n            onCheckedChange?.(e.target.checked);\n          }}\n          {...rest}\n        />\n        <span\n          aria-hidden=\"true\"\n          className=\"absolute inset-0 border border-[var(--fold-rule-strong)] bg-[var(--fold-stage)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-[var(--fold-accent)]\"\n        />\n        {reduced ? (\n          <>\n            <span aria-hidden=\"true\" data-fold-paper=\"\" data-off=\"\" className=\"absolute inset-y-0 left-0 w-1/2 border border-[var(--fold-rule-strong)] bg-[var(--fold-surface)] [transition:opacity_180ms] peer-checked:opacity-0\">\n              <Grain />\n            </span>\n            <span aria-hidden=\"true\" data-fold-paper=\"\" data-on=\"\" className=\"absolute inset-y-0 right-0 w-1/2 bg-[var(--fold-face)] opacity-0 [transition:opacity_180ms] peer-checked:opacity-100\">\n              <Grain />\n            </span>\n          </>\n        ) : (\n          <span\n            aria-hidden=\"true\"\n            className=\"absolute inset-y-0 left-0 w-1/2 origin-right [transform-style:preserve-3d] [transition:transform_calc(420ms/var(--fold-speed,1))_cubic-bezier(.3,.1,.2,1)] peer-checked:[transform:rotateY(180deg)]\"\n          >\n            <span data-fold-paper=\"\" className=\"absolute inset-0 border border-[var(--fold-rule-strong)] bg-[var(--fold-surface)] [backface-visibility:hidden]\">\n              <Grain />\n            </span>\n            <span data-fold-paper=\"\" className=\"absolute inset-0 bg-[var(--fold-face)] [backface-visibility:hidden] [transform:rotateY(180deg)]\">\n              <Grain />\n            </span>\n          </span>\n        )}\n      </span>\n    </label>\n  );\n});\n",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { foldVars, Grain } from \"@/registry/fold-ui/lib/fold-ui/fold-piece\";\nimport { useReducedMotion } from \"@/registry/fold-ui/lib/fold-ui/fold-motion\";\nimport { clamp } from \"@/registry/fold-ui/lib/fold-ui/fold-mechanics\";\n\nexport type FoldSwitchProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, \"type\" | \"role\" | \"size\"> & {\n  /** Text beside the switch. Without it, pass `aria-label`. */\n  label?: React.ReactNode;\n  /** A second, smaller line under the label. */\n  detail?: React.ReactNode;\n  onCheckedChange?: (checked: boolean) => void;\n  /** Paper fibre grain opacity (0 to 1). */\n  grain?: number;\n  /** Fold speed multiplier (0.25 to 4). */\n  speed?: number;\n};\n\n/**\n * One flap with two sides on a native `role=\"switch\"` checkbox. Off shows the\n * plain side on the left; on turns the flap over to the red side on the right.\n * The flap can also be dragged across.\n */\nexport const FoldSwitch = React.forwardRef<HTMLInputElement, FoldSwitchProps>(function FoldSwitch(\n  { label, detail, onCheckedChange, onChange, grain, speed, className, style, ...rest },\n  ref,\n) {\n  const reduced = useReducedMotion();\n  const input = React.useRef<HTMLInputElement>(null);\n  React.useImperativeHandle(ref, () => input.current!, []);\n  const flap = React.useRef<HTMLSpanElement>(null);\n  const drag = React.useRef<{ x: number; angle: number; moved: boolean } | null>(null);\n  // Where a drag let go, until the click that follows it has been dealt with.\n  const dropped = React.useRef<boolean | null>(null);\n\n  /** The stylesheet places the flap from `:checked`; a drag overrides it until it lets go. */\n  const hold = (angle: number | null) => {\n    if (!flap.current) return;\n    flap.current.style.transition = angle === null ? \"\" : \"none\";\n    flap.current.style.transform = angle === null ? \"\" : `rotateY(${angle}deg)`;\n  };\n  const release = () => {\n    const d = drag.current;\n    drag.current = null;\n    if (d?.moved) dropped.current = d.angle > 90;\n    hold(null);\n  };\n\n  return (\n    <label\n      data-fold-component=\"switch\"\n      className={cn(\"flex min-h-11 cursor-pointer select-none items-center justify-between gap-6 leading-[1.35] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50\", className)}\n      style={foldVars(grain, speed, style)}\n    >\n      {(label || detail) && (\n        <span className=\"grid min-w-0 break-words\">\n          {label && <span className={detail ? \"text-[1.375rem] font-medium\" : undefined}>{label}</span>}\n          {detail && <small className=\"text-[0.9375rem] text-[var(--fold-ink-muted)]\">{detail}</small>}\n        </span>\n      )}\n      <span className=\"fold-switch relative ml-auto block h-[4.5rem] w-36 shrink-0\">\n        <input\n          ref={input}\n          type=\"checkbox\"\n          role=\"switch\"\n          className=\"peer absolute inset-0 m-0 h-full w-full cursor-[inherit] opacity-0\"\n          onChange={(e) => {\n            onChange?.(e);\n            onCheckedChange?.(e.target.checked);\n          }}\n          {...rest}\n        />\n        <span aria-hidden=\"true\" className=\"fold-switch-track peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-[var(--fold-accent)]\" />\n        {reduced ? (\n          <>\n            <span aria-hidden=\"true\" data-fold-paper=\"\" data-off=\"\" className=\"fold-switch-off [transition:opacity_180ms] peer-checked:opacity-0\">\n              <Grain />\n            </span>\n            <span aria-hidden=\"true\" data-fold-paper=\"\" data-on=\"\" className=\"fold-switch-on opacity-0 [transition:opacity_180ms] peer-checked:opacity-100\">\n              <Grain />\n            </span>\n          </>\n        ) : (\n          <span ref={flap} aria-hidden=\"true\" className=\"fold-switch-flap\">\n            <span data-fold-paper=\"\">\n              <Grain />\n            </span>\n            <span data-fold-paper=\"\">\n              <Grain />\n            </span>\n          </span>\n        )}\n        <span\n          aria-hidden=\"true\"\n          data-fold-track=\"\"\n          className=\"fold-switch-grip\"\n          onPointerDown={(e) => {\n            dropped.current = null;\n            if (input.current!.disabled || e.button > 0) return;\n            drag.current = { x: e.clientX, angle: input.current!.checked ? 180 : 0, moved: false };\n            e.currentTarget.setPointerCapture?.(e.pointerId);\n          }}\n          onPointerMove={(e) => {\n            const d = drag.current;\n            if (!d) return;\n            const dx = e.clientX - d.x;\n            if (!d.moved && Math.abs(dx) <= 4) return;\n            d.moved = true;\n            d.angle = clamp((input.current!.checked ? 180 : 0) + (dx / (e.currentTarget.offsetWidth || 144)) * 180, 0, 180);\n            hold(d.angle);\n          }}\n          onPointerUp={release}\n          onPointerCancel={() => {\n            drag.current = null;\n            hold(null);\n          }}\n          onClick={(e) => {\n            const want = dropped.current;\n            dropped.current = null;\n            // A plain click reaches the input through the label.\n            if (want === null) return;\n            e.preventDefault();\n            if (want !== input.current!.checked) input.current!.click();\n          }}\n        />\n      </span>\n    </label>\n  );\n});\n",
       "type": "registry:ui"
     },
     {
@@ -502,9 +502,163 @@
       },
       ".fold-overlay-scroll": {
         "overscroll-behavior": "contain"
+      },
+      ".fold-blintz": {
+        "position": "absolute",
+        "inset": "0",
+        "perspective": "420px",
+        "pointer-events": "none"
+      },
+      "input:focus-visible + .fold-blintz": {
+        "outline": "2px solid var(--fold-accent)",
+        "outline-offset": "5px"
+      },
+      ".fold-blintz > b, .fold-blintz-flat > b": {
+        "position": "absolute",
+        "inset": "0",
+        "background": "var(--fold-back)",
+        "clip-path": "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)"
+      },
+      ".fold-blintz > span:not([data-fold-paper])": {
+        "position": "absolute",
+        "inset": "0",
+        "transform-style": "preserve-3d"
+      },
+      ".fold-blintz > span > i": {
+        "position": "absolute",
+        "inset": "0",
+        "transform-origin": "25% 25%",
+        "transform-style": "preserve-3d",
+        "transform": "rotate3d(1, -1, 0, 0deg)",
+        "transition": "transform calc(420ms / var(--fold-speed, 1)) cubic-bezier(0.3, 0.1, 0.2, 1)"
+      },
+      ".fold-blintz > span:nth-of-type(2) > i": {
+        "transition-delay": "calc(60ms / var(--fold-speed, 1))"
+      },
+      ".fold-blintz > span:nth-of-type(3) > i": {
+        "transition-delay": "calc(120ms / var(--fold-speed, 1))"
+      },
+      ".fold-blintz > span:nth-of-type(4) > i": {
+        "transition-delay": "calc(180ms / var(--fold-speed, 1))"
+      },
+      ".fold-blintz i i": {
+        "position": "absolute",
+        "inset": "0",
+        "overflow": "hidden",
+        "backface-visibility": "hidden",
+        "background": "var(--fold-surface)",
+        "border": "1px solid var(--fold-rule-strong)",
+        "clip-path": "polygon(0 0, 50% 0, 0 50%)"
+      },
+      ".fold-blintz i i + i": {
+        "background": "var(--fold-face)",
+        "border": "0",
+        "clip-path": "polygon(50% 0, 50% 50%, 0 50%)",
+        "transform-origin": "25% 25%",
+        "transform": "rotate3d(1, -1, 0, 180deg)"
+      },
+      ".fold-blintz svg": {
+        "position": "absolute",
+        "inset": "0",
+        "margin": "auto",
+        "color": "var(--fold-accent-ink)",
+        "opacity": "0",
+        "transition": "opacity calc(120ms / var(--fold-speed, 1))"
+      },
+      "input:checked + .fold-blintz svg": {
+        "opacity": "1",
+        "transition-delay": "calc(460ms / var(--fold-speed, 1))"
+      },
+      "input:checked + .fold-blintz > span > i": {
+        "transform": "rotate3d(1, -1, 0, 180deg)"
+      },
+      ".fold-blintz-flat, .fold-blintz-done": {
+        "position": "absolute",
+        "inset": "0",
+        "overflow": "hidden"
+      },
+      ".fold-blintz-flat": {
+        "background": "var(--fold-surface)",
+        "border": "1px solid var(--fold-rule-strong)"
+      },
+      ".fold-blintz-done": {
+        "background": "var(--fold-face)",
+        "clip-path": "polygon(50% 0, 100% 50%, 50% 100%, 0 50%)",
+        "opacity": "0"
+      },
+      ".fold-blintz-done svg": {
+        "opacity": "1"
+      },
+      "input:checked + .fold-blintz > .fold-blintz-flat": {
+        "opacity": "0"
+      },
+      "input:checked + .fold-blintz > .fold-blintz-done": {
+        "opacity": "1"
+      },
+      ".fold-switch": {
+        "perspective": "600px"
+      },
+      ".fold-switch-track": {
+        "position": "absolute",
+        "inset": "0",
+        "border": "1px solid var(--fold-rule-strong)",
+        "background": "color-mix(in srgb, var(--fold-ink) 10%, transparent)"
+      },
+      ".fold-switch-off, .fold-switch-on, .fold-switch-flap": {
+        "position": "absolute",
+        "inset": "1px 50% 1px 1px"
+      },
+      ".fold-switch-on": {
+        "inset": "1px 1px 1px 50%"
+      },
+      ".fold-switch-flap": {
+        "transform-origin": "right",
+        "transform-style": "preserve-3d",
+        "transition": "transform calc(250ms / var(--fold-speed, 1)) linear(0, 0.06, 0.21, 0.38, 0.56, 0.72, 0.84, 0.94, 1)"
+      },
+      ".fold-switch-flap > span": {
+        "position": "absolute",
+        "inset": "0",
+        "overflow": "hidden",
+        "backface-visibility": "hidden"
+      },
+      ".fold-switch-off, .fold-switch-flap > span": {
+        "background": "var(--fold-surface)",
+        "box-shadow": "0 0 0 1px var(--fold-rule-strong)"
+      },
+      ".fold-switch-on, .fold-switch-flap > span + span": {
+        "background": "var(--fold-face)"
+      },
+      ".fold-switch-flap > span + span": {
+        "transform": "rotateY(180deg)"
+      },
+      "input:checked ~ .fold-switch-flap": {
+        "transform": "rotateY(180deg)"
+      },
+      ".fold-switch-grip": {
+        "position": "absolute",
+        "inset": "0",
+        "z-index": "10",
+        "touch-action": "pan-y",
+        "cursor": "grab"
+      },
+      ".fold-switch-grip:active": {
+        "cursor": "grabbing"
+      },
+      "input:disabled ~ .fold-switch-grip": {
+        "cursor": "not-allowed"
       }
     },
     "@media (hover: hover)": {
+      "[data-fold-component=\"checkbox\"]:hover input:not(:checked, :disabled) + .fold-blintz > span:nth-of-type(2) > i": {
+        "transform": "rotate3d(1, -1, 0, 48deg)"
+      },
+      "[data-fold-component=\"switch\"]:hover input:not(:checked, :disabled) ~ .fold-switch-flap": {
+        "transform": "rotateY(20deg)"
+      },
+      "[data-fold-component=\"switch\"]:hover input:checked:not(:disabled) ~ .fold-switch-flap": {
+        "transform": "rotateY(160deg)"
+      },
       ".fold-btn:not(:disabled):hover::after": {
         "transform": "rotate(0deg)"
       },

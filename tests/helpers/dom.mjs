@@ -73,10 +73,10 @@ export const key = (target, k, init = {}) =>
 export const click = (target) => act(async () => { target.click(); });
 export const focus = (target) => act(async () => { target.focus(); });
 export const blur = (target) => act(async () => { target.blur(); });
-export const pointer = (target, type) =>
+export const pointer = (target, type, init = {}) =>
   act(async () => {
     const event = new window.Event(type, { bubbles: true });
-    Object.defineProperty(event, "pointerType", { value: "mouse" });
+    for (const [key, value] of Object.entries({ pointerType: "mouse", ...init })) Object.defineProperty(event, key, { value });
     target.dispatchEvent(event);
   });
 export const wait = (ms) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
