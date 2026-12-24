@@ -85,6 +85,17 @@ async function runSheetTokenChecks(browser) {
     return nums.length >= 3 && parseFloat(nums[2]) !== 0;
   }));
   check("No box-shadow in the registry CSS has a non-zero blur", blurs.length === 0, blurs.map((m) => m[1].trim()).join(" | "));
+  await page.setContent(`<!doctype html><html><head><style>${css}</style></head><body><button class="fold-btn" id="b">Plain</button></body></html>`);
+  for (const state of ["at rest", "on hover"]) {
+    if (state === "on hover") {
+      await page.locator("#b").hover();
+      await page.waitForTimeout(400);
+    }
+    const ear = await page.locator("#b").evaluate((el) => getComputedStyle(el, "::after").transform);
+    const m = ear.match(/matrix\(([^)]+)\)/)?.[1].split(",").map(Number);
+    check(`CSS button dog-ear ${state} is a rotation (no scale)`, !!m && Math.abs(Math.hypot(m[0], m[1]) - 1) < 0.01, ear);
+  }
+  await page.setContent(`<!doctype html><html><head><style>${css}</style></head><body><div class="fold-sheet" id="s">x</div></body></html>`);
   const sheetShadow = await page.evaluate(() => getComputedStyle(document.getElementById("s")).boxShadow);
   check("Sheet box-shadow keeps two inset edges only", (sheetShadow.match(/inset/g) || []).length === 2 && !/\)\s+0px 1px 2px/.test(sheetShadow), sheetShadow);
   await ctx.close();
@@ -357,18 +368,18 @@ async function runFixtureChecks(browser) {
   const sm = await page.locator("#fx-sm").boundingBox();
   check("Small button touch target >= 44px tall", sm && sm.height >= 43.9, `${sm?.height}px`);
   check("Small button touch target >= 44px wide", sm && sm.width >= 43.9, `${sm?.width}px`);
-  const ear = await page.locator("#fx-sm").evaluate((el) => {
-    const t = getComputedStyle(el, "::after").transform;
-    return t;
+  // The React button lifts a corner; the CSS-only button keeps the dog-ear.
+  const peel = () => page.locator("#fx-sm").evaluate((el) => {
+    const flap = el.closest("[data-fold-peel]") ?? el;
+    const svg = flap.parentElement.querySelector("svg");
+    return { peel: el.hasAttribute("data-fold-peel"), shown: !!svg && getComputedStyle(svg).visibility === "visible" };
   });
-  const m = ear.match(/matrix\(([^)]+)\)/)?.[1].split(",").map(Number);
-  const isRotation = !!m && Math.abs(Math.hypot(m[0], m[1]) - 1) < 0.01 && Math.abs(Math.hypot(m[2], m[3]) - 1) < 0.01;
-  check("Button dog-ear at rest is a rotation (no scale)", isRotation, ear);
+  const rest = await peel();
+  check("Button corner lies flat at rest", rest.peel && !rest.shown, JSON.stringify(rest));
   await page.locator("#fx-sm").hover();
-  await page.waitForTimeout(400);
-  const earHover = await page.locator("#fx-sm").evaluate((el) => getComputedStyle(el, "::after").transform);
-  const mh = earHover.match(/matrix\(([^)]+)\)/)?.[1].split(",").map(Number);
-  check("Button dog-ear on hover is a rotation (no scale)", !!mh && Math.abs(Math.hypot(mh[0], mh[1]) - 1) < 0.01, earHover);
+  await page.waitForTimeout(600);
+  const lifted = await peel();
+  check("Button corner lifts on hover", lifted.shown, JSON.stringify(lifted));
   const cssSrc = readFileSync(new URL("../registry/fold-ui/lib/fold-ui/fold-foundation.css", import.meta.url), "utf8");
   const earBlock = cssSrc.match(/\.fold-btn::after\s*\{[^}]*\}/)?.[0] ?? "";
   check("Dog-ear CSS has no scale() and no blurred 1px shadow", !/scale\(/.test(earBlock) && !/(box-shadow|filter)\s*:[^;]*blur|0 1px [1-9]/.test(earBlock));
@@ -426,6 +437,51 @@ async function runFixtureChecks(browser) {
   await ctx.close();
 }
 
+// Inverted paper (tooltip, chosen option, toast) stays readable in dark.
+// The landing page is light only, so this runs on the fixtures, which keep the dark paper.
+async function runInvertedPaperContrast(browser) {
+  console.log("\n[dark] Inverted paper contrast");
+  for (const width of [1440, 390]) {
+    const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: "dark" });
+    const page = await ctx.newPage();
+    await page.goto(FX, { waitUntil: "networkidle" });
+    const surface = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--fold-surface").trim());
+    const light = await surface();
+    await page.evaluate(() => document.documentElement.classList.add("dark"));
+    check(`${width} .dark changes the paper`, (await surface()) !== light, light);
+    for (const [name, show, selector] of [
+      ["tooltip", () => page.locator("#fx-tip-trigger").focus(), '[role="tooltip"]'],
+      ["select", () => page.getByRole("button", { name: /Fixture paper/ }).press("ArrowDown"), '[role="option"][aria-selected="true"]'],
+      ["toast", () => page.locator("#fx-toast-trigger").press("Enter"), "[data-fold-toast]"],
+    ]) {
+      await show();
+      await page.waitForTimeout(1500);
+      const ratio = await page.evaluate((selector) => {
+        const luminance = (rgb) =>
+          rgb.match(/[\d.]+/g).slice(0, 3)
+            .map((v) => v / 255)
+            .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const painted = (n) => getComputedStyle(n).backgroundColor !== "rgba(0, 0, 0, 0)";
+        // Every painted surface that holds its own text.
+        const seen = [...document.querySelectorAll(selector)]
+          .flatMap((root) => [root, ...root.querySelectorAll("*")])
+          .filter((n) => n.checkVisibility({ visibilityProperty: true }) && [...n.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()))
+          .map((n) => {
+            let under = n;
+            while (under && !painted(under)) under = under.parentElement;
+            const [a, b] = [luminance(getComputedStyle(n).color), luminance(getComputedStyle(under).backgroundColor)];
+            return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+          });
+        return seen.length ? Math.min(...seen) : 0;
+      }, selector);
+      check(`${width} dark ${name}: text contrast >= 4.5:1`, ratio >= 4.5, `${ratio.toFixed(2)}:1`);
+      await page.keyboard.press("Escape");
+    }
+    await ctx.close();
+  }
+}
+
 async function run() {
   const browser = await chromium.launch({ headless: true });
 
@@ -434,6 +490,7 @@ async function run() {
     await runSheetTokenChecks(browser);
     await runOverlayChecks(browser);
     await runFixtureChecks(browser);
+    await runInvertedPaperContrast(browser);
   } finally {
     await browser.close();
   }

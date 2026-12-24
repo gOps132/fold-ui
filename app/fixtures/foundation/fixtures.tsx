@@ -7,7 +7,10 @@ import { FoldCard } from "@/registry/fold-ui/fold-card/fold-card";
 import { FoldDialog } from "@/registry/fold-ui/fold-dialog/fold-dialog";
 import { FoldMenu } from "@/registry/fold-ui/fold-menu/fold-menu";
 import { FoldNav } from "@/registry/fold-ui/fold-nav/fold-nav";
+import { FoldSelect } from "@/registry/fold-ui/fold-select/fold-select";
 import { FoldTabs, type FoldTabItem } from "@/registry/fold-ui/fold-tabs/fold-tabs";
+import { FoldToast } from "@/registry/fold-ui/fold-toast/fold-toast";
+import { FoldTooltip } from "@/registry/fold-ui/fold-tooltip/fold-tooltip";
 
 const MENU_ITEMS = [
   { id: "one", label: "First action", onSelect: () => {} },
@@ -77,6 +80,27 @@ function SiblingDialogs() {
       <FoldDialog open={b} onOpenChange={setB} title="Sibling B">
         <input id="fx-sib-b-input" aria-label="Sibling B field" />
       </FoldDialog>
+    </div>
+  );
+}
+
+// Tooltip, chosen option and toast are inverted paper: checked for contrast in dark.
+function InvertedPaper() {
+  const [toast, setToast] = React.useState(false);
+  return (
+    <div>
+      <FoldTooltip content="Fixture tooltip">
+        <button type="button" id="fx-tip-trigger">
+          Tip
+        </button>
+      </FoldTooltip>
+      <FoldSelect label="Fixture paper" defaultValue="a" options={[{ value: "a", label: "Washi" }, { value: "b", label: "Kraft" }]} />
+      <button type="button" id="fx-toast-trigger" onClick={() => setToast(true)}>
+        Show toast
+      </button>
+      <FoldToast open={toast} onOpenChange={setToast} duration={60000}>
+        Fixture toast
+      </FoldToast>
     </div>
   );
 }
@@ -172,6 +196,10 @@ export function Fixtures() {
         <FoldButton id="fx-sm" size="sm">
           Small
         </FoldButton>
+      </section>
+
+      <section data-fx="inverted">
+        <InvertedPaper />
       </section>
 
       <section data-fx="tabs">

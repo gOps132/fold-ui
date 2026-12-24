@@ -299,6 +299,10 @@ export function FoldDialog({
     },
     { k: 62 * (speed ?? 1) ** 2, c: 15.5 * (speed ?? 1) },
   );
+  // A hidden element cannot take focus, and the spring first paints a frame late.
+  React.useLayoutEffect(() => {
+    if (open && overlayRef.current) overlayRef.current.style.visibility = "visible";
+  }, [open, mounted]);
   // Moving to document.body after mount makes a new node, which needs painting.
   React.useLayoutEffect(() => spring.set(spring.get()), [mounted, spring]);
   React.useEffect(() => {
