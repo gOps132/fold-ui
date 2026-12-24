@@ -91,23 +91,24 @@ export function Editor() {
   const paper = () => stage.current?.querySelector<FoldOrigamiElement>("fold-origami");
 
   return (
-    <section aria-label="Try the element" className="frame lg:grid-cols-12">
-      <div className="leaf grid min-w-0 gap-3 bg-stage lg:col-span-6 lg:grid-rows-[1fr_auto]">
-        <div ref={stage} data-slot="sdk-stage" className="h-[clamp(16rem,42vh,30rem)] min-w-0 lg:h-full lg:min-h-96" />
+    <section aria-label="Try the element" className="sdk-section sdk-split sdk-wrap">
+      <div className="sdk-stack">
+        <h2 className="sdk-h2 sdk-display">Write it yourself</h2>
+        <p className="sdk-lead">
+          One HTML element folds any SVG, text or emoji from a single uncut sheet. Change the markup and the paper
+          follows.
+        </p>
+        <div ref={stage} data-slot="sdk-stage" className="sdk-sheet h-[clamp(16rem,42vh,30rem)]" />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <button
-            type="button"
-            onClick={() => paper()?.toggle()}
-            className="press target min-h-11 bg-ink px-5 font-medium text-paper"
-          >
+          <button type="button" onClick={() => paper()?.toggle()} className="sdk-button">
             Fold or unfold
           </button>
-          <p className="t-small text-ink-2">
+          <p className="text-sm text-ink-2">
             {/\sorbit[\s=>]/.test(markup) ? "Drag the paper to look around it." : "Drag the paper sideways, or press Enter on it."}
           </p>
         </div>
       </div>
-      <div className="leaf grid min-w-0 content-start gap-4 lg:col-span-6">
+      <div className="sdk-stack">
         <ul aria-label="Examples" className="flex flex-wrap gap-2">
           {SAMPLES.map(({ name, markup: text }, i) => (
             <li key={name}>
@@ -118,7 +119,7 @@ export function Editor() {
                   setSample(i);
                   setMarkup(text);
                 }}
-                className="press target min-h-9 border border-rule px-3.5 t-small hover:border-rule-strong aria-pressed:border-ink"
+                className="sdk-choice"
               >
                 {name}
               </button>
@@ -127,21 +128,21 @@ export function Editor() {
         </ul>
         <div className="grid gap-1.5">
           <div className="flex items-center justify-between gap-3">
-            <label htmlFor={field} className="t-small text-ink-2">HTML</label>
+            <label htmlFor={field} className="text-sm text-ink-2">HTML</label>
             <CopyButton text={markup} />
           </div>
           <textarea
             id={field}
             value={markup}
-            rows={13}
+            rows={14}
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="off"
             onChange={(event) => setMarkup(event.target.value)}
-            className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 font-mono text-[0.8125rem] leading-relaxed text-ink"
+            className="sdk-area"
           />
         </div>
-        <div aria-live="polite" data-slot="sdk-problems" className="min-h-12 t-small">
+        <div aria-live="polite" data-slot="sdk-problems" className="min-h-12 text-sm">
           {problems?.length ? (
             <ul className="grid gap-1">
               {problems.map((problem) => (

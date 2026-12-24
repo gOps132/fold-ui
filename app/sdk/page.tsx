@@ -1,17 +1,39 @@
-import type { Metadata } from "next";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import type { Metadata, Viewport } from "next";
+import { M_PLUS_1_Code, Shippori_Mincho, Zen_Kaku_Gothic_New } from "next/font/google";
 import Link from "next/link";
 import { Code, Command, CopyButton } from "@/components/landing/copy";
-import { ThemeSwitch } from "@/components/landing/theme-switch";
 import { describeStyle } from "@/registry/fold-ui/lib/fold-ui/origami/check";
 import { cssProperty } from "@/registry/fold-ui/lib/fold-ui/origami/css-style";
 import { STYLE } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import { Editor } from "./editor";
+import { ENTRIES } from "./entries";
+import { Hero } from "./hero";
 import { Paper, ScrollPaper } from "./paper";
+import { Showcase, type Usage } from "./showcase";
+import "./sdk.css";
+
+const mincho = Shippori_Mincho({ variable: "--font-mincho", subsets: ["latin"], weight: ["500", "600", "700"] });
+const kaku = Zen_Kaku_Gothic_New({ subsets: ["latin"], weight: ["400", "500", "700"] });
+const code = M_PLUS_1_Code({ subsets: ["latin"], weight: ["400", "500"] });
+
+/**
+ * The page's type takes the place of the site's two families, so Tailwind's
+ * `font-sans`, `font-mono` and every component use it, portals included.
+ */
+const FONTS = `html:root:has(.sdk) {
+  --font-bricolage: ${kaku.style.fontFamily};
+  --font-azeret-mono: ${code.style.fontFamily};
+  --font-mincho: ${mincho.style.fontFamily};
+}`;
+
+export const viewport: Viewport = { themeColor: "#eef0ef" };
 
 export const metadata: Metadata = {
-  title: "Origami SDK: fold-ui",
+  title: "Components and origami SDK: fold-ui",
   description:
-    "Fold any SVG, text or emoji with one HTML element. Style the paper from CSS and change it at every step of the fold.",
+    "Interface components that fold like paper, for React and shadcn/ui, and one HTML element that folds any SVG, text or emoji.",
 };
 
 const SITE = "https://fold-ui.cedrake.dev";
@@ -62,140 +84,176 @@ const range = (key: (typeof STYLE)[number]) => {
   return maximum === undefined ? "on, off" : `${minimum} to ${maximum}`;
 };
 
-export default function Page() {
+/** Each demo file is both what renders and what the page tells you to copy. */
+async function usage(): Promise<Usage> {
+  "use cache";
+  const entries = await Promise.all(
+    ENTRIES.map(async ({ id, item }) => {
+      const source = await readFile(path.join(process.cwd(), "app/sdk/demos", `${id}.tsx`), "utf8");
+      const items = new Set([item]);
+      const installed = source.replace(
+        /@\/registry\/fold-ui\/([a-z-]+)\/[a-z-]+/g,
+        (_, name: string) => {
+          items.add(name);
+          return `@/components/ui/${name}`;
+        },
+      );
+      const urls = [...items].map((name) => `${SITE}/r/${name}.json`).join(" ");
+      return [id, { code: installed.trimEnd(), install: `npx shadcn@latest add ${urls}` }] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
+export default async function Page() {
   return (
-    <>
-      <header className="playground-header">
-        <div className="wrap grid grid-cols-[auto_auto_1fr] items-center gap-x-3 sm:gap-x-5">
-          <Link href="/" className="target -ml-1 flex h-14 items-center px-1 font-semibold tracking-[-0.02em]">
-            fold-ui
+    <div className={`sdk ${mincho.variable}`}>
+      <style>{FONTS}</style>
+      <header className="sdk-head sdk-wrap">
+        <Link href="/" className="sdk-brand sdk-display">
+          fold-ui
+        </Link>
+        <nav aria-label="Main">
+          <a className="sdk-link" href="#components">
+            Components
+          </a>
+          <Link className="sdk-link" href="/playground">
+            Playground
           </Link>
-          <nav aria-label="Site pages" className="flex items-center gap-3 text-xs text-ink-2 sm:gap-4 sm:text-sm">
-            <Link href="/foundation" className="target flex min-h-9 items-center hover:text-ink">
-              Foundation
-            </Link>
-            <Link href="/playground" className="target flex min-h-9 items-center hover:text-ink">
-              Playground
-            </Link>
-          </nav>
-          <ThemeSwitch inline className="contents" />
-        </div>
+          <a className="sdk-link" href="https://github.com/gOps132/fold-ui">
+            GitHub
+          </a>
+        </nav>
       </header>
 
-      <main className="wrap frame py-[var(--seam)]">
-        <div className="frame lg:grid-cols-12">
-          <div className="leaf leaf-1 fold-corner flex flex-col justify-end lg:col-span-5 lg:min-h-[12rem]">
-            <h1 className="t-title">Origami SDK</h1>
+      <main>
+        <section className="sdk-hero">
+          <div className="sdk-fold">
+            <Hero />
           </div>
-          <div className="leaf flex items-end lg:col-span-7">
-            <p className="t-lead max-w-[46ch]">
-              One HTML element folds any SVG, text or emoji from a single uncut sheet. Style the paper from CSS and
-              change it at every step of the fold.
+          <div className="sdk-hero-foot sdk-wrap">
+            <h1 className="sdk-h1 sdk-display">Interface components that fold like paper.</h1>
+            <p className="sdk-lead">
+              For React and shadcn/ui. Each one is a sheet with two sides, and every movement is a fold.
             </p>
           </div>
-        </div>
+        </section>
+
+        <Showcase usage={await usage()} />
 
         <Editor />
 
-        <section aria-labelledby="css-title" className="frame lg:grid-cols-12">
-          <div className="leaf grid min-w-0 content-start gap-4 lg:col-span-5">
-            <h2 id="css-title" className="t-name">Style it from CSS</h2>
-            <p className="max-w-[44ch] text-ink-2">
-              Every paper setting is a custom property, so your theme, a class or a media query can restyle it. Switch
-              the colour palette above and the paper follows.
+        <section aria-labelledby="css-title" className="sdk-section sdk-split sdk-wrap">
+          <div className="sdk-stack">
+            <h2 id="css-title" className="sdk-h2 sdk-display">
+              Style it from CSS
+            </h2>
+            <p className="sdk-lead">
+              Every paper setting is a custom property, so your theme, a class or a media query can restyle it.
             </p>
             <Code code={CSS} file="styles.css" />
           </div>
-          <ul className="leaf grid min-w-0 gap-6 sm:grid-cols-3 lg:col-span-7">
+          <ul className="grid min-w-0 content-start gap-6 sm:grid-cols-3">
             {DRESSES.map(({ name, css, style }) => (
               <li key={name} className="grid min-w-0 content-start gap-2">
-                <Paper label={`Heart, ${name.toLowerCase()}`} style={style} className="h-44" />
+                <Paper label={`Heart, ${name.toLowerCase()}`} style={style} className="sdk-sheet block h-44" />
                 <h3 className="font-medium">{name}</h3>
-                <p className="break-words font-mono text-[0.75rem] leading-relaxed text-ink-2">{css}</p>
+                <p className="sdk-mono break-words leading-relaxed text-ink-2">{css}</p>
               </li>
             ))}
           </ul>
         </section>
 
-        <section aria-labelledby="scroll-title" data-slot="sdk-scroll" className="frame lg:grid-cols-12">
-          <div className="leaf min-w-0 lg:col-span-5">
-            <div className="grid content-start gap-4 lg:sticky lg:top-24">
-              <h2 id="scroll-title" className="t-name">Fold it by scrolling</h2>
-              <p className="max-w-[44ch] text-ink-2">
+        <section aria-labelledby="scroll-title" data-slot="sdk-scroll" className="sdk-section sdk-split sdk-wrap">
+          <div>
+            <div className="sdk-stack lg:sticky lg:top-8">
+              <h2 id="scroll-title" className="sdk-h2 sdk-display">
+                Fold it by scrolling
+              </h2>
+              <p className="sdk-lead">
                 Add <code className="font-mono">scroll</code> and the page turns the fold, forwards and back. Name a tall
                 section to hold the paper still while it passes.
               </p>
               <Code code={SCROLL} file="index.html" />
             </div>
           </div>
-          <div className="leaf h-[220vh] min-w-0 lg:col-span-7" data-scroll-track="">
-            <ScrollPaper track="[data-scroll-track]" className="sticky top-[calc(50vh-11rem)] h-[22rem]" />
+          <div className="h-[220vh]" data-scroll-track="">
+            <ScrollPaper track="[data-scroll-track]" className="sdk-sheet sticky top-[calc(50vh-11rem)] block h-[22rem]" />
           </div>
         </section>
 
-        <section aria-labelledby="agent-title" className="frame lg:grid-cols-12">
-          <div className="leaf leaf-2 grid min-w-0 content-start gap-4 lg:col-span-6">
-            <h2 id="agent-title" className="t-name">Hand it to an agent</h2>
-            <p className="max-w-[44ch]">
+        <section aria-labelledby="agent-title" className="sdk-section sdk-split sdk-wrap">
+          <div className="sdk-stack">
+            <h2 id="agent-title" className="sdk-h2 sdk-display">
+              Hand it to an agent
+            </h2>
+            <p className="sdk-lead">
               The guide turns wishes such as “calmer” or “on a table” into settings, and the checker says in plain words
               what is wrong with them.
             </p>
             <ul className="flex flex-wrap gap-x-6 gap-y-2">
               <li>
-                <a href="/llms.txt" className="target inline-flex items-center underline underline-offset-4">Styling guide</a>
+                <a href="/llms.txt" className="sdk-inline">
+                  Styling guide
+                </a>
               </li>
               <li>
-                <a href="/origami.schema.json" className="target inline-flex items-center underline underline-offset-4">
+                <a href="/origami.schema.json" className="sdk-inline">
                   JSON Schema
                 </a>
               </li>
             </ul>
           </div>
-          <div className="leaf grid min-w-0 content-start gap-3 lg:col-span-6">
+          <div className="sdk-stack">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-medium">A prompt to start from</h3>
               <CopyButton text={PROMPT} label="Copy prompt" />
             </div>
-            <p className="break-words border border-rule bg-stage px-3.5 py-3 font-mono text-[0.8125rem] leading-[1.7]">
-              {PROMPT}
-            </p>
+            <p className="sdk-block">{PROMPT}</p>
           </div>
         </section>
 
-        <section aria-labelledby="settings-title" className="frame lg:grid-cols-12">
-          <div className="leaf min-w-0 lg:col-span-7">
-            <h2 id="settings-title" className="t-name">Paper settings</h2>
+        <section aria-labelledby="settings-title" className="sdk-section sdk-split sdk-wrap">
+          <div className="sdk-stack">
+            <h2 className="sdk-h2 sdk-display">Install the element</h2>
+            <p className="sdk-lead">The source is copied into your project. It needs a bundler, but not React.</p>
+            <Command command={`npx shadcn@latest add ${SITE}/r/origami-sdk.json`} />
+            <Code code={SETUP} file="main.ts" />
+          </div>
+          <div className="min-w-0">
+            <h2 id="settings-title" className="sdk-h2 sdk-display">
+              Paper settings
+            </h2>
             <div className="mt-4 overflow-x-auto" tabIndex={0} role="region" aria-labelledby="settings-title">
-              <table className="w-full border-collapse text-left t-small">
+              <table>
                 <thead>
-                  <tr className="border-b border-rule-strong">
-                    <th scope="col" className="py-2 pr-4 font-medium">In CSS</th>
-                    <th scope="col" className="py-2 pr-4 font-medium">In a step</th>
-                    <th scope="col" className="py-2 font-medium">Values</th>
+                  <tr>
+                    <th scope="col">In CSS</th>
+                    <th scope="col">In a step</th>
+                    <th scope="col">Values</th>
                   </tr>
                 </thead>
                 <tbody>
                   {STYLE.map((key) => (
-                    <tr key={key} className="border-b border-rule last:border-0">
-                      <td className="py-2 pr-4 font-mono">{cssProperty(key)}</td>
-                      <td className="py-2 pr-4 font-mono">
-                        {key === "paper" ? key : cssProperty(key).slice("--fold-".length)}
-                      </td>
-                      <td className="whitespace-nowrap py-2 text-ink-2">{range(key)}</td>
+                    <tr key={key}>
+                      <td className="sdk-mono">{cssProperty(key)}</td>
+                      <td className="sdk-mono">{key === "paper" ? key : cssProperty(key).slice("--fold-".length)}</td>
+                      <td className="whitespace-nowrap text-ink-2">{range(key)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </div>
-          <div className="leaf grid min-w-0 content-start gap-3 lg:col-span-5">
-            <h2 className="t-name">Install</h2>
-            <p className="text-ink-2">The source is copied into your project. It needs a bundler, but not React.</p>
-            <Command command={`npx shadcn@latest add ${SITE}/r/origami-sdk.json`} />
-            <Code code={SETUP} file="main.ts" />
-          </div>
         </section>
       </main>
-    </>
+
+      <footer className="sdk-end sdk-wrap">
+        <span className="sdk-display">fold-ui</span>
+        <a className="sdk-link" href="https://github.com/gOps132/fold-ui">
+          github.com/gOps132/fold-ui
+        </a>
+      </footer>
+    </div>
   );
 }
