@@ -3,10 +3,13 @@
   "name": "fold-field",
   "title": "Fold Field",
   "description": "Accessible form field wrapper whose validation message unfolds beneath the input seam with aria-invalid, aria-describedby, and a live region.",
+  "dependencies": [
+    "lucide-react"
+  ],
   "files": [
     {
       "path": "registry/fold-ui/fold-field/fold-field.tsx",
-      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { Crease } from \"@/registry/fold-ui/lib/fold-ui/fold-primitives\";\n\nexport type FoldFieldProps = {\n  /** Optional explicit input ID. Automatically generated with `useId()` when omitted. */\n  id?: string;\n  label: string;\n  hint?: string;\n  error?: string;\n  required?: boolean;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  className?: string;\n  children: (ariaProps: {\n    id: string;\n    \"aria-invalid\": boolean | undefined;\n    \"aria-describedby\": string | undefined;\n    required: boolean | undefined;\n  }) => React.ReactNode;\n};\n\n/**\n * Form field wrapper with a hinged validation slip that unfolds directly\n * beneath the input baseline when `error` is present. Automatically wires\n * unique `id`, `aria-invalid`, and `aria-describedby` attributes.\n */\nexport function FoldField({\n  id: providedId,\n  label,\n  hint,\n  error,\n  required,\n  speed,\n  className,\n  children,\n}: FoldFieldProps) {\n  const generatedId = React.useId();\n  const id = providedId ?? generatedId;\n  const hintId = `${id}-hint`;\n  const errorId = `${id}-error`;\n  const describedBy =\n    [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(\" \") || undefined;\n\n  return (\n    <div\n      data-fold-component=\"field\"\n      data-invalid={error ? \"true\" : \"false\"}\n      className={cn(\"min-w-0\", className)}\n    >\n      <div className=\"mb-2 flex flex-wrap items-baseline justify-between gap-2\">\n        <label htmlFor={id} className=\"min-w-0 break-words text-base font-semibold text-[var(--sheet-fg,var(--fold-ink))]\">\n          {label}\n          {required && (\n            <span className=\"ml-1 text-sm text-[var(--fold-accent)]\" aria-hidden=\"true\">\n              *\n            </span>\n          )}\n        </label>\n        {hint && (\n          <span id={hintId} className=\"text-sm text-[var(--sheet-muted,var(--fold-ink-muted))]\">\n            {hint}\n          </span>\n        )}\n      </div>\n\n      {children({\n        id,\n        \"aria-invalid\": error ? true : undefined,\n        \"aria-describedby\": describedBy,\n        required,\n      })}\n\n      <Crease\n        mode=\"hinge\"\n        edge=\"top\"\n        open={Boolean(error)}\n        speed={speed}\n        spring={{ damping: 1, response: 0.28 }}\n        creaseOpacity={0.22}\n      >\n        <p\n          id={errorId}\n          role=\"status\"\n          aria-live=\"polite\"\n          className=\"break-words border border-t-0 border-[var(--fold-accent)] bg-[var(--fold-accent)] px-4 py-2.5 text-sm font-medium text-[var(--fold-accent-ink)]\"\n        >\n          {error ?? \"\"}\n        </p>\n      </Crease>\n    </div>\n  );\n}\n",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { Check } from \"lucide-react\";\nimport { cn } from \"@/lib/utils\";\nimport { useReducedMotion } from \"@/registry/fold-ui/lib/fold-ui/fold-motion\";\nimport { Leaves, unfold, useSpring } from \"@/registry/fold-ui/lib/fold-ui/fold-mechanics\";\n\nexport type FoldFieldProps = {\n  /** Optional explicit input ID. Automatically generated with `useId()` when omitted. */\n  id?: string;\n  label: React.ReactNode;\n  hint?: string;\n  error?: string;\n  required?: boolean;\n  /** How complete the answer is, 0 to 1. When given, the end of the strip folds over as it rises and shows a tick at 1. */\n  progress?: number;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  className?: string;\n  children: (ariaProps: {\n    id: string;\n    \"aria-invalid\": boolean | undefined;\n    \"aria-describedby\": string | undefined;\n    required: boolean | undefined;\n  }) => React.ReactNode;\n};\n\n/** The slip is at least this tall; a longer message makes a taller one. */\nconst SLIP = 52;\n\n/**\n * A strip of paper to write on. A wrong answer unfolds a slip beneath it, and\n * `progress` turns the end of the strip over. Automatically wires unique `id`,\n * `aria-invalid`, and `aria-describedby` attributes.\n */\nexport function FoldField({\n  id: providedId,\n  label,\n  hint,\n  error,\n  required,\n  progress,\n  speed = 1,\n  className,\n  children,\n}: FoldFieldProps) {\n  const generatedId = React.useId();\n  const id = providedId ?? generatedId;\n  const hintId = `${id}-hint`;\n  const errorId = `${id}-error`;\n  const describedBy =\n    [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(\" \") || undefined;\n  const reduced = useReducedMotion();\n  const fast = Math.max(0.25, Math.min(4, speed));\n\n  // The words stay on the slip while it folds away.\n  const [words, setWords] = React.useState(error ?? \"\");\n  if (error && error !== words) setWords(error);\n  const [height, setHeight] = React.useState(SLIP);\n  const text = React.useRef<HTMLSpanElement>(null);\n  React.useLayoutEffect(() => setHeight(Math.max(SLIP, (text.current?.offsetHeight ?? 0) + 16)), [words]);\n\n  const tail = React.useRef<HTMLElement>(null);\n  const turn = useSpring(\n    (progress ?? 0) * 180,\n    (a) => {\n      if (tail.current) tail.current.style.transform = reduced ? \"\" : `rotateY(${-Math.max(0, Math.min(a, 180))}deg)`;\n    },\n    { k: 120 * fast * fast, c: 17 * fast, eps: 0.05 },\n  );\n  const slip = React.useRef<(HTMLElement | null)[]>([]);\n  const room = React.useRef<HTMLDivElement>(null);\n  const drawSlip = (p: number) => {\n    unfold(slip.current, 1, p);\n    if (room.current) room.current.style.height = `${Math.max(0, p) * height}px`;\n  };\n  const drop = useSpring(error ? 1 : 0, drawSlip, { k: 190 * fast * fast, c: 25 * fast });\n  React.useLayoutEffect(() => drawSlip(drop.get()));\n  React.useLayoutEffect(() => {\n    if (tail.current && reduced) tail.current.style.transform = \"\";\n    else turn.set(turn.get());\n  }, [reduced, turn]);\n\n  return (\n    <div\n      data-fold-component=\"field\"\n      data-invalid={error ? \"true\" : \"false\"}\n      className={cn(\"fold-field min-w-0\", className)}\n      style={{ \"--fold-leaf\": `${height}px` } as React.CSSProperties}\n    >\n      <div className=\"mb-4 flex flex-wrap items-baseline justify-between gap-2\">\n        <label htmlFor={id} className=\"min-w-0 break-words text-2xl font-medium text-[var(--sheet-fg,var(--fold-ink))]\">\n          {label}\n          {required && (\n            <span className=\"ml-1 text-base text-[var(--fold-accent)]\" aria-hidden=\"true\">\n              *\n            </span>\n          )}\n        </label>\n        {hint && (\n          <span id={hintId} className=\"text-sm text-[var(--sheet-muted,var(--fold-ink-muted))]\">\n            {hint}\n          </span>\n        )}\n      </div>\n\n      <div className=\"fold-field-strip\" data-tail={progress === undefined ? undefined : \"true\"}>\n        {children({\n          id,\n          \"aria-invalid\": error ? true : undefined,\n          \"aria-describedby\": describedBy,\n          required,\n        })}\n        {progress !== undefined && (\n          <span className=\"fold-field-tailbox\" aria-hidden=\"true\">\n            <i ref={tail} className=\"fold-field-tail\" data-done={progress >= 1}>\n              <i />\n              <i>\n                <Check size={28} />\n              </i>\n            </i>\n          </span>\n        )}\n        <div className=\"fold-field-slip\" aria-hidden=\"true\">\n          <Leaves\n            at={slip}\n            items={[\n              <span key=\"words\" ref={text}>\n                {words}\n              </span>,\n            ]}\n          />\n        </div>\n      </div>\n      <div ref={room} />\n      <p id={errorId} role=\"status\" aria-live=\"polite\" className=\"sr-only\">\n        {error ?? \"\"}\n      </p>\n    </div>\n  );\n}\n",
       "type": "registry:ui"
     },
     {
@@ -411,6 +414,171 @@
         "background": "var(--fold-surface)",
         "border-inline": "1px solid var(--fold-ink)"
       },
+      ".fold-field-strip": {
+        "position": "relative",
+        "display": "flex",
+        "min-height": "4.5rem",
+        "margin-bottom": "0.75rem"
+      },
+      ".fold-field-strip > :is(input, textarea)": {
+        "flex": "1",
+        "min-width": "0",
+        "padding-inline": "1.125rem",
+        "border": "1px solid var(--fold-ink)",
+        "background": "var(--fold-surface)",
+        "color": "var(--fold-ink)",
+        "font-size": "clamp(1rem, 0.8rem + 0.8vw, 1.25rem)"
+      },
+      ".fold-field-strip[data-tail=\"true\"] > :is(input, textarea)": {
+        "padding-inline-end": "4.5rem"
+      },
+      ".fold-field-strip > :is(input, textarea)::placeholder": {
+        "color": "var(--fold-ink-muted)",
+        "opacity": "0.75"
+      },
+      ".fold-field-tailbox": {
+        "position": "relative",
+        "flex": "none",
+        "width": "4rem",
+        "perspective": "700px",
+        "pointer-events": "none"
+      },
+      ".fold-field-tail": {
+        "position": "absolute",
+        "inset": "0",
+        "transform-origin": "left",
+        "transform-style": "preserve-3d"
+      },
+      ".fold-field-tail > i": {
+        "position": "absolute",
+        "inset": "0",
+        "display": "grid",
+        "place-items": "center",
+        "backface-visibility": "hidden",
+        "border": "1px solid var(--fold-ink)",
+        "border-left": "0",
+        "background": "var(--fold-surface)"
+      },
+      ".fold-field-tail > i + i": {
+        "border-color": "var(--fold-accent)",
+        "background": "var(--fold-accent)",
+        "color": "var(--fold-accent-ink)",
+        "transform": "rotateY(180deg)"
+      },
+      ".fold-field-slip": {
+        "position": "absolute",
+        "inset-inline": "0",
+        "top": "100%",
+        "height": "0",
+        "perspective": "900px"
+      },
+      ".fold-field-strip[data-tail=\"true\"] > .fold-field-slip": {
+        "right": "4rem"
+      },
+      ".fold-field-slip .fold-leaf-face": {
+        "display": "flex",
+        "align-items": "center",
+        "padding-inline": "1.25rem",
+        "border-color": "var(--fold-accent)",
+        "background": "var(--fold-accent)",
+        "color": "var(--fold-accent-ink)",
+        "font-size": "0.9375rem",
+        "line-height": "1.3",
+        "overflow-wrap": "anywhere"
+      },
+      ".fold-select": {
+        "--fold-leaf": "3.75rem"
+      },
+      ".fold-select-trigger, .fold-select-row": {
+        "position": "relative",
+        "display": "flex",
+        "align-items": "center",
+        "gap": "0.875rem",
+        "width": "100%",
+        "padding-inline": "1.125rem",
+        "text-align": "left",
+        "cursor": "pointer"
+      },
+      ".fold-select-trigger": {
+        "height": "3.75rem",
+        "border": "1px solid var(--fold-ink)",
+        "background": "var(--fold-surface)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-select-trigger:focus-visible": {
+        "outline": "2px solid var(--fold-accent)",
+        "outline-offset": "4px"
+      },
+      ".fold-select-trigger:disabled": {
+        "cursor": "not-allowed",
+        "opacity": "0.5"
+      },
+      ".fold-select-trigger > .fold-menu-arrow": {
+        "flex": "none"
+      },
+      ".fold-select-row": {
+        "height": "100%",
+        "user-select": "none"
+      },
+      ".fold-select-name": {
+        "position": "relative",
+        "flex": "1",
+        "min-width": "0",
+        "overflow": "hidden",
+        "text-overflow": "ellipsis",
+        "white-space": "nowrap",
+        "font-size": "1.25rem",
+        "font-weight": "500"
+      },
+      ".fold-select-trigger small, .fold-select-row small": {
+        "position": "relative",
+        "font-size": "0.9375rem",
+        "color": "var(--fold-ink-muted)"
+      },
+      ".fold-select-row[data-active=\"true\"], .fold-select-row[data-active=\"true\"] small": {
+        "background": "var(--fold-ink)",
+        "color": "var(--fold-surface)"
+      },
+      ".fold-select-list": {
+        "position": "absolute",
+        "inset-inline": "0",
+        "z-index": "50",
+        "outline": "none",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-select-leaves": {
+        "top": "0",
+        "height": "3.75rem",
+        "perspective": "900px"
+      },
+      ".fold-select-leaves[data-open=\"false\"]": {
+        "pointer-events": "none"
+      },
+      ".fold-select-mid": {
+        "position": "absolute",
+        "inset": "0",
+        "visibility": "hidden",
+        "border": "1px solid var(--fold-ink)",
+        "background": "var(--fold-surface)"
+      },
+      ".fold-select-list[data-open=\"true\"] > .fold-select-mid": {
+        "visibility": "visible"
+      },
+      ".fold-select-flat": {
+        "overflow-y": "auto",
+        "overflow-x": "hidden"
+      },
+      ".fold-select-flat > .fold-select-row": {
+        "border": "1px solid var(--fold-ink)",
+        "border-top-width": "0",
+        "background": "var(--fold-surface)"
+      },
+      ".fold-select-flat > .fold-select-row:first-child": {
+        "border-top-width": "1px"
+      },
+      ".fold-select-flat > .fold-select-row[data-active=\"true\"]": {
+        "background": "var(--fold-ink)"
+      },
       ".fold-menu-list": {
         "position": "relative",
         "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
@@ -673,6 +841,16 @@
       }
     },
     "@media (prefers-reduced-motion: reduce)": {
+      ".fold-field-tail > i, .fold-field-slip .fold-leaf-face": {
+        "transition": "opacity 180ms"
+      },
+      ".fold-field-tail > i + i": {
+        "transform": "none",
+        "opacity": "0"
+      },
+      ".fold-field-tail[data-done=\"true\"] > i + i": {
+        "opacity": "1"
+      },
       ".fold-btn, .fold-btn:not(:disabled):active": {
         "transform": "none",
         "transition": "opacity 160ms ease, background-color 140ms ease, border-color 140ms ease"

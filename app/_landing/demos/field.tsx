@@ -5,40 +5,49 @@ import { useState } from "react";
 import { FoldButton } from "@/registry/fold-ui/fold-button/fold-button";
 import { FoldField } from "@/registry/fold-ui/fold-field/fold-field";
 
+const valid = (email: string) => /^\S+@\S+\.\S+$/.test(email);
+
 export default function Demo() {
   const [email, setEmail] = useState("");
-  const [result, setResult] = useState<"error" | "ok" | null>(null);
+  const [wrong, setWrong] = useState(false);
+  const ok = valid(email);
   return (
     <form
       noValidate
-      className="grid w-full max-w-xs gap-4"
+      // A fixed height, so the slip pushes the button down without recentring the form.
+      className="grid h-[14.1rem] w-[min(30rem,100%)] grid-cols-[minmax(0,1fr)] content-start gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        setResult(/^\S+@\S+\.\S+$/.test(email) ? "ok" : "error");
+        setWrong(!ok);
       }}
     >
       <FoldField
-        label="Email"
-        hint={result === "ok" ? "Looks right." : "We write once, when it ships."}
-        error={result === "error" ? "Enter an email like name@example.com." : undefined}
+        label={<span className="d-m">Email</span>}
+        error={wrong ? "Enter an email like name@example.com." : undefined}
+        progress={ok ? 1 : email.includes("@") ? 84 / 180 : email ? 38 / 180 : 0}
       >
         {(props) => (
           <input
             {...props}
             type="email"
-            autoComplete="email"
-            className="min-h-11 w-full border border-current bg-transparent px-3.5"
+            autoComplete="off"
+            placeholder="name@example.com"
             value={email}
             onChange={(event) => {
               setEmail(event.target.value);
-              setResult(null);
+              setWrong(false);
             }}
           />
         )}
       </FoldField>
-      <FoldButton type="submit" variant="ink">
-        Check
-      </FoldButton>
+      <div className="flex items-center gap-4">
+        <FoldButton type="submit" variant="ink" size="lg">
+          Check
+        </FoldButton>
+        <span role="status" className="text-[var(--fold-ink-muted)]">
+          {ok ? "Looks right." : ""}
+        </span>
+      </div>
     </form>
   );
 }

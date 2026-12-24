@@ -170,3 +170,26 @@ test("the calendar page does not turn under reduced motion", async () => {
   await click(box.querySelector('button[aria-label="Next month"]'));
   assert.doesNotMatch(box.innerHTML, /rotate/);
 });
+
+test("select options can carry a detail and a picture, and say their place in the list", async () => {
+  const options = [
+    { value: "a", label: "Postcard", detail: "10 × 15 cm", art: h("svg", { "data-art": "" }) },
+    { value: "b", label: "Letter" },
+    { value: "c", label: "Roll" },
+  ];
+  const { box, trigger, list } = await select({ options, defaultValue: "b", hideLabel: true });
+  assert.ok(box.ownerDocument.getElementById(trigger.getAttribute("aria-labelledby").split(" ")[0]).classList.contains("sr-only"));
+  await click(trigger);
+  const row = (name) => [...list.querySelectorAll('[role="option"]')].find((o) => o.textContent.includes(name));
+  assert.match(row("Postcard").textContent, /10 × 15 cm/);
+  assert.ok(row("Postcard").querySelector("[data-art]").closest('[aria-hidden="true"]'));
+  assert.deepEqual(["Postcard", "Letter", "Roll"].map((n) => [row(n).getAttribute("aria-posinset"), row(n).getAttribute("aria-setsize")]), [["1", "3"], ["2", "3"], ["3", "3"]]);
+});
+
+test("a list taller than the window lies flat and scrolls instead of unfolding", async () => {
+  const options = Array.from({ length: 40 }, (_, i) => ({ value: `${i}`, label: `Sheet ${i}` }));
+  const { trigger, list } = await select({ options, defaultValue: "20" });
+  await click(trigger);
+  assert.equal(list.querySelectorAll('[role="option"]').length, 40);
+  assert.equal(list.querySelectorAll(".fold-leaf").length, 0);
+});
