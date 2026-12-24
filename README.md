@@ -12,7 +12,7 @@
 
 Folding components for React and shadcn/ui. Drawers hinge open, headers fold away as you scroll, and sheets unfold into view. Each is one file the shadcn CLI copies into your project, built on CSS 3D transforms with shaded creases.
 
-[Live site](https://fold-ui.cedrake.dev) · [Playground](https://fold-ui.cedrake.dev/playground) · [Issues](https://github.com/gOps132/fold-ui/issues)
+[Live site](https://fold-ui.cedrake.dev) · [Component docs](docs/fold-foundation.md#each-component) · [Playground](https://fold-ui.cedrake.dev/playground) · [Issues](https://github.com/gOps132/fold-ui/issues)
 
 ## Install
 
@@ -22,7 +22,7 @@ You need a shadcn/ui project with Tailwind. There are no other dependencies.
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json
 ```
 
-That installs every component and the origami engine. To add one at a time:
+That installs the 18 components on the front page (button, card, dialog, drawer, menu, tabs, accordion, field, select, checkbox, switch, number, calendar, tooltip, toast, progress, text and figure), plus the nav, the section, the scroll and SVG folds and the origami engine. Each one's install command, usage and props are in [docs/fold-foundation.md](docs/fold-foundation.md#each-component). To add one at a time:
 
 ```bash
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-drawer.json
@@ -40,7 +40,9 @@ Or register the namespace in `components.json` and use `@fold-ui/fold-drawer`:
 { "registries": { "@fold-ui": "https://fold-ui.cedrake.dev/r/{name}.json" } }
 ```
 
-## Components
+## Scroll and origami components
+
+Beyond the 18, these are installed one at a time.
 
 | Component | What it does |
 | :-- | :-- |
@@ -96,7 +98,7 @@ const [open, setOpen] = useState(false)
 
 ## Colour
 
-The site is printed in one combination from Sanzo Wada's *A Dictionary of Color Combinations* at a time, on a fixed paper ground. The default is No. 221: Carmine Red, Neutral Gray and Black. Set `--fold-face`, `--fold-back` and `--fold-crease` to paper your own.
+The front page is printed in cool washi, sumi ink, one red and a pale blue. The playground is printed in one combination from Sanzo Wada's *A Dictionary of Color Combinations* at a time; the default is No. 221: Carmine Red, Neutral Gray and Black. Set `--fold-face`, `--fold-back` and `--fold-crease` to paper your own.
 
 ## Develop
 

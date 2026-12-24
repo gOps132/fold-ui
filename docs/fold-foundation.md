@@ -87,7 +87,7 @@ Override appearance globally, per section, or per `<Sheet>` using props or CSS c
 | CSS variable | Default (light / dark) | Purpose |
 | :--- | :--- | :--- |
 | `--fold-face` | `#a62c37` / `#d85a47` | Paper front colour |
-| `--fold-back` | `#a5c8d1` / `#86aba2` | Reverse face and turned dog-ear colour |
+| `--fold-back` | `#a5c8d1` / `#86aba2` | Reverse face and turned corner colour |
 | `--fold-on-back` | `#111314` / `#111618` | Ink colour on reverse faces |
 | `--fold-surface` | `var(--sheet, var(--card, #f8f0df))` / `#1b2026` | Primary paper surface |
 | `--fold-stage` | `var(--stage, var(--muted, #f2e3c5))` / `#242b33` | Stage / alternate stock surface |

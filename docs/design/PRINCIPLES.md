@@ -13,28 +13,23 @@ The folding surfaces are washi, an opaque, fibrous paper, set against woven clot
 - **Honest texture.** Static fibre texture (`--washi`) on paper, low-contrast weave under text and full-strength dyes on unlettered cloth.
 - **Never:** glass, backdrop blur, glow, gradients, gradient text, metallic sheen, or shadows with blur used as decoration.
 
-## 2. One sheet, partitioned (the cover of Wada's dictionary)
+## 2. The front page, and the framed pages
 
-This section is for every page except `/sdk`, which is laid out as described at the end of it.
+**`/` is one long sheet.** A wrap of at most 72rem holds, in this order: the hero, the components, the editor, style, folding by scrolling, the letter for agents and install. Sections are separated by space and thin rules, not by colour blocks or gutters.
 
-The reference is the Seigensha cover of *A Dictionary of Color Combinations*: a kraft ground, one contained rectangle split into flat colour blocks of different sizes, thin even gutters of the ground between them, the title inside a block in the ground colour and the small text in another block.
+- **Hero.** A pleated sheet fills the first screen under a sticky header. The headline is a paper label stuck on it. Scrolling folds the sheet into the logo in the header.
+- **Components.** A grouped index sits beside one stage sheet that shows the chosen component. Choosing another folds the sheet to show it, each component with its own fold. The face of the sheet alternates between paper and a tinted back.
+- **One component, one source.** The stage renders the registry components themselves. When the page needs something to look or move better, change the registry component, so people who install it get the same result.
 
-- **One frame.** `main` is a single `.frame`. Every section, the hero included, is a set of blocks (`.leaf`) that partition the same 12 columns. Nothing floats on the ground and nothing sits outside a block except the header and the frame's own margin.
-- **One gutter.** Blocks are separated by `--seam` (4px on the landing page) of the ground, everywhere: between blocks in a row, between rows, between sections. Square corners.
-- **Different sizes, one container.** The hero is a tall title block, the widest block for the folding word, two small blocks for the lead and the combination, and a full-width block for the install command. Each section opens with a title block (4 columns, in colour), a one-column textile and a lead block (7 columns, paper), then its working blocks.
-- **Colour blocks and paper blocks.** A colour block (`.leaf-1`, `.leaf-2`, `.leaf-3`) is a flat book colour carrying headings and lead text. Working content (demos, code, controls) sits in paper blocks (`.leaf`, `--sheet`; demos on `--stage`), because code and controls need the calmest ground.
-
-**`/sdk` is an index and one stage.** A grouped index of components sits beside one stage sheet that shows the chosen one. Choosing another folds the sheet to show it, each component with its own fold. The face of the sheet alternates between paper and a back tinted by group. The rest of the page is one column with thin rules, without colour blocks or gutters.
+**`/playground` keeps the frame** of the Seigensha cover of *A Dictionary of Color Combinations*: `main` is one `.frame`, partitioned into blocks (`.leaf`, and `.leaf-1` to `.leaf-3` for colour blocks) on 12 columns, separated by one gutter (`--seam`) of the ground, with square corners. Colour blocks carry headings. Demos, code and controls sit in paper blocks, because they need the calmest ground.
 
 ## 3. Ma (間): the space is part of the work
 
-Empty space is placed, not left over. It lives inside blocks (`--pad`, 16 to 28px on the landing page), not between them: the gutters stay thin so the page reads as one sheet. Spacing inside a group is tighter than between groups.
+Empty space is placed, not left over. On the front page it separates sections. On the framed pages it lives inside blocks (`--pad`), and the gutters stay thin so the page reads as one sheet. Spacing inside a group is tighter than between groups.
 
 ## 4. Kanso (簡素): only what is needed
 
-Remove before adding. One display face and one text face (Bricolage Grotesque, set with optical sizing for both roles) and Azeret Mono for code only. Three type sizes per section at most (display or title, name, text) plus code. Display type sits inside a colour block in the ground colour; small supporting text sits in a different block. One action is primary per surface. Advanced controls sit one level down (the "Paper, feel and order" disclosure), not in the first view.
-
-`/sdk` uses Shippori Mincho for display and the index, Zen Kaku Gothic New for text and M PLUS 1 Code for code, with one fixed palette: cool washi, sumi ink, one red, pale blue on the back of the paper and a muted tint per group. The palette switch and section 8 do not apply there.
+Remove before adding. Shippori Mincho for display and the index, Zen Kaku Gothic New for text and M PLUS 1 Code for code, on every page. Three type sizes per section at most (display or title, name, text) plus code. One action is primary per surface. Advanced controls sit one level down (the pleated list of paper settings), not in the first view.
 
 ## 5. Shibui (渋い): quiet until touched
 
@@ -42,15 +37,17 @@ Surfaces are plain at rest and show their depth in the hand: a corner folds back
 
 ## 6. Fukinsei (不均整): balance without symmetry
 
-Blocks pair unevenly on the 12-column grid: 5 and 7, 7 and 5, 4 and 3. Title blocks sit left with their lead to the right, so the eye travels. Which colour leads changes from section to section (hero and origami text lead with the first colour, components and SVG with the second, install with the first again), so the page has rhythm without a second combination. Edges still line up to the grid; asymmetry is in the weights, not in sloppy alignment.
+Columns pair unevenly: the index is narrow beside the stage, and a section's words are narrower than its working sheet. Edges still line up; asymmetry is in the weights, not in sloppy alignment.
 
 ## 7. Seijaku (静寂): calm
 
-No auto-playing loops, no parallax, no attention-seeking motion. A theme change eases the blocks and ink over 240 ms. Sound plays only when someone presses a pad.
+No auto-playing loops, no parallax, no attention-seeking motion. A palette change on `/playground` eases the blocks and ink over 240 ms.
 
-## 8. Colour: one Wada-inspired palette at a time
+## 8. Colour
 
-Every colour comes from Sanzo Wada's *A Dictionary of Color Combinations*, Vol. 1 (first published in the 1930s, republished by Seigensha in 2010). The values are from Matt DesLauriers' dataset ([dictionary-of-colour-combinations](https://github.com/mattdesl/dictionary-of-colour-combinations), MIT), which builds on Dain M. Blodorn Kim's transcription. Only what the site uses is vendored, in `lib/wada/combinations.json`.
+`/` is printed in one fixed set, whatever `/playground` saved: cool washi, sumi ink, one red, pale blue on the back of the paper and a muted tint per component group. It is light only. `app/_landing/landing.css` holds the values.
+
+Elsewhere the site uses one Wada-inspired palette at a time. Every colour comes from Sanzo Wada's *A Dictionary of Color Combinations*, Vol. 1 (first published in the 1930s, republished by Seigensha in 2010). The values are from Matt DesLauriers' dataset ([dictionary-of-colour-combinations](https://github.com/mattdesl/dictionary-of-colour-combinations), MIT), which builds on Dain M. Blodorn Kim's transcription. Only what the site uses is vendored, in `lib/wada/combinations.json`.
 
 - **Two plates, one palette.** Choose five or six colours from two plates. The first plate number remains the storage key. The switch shows every dye and the palette name. These are site palettes, not numbered reproductions of individual plates.
 - **Ground and navigation.** Print `--nav-dye` at 25% over `--paper` to make `--nav`. Both source colours come from the selected plates. `--sheet` and `--stage` are lighter cuts of that ground for code and demos.
@@ -85,7 +82,7 @@ No cherry blossoms, torii, brush fonts, rising suns, or decorative kanji. Japane
 
 ## Reading path and text placement
 
-Every block holds one phrase of a single sentence and sets it in a different place, as on the cover of the dictionary: bottom-left in one block, centred in the next, top-right in a third. The anchors zigzag so each phrase sits across from the one before it. DOM order is the reading order; on a narrow screen the blocks stack in that order and keep their anchors where they fit.
+DOM order is the reading order, and a narrow screen stacks in that order. Nothing scrolls sideways at 390px.
 
 ## Folds are turned, never scaled
 
