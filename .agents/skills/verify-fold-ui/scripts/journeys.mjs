@@ -349,7 +349,6 @@ export const FEATURES = [
     async run(h) {
       const { page, errors } = await h.open("/playground", { width: 1280 });
       await page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true }).click();
-      const canvas = 'section[aria-label="Preview"] canvas';
       const live = page.locator('[aria-live="polite"]').filter({ hasText: /panels/ }).first();
 
       const ring = page.getByRole("list", { name: "Shapes" }).getByRole("button", { name: "Ring", exact: true });
