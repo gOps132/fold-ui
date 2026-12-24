@@ -148,6 +148,7 @@ html:root:has(.d) {
 .k-undo i { background: var(--fold-back); transform: rotateY(180deg); }
 
 .k-faq [data-title] { font-family: var(--font-mincho), serif; }
+.k-load :is([data-label], [data-value]) { font-family: var(--font-mincho), serif; font-variant-numeric: lining-nums tabular-nums; }
 .k-folds [role="tab"] { font-family: var(--font-mincho), serif; font-size: clamp(1.0625rem, 4.4vw, 1.375rem); }
 .k-folds [role="tab"] span { font-size: inherit; }
 .k-folds .fold-sheet { padding: 0; background-image: none; }
@@ -155,16 +156,13 @@ html:root:has(.d) {
 .k-stripzone { display: grid; place-items: center; height: 13rem; touch-action: pan-y; }
 .k-stripbox { width: min(22rem, 100%); height: 7rem; perspective: 800px; }
 .k-stripbox > div { position: relative; height: 100%; transform-style: preserve-3d; }
-.k-stripbox i, .k-bar i { position: absolute; left: 0; top: 0; height: 100%; transform-origin: left; background: var(--accent); }
-.k-stripbox i::after, .k-bar i::after { content: ""; position: absolute; inset: 0; background: rgb(var(--shade)); opacity: var(--dim, 0); }
+.k-stripbox i { position: absolute; left: 0; top: 0; height: 100%; transform-origin: left; background: var(--accent); }
+.k-stripbox i::after { content: ""; position: absolute; inset: 0; background: rgb(var(--shade)); opacity: var(--dim, 0); }
 
 .k-ask { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 4.5rem; border-top: 1px solid var(--ink); font-size: 1.375rem; font-weight: 500; text-align: left; cursor: pointer; position: relative; z-index: 1; }
 .k-ask[aria-expanded="true"] { color: var(--accent); }
 
 .k-load { display: grid; gap: 1.5rem; width: min(36rem, 100%); }
-.k-pct { font-size: 4.5rem; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
-.k-bar { height: 6rem; border: 1px solid var(--ink); background: rgb(var(--shade) / 0.06); }
-.k-bar > div { position: relative; height: 100%; perspective: 900px; }
 
 .k-own { display: flex; justify-content: center; gap: 0.75rem; }
 .k-own input { width: 12rem; min-width: 0; height: 3rem; padding-inline: 1rem; border: 1px solid var(--ink); background: var(--sheet); border-radius: 0; }

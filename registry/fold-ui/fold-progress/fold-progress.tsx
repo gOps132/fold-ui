@@ -3,6 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { foldVars, Grain } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
+import { clamp, pleat, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 export type FoldProgressProps = {
@@ -21,8 +22,8 @@ export type FoldProgressProps = {
   className?: string;
 };
 
-/** A strip of parts that turn over to their red side, one after another. */
-export function FoldProgress({ label, value, max = 100, parts = 12, showValue, grain, speed, className }: FoldProgressProps) {
+/** A pleated strip that draws flat from the left as the value grows; the rest stays gathered at its end. */
+export function FoldProgress({ label, value, max = 100, parts = 16, showValue, grain, speed, className }: FoldProgressProps) {
   const id = React.useId();
   const reduced = useReducedMotion();
   const now = Math.min(max, Math.max(0, value));
@@ -30,12 +31,23 @@ export function FoldProgress({ label, value, max = 100, parts = 12, showValue, g
   const count = Math.max(1, Math.round(parts));
   const done = Math.floor(share * count + 1e-9);
   const percent = `${Math.round(share * 100)}%`;
+  const strip = React.useRef<HTMLDivElement>(null);
+  const panels = React.useRef<(HTMLElement | null)[]>([]);
+  const pace = Math.min(4, Math.max(0.25, speed ?? 1));
+
+  useSpring(share * count, (x) => {
+    const el = strip.current;
+    if (!el || reduced) return;
+    const all = panels.current.slice(0, count);
+    const width = el.offsetWidth / count;
+    pleat(all, all.map(() => width), all.map((_, i) => 84 * (1 - clamp((x - i + 1.5) / 2.5))), "x");
+  }, { k: 90 * pace * pace, c: 18 * pace });
 
   return (
-    <div data-fold-component="progress" className={cn("grid w-full gap-2", className)} style={foldVars(grain, speed)}>
-      <div className="flex items-baseline justify-between gap-4 text-sm">
-        <span id={id} className="min-w-0 break-words">{label}</span>
-        {showValue && <span aria-hidden="true" className="tabular-nums text-[var(--fold-ink-muted)]">{percent}</span>}
+    <div data-fold-component="progress" className={cn("grid w-full gap-6", className)} style={foldVars(grain, speed)}>
+      <div className="flex items-end justify-between gap-4">
+        <span id={id} data-label="" className="min-w-0 break-words text-2xl">{label}</span>
+        {showValue && <span aria-hidden="true" data-value="" className="text-[4.5rem] leading-none tabular-nums">{percent}</span>}
       </div>
       <div
         role="progressbar"
@@ -44,39 +56,25 @@ export function FoldProgress({ label, value, max = 100, parts = 12, showValue, g
         aria-valuemax={max}
         aria-valuenow={now}
         aria-valuetext={percent}
-        className="h-7 border border-[var(--fold-rule-strong)] bg-[var(--fold-surface)] p-[3px]"
+        className="h-24 border border-[var(--fold-ink)] bg-[rgb(var(--fold-shade)/0.06)]"
       >
-        <div aria-hidden="true" className="flex h-full gap-[2px]">
-          {Array.from({ length: count }, (_, i) => {
-            const on = i < done;
-            const delay = `calc(${(i % 4) * 45}ms / var(--fold-speed, 1))`;
-            return (
-              <span key={i} data-fold-part={on ? "on" : "off"} className="relative block min-w-0 flex-1" style={{ perspective: 160 }}>
-                {reduced ? (
-                  <>
-                    <span className="absolute inset-0 bg-[var(--fold-stage)]" />
-                    <span className="absolute inset-0 bg-[var(--fold-face)]" style={{ opacity: on ? 1 : 0, transition: "opacity 180ms" }}>
-                      <Grain />
-                    </span>
-                  </>
-                ) : (
-                  <span
-                    className="absolute inset-0"
-                    style={{
-                      transformStyle: "preserve-3d",
-                      transform: `rotateY(${on ? 180 : 0}deg)`,
-                      transition: `transform calc(420ms / var(--fold-speed, 1)) cubic-bezier(.3,.1,.2,1) ${delay}`,
-                    }}
-                  >
-                    <span className="absolute inset-0 bg-[var(--fold-stage)] [backface-visibility:hidden]" />
-                    <span className="absolute inset-0 bg-[var(--fold-face)] [backface-visibility:hidden]" style={{ transform: "rotateY(180deg)" }}>
-                      <Grain />
-                    </span>
-                  </span>
-                )}
-              </span>
-            );
-          })}
+        <div key={reduced ? "flat" : "pleated"} ref={strip} aria-hidden="true" className="relative h-full" style={{ perspective: 900 }}>
+          {Array.from({ length: count }, (_, i) => (
+            <span
+              key={i}
+              ref={(el) => {
+                panels.current[i] = el;
+              }}
+              data-fold-part={i < done ? "on" : "off"}
+              className="absolute top-0 block h-full origin-left bg-[var(--fold-face)] after:absolute after:inset-0 after:bg-[rgb(var(--fold-shade))] after:opacity-[var(--dim,0)] after:content-['']"
+              style={{
+                width: `calc(${100 / count}% + 0.5px)`,
+                ...(reduced && { left: `${(i * 100) / count}%`, opacity: i < done ? 1 : 0, transition: "opacity 180ms" }),
+              }}
+            >
+              <Grain />
+            </span>
+          ))}
         </div>
       </div>
     </div>

@@ -100,6 +100,13 @@ test("progress turns one part per share of the value, and hides the parts", asyn
   for (const p of parts) assert.ok(p.closest('[aria-hidden="true"]'));
 });
 
+test("the filled parts lie flat and the rest wait folded at the end of them", async () => {
+  const box = await render(h(FoldProgress, { label: "Upload", value: 50, parts: 8 }));
+  const turns = [...box.querySelectorAll("[data-fold-part]")].map((p) => Math.abs(Number(p.style.transform.match(/rotateY\((.+?)deg\)/)[1])));
+  assert.equal(turns[0], 0);
+  assert.equal(turns[7], 84);
+});
+
 test("progress parts do not turn under reduced motion", async () => {
   setReducedMotion(true);
   const box = await render(h(FoldProgress, { label: "Upload", value: 50 }));
