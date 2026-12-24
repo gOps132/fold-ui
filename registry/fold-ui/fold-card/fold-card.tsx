@@ -9,7 +9,7 @@ import {
   Sheet,
   type SheetTone,
 } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
-import type { FoldAxis } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { useReducedMotion, type FoldAxis } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { FoldButton } from "@/registry/fold-ui/fold-button/fold-button";
 
 export type FoldCardProps = {
@@ -25,6 +25,8 @@ export type FoldCardProps = {
   axis?: FoldAxis;
   size?: "md" | "lg";
   draggable?: boolean;
+  /** Lean toward the mouse. */
+  tilt?: boolean;
   flipped?: boolean;
   defaultFlipped?: boolean;
   onFlippedChange?: (flipped: boolean) => void;
@@ -53,6 +55,7 @@ export function FoldCard({
   axis = "y",
   size = "md",
   draggable = true,
+  tilt = true,
   flipped: controlledFlipped,
   defaultFlipped = false,
   onFlippedChange,
@@ -71,6 +74,17 @@ export function FoldCard({
     [controlledFlipped, onFlippedChange],
   );
 
+  const reduced = useReducedMotion();
+  const leaf = React.useRef<HTMLDivElement>(null);
+  const lean = (e: React.PointerEvent<HTMLElement>) => {
+    if (!tilt || reduced || e.pointerType !== "mouse" || !leaf.current) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    leaf.current.style.transform = `perspective(1100px) rotateX(${(-y * 9).toFixed(2)}deg) rotateY(${(x * 11).toFixed(2)}deg)`;
+  };
+
   const faceSizeClass =
     size === "lg" ? "min-h-[24rem] sm:min-h-[27rem] p-6 sm:p-10" : "min-h-[20rem] p-6";
 
@@ -80,74 +94,80 @@ export function FoldCard({
       data-flipped={flipped ? "true" : "false"}
       aria-label={title}
       className={cn("flex min-w-0 flex-col", className)}
+      onPointerMove={lean}
+      onPointerLeave={() => {
+        if (leaf.current) leaf.current.style.transform = "";
+      }}
     >
-      <Crease
-        mode="turn"
-        axis={axis}
-        flipped={flipped}
-        onFlippedChange={setFlipped}
-        draggable={draggable}
-        speed={speed}
-        className="flex-1"
-      >
-        <Face side="front">
-          <Sheet
-            tone={frontTone}
-            grain={grain}
-            speed={speed}
-            className={cn("flex flex-col justify-between", faceSizeClass)}
-          >
-            <div className="flex min-w-0 flex-1 flex-col break-words">{front}</div>
-            <div className="fold-seam mt-6 flex flex-wrap items-center justify-between gap-3 pt-4">
-              {frontHint ? (
-                <span className="text-sm text-[var(--sheet-muted)]">{frontHint}</span>
-              ) : (
-                <span />
-              )}
-              <FoldButton
-                variant="secondary"
-                data-fold-turn-focus=""
-                aria-pressed={flipped}
-                aria-label={`${frontActionLabel} ${title}`}
-                onClick={() => setFlipped(true)}
-                className="min-h-11 px-4 text-sm"
-              >
-                <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{frontActionLabel}</span>
-              </FoldButton>
-            </div>
-          </Sheet>
-        </Face>
+      <div ref={leaf} data-fold-tilt="" className="fold-card-tilt flex min-h-0 flex-1 flex-col">
+        <Crease
+          mode="turn"
+          axis={axis}
+          flipped={flipped}
+          onFlippedChange={setFlipped}
+          draggable={draggable}
+          speed={speed}
+          className="flex-1"
+        >
+          <Face side="front">
+            <Sheet
+              tone={frontTone}
+              grain={grain}
+              speed={speed}
+              className={cn("flex flex-col justify-between", faceSizeClass)}
+            >
+              <div className="flex min-w-0 flex-1 flex-col break-words">{front}</div>
+              <div className="fold-seam mt-6 flex flex-wrap items-center justify-between gap-3 pt-4">
+                {frontHint ? (
+                  <span className="text-sm text-[var(--sheet-muted)]">{frontHint}</span>
+                ) : (
+                  <span />
+                )}
+                <FoldButton
+                  variant="secondary"
+                  data-fold-turn-focus=""
+                  aria-pressed={flipped}
+                  aria-label={`${frontActionLabel} ${title}`}
+                  onClick={() => setFlipped(true)}
+                  className="min-h-11 px-4 text-sm"
+                >
+                  <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{frontActionLabel}</span>
+                </FoldButton>
+              </div>
+            </Sheet>
+          </Face>
 
-        <Face side="back">
-          <Sheet
-            tone={backTone}
-            grain={grain}
-            speed={speed}
-            className={cn("flex flex-col justify-between", faceSizeClass)}
-          >
-            <div className="flex min-w-0 flex-1 flex-col break-words">{back}</div>
-            <div className="fold-seam mt-6 flex flex-wrap items-center justify-between gap-3 pt-4">
-              {backHint ? (
-                <span className="text-sm text-[var(--sheet-muted)]">{backHint}</span>
-              ) : (
-                <span />
-              )}
-              <FoldButton
-                variant="ink"
-                data-fold-turn-focus=""
-                aria-pressed={flipped}
-                aria-label={`${backActionLabel} for ${title}`}
-                onClick={() => setFlipped(false)}
-                className="min-h-11 px-4 text-sm"
-              >
-                <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{backActionLabel}</span>
-              </FoldButton>
-            </div>
-          </Sheet>
-        </Face>
-      </Crease>
+          <Face side="back">
+            <Sheet
+              tone={backTone}
+              grain={grain}
+              speed={speed}
+              className={cn("flex flex-col justify-between", faceSizeClass)}
+            >
+              <div className="flex min-w-0 flex-1 flex-col break-words">{back}</div>
+              <div className="fold-seam mt-6 flex flex-wrap items-center justify-between gap-3 pt-4">
+                {backHint ? (
+                  <span className="text-sm text-[var(--sheet-muted)]">{backHint}</span>
+                ) : (
+                  <span />
+                )}
+                <FoldButton
+                  variant="ink"
+                  data-fold-turn-focus=""
+                  aria-pressed={flipped}
+                  aria-label={`${backActionLabel} for ${title}`}
+                  onClick={() => setFlipped(false)}
+                  className="min-h-11 px-4 text-sm"
+                >
+                  <RotateCw className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{backActionLabel}</span>
+                </FoldButton>
+              </div>
+            </Sheet>
+          </Face>
+        </Crease>
+      </div>
     </article>
   );
 }

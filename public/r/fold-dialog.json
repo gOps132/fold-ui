@@ -789,6 +789,9 @@
         "box-shadow": "none",
         "opacity": "1"
       },
+      ".fold-card-tilt": {
+        "transition": "transform 180ms ease-out"
+      },
       ".fold-menu-list": {
         "position": "relative",
         "height": "calc(var(--fold-leaf, 4.5rem) * var(--fold-leaves))",
