@@ -87,6 +87,18 @@ export function FoldMenu({
     itemRefs.current[idx]?.focus();
   }, [open]);
 
+  // A list opened near a screen edge slides back inside it.
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    panel.style.transform = "";
+    const { left, right } = panel.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    const dx = Math.max(8 - left, Math.min(0, width - 8 - right));
+    if (dx) panel.style.transform = `translateX(${dx}px)`;
+  }, [open]);
+
   React.useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: PointerEvent) => {
@@ -185,6 +197,7 @@ export function FoldMenu({
       </FoldButton>
 
       <div
+        ref={panelRef}
         className={cn(
           "absolute top-full z-30 mt-1 w-72 max-w-[calc(100vw-2rem)]",
           align === "right" ? "right-0" : "left-0",
