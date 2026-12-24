@@ -2,12 +2,15 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
-import { foldVars, Grain } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
+import { Leaves, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
+import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
 import { readCssSpeed, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 export type FoldTooltipProps = {
   /** What the tooltip says. Keep it short; it cannot hold controls. */
   content: React.ReactNode;
+  /** A small picture on a second leaf. Decoration only. */
+  art?: React.ReactNode;
   /** One focusable element, such as a button. */
   children: React.ReactElement<React.HTMLAttributes<HTMLElement>>;
   /** Paper fibre grain opacity (0 to 1). */
@@ -19,25 +22,44 @@ export type FoldTooltipProps = {
 
 /** Space kept between the tooltip and the edge of the screen. */
 const EDGE = 12;
+/** Leaf height, unless the words need more. */
+const LEAF = 76;
 
-/** A label that unfolds above its control on hover and focus. Escape puts it away. */
-export function FoldTooltip({ content, children, grain, speed, className }: FoldTooltipProps) {
+/** A tag that unfolds above its control on hover and focus. Escape puts it away. */
+export function FoldTooltip({ content, art, children, grain, speed, className }: FoldTooltipProps) {
   const id = React.useId();
   const reduced = useReducedMotion();
   const [open, setOpen] = React.useState(false);
+  // Stays on the page while it folds away.
+  const [shown, setShown] = React.useState(false);
   const [place, setPlace] = React.useState({ dx: 0, below: false });
   const root = React.useRef<HTMLSpanElement>(null);
   const layer = React.useRef<HTMLSpanElement>(null);
-  const sheet = React.useRef<HTMLSpanElement>(null);
+  const words = React.useRef<HTMLSpanElement>(null);
+  const leaves = React.useRef<Array<HTMLElement | null>>([]);
   const leaving = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const count = art ? 2 : 1;
+  const rate = speed ?? 1;
+
+  const fold = useSpring(
+    open ? 1 : 0,
+    (p) => {
+      unfold(leaves.current, count, p, place.below ? "down" : "up");
+      if (!open && p < 0.004) setShown(false);
+    },
+    { k: 170 * rate ** 2, c: 22 * rate },
+  );
 
   const show = () => {
     clearTimeout(leaving.current);
+    setShown(true);
     setOpen(true);
   };
   const hide = () => {
     clearTimeout(leaving.current);
     setOpen(false);
+    // Left before it had moved: there is nothing to fold away.
+    if (fold.get() < 0.004) setShown(false);
   };
   React.useEffect(() => () => clearTimeout(leaving.current), []);
 
@@ -48,29 +70,32 @@ export function FoldTooltip({ content, children, grain, speed, className }: Fold
       // Only the tooltip goes: a dialog underneath stays open.
       e.preventDefault();
       e.stopPropagation();
+      // Dismissed, so it goes at once.
       setOpen(false);
+      setShown(false);
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open]);
 
   React.useLayoutEffect(() => {
-    if (!open || !root.current || !layer.current) return;
+    const el = layer.current;
+    if (!open || !root.current || !el || !words.current) return;
+    el.style.removeProperty("--fold-leaf");
+    const leaf = Math.max(LEAF, words.current.offsetHeight);
+    el.style.setProperty("--fold-leaf", `${leaf}px`);
     const anchor = root.current.getBoundingClientRect();
-    const width = layer.current.offsetWidth;
+    const width = el.offsetWidth;
     const view = document.documentElement.clientWidth || window.innerWidth;
+    // Stays on the screen, or inside a surface marked data-fold-boundary.
+    const bounds = root.current.closest("[data-fold-boundary]")?.getBoundingClientRect();
     const left = anchor.left + anchor.width / 2 - width / 2;
-    const dx = Math.max(EDGE - left, Math.min(0, view - EDGE - width - left));
-    const below = anchor.top < layer.current.offsetHeight + EDGE;
-    setPlace({ dx, below });
-    const from = below ? 70 : -70;
-    sheet.current?.animate?.(
-      reduced
-        ? [{ opacity: 0 }, { opacity: 1 }]
-        : [{ transform: `rotateX(${from}deg)`, opacity: 0.4 }, { transform: "rotateX(0deg)", opacity: 1 }],
-      { duration: reduced ? 180 : 260 / readCssSpeed(sheet.current), easing: "cubic-bezier(.3,.1,.2,1)" },
-    );
-  }, [open, content, reduced]);
+    const min = Math.max(0, bounds?.left ?? 0) + EDGE;
+    const max = Math.min(view, bounds?.right ?? view) - EDGE;
+    const dx = Math.max(min - left, Math.min(0, max - width - left));
+    setPlace({ dx, below: anchor.top < leaf * count + EDGE });
+    if (reduced) el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 180 / readCssSpeed(el) });
+  }, [open, content, count, reduced]);
 
   const own = children.props;
   const child = React.cloneElement(children, {
@@ -95,6 +120,13 @@ export function FoldTooltip({ content, children, grain, speed, className }: Fold
       ref={root}
       data-fold-component="tooltip"
       data-state={open ? "open" : "closed"}
+      onPointerMove={(e) => {
+        if (reduced || e.pointerType !== "mouse" || !root.current) return;
+        // The tag leans a little toward the pointer.
+        const r = root.current.getBoundingClientRect();
+        const lean = Math.max(-1, Math.min(1, ((e.clientX - r.left) / (r.width || 1)) * 2 - 1)) * 16;
+        layer.current?.style.setProperty("--lean", `${lean}deg`);
+      }}
       className={cn("relative inline-flex", className)}
       style={foldVars(grain, speed)}
       onPointerEnter={(e) => e.pointerType === "mouse" && show()}
@@ -107,20 +139,30 @@ export function FoldTooltip({ content, children, grain, speed, className }: Fold
       {child}
       <span
         ref={layer}
-        hidden={!open}
-        className={cn("absolute left-1/2 z-50 w-max", place.below ? "top-full pt-2" : "bottom-full pb-2")}
-        style={{ transform: `translateX(calc(-50% + ${place.dx}px))`, maxWidth: `min(16rem, 100vw - ${EDGE * 2}px)`, perspective: 400 }}
+        id={id}
+        role="tooltip"
+        hidden={!shown}
+        data-below={place.below}
+        className="fold-tip"
+        style={{ transform: `translateX(calc(-50% + ${place.dx}px))` }}
       >
-        <span
-          ref={sheet}
-          id={id}
-          role="tooltip"
-          className="relative block border border-[var(--fold-rule-strong)] bg-[var(--fold-ink)] px-3 py-1.5 text-sm leading-snug text-[var(--fold-surface)]"
-          style={{ transformOrigin: place.below ? "50% 0%" : "50% 100%" }}
-        >
-          <Grain />
-          <span className="relative">{content}</span>
-        </span>
+        <Leaves
+          as="span"
+          at={leaves}
+          dir={place.below ? "down" : "up"}
+          items={[
+            <span key="words" ref={words} className="fold-tip-words">
+              {content}
+            </span>,
+            ...(art
+              ? [
+                  <span key="art" aria-hidden="true" className="fold-tip-art">
+                    {art}
+                  </span>,
+                ]
+              : []),
+          ]}
+        />
       </span>
     </span>
   );

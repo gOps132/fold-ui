@@ -84,15 +84,6 @@ html:root:has(.d) {
 
 [class^="k-"] i { font-style: normal; }
 /* The pieces. Every one moves by turning about a crease. */
-.k-leaf { position: absolute; left: 0; right: 0; top: 100%; height: var(--leaf); transform-origin: top; transform-style: preserve-3d; }
-.k-leaf[data-dir="up"] { top: auto; bottom: 100%; transform-origin: bottom; }
-.k-face, .k-back { position: absolute; inset: 0; backface-visibility: hidden; border: 1px solid var(--ink); }
-.k-face { background: var(--sheet); }
-.k-back { background: var(--fold-back); transform: rotateX(180deg); }
-.k-leaf[data-dir="down"] > :is(.k-face, .k-back) { border-top-width: 0; }
-.k-leaf[data-dir="up"] > :is(.k-face, .k-back) { border-bottom-width: 0; }
-.k-face::after, .k-back::after, :is(.k-panel, .fold-pleat-panel)::after { content: ""; position: absolute; inset: 0; background: rgb(var(--shade)); opacity: var(--dim, 0); pointer-events: none; }
-.k-hang { position: absolute; inset-inline: 0; top: 100%; height: 0; perspective: 900px; }
 
 .d-pad.fold-btn { width: min(24rem, 100%); min-width: min(24rem, 74vw); height: 7.5rem; gap: 0.75rem; font-size: clamp(1.625rem, 1.4rem + 0.8vw, 1.875rem); font-weight: 500; --fold-flap: #a5c8d1; --fold-accent: var(--accent); --fold-accent-ink: var(--accent-ink); }
 .d-pad.fold-btn, .d-pad .fold-btn-under { background-image: var(--washi); }
@@ -104,16 +95,10 @@ html:root:has(.d) {
 .d-menu .fold-menu-item b { font-size: 1.375rem; }
 @media (prefers-reduced-motion: reduce) { .d-menu { transition: none; } }
 
-.k-sentence { max-width: 15em; margin-top: 6rem; font-size: clamp(1.625rem, 1.2rem + 2vw, 2.5rem); line-height: 1.75; text-align: center; text-wrap: balance; }
-.k-word { position: relative; display: inline-block; line-height: 1.3; }
-.k-word > button { border-bottom: 2px solid var(--accent); color: var(--accent); cursor: help; }
-.k-tag { position: absolute; bottom: calc(100% + 0.6rem); left: 50%; width: 15.5rem; text-wrap: wrap; height: 0; --leaf: 4.75rem; perspective: 800px; transform: translateX(calc(-50% + var(--dx, 0px))); font: 0.9375rem/1.4 var(--font-kaku), sans-serif; color: var(--ink); text-align: left; pointer-events: none; z-index: 3; }
-.k-tag > .k-leaf { rotate: y var(--lean, 0deg); }
-.k-tag > .k-leaf > :is(.k-face, .k-back) { border-bottom: 2px solid var(--accent); }
-.k-tagtext { display: grid; align-content: center; height: 100%; padding-inline: 1rem; }
-.k-tagtext b { font-size: 1.125rem; font-weight: 500; }
-.k-tagart { display: grid; place-items: center; height: 100%; padding-inline: 1rem; background: var(--sheet); }
-.k-tagart svg { display: block; width: 100%; fill: none; }
+.d-word { border-bottom: 2px solid var(--accent); color: var(--accent); line-height: 1.3; cursor: help; }
+.d-sentence .fold-tip { font-family: var(--font-kaku), sans-serif; color: var(--ink); --fold-ink: var(--ink); }
+.d-sentence .fold-tip b { font-size: 1.125rem; font-weight: 500; }
+.d-sentence { max-width: 15em; margin-top: 6rem; font-size: clamp(1.625rem, 1.2rem + 2vw, 2.5rem); line-height: 1.75; text-align: center; text-wrap: balance; }
 
 .k-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; width: min(30rem, 100%); }
 .k-strip { position: relative; display: flex; height: 4.5rem; margin-bottom: 0.75rem; }
@@ -271,7 +256,7 @@ html:root:has(.d) {
 
 @media (prefers-reduced-motion: reduce) {
   [class^="k-"], [class^="k-"] * { transition-duration: 0s !important; transition-delay: 0s !important; }
-  .k-dialog[open], .fold-pleats, .k-leaf { animation: k-fade 180ms; }
+  .k-dialog[open], .fold-pleats { animation: k-fade 180ms; }
   @keyframes k-fade { from { opacity: 0; } }
 }
 

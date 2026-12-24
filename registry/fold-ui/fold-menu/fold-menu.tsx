@@ -87,11 +87,10 @@ export function FoldMenu({
   // (a menu inside a dialog closes first; a second Escape closes the dialog).
   const isTopOverlay = useOverlayTop(menuId, open);
 
-  // The leaves are shown before the spring's first frame, so focus moves before
-  // the next keyboard event can arrive.
+  // An open list shows its leaves from the start (see the CSS), so focus moves
+  // before the next keyboard event can arrive.
   React.useLayoutEffect(() => {
     if (!open) return;
-    for (const leaf of leaves.current) if (leaf) leaf.style.visibility = "visible";
     if (pendingFocusIndexRef.current === null) return;
     const idx = pendingFocusIndexRef.current;
     pendingFocusIndexRef.current = null;
@@ -220,6 +219,7 @@ export function FoldMenu({
           role="menu"
           aria-labelledby={triggerId}
           data-tone={tone}
+          data-open={open}
           className="fold-menu-list fold-overlay-scroll"
           style={foldVars(grain, speed, { "--fold-leaves": items.length } as React.CSSProperties)}
         >

@@ -178,7 +178,7 @@ export function Showcase({ children }: { children?: React.ReactNode }) {
           </div>
           <div className="d-stage" role="tabpanel" id="stage" aria-labelledby={`t-${entry.id}`}>
             <div ref={scene} className="d-scene">
-              <div ref={face} className="d-face" data-side={side} style={{ "--tint": entry.tint } as React.CSSProperties}>
+              <div ref={face} className="d-face" data-fold-boundary="" data-side={side} style={{ "--tint": entry.tint } as React.CSSProperties}>
                 <React.Fragment key={entry.id}>{entry.show(side, settled)}</React.Fragment>
               </div>
             </div>

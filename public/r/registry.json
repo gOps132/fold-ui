@@ -5270,6 +5270,10 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
           "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-foundation.css",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -7157,6 +7161,10 @@
         {
           "path": "registry/fold-ui/fold-calendar/fold-calendar.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-foundation.css",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -7731,6 +7739,10 @@
         {
           "path": "registry/fold-ui/fold-calendar/fold-calendar.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-foundation.css",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {

@@ -25,5 +25,5 @@ test("ArrowDown opens the list on its first item", async () => {
   const { act } = React;
   await act(async () => { trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })); });
   assertFocus(first);
-  assert.equal(first.closest(".fold-leaf").style.visibility, "visible");
+  assert.ok(first.closest('[data-open="true"]'), "the list is shown with it");
 });

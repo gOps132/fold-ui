@@ -32,6 +32,7 @@ test("focus shows the tooltip, Escape dismisses it without moving focus, blur hi
   await focus(button);
   assert.equal(panel.closest("[hidden]"), null);
   await blur(button);
+  await wait(900); // it folds away first
   assert.ok(panel.closest("[hidden]"));
 });
 
@@ -40,7 +41,8 @@ test("hover shows the tooltip and leaving hides it", async () => {
   await pointer(button, "pointerover");
   assert.equal(panel.closest("[hidden]"), null);
   await pointer(button, "pointerout");
-  await wait(200);
+  await wait(200); // the grace
+  await wait(900); // then the fold
   assert.ok(panel.closest("[hidden]"));
 });
 
@@ -60,6 +62,13 @@ test("a tooltip does not turn under reduced motion", async () => {
   const { box, button } = await tip();
   await focus(button);
   assert.doesNotMatch(box.innerHTML, /rotate/);
+});
+
+test("a picture hangs from the words on a second leaf, and is not read out", async () => {
+  const { panel } = await tip({ art: h("svg") });
+  assert.ok(panel.querySelector(".fold-leaf .fold-leaf svg").closest("[aria-hidden]"));
+  assert.equal(panel.textContent, "Saves a copy");
+  assert.equal(panel.querySelector("div"), null, "it can sit inside a paragraph");
 });
 
 const toast = async (props) => {

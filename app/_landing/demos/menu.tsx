@@ -14,17 +14,23 @@ const ACTIONS = [
 export default function Demo() {
   const [said, setSaid] = useState("");
   return (
-    <FoldMenu
-      className="d-menu d-m"
-      panelClassName="w-full"
-      variant="ink"
-      label={<span role="status">{said || "Sheet options"}</span>}
-      onOpenChange={(open) => open && setSaid("")}
-      items={ACTIONS.map(({ done, Icon, ...action }) => ({
-        ...action,
-        icon: <Icon size={22} strokeWidth={1.5} />,
-        onSelect: () => setSaid(done),
-      }))}
-    />
+    <>
+      <FoldMenu
+        className="d-menu d-m"
+        panelClassName="w-full"
+        variant="ink"
+        label={said || "Sheet options"}
+        onOpenChange={(open) => open && setSaid("")}
+        items={ACTIONS.map(({ done, Icon, ...action }) => ({
+          ...action,
+          icon: <Icon size={22} strokeWidth={1.5} />,
+          onSelect: () => setSaid(done),
+        }))}
+      />
+      {/* Outside the button, so the button keeps its name. */}
+      <span role="status" className="sr-only">
+        {said}
+      </span>
+    </>
   );
 }

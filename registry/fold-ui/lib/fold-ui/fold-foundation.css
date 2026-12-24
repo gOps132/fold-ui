@@ -414,6 +414,67 @@
     pointer-events: none;
   }
 
+  /* A tag on a hinge above (or below) a word. It has no height of its own. */
+  .fold-tip {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 0.6rem);
+    width: min(15.5rem, 100vw - 1.5rem);
+    height: 0;
+    z-index: 50;
+    perspective: 800px;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    text-align: left;
+    text-wrap: wrap;
+  }
+
+  .fold-tip[hidden] {
+    display: none;
+  }
+
+  .fold-tip[data-below="true"] {
+    bottom: auto;
+    top: calc(100% + 0.6rem);
+  }
+
+  .fold-tip[data-below="true"] > .fold-leaf {
+    top: 0;
+  }
+
+  .fold-tip > .fold-leaf {
+    rotate: y var(--lean, 0deg);
+  }
+
+  .fold-tip > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-bottom: 2px solid var(--fold-accent);
+  }
+
+  .fold-tip .fold-leaf-face,
+  .fold-tip .fold-leaf-back {
+    display: block;
+  }
+
+  .fold-tip-words {
+    display: grid;
+    align-content: center;
+    min-height: var(--fold-leaf, 4.75rem);
+    padding: 0.25rem 1rem;
+  }
+
+  .fold-tip-art {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    padding-inline: 1rem;
+  }
+
+  .fold-tip-art svg {
+    display: block;
+    width: 100%;
+    fill: none;
+  }
+
   /* Panels on alternating creases that push the page down as they open. */
   .fold-pleats {
     position: relative;
@@ -443,6 +504,10 @@
 
   .fold-menu-list > .fold-leaf {
     top: 0;
+  }
+
+  .fold-menu-list[data-open="true"] .fold-leaf {
+    visibility: visible !important;
   }
 
   .fold-menu-item {

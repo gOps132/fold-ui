@@ -125,14 +125,14 @@ export function Flap({ ref }: { ref: React.Ref<SVGSVGElement> }) {
 }
 
 /** Leaves joined end to end, each hinged to the one before. */
-export function Leaves({ items, dir = "down", at }: { items: React.ReactNode[]; dir?: "up" | "down"; at: React.RefObject<(HTMLElement | null)[]> }) {
+export function Leaves({ items, dir = "down", at, as: Tag = "div" }: { items: React.ReactNode[]; dir?: "up" | "down"; at: React.RefObject<(HTMLElement | null)[]>; as?: "div" | "span" }) {
   const leaf = (i: number): React.ReactNode =>
     i < items.length && (
-      <div role="none" className="fold-leaf" data-dir={dir} ref={(el) => { at.current[i] = el; }}>
-        <div role="none" className="fold-leaf-face">{items[i]}</div>
+      <Tag role="none" className="fold-leaf" data-dir={dir} ref={(el: HTMLElement | null) => { at.current[i] = el; }}>
+        <Tag role="none" className="fold-leaf-face">{items[i]}</Tag>
         <i className="fold-leaf-back" aria-hidden />
         {leaf(i + 1)}
-      </div>
+      </Tag>
     );
   return leaf(0);
 }
