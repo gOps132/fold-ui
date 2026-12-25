@@ -2603,6 +2603,107 @@ export default function Demo() {
 | `containerClassName` | `string` | Classes on the scroll wrapper (`FoldTable`). |
 | `className` | `string` | Classes on the underlying table element. |
 
+### Data Table (`fold-data-table`)
+
+A paper ledger on TanStack Table with a text filter, sortable headers, row selection, a Columns menu and pagination. Previous and Next are buttons, the page flap is its one fold, and a wide table scrolls inside its own frame.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-data-table.json
+```
+
+```tsx
+"use client";
+
+import { createFoldColumnHelper, FoldDataTable } from "@/components/ui/fold-data-table";
+
+type Stock = { code: string; paper: string; sheets: number };
+
+const column = createFoldColumnHelper<Stock>();
+const columns = column.columns([
+  column.accessor("paper", { header: "Paper" }),
+  column.accessor("sheets", { header: "Sheets", meta: { align: "end" } }),
+]);
+
+export default function Demo({ stock }: { stock: Stock[] }) {
+  return (
+    <FoldDataTable
+      label="Paper stock"
+      columns={columns}
+      data={stock}
+      getRowId={(row) => row.code}
+      rowLabel={(row) => row.paper}
+      filterColumn="paper"
+      filterLabel="Filter papers"
+    />
+  );
+}
+```
+
+Keep `columns` and `data` stable between renders (define them outside the component or memoise them).
+
+| Prop | Type | What it does |
+| --- | --- | --- |
+| `label` | `string` | Accessible name of the table. |
+| `columns` | `FoldDataTableColumn<TData>[]` | TanStack column definitions. `meta.align` aligns a column, `meta.label` names it in the Columns menu, `enableSorting` and `enableHiding` opt out. |
+| `data` | `TData[]` | The rows. |
+| `getRowId` | `(row, index) => string` | Stable row id, so selection follows the row. |
+| `rowLabel` | `(row) => string` | Names a row for its checkbox. |
+| `filterColumn` | `string` | Column id the text filter searches. Without it there is no filter. |
+| `filterLabel` | `string` | Name and placeholder of the filter. |
+| `pageSize` | `number` | Rows per page. Default 5. |
+| `selectable` | `boolean` | Checkbox column and selected count. Default true. |
+| `onSelectionChange` | `(rows) => void` | Receives the selected rows, including ones a filter hides. |
+| `columnsLabel` | `string` | Text of the column visibility menu. Default "Columns". |
+| `emptyText` | `ReactNode` | Shown when no row matches. |
+
+### Typography (`fold-typography`)
+
+Static paper type on the site fonts: Shippori Mincho for headings, Zen Kaku Gothic New for running text and M PLUS 1 Code for code, with system fallbacks. No state and no motion.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-typography.json
+```
+
+```tsx
+import {
+  FoldBlockquote,
+  FoldH1,
+  FoldInlineCode,
+  FoldLead,
+  FoldList,
+  FoldP,
+} from "@/components/ui/fold-typography";
+
+export default function Demo() {
+  return (
+    <article>
+      <FoldH1>A sheet, folded</FoldH1>
+      <FoldLead>Notes on paper and creases.</FoldLead>
+      <FoldP>
+        Test one crease with <FoldInlineCode>30 gsm</FoldInlineCode> first.
+      </FoldP>
+      <FoldBlockquote>Score first, then fold.</FoldBlockquote>
+      <FoldList>
+        <li>Bone folder</li>
+        <li>Steel rule</li>
+      </FoldList>
+    </article>
+  );
+}
+```
+
+| Component | Element |
+| --- | --- |
+| `FoldH1`, `FoldH2`, `FoldH3`, `FoldH4` | `h1` to `h4` |
+| `FoldP`, `FoldLead`, `FoldMuted` | `p` |
+| `FoldLarge` | `div` |
+| `FoldSmall` | `small` |
+| `FoldBlockquote` | `blockquote` |
+| `FoldList` | `ul` |
+| `FoldInlineCode` | `code` |
+
+Every component takes the native props and `ref` of its element.
+
 ### Scroll Area (`fold-scroll-area`)
 
 A scrollable paper viewport with custom crease scrollbars and folded edge lips that flatten at the boundaries.

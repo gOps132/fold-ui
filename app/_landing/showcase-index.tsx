@@ -10,7 +10,7 @@ import {
   nextIndexForKey,
   type IndexedEntry,
   type ShowcaseGroup,
-} from "./entries";
+} from "./entries/index";
 
 const WIDE_QUERY = "(min-width: 52rem)";
 
@@ -103,26 +103,23 @@ export function ShowcaseIndex({
     tryFocus();
     button.scrollIntoView({ block: "nearest", inline: "nearest" });
 
+    // The group can turn hidden just after it looked settled, dropping focus to
+    // <body>, so keep watching for a moment rather than stopping at first sight.
     let raf = 0;
-    let remaining = 8;
+    const until = performance.now() + 500;
+    const stop = () => cancelAnimationFrame(raf);
     const ensure = () => {
-      raf = 0;
       const active = document.activeElement;
-      if (active !== button && (active === document.body || active === null)) {
-        tryFocus();
-      }
-      remaining -= 1;
-      if (remaining > 0) {
-        const crease = button.closest<HTMLElement>('[data-fold-primitive="crease"]');
-        const angle = crease?.dataset.foldAngle;
-        const hidden = crease ? getComputedStyle(crease).visibility === "hidden" : false;
-        if (hidden || (angle !== undefined && angle !== "0" && angle !== "0.0")) {
-          raf = requestAnimationFrame(ensure);
-        }
-      }
+      if (active === document.body || active === null) tryFocus();
+      if (performance.now() < until) raf = requestAnimationFrame(ensure);
     };
     raf = requestAnimationFrame(ensure);
-    return () => cancelAnimationFrame(raf);
+    // A click elsewhere is the reader leaving; let it be.
+    document.addEventListener("pointerdown", stop, true);
+    return () => {
+      stop();
+      document.removeEventListener("pointerdown", stop, true);
+    };
   }, [focusRequest]);
 
   const tabStopIndex = React.useMemo(() => {

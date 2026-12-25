@@ -84,6 +84,20 @@ export function FoldDatePicker({
   const [open, setOpen] = React.useState(false);
 
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  // Each opening is a fresh calendar, on the selected month and not the one last browsed.
+  const [openings, setOpenings] = React.useState(0);
+
+  const handleOpenChange = (next: boolean) => {
+    if (disabled) return;
+    if (next && !open) setOpenings((n) => n + 1);
+    setOpen(next);
+  };
+
+  // The popover focuses its first control; a date picker starts on the day.
+  React.useEffect(() => {
+    if (open) contentRef.current?.querySelector<HTMLElement>('[role="grid"] [tabindex="0"]')?.focus();
+  }, [open]);
 
   const formatted = React.useMemo(() => {
     if (!selected) return "";
@@ -128,7 +142,7 @@ export function FoldDatePicker({
       </span>
       {name && <input type="hidden" name={name} value={toIsoDate(selected)} />}
 
-      <FoldPopover open={disabled ? false : open} onOpenChange={(next) => !disabled && setOpen(next)} grain={grain} speed={speed}>
+      <FoldPopover open={disabled ? false : open} onOpenChange={handleOpenChange} grain={grain} speed={speed}>
         <div className="fold-date-picker-field">
           {/* Spread, not a literal attribute: the shadcn CLI rewrites it to `render` in Base UI projects. */}
           <FoldPopoverTrigger {...{ asChild: true }}>
@@ -165,12 +179,14 @@ export function FoldDatePicker({
         </div>
 
         <FoldPopoverContent
+          ref={contentRef}
           align="center"
           side="bottom"
           aria-label={`${label} calendar`}
           className="fold-date-picker-content"
         >
           <FoldCalendar
+            key={openings}
             value={selected}
             onValueChange={handleSelect}
             min={min}

@@ -33,7 +33,7 @@ export function SidebarDemo() {
 
   return (
     <div className="mx-auto w-full max-w-2xl">
-      <FoldSidebarProvider defaultOpen>
+      <FoldSidebarProvider defaultOpen className="min-h-[23rem]">
         <FoldSidebar collapsible="offcanvas">
           <FoldSidebarHeader>
             <span className="text-sm font-semibold tracking-tight">Paper binder</span>

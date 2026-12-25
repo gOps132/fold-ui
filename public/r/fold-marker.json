@@ -119,7 +119,8 @@
         "content": "\"\"",
         "flex": "1 1 0%",
         "height": "1px",
-        "background": "var(--fold-rule)"
+        "background": "currentColor",
+        "opacity": "0.75"
       },
       ".fold-marker-icon": {
         "position": "relative",

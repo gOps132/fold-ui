@@ -113,3 +113,39 @@ test("date-picker respects reduced motion", async () => {
   assert.ok(leaf);
   assert.equal(leaf.style.transform, "");
 });
+
+const openByKeyboard = async (trigger) => {
+  // A button's Enter and Space arrive as a click.
+  trigger.focus();
+  await click(trigger);
+  await wait(40);
+};
+const dayButton = (name) => document.querySelector(`[role="grid"] button[aria-label="${name}"]`);
+
+test("date-picker opens with focus on the selected day, ready for the arrow keys", async () => {
+  const box = await render(
+    h(FoldDatePicker, { label: "Dispatch date", defaultValue: new Date(2026, 2, 18), today: new Date(2026, 4, 10) }),
+  );
+  await openByKeyboard(box.querySelector('[data-slot="date-picker-trigger"]'));
+  assertFocus(dayButton("Wednesday, March 18, 2026"));
+  await key(document.activeElement, "ArrowRight");
+  assertFocus(dayButton("Thursday, March 19, 2026"));
+});
+
+test("date-picker opens with focus on today when no day is selected", async () => {
+  const box = await render(h(FoldDatePicker, { label: "Dispatch date", today: new Date(2026, 4, 14) }));
+  await openByKeyboard(box.querySelector('[data-slot="date-picker-trigger"]'));
+  assertFocus(dayButton("Thursday, May 14, 2026, today"));
+});
+
+test("date-picker returns to the selected day when reopened after browsing another month", async () => {
+  const box = await render(
+    h(FoldDatePicker, { label: "Dispatch date", defaultValue: new Date(2026, 4, 18), today: new Date(2026, 4, 10) }),
+  );
+  const trigger = box.querySelector('[data-slot="date-picker-trigger"]');
+  await openByKeyboard(trigger);
+  await key(document.activeElement, "PageDown");
+  await key(document.activeElement, "Escape");
+  await openByKeyboard(trigger);
+  assertFocus(dayButton("Monday, May 18, 2026"));
+});

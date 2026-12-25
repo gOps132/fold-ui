@@ -1,10 +1,10 @@
 # components
 
-The index and stage on `/`: 69 entries in collapsible groups, one on screen at a time, chosen by the URL hash.
+The index and stage on `/`: 71 entries in collapsible groups, one on screen at a time, chosen by the URL hash.
 
 ## Sub-features
 
-- The index lists 69 entries, none twice.
+- The index lists 71 entries, none twice.
 - Arrow keys move through the index and each component appears on the stage.
 - A link such as `/#calendar` opens that component.
 - `/llms.txt` includes both the origami element and `fold-foundation`.

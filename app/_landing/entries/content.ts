@@ -41,6 +41,20 @@ export const contentGroup: ShowcaseGroup = {
       load: () => import("../demos/table"),
     },
     {
+      id: "fold-data-table",
+      name: "Data table",
+      line: "Sort, filter, select and page through a paper ledger.",
+      fold: { kind: "slats", axis: "x", count: 4, order: "first" },
+      load: () => import("../demos/data-table"),
+    },
+    {
+      id: "fold-typography",
+      name: "Typography",
+      line: "Headings, running text, quotes, lists and code set on flat paper.",
+      fold: { kind: "slats", axis: "y", count: 4, order: "first" },
+      load: () => import("../demos/typography"),
+    },
+    {
       id: "fold-chart",
       name: "Chart",
       line: "Paper bars and lines scored on a clean grid with a hinged value readout.",

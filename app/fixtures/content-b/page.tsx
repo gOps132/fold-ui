@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { AspectRatioDemo } from "@/app/_landing/demos/aspect-ratio";
+import DataTableDemo from "@/app/_landing/demos/data-table";
 import { DirectionDemo } from "@/app/_landing/demos/direction";
 import { ResizableDemo } from "@/app/_landing/demos/resizable";
 import { ScrollAreaDemo } from "@/app/_landing/demos/scroll-area";
@@ -8,6 +9,7 @@ import { SeparatorDemo } from "@/app/_landing/demos/separator";
 import { SkeletonDemo } from "@/app/_landing/demos/skeleton";
 import { SpinnerDemo } from "@/app/_landing/demos/spinner";
 import { TableDemo } from "@/app/_landing/demos/table";
+import TypographyDemo from "@/app/_landing/demos/typography";
 
 export const metadata: Metadata = {
   title: "Fold UI content-b fixtures",
@@ -23,6 +25,8 @@ const DEMOS = [
   { id: "table", title: "Table", Component: TableDemo },
   { id: "scroll-area", title: "Scroll Area", Component: ScrollAreaDemo },
   { id: "resizable", title: "Resizable", Component: ResizableDemo },
+  { id: "data-table", title: "Data Table", Component: DataTableDemo },
+  { id: "typography", title: "Typography", Component: TypographyDemo },
 ];
 
 export default function ContentBFixturesPage() {
@@ -33,7 +37,7 @@ export default function ContentBFixturesPage() {
           Content B component fixtures
         </h1>
         <p className="m-0 text-sm text-[var(--fold-ink-muted)]">
-          Direction, separator, aspect ratio, skeleton, spinner, table, scroll area, and resizable.
+          Direction, separator, aspect ratio, skeleton, spinner, table, scroll area, resizable, data table, and typography.
         </p>
       </header>
 
