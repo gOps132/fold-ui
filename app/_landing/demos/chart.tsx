@@ -24,7 +24,7 @@ export default function Demo() {
       series={[
         { key: "sheets", label: "Sheets", type: "bar" },
         { key: "proofs", label: "Proofs", type: "bar" },
-        { key: "target", label: "Target", type: "line", color: "var(--fold-block-2)" },
+        { key: "target", label: "Target", type: "line", color: "var(--fold-ink)" },
       ]}
     />
   );

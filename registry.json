@@ -22640,7 +22640,7 @@
             "pointer-events": "none"
           },
           ".fold-badge-default": {
-            "border-color": "var(--fold-block-ink)",
+            "border-color": "var(--fold-rule-strong)",
             "background": "var(--fold-block-ink)",
             "color": "var(--fold-on-ink)"
           },

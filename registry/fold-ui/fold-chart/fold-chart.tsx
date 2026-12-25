@@ -27,10 +27,10 @@ export type FoldChartConfig = Record<
 
 const SERIES_COLORS = [
   "var(--fold-accent)",
-  "var(--fold-block-ink)",
+  "var(--fold-back)",
+  "var(--fold-ink)",
   "var(--fold-block-2)",
   "var(--fold-block-3)",
-  "var(--fold-back)",
 ] as const;
 
 export type FoldChartProps = Omit<React.ComponentPropsWithoutRef<"figure">, "title"> & {
@@ -77,7 +77,24 @@ function niceMax(rawMax: number) {
   const exp = Math.floor(Math.log10(rawMax));
   const base = 10 ** exp;
   const frac = rawMax / base;
-  const nice = frac <= 1 ? 1 : frac <= 2 ? 2 : frac <= 5 ? 5 : 10;
+  const nice =
+    frac <= 1
+      ? 1
+      : frac <= 1.5
+        ? 1.5
+        : frac <= 2
+          ? 2
+          : frac <= 3
+            ? 3
+            : frac <= 4
+              ? 4
+              : frac <= 5
+                ? 5
+                : frac <= 6
+                  ? 6
+                  : frac <= 8
+                    ? 8
+                    : 10;
   return nice * base;
 }
 
