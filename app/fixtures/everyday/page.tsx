@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import AlertDemo from "@/app/_landing/demos/alert";
 import TextareaDemo from "@/app/_landing/demos/textarea";
+import RadioGroupDemo from "@/app/_landing/demos/radio-group";
 
 export const metadata: Metadata = {
   title: "Fold Everyday fixtures",
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 const DEMOS: { id: string; title: string; Component: React.ComponentType }[] = [
   { id: "alert", title: "Alert", Component: AlertDemo },
   { id: "textarea", title: "Textarea", Component: TextareaDemo },
+  { id: "radio-group", title: "Radio Group", Component: RadioGroupDemo },
 ];
 
 export default function Page() {

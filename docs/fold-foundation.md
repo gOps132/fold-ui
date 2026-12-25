@@ -985,3 +985,35 @@ export default function Demo() {
 | `hint, error` | `string` | Hint text and a hinged error slip below. |
 | `grain, speed` | `number` | Paper grain and fold speed. |
 | `className` | `string` | Classes on the `<textarea>` element. |
+
+### Radio Group (`fold-radio-group`)
+
+Native radio inputs whose square paper mark turns over when selected.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-radio-group.json
+```
+
+```tsx
+import {
+  FoldRadioGroup,
+  FoldRadioGroupItem,
+} from "@/components/ui/fold-radio-group";
+
+export default function Demo() {
+  return (
+    <FoldRadioGroup name="fibre" defaultValue="kozo" aria-label="Paper fibre">
+      <FoldRadioGroupItem value="kozo" label="Kozo" />
+      <FoldRadioGroupItem value="gampi" label="Gampi" />
+    </FoldRadioGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `value, defaultValue` | `string` | Controlled or initial value. |
+| `onValueChange` | `(value: string) => void` | Called when the selection changes. |
+| `name, disabled, required` | `string, boolean, boolean` | Native form submission and state. |
+| `orientation` | `"vertical" \| "horizontal"` | Layout axis and `aria-orientation`. |
+| `label, detail` | `ReactNode` | Text and optional subline on `FoldRadioGroupItem`. |
