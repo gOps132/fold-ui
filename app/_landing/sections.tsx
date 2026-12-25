@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Code, Command, CopyButton } from "@/components/landing/copy";
 import { defineFoldOrigami, type FoldOrigamiElement } from "@/registry/fold-ui/lib/fold-ui/origami/element";
 import { copyInto, parseMarkup } from "./markup";
@@ -109,6 +110,7 @@ export function Editor() {
           </div>
         </div>
       </div>
+      <p className="s-links s-next"><Link href="/playground" prefetch={false}>Open the playground for every control</Link></p>
     </section>
   );
 }

@@ -11,7 +11,7 @@
 
 ## How to get to it (user POV)
 
-Open `/` and scroll to "Fold anything", or choose **Fold anything** in the header. `/sdk` redirects to `/`. The component stage above has its own [journey](components.md).
+Open `/` and scroll to "Fold anything". `/sdk` redirects to `/`. The component stage above has its own [journey](components.md).
 
 ## Driving it with Playwright
 

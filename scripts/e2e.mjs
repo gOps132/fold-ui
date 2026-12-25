@@ -269,15 +269,14 @@ for (const [width, height] of [[320, 568], [375, 667], [1280, 720]]) {
   await context.close();
 }
 
-// The playground has a second, in-flow switch inside the Printed in panel.
-// Exercise both it and the header: a drawer positioned against the page can
-// otherwise land several panels below its trigger on a long document.
+// The playground's switch sits far down on a narrow screen. A drawer positioned
+// against the page can then land several panels away from its trigger.
 for (const width of [375, 768, 1280]) {
   const path = "/playground";
   const { page, context, errors } = await open(width, { reduced: true, url: new URL(path, BASE).href });
   {
     const triggers = page.getByRole("button", { name: /^Colours:/ });
-    check((await triggers.count()) === 2, `${path}: palette triggers present`);
+    check((await triggers.count()) === 1, `${path}: one palette trigger`);
     for (const trigger of await triggers.all()) {
       await trigger.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await trigger.click();

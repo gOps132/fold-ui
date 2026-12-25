@@ -9,7 +9,7 @@ Each feature has a journey in `scripts/journeys.mjs`, keyed by the slug below. R
 | [`component-demos`](component-demos.md) | FoldDrawer details, ScrollFoldStack inbox and flaps, ViewportUnfold receipt | `/fixtures/motion` |
 | [`origami-text`](origami-text.md) | Word on the stage, fold and unfold, your own word, `/origami-engine` | `/`, `/origami-engine` |
 | [`origami-svg`](origami-svg.md) | SVG samples, description, invalid markup fallback, `OrigamiSvg` toggle | `/playground`, `/fixtures/motion` |
-| [`playground`](playground.md) | Preview play to 100%, Source switch, Shapes, Config and React outputs | `/playground` |
+| [`playground`](playground.md) | Preview play to 100%, Fold switch, Shapes, Config and React outputs | `/playground` |
 | [`sdk`](sdk.md) | Live element editor, problems, safe markup, CSS styling, guide and schema | `/` |
 | [`components`](components.md) | All 18 components from the index, hash links, `/llms.txt` | `/` |
 

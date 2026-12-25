@@ -1,7 +1,6 @@
 @import "tailwindcss";
 
 @import "./theme.css";
-@import "./textiles.css";
 @import "../registry/fold-ui/lib/fold-ui/fold-foundation.css";
 
 /* The site themes its accent through the Wada palettes (--accent / --accent-ink),
@@ -103,24 +102,8 @@ body {
 
 /*
  * Type: tracking tightens and leading closes as size grows.
- * Three sizes per section: display, title, text. Code is the only mono.
+ * Code is the only mono.
  */
-.t-display {
-  font-size: clamp(2.5rem, 1.6rem + 4.2vw, 5.25rem);
-  line-height: 0.98;
-  letter-spacing: -0.042em;
-  font-weight: 650;
-  text-wrap: balance;
-}
-
-.t-title {
-  font-size: clamp(1.875rem, 1.4rem + 2vw, 2.875rem);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
-  font-weight: 620;
-  text-wrap: balance;
-}
-
 .t-name {
   font-size: 1.5rem;
   line-height: 1.15;
@@ -143,13 +126,6 @@ body {
 
 p {
   text-wrap: pretty;
-}
-
-.wrap {
-  width: 100%;
-  max-width: 80rem;
-  margin-inline: auto;
-  padding-inline: var(--gutter);
 }
 
 :is(a, button, [role="button"], summary, input, select, textarea, [tabindex]):focus-visible {
@@ -186,8 +162,7 @@ p {
 }
 
 /* A theme change eases the colours rather than cutting. */
-html,
-.leaf {
+html {
   transition: background-color 240ms ease, color 240ms ease;
 }
 
@@ -196,105 +171,6 @@ html,
   .fold-sheet {
     --accent: var(--fold-accent);
   }
-
-/*
- * The sheet. As on the cover of Wada's dictionary, the page is one frame
- * partitioned into flat blocks of different sizes, with thin even gutters
- * of the ground between them. Blocks are cut square and never float.
- */
-.frame {
-  display: grid;
-  gap: var(--seam);
-}
-
-.leaf {
-  /* Creases left by folding the sheet and opening it again: shade gathers on the
-     far side of each, and the near side turns up into the light. */
-  --slant: 97deg;
-  --at: 64%;
-  --cross: 4deg;
-  --cross-at: 42%;
-  --dip: rgb(var(--shade) / 0.075);
-  --glint: rgb(var(--lit) / 0.09);
-  --ridge: rgb(var(--lit) / 0.4);
-  --creases:
-    linear-gradient(var(--slant), transparent calc(var(--at) - 7rem), var(--dip) calc(var(--at) - 0.5px),
-      var(--ridge) calc(var(--at) - 0.5px) calc(var(--at) + 0.5px),
-      var(--glint) calc(var(--at) + 0.5px), transparent calc(var(--at) + 9rem)),
-    linear-gradient(var(--cross), transparent calc(var(--cross-at) - 5rem), var(--dip) calc(var(--cross-at) - 0.5px),
-      var(--ridge) calc(var(--cross-at) - 0.5px) calc(var(--cross-at) + 0.5px),
-      var(--glint) calc(var(--cross-at) + 0.5px), transparent calc(var(--cross-at) + 6rem));
-  min-width: 0;
-  background-color: var(--sheet);
-  background-image: var(--creases), var(--kozo), var(--washi);
-  box-shadow: var(--edge);
-  color: var(--ink);
-  padding: var(--pad);
-}
-
-/* In a colour block every text role takes the block's own text colour. */
-.leaf-1 {
-  --on: var(--on-block-1);
-  background-color: var(--block-1);
-}
-
-.leaf-2 {
-  --on: var(--on-block-2);
-  background-color: var(--block-2);
-}
-
-.leaf-3 {
-  --on: var(--on-block-3);
-  background-color: var(--block-3);
-}
-
-/* No two neighbours were folded alike. */
-.leaf:nth-child(3n + 2) {
-  --slant: 84deg;
-  --at: 31%;
-  --cross: -3deg;
-  --cross-at: 61%;
-}
-
-.leaf:nth-child(3n) {
-  --slant: 118deg;
-  --at: 47%;
-  --cross: 28deg;
-  --cross-at: 55%;
-}
-
-:is(.leaf-1, .leaf-2, .leaf-3) {
-  /* On a dye the crease only ever moves away from the lettering: darker under pale
-     text, lighter under dark, so it can never cost contrast. */
-  --dip: oklch(from var(--on) calc((l - 0.6) * -100) 0 0 / 0.2);
-  --glint: transparent;
-  --ridge: rgb(var(--lit) / 0.2);
-  --ink: var(--on);
-  --ink-2: var(--on);
-  --accent: var(--on);
-  --rule: color-mix(in srgb, var(--on) 40%, transparent);
-  color: var(--on);
-}
-}
-
-.playground-header {
-  /* Only the trigger row belongs to the navigation band. The second grid
-     row unfolds in flow, above the preview rather than across it. */
-  background: linear-gradient(var(--nav), var(--nav)) top / 100% 3.5rem no-repeat;
-}
-
-.playground-header button[aria-haspopup="menu"] {
-  justify-self: end;
-  min-height: 3rem;
-}
-
-.playground-header [data-slot="fold-drawer"] {
-  grid-column: 1 / -1;
-  margin-top: 4px;
-}
-
-.playground-header [role="menu"] {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
 
 .palette-paper {
@@ -303,141 +179,6 @@ html,
   position: relative;
   background-color: var(--sheet);
   border: 1px solid var(--rule);
-}
-
-/* Paper sheets have a second offset edge; the palette has a single seam. */
-.paper-sheet {
-  position: relative;
-  background-color: var(--sheet);
-  background-image: var(--washi);
-  border: 1px solid var(--rule);
-  box-shadow: var(--lift);
-}
-
-/* A turned corner: past the crease the ground shows through, and the flap lying on
-   the sheet is the paper's other side. One pseudo-element, so ::before stays free. */
-.fold-corner {
-  --turn: 45deg;
-  position: relative;
-}
-
-.fold-corner::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: var(--corner);
-  height: var(--corner);
-  background:
-    linear-gradient(var(--turn), rgb(var(--lit) / 0.28), transparent 26%, rgb(var(--shade) / 0.2) calc(50% - 1px),
-      rgb(var(--lit) / 0.55) calc(50% - 1px) 50%, transparent 50%),
-    linear-gradient(var(--turn), var(--fold-back) 50%, var(--paper) 50%);
-  box-shadow: 0 0 5px rgb(var(--shade) / 0.4);
-  clip-path: inset(0 0 -8px -8px);
-  transform-origin: 100% 0;
-  transition: transform 320ms var(--ease-out);
-  pointer-events: none;
-}
-
-.fold-corner.fold-low {
-  --turn: 135deg;
-}
-
-.fold-corner.fold-low::after {
-  top: auto;
-  bottom: 0;
-  clip-path: inset(-8px 0 0 -8px);
-  transform-origin: 100% 100%;
-}
-
-.fold-corner:is(:hover, :focus-within)::after {
-  transform: scale(1.35);
-}
-
-/* The primary action: a square of ink. Hover or focus folds its corner back. */
-.paper-button {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: var(--ink);
-  color: var(--sheet);
-  font-weight: 560;
-  border: 1px solid var(--ink);
-}
-
-.paper-button::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 0.625rem;
-  height: 0.625rem;
-  background: var(--fold-back);
-  clip-path: polygon(0 0, 0 100%, 100% 100%);
-  transform: scale(0);
-  transform-origin: 100% 0;
-  transition: transform 220ms var(--ease-out);
-}
-
-.paper-button:is(:hover, :focus-visible)::after {
-  transform: scale(1);
-}
-
-/* Where two sheets meet: a valley line with the lit ridge just below it. */
-.crease {
-  border-top: 1px solid var(--rule);
-  box-shadow: inset 0 1px 0 var(--sheet);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .fold-corner::after,
-  .paper-button::after {
-    transition: opacity 180ms ease;
-    transform: none !important;
-  }
-
-  .paper-button::after {
-    opacity: 0;
-  }
-
-  .paper-button:is(:hover, :focus-visible)::after {
-    opacity: 1;
-  }
-}
-
-@media (prefers-contrast: more), (forced-colors: active) {
-  .leaf {
-    background-image: none;
-    box-shadow: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .fold-corner::after,
-  .paper-button::after {
-    display: none;
-  }
-}
-
-.no-scrollbar {
-  scrollbar-width: none;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-/* Reduced motion swaps a fold for a short cross-fade. */
-.fade-in {
-  animation: fade-in 180ms ease-out;
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
 }
 
 /* Tidal Pool (211) uses a deep indigo back colour; keep reverse text high-contrast. */

@@ -1,36 +1,9 @@
 /* Demo 2: cool washi, sumi ink, one red, one pale blue on the back of the paper. */
-/* The page is printed in one set of colours, whatever palette /playground saved. */
-html:root:has(.d) {
-  --paper: #eef0ef; --nav: #eef0ef; --sheet: #fbfbf9; --stage: #e2e6e5;
-  --ink: #16202a; --ink-2: #4d5861; --rule: #c6cdcd; --rule-strong: #16202a;
-  --accent: #a62c37; --accent-ink: #fbfbf9;
-  --block-1: #16202a; --on-block-1: #fbfbf9;
-  --block-3: #a5c8d1; --on-block-3: #16202a;
-  --fold-surface: #fbfbf9; --fold-stage: #e2e6e5; --fold-nav: #eef0ef;
-  --fold-ink: #16202a; --fold-ink-muted: #4d5861;
-  --fold-rule: #c6cdcd; --fold-rule-strong: #16202a;
-  --fold-face: #a62c37; --fold-back: #a5c8d1;
-  --shade: 22 32 42;
-}
-.d { --wrap: min(72rem, 100% - 2 * var(--gutter)); min-height: 100svh; }
-.d-wrap { width: var(--wrap); margin-inline: auto; }
-.d-m { font-family: var(--font-mincho), "Hiragino Mincho ProN", serif; }
 .d [data-fold-component="number"] .fold-number-count { font-family: var(--font-mincho), "Hiragino Mincho ProN", serif; }
 .d [data-fold-component="number"] { width: min(20rem, 74vw); }
 .d [data-fold-component="select"] .fold-select-name { font-family: var(--font-mincho), "Hiragino Mincho ProN", serif; }
-.d a, .d button { -webkit-tap-highlight-color: transparent; }
-.d :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
-.d-head { display: flex; align-items: baseline; justify-content: space-between; padding-block: 1.75rem; }
-.d-head nav { display: flex; gap: 2rem; font-size: 0.9375rem; }
-.d-brand { font-size: 1.25rem; font-weight: 600; }
-.d-link { color: var(--ink-2); padding-block: 0.5rem; }
-.d-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 0.3em; }
 
-.d-head-bar { position: sticky; top: 0; z-index: 6; background: var(--paper); }
-.d-brand { position: relative; display: inline-block; }
-.d-brand i { position: absolute; left: 0; top: 50%; width: 1.625rem; height: 1.625rem; margin-top: -0.6875rem; }
-.d-brand span { display: inline-block; }
 .d-hero { position: relative; height: calc(100svh - 5.5rem); min-height: 34rem; }
 .d-pleats { position: absolute; inset: 0; width: 100%; cursor: pointer; touch-action: pan-y; }
 .d-pleats canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; z-index: 4; pointer-events: none; }
@@ -197,6 +170,7 @@ html:root:has(.d) {
 
 .s-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; border-top: 0; }
 .s-links { display: flex; gap: 1.75rem; }
+.s-next { margin-top: 1.25rem; }
 .s-links a { padding-block: 0.6rem; text-decoration: underline; text-underline-offset: 0.3em; }
 /* The rule between two sections, interrupted by the folded word. */
 .s-or { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; margin-block: clamp(-3rem, -4vh, -1rem); }
@@ -266,8 +240,6 @@ html:root:has(.d) {
 }
 
 @media (max-width: 51.99rem) {
-  .d-link[data-wide] { display: none; }
-  .d-head nav { gap: 1.25rem; }
   .s-screen { height: 66rem; }
   .s-panel { width: 100%; height: 22rem; transform-origin: top; padding: 1.5rem; }
   .s-panel + .s-panel { border-left: 1px solid rgb(var(--shade) / 0.3); border-top: 0; }
