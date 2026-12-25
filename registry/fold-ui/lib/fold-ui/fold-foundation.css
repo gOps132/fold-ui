@@ -1688,6 +1688,11 @@
     outline: none;
   }
 
+  .fold-input-group-input:focus-visible,
+  .fold-input-group-textarea:focus-visible {
+    outline: none !important;
+  }
+
   .fold-input-group-input {
     min-height: 2.75rem;
     padding: 0.625rem 0.875rem;
@@ -1717,17 +1722,17 @@
 
   .fold-input-group-addon[data-align="inline-start"] {
     order: -1;
-    padding-left: 0.75rem;
-    padding-right: 0.5rem;
+    justify-content: center;
+    padding-inline: 0.75rem;
     border-right: 1px solid var(--fold-rule);
     background: var(--fold-stage);
   }
 
   .fold-input-group-addon[data-align="inline-end"] {
     order: 1;
+    justify-content: center;
     border-left: 1px solid var(--fold-rule);
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
+    padding-inline: 0.75rem;
     background: var(--fold-stage);
   }
 
