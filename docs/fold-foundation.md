@@ -1017,3 +1017,35 @@ export default function Demo() {
 | `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled selection. |
 | `wrapperClassName` | `string` | Classes on the outer wrapper. |
 | `…props` | `select attributes` | Standard HTML select props, `name`, `disabled`, `aria-invalid`, `className` and `ref`. |
+
+
+### Toggle (`fold-toggle`)
+
+A two-state paper button that turns over around its horizontal midline on an interruptible spring. Reduced motion cross-fades between faces over 180 ms.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-toggle.json
+```
+
+```tsx
+"use client";
+
+import { FoldToggle } from "@/components/ui/fold-toggle";
+
+export default function Demo() {
+  return (
+    <FoldToggle variant="outline" defaultPressed>
+      Deckle edge
+    </FoldToggle>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `pressed, defaultPressed, onPressedChange` | `boolean, boolean, function` | Controlled or uncontrolled pressed state. |
+| `variant` | `"default" \| "outline"` | Quiet or bordered paper face. |
+| `size` | `"default" \| "sm" \| "lg"` | Size density, always at least 44 px tall. |
+| `grain` | `number` | Paper fibre opacity, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `…props` | `button attributes` | Standard HTML button props, `disabled`, `className` and `ref`. |

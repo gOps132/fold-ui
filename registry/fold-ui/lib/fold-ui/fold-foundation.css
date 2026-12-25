@@ -1464,5 +1464,118 @@
   .fold-native-select[data-disabled="true"] .fold-native-select-icon {
     opacity: 0.5;
   }
+
+  .fold-toggle {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.875rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 0.9375rem;
+    font-weight: 560;
+    line-height: 1.2;
+    cursor: pointer;
+    user-select: none;
+    perspective: 700px;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .fold-toggle[data-size="sm"] {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .fold-toggle[data-size="lg"] {
+    min-height: 3.125rem;
+    padding: 0.625rem 1.25rem;
+    font-size: 1rem;
+  }
+
+  .fold-toggle:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  .fold-toggle:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .fold-toggle-sizer {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .fold-toggle-sheet {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+
+  .fold-toggle-face {
+    position: absolute;
+    inset: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: inherit;
+    overflow: hidden;
+    border-radius: 0;
+    backface-visibility: hidden;
+  }
+
+  .fold-toggle-content {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+  }
+
+  .fold-toggle-front {
+    background: transparent;
+    border: 1px solid var(--fold-rule);
+    color: var(--sheet-fg, var(--fold-ink));
+  }
+
+  .fold-toggle-front[data-variant="outline"] {
+    background: var(--fold-surface);
+    border-color: var(--fold-ink);
+    color: var(--fold-ink);
+  }
+
+  .fold-toggle-back {
+    transform: rotateX(180deg);
+    background: var(--fold-block-ink);
+    border: 1px solid var(--fold-block-ink);
+    color: var(--fold-on-ink);
+  }
+
+  .fold-toggle-back[data-variant="outline"] {
+    background: var(--fold-accent);
+    border-color: var(--fold-accent);
+    color: var(--fold-accent-ink);
+  }
+
+  .fold-toggle-sheet[data-reduced="true"] .fold-toggle-back {
+    transform: none;
+  }
+}
+
+@media (hover: hover) {
+  .fold-toggle:not(:disabled):hover .fold-toggle-front {
+    background: var(--fold-stage);
+    border-color: var(--fold-ink);
+  }
 }
 /* === END BATCH: forms === */
