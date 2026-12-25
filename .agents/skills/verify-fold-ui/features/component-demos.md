@@ -1,6 +1,6 @@
 # component-demos
 
-The three component demos on the landing page: FoldDrawer (spec sheet), ScrollFoldStack (inbox), ViewportUnfold (receipt).
+The three component demos on `/fixtures/motion`, a test route that no page links to: FoldDrawer (spec sheet), ScrollFoldStack (inbox), ViewportUnfold (receipt).
 
 ## Sub-features
 
@@ -13,7 +13,7 @@ The three component demos on the landing page: FoldDrawer (spec sheet), ScrollFo
 
 ## How to get to it (user POV)
 
-On `/`, scroll to the "Three components" section. Each article has a demo: press "Details" on the drawer, use the "Unread" filter in the inbox and scroll the stack, and scroll down to the receipt.
+Go to `/fixtures/motion`. Each article has a demo: press "Details" on the drawer, use the "Unread" filter in the inbox and scroll the stack, and scroll down to the receipt.
 
 ## Driving it with Playwright
 

@@ -30,6 +30,11 @@ export type OrigamiTextProps = Omit<React.ComponentProps<"figure">, "children"> 
   caption?: React.ReactNode;
   /** Unfold and fold once after the intro, to show the word can be moved. */
   demo?: boolean;
+  /**
+   * How text changes animate: `"swap"` (default) updates in place, while
+   * `"refold"` unfolds the current paper to flat before folding the new text.
+   */
+  transition?: "swap" | "refold";
   canvasClassName?: string;
   toggleClassName?: string;
 };
@@ -48,6 +53,7 @@ export function OrigamiText({
   themed = true,
   caption,
   demo = false,
+  transition = "swap",
   className,
   canvasClassName,
   toggleClassName,
@@ -62,20 +68,35 @@ export function OrigamiText({
       return {
         ...presets[preset],
         ...JSON.parse(sceneKey),
-        text: text || " ",
+        text: transition === "refold" ? text : text || " ",
         ...(own ? { font: own } : {}),
       };
     },
-    [preset, text, sceneKey, fontKey],
+    [preset, text, sceneKey, fontKey, transition],
   );
-  const { canvas, formed, toggle } = useOrigami(value, { themed, demo });
+  const { canvas, formed, toggle, shownText, empty } = useOrigami(value, {
+    themed,
+    demo,
+    refold: transition === "refold",
+  });
   const bare = caption === null;
   return (
-    <figure data-slot="origami-text" className={className} {...props}>
+    <figure
+      data-slot="origami-text"
+      data-shown-text={shownText}
+      data-empty={empty ? "true" : "false"}
+      className={className}
+      {...props}
+    >
       <canvas
         ref={canvas}
         role={bare ? "button" : "img"}
-        aria-label={label ?? `${text}, folded from paper strips`}
+        aria-label={
+          label ??
+          (empty
+            ? "Unfolded paper strip"
+            : `${shownText}, folded from paper strips`)
+        }
         aria-pressed={bare ? formed : undefined}
         tabIndex={bare ? 0 : undefined}
         onKeyDown={

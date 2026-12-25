@@ -1,15 +1,16 @@
 # playground
 
-The playground at `/playground`: a live preview with Play, Reverse and Progress; the Source switch (Text or SVG); Shapes in SVG mode; and generated Config and React output.
+The playground at `/playground`: a live preview with Play, Reverse and Progress; the Fold switch (Text, SVG or Chain); Shapes in SVG mode; and generated Config and React output.
 
 ## Sub-features
 
 - `section[aria-label="Preview"]` contains a `canvas[role="img"]`.
-- The Source group (fieldset with legend "Fold") switches to SVG: the "SVG" button gets `aria-pressed="true"`, and the Shapes list (`[aria-label="Shapes"]`) appears. The journey switches back to Text afterwards.
+- The Fold group (fieldset with legend "Fold", read by screen readers only) switches to SVG: the "SVG" button gets `aria-pressed="true"`, and the Shapes list (`[aria-label="Shapes"]`) appears. The journey switches back to Text afterwards.
 - Play carries the output (`<output>`) to "100%".
 - The preview canvas holds still once it has played through.
 - `[aria-label="Config"]` and `[aria-label="React"]` sections exist; the React output contains an `<OrigamiText` or `<OrigamiSvg` snippet.
 - The palette control (`button[aria-label^="Colours:"]`) is present.
+- The page title is read by screen readers only.
 - In SVG mode the View group (Tilt, Turn, "Drag to look around", "Straight above") changes the angle the paper is seen from. The React output gains `view` and `orbit` only when they are set.
 - Shapes not seen before are worked out in the background. The hint under the preview and the SVG panel then read "Working out the folds…", the Save buttons are disabled, and the paper from before (or a flat sheet) stays in view. The page keeps running: with thirty circles no task holds it up for half a second.
 - "Fold on a table" in the View group puts a shadow under the paper and adds `surface="table"` to the React output. It is hidden in Cut mode.
@@ -22,16 +23,16 @@ The playground at `/playground`: a live preview with Play, Reverse and Progress;
 
 ## How to get to it (user POV)
 
-Open `/playground` from the header. Press Play to watch the preview fold; drag Progress to scrub it. Choose Text or SVG under Source. Save a picture or a video of the fold under Save. Read the generated Config and React code below.
+Open `/playground` from the header of the front page, or from "Open the playground for every control" under its editor. Press Play to watch the preview fold; drag Progress to scrub it. Choose Text or SVG under Fold. Save a picture or a video of the fold under Save. Read the generated Config and React code below.
 
 ## Driving it with Playwright
 
-- Source buttons: `page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true })`.
+- Fold buttons: `page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true })`.
 - Progress value: `page.locator('input[type="range"]').first()`. The label wraps the output, so `getByLabel("Progress")` does not match exactly.
 - Output percent: `page.locator("output").first()`; wait for its text to be "100%".
 
 ## Gotchas
 
 - Shapes only renders in SVG source mode. The journey switches first.
-- Progress is an `<input type="range">` inside a `<label>` that also holds the `<output>`. `getByLabel("Progress", { exact: true })` did not match it in practice, so the journey finds the range input directly.
-- The palette control is only checked for presence here; the full palette menu is covered by `theme-switch` on `/`.
+- Progress is the first range input on the page, inside a `<label>`; its `<output>` follows. The journey finds the input directly.
+- The palette control is only checked for presence here; the full palette menu is covered by `theme-switch`, also on `/playground`.

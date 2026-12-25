@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { clamp, pleat, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import {
   FADE_MS,
   angleForLength,
@@ -44,6 +45,16 @@ export interface FoldDrawerProps extends React.HTMLAttributes<HTMLDivElement> {
   creaseOpacity?: number;
   /** "r g b" triplet for the shading. Defaults to `--fold-crease`. */
   creaseColor?: string;
+  /**
+   * Each child becomes a panel, and they open as a pleated sheet that pushes
+   * the page down. Vertical only; the single-crease options do not apply.
+   */
+  pleats?: boolean;
+  /**
+   * With `pleats`, a grip under the sheet that can be tapped or dragged. It is
+   * a pointer shortcut: keep a button that controls `open` for keyboards.
+   */
+  pull?: boolean;
   /** Class applied to the hinged panel. */
   flapClassName?: string;
   /** Class applied to the content wrapper inside the panel. */
@@ -74,8 +85,8 @@ const AWAY = { top: "to bottom", bottom: "to top", left: "to right", right: "to 
  * and can be reversed at any moment; under reduced motion the panel
  * cross-fades instead.
  */
-export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
-  function FoldDrawer(
+const HingeDrawer = React.forwardRef<HTMLDivElement, Omit<FoldDrawerProps, "pleats" | "pull">>(
+  function HingeDrawer(
     {
       open,
       defaultOpen = false,
@@ -231,3 +242,109 @@ export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(
     );
   },
 );
+
+/** Panels on pleats, with an optional grip to pull them open. */
+const PleatDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(function PleatDrawer(
+  { open, defaultOpen = false, onOpenChange, pull, className, contentClassName, children, ...props },
+  ref,
+) {
+  const [own, setOwn] = React.useState(defaultOpen);
+  const isOpen = open ?? own;
+  const rows = React.Children.toArray(children);
+  const box = React.useRef<HTMLDivElement | null>(null);
+  const panels = React.useRef<(HTMLElement | null)[]>([]);
+  const drag = React.useRef<{ y: number; from: number; moved: boolean } | null>(null);
+  React.useImperativeHandle(ref, () => box.current!, []);
+
+  const sizes = () => rows.map((_, i) => panels.current[i]?.offsetHeight ?? 0);
+  const motion = useSpring(
+    isOpen ? 1 : 0,
+    (x) => {
+      const el = box.current;
+      if (!el) return;
+      const p = clamp(x);
+      const a = (Math.acos(p) * 180) / Math.PI;
+      el.style.height = `${pleat(panels.current, sizes(), rows.map(() => a), "y")}px`;
+      el.style.visibility = p < 0.004 ? "hidden" : "visible";
+      if (!drag.current && x === (isOpen ? 1 : 0)) onOpenChange?.(isOpen);
+    },
+    { k: 130, c: 19 },
+  );
+
+  // Panels can rewrap when the width changes, so lay them out again.
+  React.useLayoutEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => motion.redraw());
+    panels.current.forEach((el) => el && observer.observe(el));
+    return () => observer.disconnect();
+  }, [motion, rows.length]);
+
+  const drop = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    const next = d.moved ? (isOpen ? motion.get() > 0.75 : motion.get() > 0.25) : !isOpen;
+    if (next === isOpen) motion.to(isOpen ? 1 : 0);
+    else {
+      setOwn(next);
+      onOpenChange?.(next);
+    }
+  };
+
+  return (
+    <>
+      <div
+        {...props}
+        ref={box}
+        data-slot="fold-drawer"
+        data-state={isOpen ? "open" : "closed"}
+        aria-hidden={!isOpen}
+        inert={!isOpen}
+        className={cn("fold-pleats", className)}
+      >
+        {rows.map((row, i) => (
+          <div
+            key={i}
+            ref={(el) => {
+              panels.current[i] = el;
+            }}
+            className={cn("fold-pleat-panel fold-drawer-panel", contentClassName)}
+          >
+            {row}
+          </div>
+        ))}
+      </div>
+      {pull && (
+        <div
+          aria-hidden="true"
+          className="fold-drawer-pull"
+          onPointerDown={(e) => {
+            drag.current = { y: e.clientY, from: motion.get(), moved: false };
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            if (!d) return;
+            const dy = e.clientY - d.y;
+            if (Math.abs(dy) > 4) d.moved = true;
+            // A centred group moves its edge at half the speed the sheet grows, hence the 2.
+            const full = sizes().reduce((sum, h) => sum + h, 0) || 1;
+            if (d.moved) motion.set(clamp(d.from + (dy * 2) / full));
+          }}
+          onPointerUp={drop}
+          onPointerCancel={drop}
+        >
+          <i />
+        </div>
+      )}
+    </>
+  );
+});
+
+/** A panel that folds open: on one crease, or as a pleated sheet with `pleats`. */
+export const FoldDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(function FoldDrawer(
+  { pleats, pull, ...props },
+  ref,
+) {
+  return pleats ? <PleatDrawer {...props} pull={pull} ref={ref} /> : <HingeDrawer {...props} ref={ref} />;
+});

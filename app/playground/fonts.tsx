@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { Act, Slip } from "./parts";
 import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
 
 /** Faces to try. The first two are the site's own; the rest ship with most computers. */
@@ -13,9 +14,6 @@ const FACES = [
 ] satisfies { name: string; font: FontSpec }[];
 
 export const EMOJI = ["🦊", "🌸", "🍙", "🎏", "🐢", "🎉"] as const;
-
-const button =
-  "press target min-h-9 border border-rule px-3 t-small hover:border-rule-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper";
 
 /** Picks the font text is folded in: none for paper-strip letters, a listed face or any by name. */
 export function FontPicker({
@@ -32,21 +30,19 @@ export function FontPicker({
     <div className="grid gap-2">
       <fieldset className="grid gap-2">
         <legend className="t-small mb-2 text-ink-2">Font</legend>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" aria-pressed={!value} onClick={() => onChange()} className={button}>
+        <div className="flex flex-wrap gap-1.5">
+          <Slip on={!value} onClick={() => onChange()}>
             Paper strips
-          </button>
+          </Slip>
           {FACES.map(({ name, font }) => (
-            <button
+            <Slip
               key={name}
-              type="button"
-              aria-pressed={listed?.name === name}
+              on={listed?.name === name}
               onClick={() => onChange(font)}
-              className={button}
               style={{ fontFamily: font.family }}
             >
               {name}
-            </button>
+            </Slip>
           ))}
         </div>
       </fieldset>
@@ -65,7 +61,7 @@ export function FontPicker({
           const family = event.target.value;
           onChange(family.trim() ? { family, weight: 700 } : undefined);
         }}
-        className="min-h-10 min-w-0 border border-rule-strong bg-paper px-3 text-ink"
+        className="p-line"
       />
     </div>
   );
@@ -73,17 +69,15 @@ export function FontPicker({
 
 export function EmojiRow({ onPick }: { onPick: (emoji: string) => void }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       {EMOJI.map((emoji) => (
-        <button
+        <Act
           key={emoji}
-          type="button"
           aria-label={`Add ${emoji}`}
           onClick={() => onPick(emoji)}
-          className="press target min-h-9 min-w-9 border border-rule px-2 hover:border-rule-strong"
         >
           {emoji}
-        </button>
+        </Act>
       ))}
     </div>
   );

@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  clampSpeed,
+  computeDragProgress,
+  computeDragVelocity,
+  createOverlayStack,
+  createScrollLock,
+  decideDragCommit,
+  resolveDragLock,
+  scaleSpring,
+} from "../registry/fold-ui/lib/fold-ui/fold-motion.ts";
+
+test("clampSpeed bounds speed multiplier and defaults safely", () => {
+  assert.equal(clampSpeed(undefined), 1);
+  assert.equal(clampSpeed(Number.NaN), 1);
+  assert.equal(clampSpeed(0), 0.25);
+  assert.equal(clampSpeed(-2), 0.25);
+  assert.equal(clampSpeed(10), 4);
+  assert.equal(clampSpeed(1.5), 1.5);
+});
+
+test("scaleSpring divides response by clamped speed and keeps damping", () => {
+  const fast = scaleSpring({ damping: 1, response: 0.4 }, 2);
+  assert.equal(fast.damping, 1);
+  assert.ok(Math.abs(fast.response - 0.2) < 1e-9);
+
+  const slow = scaleSpring({ damping: 0.8, response: 0.4 }, 0.5);
+  assert.equal(slow.damping, 0.8);
+  assert.ok(Math.abs(slow.response - 0.8) < 1e-9);
+});
+
+test("computeDragProgress maps pointer delta, applies rubberband, and clamps under reduced motion", () => {
+  assert.ok(Math.abs(computeDragProgress(0, 100, 200, false, false) - 0.5) < 1e-9);
+  assert.ok(Math.abs(computeDragProgress(1, 100, 200, true, false) - 0.5) < 1e-9);
+
+  // Overshooting beyond 1 rubber-bands instead of jumping linearly.
+  const over = computeDragProgress(1, 200, 200, false, false);
+  assert.ok(over > 1 && over < 1.5, `expected rubberbanded >1 and <1.5, got ${over}`);
+
+  // Reduced motion strictly clamps to [0, 1].
+  assert.equal(computeDragProgress(1, 200, 200, false, true), 1);
+  assert.equal(computeDragProgress(0, -200, 200, false, true), 0);
+});
+
+test("computeDragVelocity calculates progress/sec and drops stale samples", () => {
+  const v = computeDragVelocity(
+    [
+      [100, 0.2],
+      [150, 0.45],
+    ],
+    160,
+  );
+  assert.ok(Math.abs(v - 5) < 1e-6, `expected 5/s, got ${v}`);
+
+  // Pointer paused for > 65ms before release: velocity must drop to 0.
+  assert.equal(
+    computeDragVelocity(
+      [
+        [100, 0.2],
+        [150, 0.45],
+      ],
+      260,
+    ),
+    0,
+  );
+
+  // Too-short interval (< 1ms) returns 0 instead of Infinity.
+  assert.equal(
+    computeDragVelocity(
+      [
+        [100, 0.2],
+        [100.5, 0.4],
+      ],
+      100.5,
+    ),
+    0,
+  );
+});
+
+test("decideDragCommit commits past midpoint or on fast flick", () => {
+  assert.deepEqual(decideDragCommit(0.6, 0), { target: 1, isFlick: false });
+  assert.deepEqual(decideDragCommit(0.4, 0), { target: 0, isFlick: false });
+  assert.deepEqual(decideDragCommit(0.2, 2.0), { target: 1, isFlick: true });
+  assert.deepEqual(decideDragCommit(0.8, -2.0), { target: 0, isFlick: true });
+});
+
+test("resolveDragLock waits for hysteresis then locks to drag or scroll", () => {
+  assert.equal(resolveDragLock(2, 2, "x", 6), null);
+  assert.equal(resolveDragLock(14, 3, "x", 6), "drag");
+  assert.equal(resolveDragLock(3, 14, "x", 6), "scroll");
+  assert.equal(resolveDragLock(3, 14, "y", 6), "drag");
+  assert.equal(resolveDragLock(14, 3, "y", 6), "scroll");
+});
+
+test("createScrollLock locks documentElement without touching body overflow so sticky elements stay pinned", () => {
+  const bodyStyle = { overflow: "", paddingRight: "" };
+  const htmlStyle = { overflow: "auto", paddingRight: "8px" };
+  const fakeDoc = {
+    body: { style: bodyStyle },
+    documentElement: { clientWidth: 1000, style: htmlStyle },
+  };
+  const lock = createScrollLock(() => 1016);
+
+  const releaseA = lock.acquire(fakeDoc);
+  assert.equal(lock.count(), 1);
+  assert.equal(htmlStyle.overflow, "hidden");
+  assert.equal(htmlStyle.paddingRight, "16px");
+  assert.equal(bodyStyle.overflow, "", "body.style.overflow must stay untouched so html{overflow-x:clip} does not break position:sticky");
+  assert.equal(bodyStyle.paddingRight, "");
+
+  // Second dialog opens while first is still open.
+  const releaseB = lock.acquire(fakeDoc);
+  assert.equal(lock.count(), 2);
+  assert.equal(htmlStyle.overflow, "hidden");
+  assert.equal(bodyStyle.overflow, "");
+
+  // First dialog closes: documentElement MUST stay locked for the second dialog.
+  releaseA();
+  assert.equal(lock.count(), 1);
+  assert.equal(htmlStyle.overflow, "hidden");
+
+  // Calling releaseA again is a safe no-op.
+  releaseA();
+  assert.equal(lock.count(), 1);
+  assert.equal(htmlStyle.overflow, "hidden");
+
+  // Second dialog closes: exact original documentElement styles are restored.
+  releaseB();
+  assert.equal(lock.count(), 0);
+  assert.equal(htmlStyle.overflow, "auto");
+  assert.equal(htmlStyle.paddingRight, "8px");
+  assert.equal(bodyStyle.overflow, "");
+});
+
+test("createOverlayStack tracks LIFO topmost dialog for Escape handling", () => {
+  const stack = createOverlayStack();
+  assert.equal(stack.size(), 0);
+
+  stack.push("dialog-a");
+  assert.equal(stack.isTop("dialog-a"), true);
+
+  stack.push("dialog-b");
+  assert.equal(stack.isTop("dialog-a"), false);
+  assert.equal(stack.isTop("dialog-b"), true);
+  assert.equal(stack.size(), 2);
+
+  stack.remove("dialog-b");
+  assert.equal(stack.isTop("dialog-a"), true);
+  assert.equal(stack.isTop("dialog-b"), false);
+  assert.equal(stack.size(), 1);
+
+  stack.remove("dialog-a");
+  assert.equal(stack.size(), 0);
+});

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { Act, Slip, Toggle } from "./parts";
 import { ThemeSwitch } from "@/components/landing/theme-switch";
 import {
   OrigamiEngine,
@@ -519,47 +520,41 @@ export function Playground() {
       : `The text ${settings.text}, folded from paper strips`;
 
   return (
-    <>
-      <header className="playground-header">
-        <div className="wrap grid grid-cols-[auto_1fr] items-center">
-          <Link href="/" className="target -ml-1 flex h-14 items-center px-1 font-semibold tracking-[-0.02em]">
-            fold-ui
+    <div className="d p-top">
+      <header className="d-head-bar">
+        <div className="d-head d-wrap">
+          <Link href="/" className="d-brand d-m">
+            <span>fold-ui</span>
           </Link>
-          <ThemeSwitch inline className="contents" />
+          <nav aria-label="Main">
+            <Link className="d-link" href="/#components">Components</Link>
+            <Link className="d-link" data-wide aria-current="page" href="/playground">Playground</Link>
+            <Link className="d-link" href="/#install">Install</Link>
+            <a className="d-link" href="https://github.com/gOps132/fold-ui">GitHub</a>
+          </nav>
         </div>
       </header>
 
-      <main className="wrap frame py-[var(--seam)]">
-        <div className="frame lg:grid-cols-12">
-          <div className="leaf leaf-1 fold-corner flex flex-col justify-end lg:col-span-5 lg:min-h-[12rem]">
-            <h1 className="t-title">Playground</h1>
-          </div>
-          <div className="leaf flex items-end lg:col-span-7">
-            <p className="t-lead max-w-[44ch]">
-              Fold text, paste any SVG, or chain letters and shapes together from one standard sheet. Choose a palette
-              to change both faces of the paper. To use it in your own page, see the{" "}
-              <Link href="/sdk" className="underline underline-offset-4">SDK</Link>.
-            </p>
-          </div>
-        </div>
+      <main className="d-wrap p-main">
+        <h1 className="sr-only">Playground</h1>
 
-        <div className="frame lg:grid-cols-12">
+        <div className="p-bench">
           <section
             aria-label="Preview"
-            className={`leaf sticky top-0 z-10 grid gap-3 bg-stage lg:top-[var(--seam)] lg:col-span-7 ${usesMorphEngine ? "lg:row-span-9" : "lg:row-span-7"} lg:h-[min(44rem,calc(100svh-2*var(--seam)))] lg:grid-rows-[1fr_auto_auto_auto] lg:self-start`}
+            className="p-stage"
           >
-            <div className="relative h-[clamp(9rem,26svh,20rem)] lg:h-auto lg:min-h-48">
+            <div className="p-view">
               <canvas
                 ref={canvas}
                 {...(usesMorphEngine && orbit ? orbitProps(label) : { role: "img", "aria-label": label })}
-                className="absolute inset-0 block size-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
+                className="cursor-grab touch-pan-y select-none active:cursor-grabbing"
               />
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <Action onClick={handlePlay}>Play</Action>
-              <Action onClick={handleReverse}>Reverse</Action>
-              <label className="flex min-w-40 flex-1 items-center gap-3 t-small text-ink-2">
-                Progress
+            <div className="p-run">
+              <button type="button" onClick={handlePlay} className="p-play target">Play</button>
+              <button type="button" onClick={handleReverse} className="d-link target">Reverse</button>
+              <label className="flex min-w-0 flex-1 items-center gap-3 t-small text-ink-2">
+                <span className="max-sm:sr-only">Progress</span>
                 <input
                   ref={scrub}
                   type="range"
@@ -568,7 +563,7 @@ export function Playground() {
                   step={0.002}
                   defaultValue={0}
                   onInput={(event) => handleSeek(+event.currentTarget.value)}
-                  className="min-h-6 w-full min-w-0 flex-1 accent-[var(--accent)]"
+                  className="flex-1"
                 />
                 <output ref={percent} className="min-w-12 text-right tabular-nums text-ink">
                   {isChainMode ? `0.00 / ${maxProgress}` : "0%"}
@@ -576,26 +571,24 @@ export function Playground() {
               </label>
             </div>
             {isChainMode ? (
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chain stops">
+              <div className="flex flex-wrap items-center gap-1.5 pt-3" role="group" aria-label="Chain stops">
                 {chainTargets.map((t, i) => {
                   const active = Math.round(activeProgress) === i;
                   return (
-                    <button
+                    <Slip
                       key={`${targetLabel(t, i)}-${i}`}
-                      type="button"
-                      aria-pressed={active}
+                      on={active}
                       onClick={() => handleStepTo(i)}
-                      className="press target min-h-8 border border-rule px-2.5 t-small hover:border-rule-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
                     >
                       {i}. {targetLabel(t, i)}
-                    </button>
+                    </Slip>
                   );
                 })}
               </div>
             ) : (
               <div className="h-0" aria-hidden="true" />
             )}
-            <p className="t-small text-ink-2">
+            <p className="p-hint t-small text-ink-2">
               {!ready
                 ? WORKING
                 : usesMorphEngine && orbit
@@ -606,32 +599,29 @@ export function Playground() {
             </p>
           </section>
 
-          <Group className="leaf-2 fold-corner lg:col-span-5 lg:col-start-8" title="Printed in">
+          <div>
+          <Group title="Colours">
             <ThemeSwitch inline className="min-w-0" />
-            <p className="t-small">
-              {printed.name}, Wada No. {printed.id}. The palette sets the ground and both faces of the paper.
-            </p>
           </Group>
 
-          <Group className="lg:col-span-5 lg:col-start-8" title="Presets">
-            <ul className="flex flex-wrap gap-2">
+          <Group title="Presets">
+            <ul className="flex flex-wrap gap-1.5">
               {PRESETS.map(({ name, scene: preset }) => (
                 <li key={name}>
-                  <button
-                    type="button"
+                  <Act
                     onClick={() => set({ ...preset, text: settings.text })}
-                    className="press target min-h-9 border border-rule px-3.5 t-small hover:border-rule-strong"
                   >
                     {name}
-                  </button>
+                  </Act>
                 </li>
               ))}
             </ul>
           </Group>
 
-          <Group className="lg:col-span-5 lg:col-start-8" title="Source">
+          <Group title="Fold">
             <Choice
               label="Fold"
+              quiet
               options={["text", "svg", "chain"] as const}
               names={{ text: "Text", svg: "SVG", chain: "Chain" }}
               value={source}
@@ -639,7 +629,7 @@ export function Playground() {
             />
 
             {usesMorphEngine ? (
-              <div className="grid gap-4 border-t border-rule pt-3">
+              <div className="grid gap-4 p-sub">
                 <Choice
                   label="Standard start sheet"
                   options={standardShapeIds}
@@ -671,18 +661,16 @@ export function Playground() {
             ) : null}
 
             {isSvgMode ? (
-              <div className="grid gap-3 border-t border-rule pt-3">
-                <ul aria-label="Shapes" className="flex flex-wrap gap-2">
+              <div className="grid gap-3 p-sub">
+                <ul aria-label="Shapes" className="flex flex-wrap gap-1.5">
                   {SAMPLES.map((sample) => (
                     <li key={sample.name}>
-                      <button
-                        type="button"
-                        aria-pressed={markup === sample.svg}
+                      <Slip
+                        on={markup === sample.svg}
                         onClick={() => setMarkup(sample.svg)}
-                        className="press target min-h-9 border border-rule px-3 t-small hover:border-rule-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
                       >
                         {sample.name}
-                      </button>
+                      </Slip>
                     </li>
                   ))}
                 </ul>
@@ -695,7 +683,7 @@ export function Playground() {
                     autoComplete="off"
                     placeholder="Paste an <svg> here"
                     onChange={(event) => setMarkup(event.target.value)}
-                    className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 font-mono text-[0.8125rem] leading-relaxed text-ink"
+                    className="p-area"
                   />
                 </Field>
                 <div aria-live="polite" className="grid gap-1.5 t-small text-ink-2">
@@ -709,7 +697,7 @@ export function Playground() {
                     </ul>
                   ) : null}
                 </div>
-                <div className="grid gap-3 border-t border-rule pt-3">
+                <div className="grid gap-3 p-sub">
                   <Toggle label="Keep SVG colours" checked={preserveColors} onChange={setPreserveColors} />
                   <Range
                     label="Curve tolerance"
@@ -731,25 +719,23 @@ export function Playground() {
                 </div>
               </div>
             ) : isChainMode ? (
-              <div className="grid gap-4 border-t border-rule pt-3">
+              <div className="grid gap-4 p-sub">
                 <div className="grid gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="t-small text-ink-2">
                       Targets ({chainTargets.length} stops, progress 0..{Math.max(0, chainTargets.length - 1)})
                     </span>
-                    <button
-                      type="button"
+                    <Act
                       onClick={() => setChainTargets(DEFAULT_CHAIN)}
-                      className="press target min-h-8 border border-rule px-2.5 t-small hover:border-rule-strong"
                     >
                       Reset chain
-                    </button>
+                    </Act>
                   </div>
-                  <ol data-slot="chain-list" className="grid gap-1.5">
+                  <ol data-slot="chain-list" className="grid border-t border-rule">
                     {chainTargets.map((t, i) => (
                       <li
                         key={`${targetLabel(t, i)}-${i}`}
-                        className="flex items-center justify-between gap-2 border border-rule bg-paper px-2.5 py-1.5 t-small"
+                        className="p-stop t-small"
                       >
                         <button
                           type="button"
@@ -760,72 +746,58 @@ export function Playground() {
                           <span className="ml-2 text-ink-2">({t.type})</span>
                         </button>
                         <div className="flex items-center gap-1">
-                          <button
-                            type="button"
+                          <Act
                             aria-label={`Move ${targetLabel(t, i)} up`}
                             disabled={i === 0}
                             onClick={() => moveTarget(i, -1)}
-                            className="press target min-h-8 min-w-8 border border-rule px-2 disabled:opacity-40"
                           >
                             ↑
-                          </button>
-                          <button
-                            type="button"
+                          </Act>
+                          <Act
                             aria-label={`Move ${targetLabel(t, i)} down`}
                             disabled={i === chainTargets.length - 1}
                             onClick={() => moveTarget(i, 1)}
-                            className="press target min-h-8 min-w-8 border border-rule px-2 disabled:opacity-40"
                           >
                             ↓
-                          </button>
-                          <button
-                            type="button"
+                          </Act>
+                          <Act
                             aria-label={`Remove ${targetLabel(t, i)}`}
                             disabled={chainTargets.length <= 2}
                             onClick={() => removeTarget(i)}
-                            className="press target min-h-8 min-w-8 border border-rule px-2 disabled:opacity-40"
                           >
                             ×
-                          </button>
+                          </Act>
                         </div>
                       </li>
                     ))}
                   </ol>
                 </div>
 
-                <div className="grid gap-2 border-t border-rule pt-3">
+                <div className="grid gap-2 p-sub">
                   <span className="t-small text-ink-2">Add shape to chain</span>
                   <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
+                    <Act
                       onClick={() => addTarget(standardTarget("square", "Square"))}
-                      className="press target min-h-9 border border-rule px-2.5 t-small hover:border-rule-strong"
                     >
                       + Square
-                    </button>
-                    <button
-                      type="button"
+                    </Act>
+                    <Act
                       onClick={() => addTarget(standardTarget("strip", "Strip"))}
-                      className="press target min-h-9 border border-rule px-2.5 t-small hover:border-rule-strong"
                     >
                       + Strip
-                    </button>
-                    <button
-                      type="button"
+                    </Act>
+                    <Act
                       onClick={() => addTarget(standardTarget("diamond", "Diamond"))}
-                      className="press target min-h-9 border border-rule px-2.5 t-small hover:border-rule-strong"
                     >
                       + Diamond
-                    </button>
+                    </Act>
                     {SAMPLES.map((sample) => (
-                      <button
+                      <Act
                         key={sample.name}
-                        type="button"
                         onClick={() => addTarget(svgTarget(sample.svg, undefined, sample.name))}
-                        className="press target min-h-9 border border-rule px-2.5 t-small hover:border-rule-strong"
                       >
                         + {sample.name}
-                      </button>
+                      </Act>
                     ))}
                   </div>
                 </div>
@@ -843,18 +815,17 @@ export function Playground() {
                       spellCheck={false}
                       autoComplete="off"
                       onChange={(e) => setNewLetter(e.target.value)}
-                      className="min-h-10 min-w-0 flex-1 border border-rule-strong bg-paper px-3 text-ink"
+                      className="p-line"
                     />
-                    <button
-                      type="button"
+                    <Act
                       onClick={() => {
                         const clean = newLetter.trim();
                         if (clean) addTarget(textTarget(clean, undefined, { font: newFont }));
                       }}
-                      className="press target min-h-10 border border-rule-strong bg-ink px-3.5 t-small font-medium text-paper"
+                data-line=""
                     >
                       Add text
-                    </button>
+                    </Act>
                   </div>
                   <FontPicker id="chain-font" value={newFont} onChange={setNewFont} />
                   <span className="t-small text-ink-2">Add emoji</span>
@@ -873,10 +844,9 @@ export function Playground() {
                     autoComplete="off"
                     placeholder="Paste <svg> markup to append to the chain"
                     onChange={(e) => setNewSvg(e.target.value)}
-                    className="w-full resize-y border border-rule-strong bg-paper px-3 py-2 font-mono text-[0.8125rem] leading-relaxed text-ink"
+                    className="p-area"
                   />
-                  <button
-                    type="button"
+                  <Act
                     disabled={!newSvg.trim()}
                     onClick={() => {
                       const trimmed = newSvg.trim();
@@ -884,13 +854,14 @@ export function Playground() {
                       addTarget(svgTarget(trimmed, undefined, `Custom SVG ${chainTargets.length + 1}`));
                       setNewSvg("");
                     }}
-                    className="press target min-h-9 justify-self-start border border-rule-strong px-3.5 t-small hover:border-ink disabled:opacity-40"
+                className="justify-self-start"
+                data-line=""
                   >
                     Add SVG to chain
-                  </button>
+                  </Act>
                 </div>
 
-                <div className="grid gap-2 border-t border-rule pt-3">
+                <div className="grid gap-2 p-sub">
                   <Toggle label="Keep SVG colours" checked={preserveColors} onChange={setPreserveColors} />
                   <p className="t-small text-ink-2">{AREA_NORMALIZATION_RULE}</p>
                   {mergedWarnings.length ? (
@@ -904,7 +875,7 @@ export function Playground() {
               </div>
             ) : (
               <div className="grid gap-5">
-                <Field label="Text" htmlFor="text">
+                <Field label="Text" htmlFor="text" quiet>
                   <input
                     id="text"
                     type="text"
@@ -913,7 +884,7 @@ export function Playground() {
                     spellCheck={false}
                     autoComplete="off"
                     onChange={(event) => set({ text: event.target.value || " " })}
-                    className="min-h-11 w-full border border-rule-strong bg-paper px-3 text-ink"
+                    className="p-line"
                   />
                 </Field>
                 <EmojiRow
@@ -928,11 +899,11 @@ export function Playground() {
           </Group>
 
           <Group
-            className="lg:col-span-5 lg:col-start-8"
+           
             title="Start"
             note={
               usesMorphEngine
-                ? "Standard start sheet and morph mode are set under Source; panel stagger applies to crease unfolding."
+                ? "Standard start sheet and morph mode are set under Fold; panel stagger applies to crease unfolding."
                 : sheet
                   ? "Connection, start shape and order apply to strips."
                   : undefined
@@ -987,7 +958,7 @@ export function Playground() {
             ) : null}
           </Group>
 
-          <Group className="lg:col-span-5 lg:col-start-8" title="Paper">
+          <Group title="Paper">
             {usesMorphEngine ? null : (
               <Choice
                 label="Method"
@@ -1009,7 +980,7 @@ export function Playground() {
           </Group>
 
           {usesMorphEngine ? (
-            <Group className="lg:col-span-5 lg:col-start-8" title="View">
+            <Group title="View">
               <Range
                 label="Tilt"
                 unit="°"
@@ -1032,19 +1003,19 @@ export function Playground() {
                 <Toggle label="Drag to look around" checked={orbit} onChange={setOrbit} />
                 {morphMode === "fold" ? <Toggle label="Fold on a table" checked={table} onChange={setTable} /> : null}
               </div>
-              <button
-                type="button"
+              <Act
                 onClick={() => lookAt(OVERHEAD)}
-                className="press target min-h-9 justify-self-start border border-rule px-3.5 t-small hover:border-rule-strong"
+                className="justify-self-start"
+                data-line=""
               >
                 Straight above
-              </button>
+              </Act>
             </Group>
           ) : null}
 
           {usesMorphEngine ? (
             <Group
-              className="lg:col-span-5 lg:col-start-8"
+             
               title="Steps"
               note="Style one moment of the fold. The paper blends from each moment to the next. The sheet starts with its back facing up."
             >
@@ -1065,33 +1036,34 @@ export function Playground() {
               <Range label="Step light" unit="°" value={styled.light ?? settings.light} min={0} max={360} step={1} onChange={(light) => restyle({ light })} />
               <Range label="Step tilt" unit="°" value={styled.tilt ?? Math.round(view.tilt)} min={0} max={MAX_TILT} step={1} onChange={(tilt) => restyle({ tilt })} />
               <Range label="Step turn" unit="°" value={styled.turn ?? Math.round(view.turn)} min={-360} max={360} step={1} onChange={(turn) => restyle({ turn })} />
-              <button
-                type="button"
+              <Act
                 disabled={!steps.some((s) => s.at === moment)}
                 onClick={() => setLooks((all) => ({ ...all, [moment]: undefined }))}
-                className="press target min-h-9 justify-self-start border border-rule px-3.5 t-small hover:border-rule-strong disabled:opacity-40"
+                className="justify-self-start"
+                data-line=""
               >
                 Clear this moment
-              </button>
+              </Act>
             </Group>
           ) : null}
 
-          <Group className="lg:col-span-5 lg:col-start-8" title="Spring">
+          <Group title="Spring">
             <Range label="Damping" value={settings.damping} min={0.1} max={1} step={0.01} onChange={(damping) => set({ damping })} />
             <Range label="Response" unit="s" value={settings.response} min={0.1} max={3} step={0.05} onChange={(response) => set({ response })} />
             <p className="t-small text-ink-2">At 1 the paper settles without bounce. Lower it for a flick that overshoots.</p>
           </Group>
 
           <Group
-            className="lg:col-span-5 lg:col-start-8"
+           
             title="Save"
-            note="A picture of the moment shown, with nothing behind the paper, or a video of the whole fold."
+            note="Pictures have a transparent background."
           >
             <Save canvas={canvas} ready={ready} player={() => chainEngine.current ?? textEngine.current} />
           </Group>
+          </div>
         </div>
 
-        <div className="frame lg:grid-cols-12">
+        <div className="p-code">
           <Output
             id="config"
             title="Config"
@@ -1128,19 +1100,7 @@ export function Playground() {
           />
         </div>
       </main>
-    </>
-  );
-}
-
-function Action({ children, onClick }: { children: React.ReactNode; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="press target min-h-11 bg-ink px-5 font-medium text-paper"
-    >
-      {children}
-    </button>
+    </div>
   );
 }
 
@@ -1148,27 +1108,26 @@ function Action({ children, onClick }: { children: React.ReactNode; onClick: () 
 function Group({
   title,
   note,
-  className,
   children,
 }: {
   title: string;
   note?: string;
-  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section aria-label={title} className={`leaf grid content-start gap-5 ${className ?? ""}`}>
-      <h2 className="font-semibold tracking-[-0.01em]">{title}</h2>
+    <section aria-label={title} className="p-group">
+      <h2 className="d-m">{title}</h2>
       {note ? <p className="t-small text-ink-2">{note}</p> : null}
       {children}
     </section>
   );
 }
 
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: React.ReactNode }) {
+/** `quiet` keeps a label for screen readers when the heading or the choice above already says it. */
+function Field({ label, htmlFor, quiet, children }: { label: string; htmlFor: string; quiet?: boolean; children: React.ReactNode }) {
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={htmlFor} className="t-small text-ink-2">
+      <label htmlFor={htmlFor} className={quiet ? "sr-only" : "t-small text-ink-2"}>
         {label}
       </label>
       {children}
@@ -1178,12 +1137,14 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
 
 function Choice<T extends string>({
   label,
+  quiet,
   options,
   names = LABELS,
   value,
   onChange,
 }: {
   label: string;
+  quiet?: boolean;
   options: readonly T[];
   names?: Record<string, string>;
   value: T;
@@ -1191,18 +1152,16 @@ function Choice<T extends string>({
 }) {
   return (
     <fieldset className="grid gap-2">
-      <legend className="t-small mb-2 text-ink-2">{label}</legend>
-      <div className="flex flex-wrap gap-2">
+      <legend className={quiet ? "sr-only" : "t-small mb-2 text-ink-2"}>{label}</legend>
+      <div className="flex flex-wrap gap-1.5">
         {options.map((option) => (
-          <button
+          <Slip
             key={option}
-            type="button"
-            aria-pressed={value === option}
+            on={value === option}
             onClick={() => onChange(option)}
-            className="press target min-h-9 border border-rule px-3 t-small hover:border-rule-strong aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper"
           >
             {names[option] ?? option}
-          </button>
+          </Slip>
         ))}
       </div>
     </fieldset>
@@ -1224,7 +1183,7 @@ function Swatches({
   return (
     <fieldset className="grid gap-2">
       <legend className="t-small mb-2 text-ink-2">{label}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {colours.map(({ name, hex }) => (
           <button
             key={name}
@@ -1234,7 +1193,7 @@ function Swatches({
             title={name}
             onClick={() => onChange(value === hex ? undefined : hex)}
             style={{ backgroundColor: hex }}
-            className="press target size-9 border border-rule-strong aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-ink"
+            className="p-swatch target"
           />
         ))}
       </div>
@@ -1264,14 +1223,8 @@ function Range({
   const id = React.useId();
   const shown = unit === "em" ? (value * scale).toFixed(2) : Number.isInteger(step) ? String(value) : value.toFixed(2);
   return (
-    <div className="grid gap-1.5">
-      <label htmlFor={id} className="flex items-baseline justify-between t-small text-ink-2">
-        {label}
-        <output htmlFor={id} className="tabular-nums text-ink">
-          {shown}
-          {unit && unit !== "em" ? ` ${unit}` : unit === "em" ? " em" : ""}
-        </output>
-      </label>
+    <div className="p-range">
+      <label htmlFor={id}>{label}</label>
       <input
         id={id}
         type="range"
@@ -1280,23 +1233,12 @@ function Range({
         step={step}
         value={value}
         onChange={(event) => onChange(+event.currentTarget.value)}
-        className="min-h-6 w-full accent-[var(--accent)]"
       />
+      <output htmlFor={id}>
+        {shown}
+        {unit === "°" || unit === "%" ? unit : unit ? ` ${unit}` : ""}
+      </output>
     </div>
-  );
-}
-
-function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <label className="target flex min-h-9 cursor-pointer items-center gap-3 t-small">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.currentTarget.checked)}
-        className="size-5 accent-[var(--accent)]"
-      />
-      {label}
-    </label>
   );
 }
 
@@ -1304,11 +1246,11 @@ function Output({ id, title, text }: { id: string; title: string; text: string }
   const [result, setResult] = React.useState<{ text: string; ok: boolean } | null>(null);
   const state = result?.text !== text ? "idle" : result.ok ? "copied" : "failed";
   return (
-    <section id={id} aria-label={title} className="leaf grid min-w-0 content-start gap-3 lg:col-span-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold tracking-[-0.01em]">{title}</h2>
-        <button
-          type="button"
+    <section id={id} aria-label={title} className="p-out">
+      <header>
+        <h2 className="d-m">{title}</h2>
+        <Act
+          data-line=""
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(text);
@@ -1317,15 +1259,14 @@ function Output({ id, title, text }: { id: string; title: string; text: string }
               setResult({ text, ok: false });
             }
           }}
-          className="press target min-h-9 border border-rule-strong px-3.5 t-small hover:border-ink"
         >
           Copy {title === "Config" ? "JSON" : "code"}
-        </button>
-      </div>
-      <p role="status" className="t-small min-h-[1.45em] text-ink-2">
+        </Act>
+      </header>
+      <p role="status" className="t-small min-h-[1.45em] py-1.5 text-ink-2">
         {state === "copied" ? "Copied." : state === "failed" ? "Clipboard unavailable. Select the text and copy it." : ""}
       </p>
-      <pre tabIndex={0} className="max-h-96 min-w-0 overflow-auto bg-stage p-4 font-mono text-[0.8125rem] leading-6">
+      <pre tabIndex={0}>
         <code>{text}</code>
       </pre>
     </section>

@@ -1,25 +1,32 @@
-import { Header } from "@/components/landing/header";
-import { Hero } from "@/components/landing/hero";
-import { Components, Footer, Install, OrigamiSvgSection, OrigamiText } from "@/components/landing/sections";
+import type { Metadata } from "next";
+import { describeStyle } from "@/registry/fold-ui/lib/fold-ui/origami/check";
+import { cssProperty } from "@/registry/fold-ui/lib/fold-ui/origami/css-style";
+import { STYLE } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
+import { AgentLetter, Editor, Install, Or, ScrollFold, StyleScreen } from "./_landing/sections";
+import { Showcase } from "./_landing/showcase";
+import "./paper.css";
+import "./_landing/landing.css";
 
-export default function HomePage() {
+export const metadata: Metadata = { title: "fold-ui: components that fold" };
+
+const settings = STYLE.map((key) => {
+  const { minimum, maximum } = describeStyle(key);
+  return {
+    css: cssProperty(key),
+    step: key === "paper" ? key : cssProperty(key).slice("--fold-".length),
+    values: key === "paper" || key === "back" ? "any colour" : maximum === undefined ? "on, off" : `${minimum} to ${maximum}`,
+  };
+});
+
+export default function Page() {
   return (
-    <>
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:bg-ink focus:px-3 focus:py-2 focus:text-paper"
-      >
-        Skip to content
-      </a>
-      <Header />
-      <main id="main" className="wrap frame">
-        <Hero />
-        <Components />
-        <OrigamiText />
-        <OrigamiSvgSection />
-        <Install />
-      </main>
-      <Footer />
-    </>
+    <Showcase>
+      <Editor />
+      <StyleScreen />
+      <ScrollFold />
+      <Install settings={settings} />
+      <Or />
+      <AgentLetter />
+    </Showcase>
   );
 }

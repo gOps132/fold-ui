@@ -9,17 +9,13 @@ import { DEFAULT_THEME, STORAGE_KEY, THEMES, THEME_IDS, bookColours } from "@/li
 /** Runs before first paint so a saved theme never flashes the default. */
 export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});if(t&&${JSON.stringify(THEME_IDS)}.indexOf(t)>-1)document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
 
-const textilePreview = process.env.NODE_ENV === "development"
-  ? `;{const v=new URLSearchParams(location.search).get('textile');if(v==='a'||v==='c')document.documentElement.dataset.textile=v}`
-  : "";
-
 /** An inline script React does not warn about: it only runs from the server HTML. */
 export function ThemeScript() {
   return (
     <script
       type={typeof window === "undefined" ? "text/javascript" : "text/plain"}
       suppressHydrationWarning
-      dangerouslySetInnerHTML={{ __html: THEME_SCRIPT + textilePreview }}
+      dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }}
     />
   );
 }
