@@ -10,6 +10,7 @@ import AlertDialogDemo from "@/app/_landing/demos/alert-dialog";
 import ComboboxDemo from "@/app/_landing/demos/combobox";
 import CommandDemo from "@/app/_landing/demos/command";
 import CarouselDemo from "@/app/_landing/demos/carousel";
+import DatePickerDemo from "@/app/_landing/demos/date-picker";
 
 export const metadata: Metadata = {
   title: "Fold Everyday fixtures",
@@ -28,6 +29,7 @@ const DEMOS: { id: string; title: string; Component: React.ComponentType }[] = [
   { id: "combobox", title: "Combobox", Component: ComboboxDemo },
   { id: "command", title: "Command", Component: CommandDemo },
   { id: "carousel", title: "Carousel", Component: CarouselDemo },
+  { id: "date-picker", title: "Date Picker", Component: DatePickerDemo },
 ];
 
 export default function Page() {

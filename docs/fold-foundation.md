@@ -1308,3 +1308,29 @@ export default function Demo() {
 | `orientation` | `"horizontal" \| "vertical"` | Page-turn axis and arrow keys. |
 | `loop, disabled` | `boolean` | Wrap around ends or disable navigation. |
 | `grain, speed` | `number` | Paper grain and turn speed. |
+
+### Date Picker (`fold-date-picker`)
+
+Combines a labelled date field with `FoldPopover` and `FoldCalendar` for picking a date and submitting ISO `YYYY-MM-DD`.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-date-picker.json
+```
+
+```tsx
+import { FoldDatePicker } from "@/components/ui/fold-date-picker";
+
+export default function Demo() {
+  return <FoldDatePicker label="Dispatch date" name="dispatchDate" clearable />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label, hideLabel` | `string, boolean` | Accessible label for the trigger field. |
+| `value, defaultValue` | `Date \| null` | Controlled or initial selected date. |
+| `onValueChange` | `(date: Date \| null) => void` | Called when a day is chosen or cleared. |
+| `min, max, today, locale, weekStartsOn` | `Date, Date, Date, string, 0..6` | Passed through to `FoldCalendar`. |
+| `placeholder, formatDate` | `string, (date: Date) => string` | Empty placeholder and display formatter. |
+| `name, hint, error, disabled, clearable` | `string, string, string, boolean, boolean` | Hidden ISO form field, helper text, and states. |
+| `grain, speed` | `number` | Paper grain and fold speed. |
