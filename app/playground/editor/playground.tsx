@@ -903,7 +903,7 @@ export function Playground() {
             title="Start"
             note={
               usesMorphEngine
-                ? "Standard start sheet and morph mode are set under Source; panel stagger applies to crease unfolding."
+                ? "Standard start sheet and morph mode are set under Fold; panel stagger applies to crease unfolding."
                 : sheet
                   ? "Connection, start shape and order apply to strips."
                   : undefined

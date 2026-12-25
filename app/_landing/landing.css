@@ -168,7 +168,7 @@
 .s-scroll .d-lead { color: var(--ink); }
 .s-star { height: min(38vh, 26rem); --fold-back: var(--sheet); }
 
-.s-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; border-top: 0; }
+.s-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; border-top: 0; container-type: inline-size; }
 .s-links { display: flex; gap: 1.75rem; }
 .s-next { margin-top: 1.25rem; }
 .s-links a { padding-block: 0.6rem; text-decoration: underline; text-underline-offset: 0.3em; }
@@ -178,7 +178,7 @@
 /* The flat sheet is the page itself: its back is --paper as it looks under the washi grain, lit evenly, so it only shows once it lifts. */
 .s-or-word { width: 5rem; aspect-ratio: 1.6; --fold-face: var(--ink-2); --fold-back: #edefed; --fold-ambient: 1; --fold-shading: 0; --fold-grain: 0; --fold-shadow: 0.6; }
 /* A letterhead and two equal thirds. The slot in the page is as big as the sealed letter, and the open one is centred on the screen. */
-.s-letter { --wide: min(34rem, 100vw - 2 * var(--gutter)); --third: clamp(9.5rem, (100svh - 4rem) / 2.8, 13rem); --lip: calc(0.8 * var(--third)); --cut: calc(0.5 * var(--lip)); --low: var(--third); position: relative; justify-self: center; width: var(--wide); height: var(--third); margin-bottom: 6rem; }
+.s-letter { --wide: min(34rem, 100cqw); --third: clamp(9.5rem, (100svh - 4rem) / 2.8, 13rem); --lip: calc(0.8 * var(--third)); --cut: calc(0.5 * var(--lip)); --low: var(--third); position: relative; justify-self: center; width: var(--wide); height: var(--third); margin-bottom: 6rem; }
 .l-dialog { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; background: none; border: 0; overflow: visible; color: var(--ink); }
 .l-dialog[open] { position: fixed; overflow: hidden; }
 .l-dialog::backdrop { background: none; }
@@ -251,6 +251,8 @@
   .s-hold { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: clamp(2rem, 6vw, 6rem); }
   .s-star { height: min(66vh, 38rem); }
   .s-split { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(2rem, 6vw, 6rem); align-items: center; }
+  /* The letter is as wide as its column at most: seven twelfths of what the gap leaves. */
+  .s-letter { --wide: min(34rem, (100cqw - clamp(2rem, 6vw, 6rem)) * 7 / 12); }
   .s-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 6vw, 6rem); }
 }
 

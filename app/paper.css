@@ -33,3 +33,7 @@ html:root:has(.d-landing:not([style*="display: none"])) {
   .d-link[data-wide] { display: none; }
   .d-head nav { gap: 1.25rem; }
 }
+/* Below this the parked mark pushes the name into the first link. */
+@media (max-width: 22.5rem) {
+  .d-head nav { gap: 0.75rem; }
+}
