@@ -24,6 +24,7 @@ export default function Demo() {
             size="sm"
             variant={size === item ? "ink" : "secondary"}
             aria-pressed={size === item}
+            className="min-w-11"
             onClick={() => setSize(item)}
           >
             {item}
@@ -35,6 +36,7 @@ export default function Demo() {
           size="sm"
           variant="secondary"
           aria-label="Fewer sheets"
+          className="min-w-11"
           onClick={() => setCount((c) => Math.max(5, c - 5))}
         >
           -5
@@ -46,6 +48,7 @@ export default function Demo() {
           size="sm"
           variant="secondary"
           aria-label="More sheets"
+          className="min-w-11"
           onClick={() => setCount((c) => Math.min(50, c + 5))}
         >
           +5

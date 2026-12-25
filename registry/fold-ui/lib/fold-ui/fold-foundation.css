@@ -1556,9 +1556,9 @@
 
   .fold-toggle-back {
     transform: rotateX(180deg);
-    background: var(--fold-block-ink);
-    border: 1px solid var(--fold-block-ink);
-    color: var(--fold-on-ink);
+    background: var(--fold-ink);
+    border: 1px solid var(--fold-ink);
+    color: var(--fold-surface);
   }
 
   .fold-toggle-back[data-variant="outline"] {
@@ -1581,6 +1581,10 @@
   .fold-button-group > * {
     border-radius: 0;
     min-width: 0;
+  }
+
+  .fold-button-group > :is(button, a) {
+    min-width: 2.75rem;
   }
 
   .fold-button-group > *:focus-visible,
