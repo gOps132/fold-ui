@@ -1720,3 +1720,352 @@ export default function Demo() {
 | `disabled` | `boolean` | Suppresses rendering toasts in this region. |
 | `grain, speed` | `number, number` | Paper fibre and fold speed. |
 | `className` | `string` | Classes on the `<section>` container. |
+
+
+### Label (`fold-label`)
+
+A plain paper label bound to its control by `htmlFor`. Static, with no motion.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-label.json
+```
+
+```tsx
+"use client";
+
+import { FoldLabel } from "@/components/ui/fold-label";
+
+export default function Demo() {
+  return (
+    <div className="grid w-full max-w-xs gap-2">
+      <FoldLabel htmlFor="batch" required>
+        Mill batch number
+      </FoldLabel>
+      <input id="batch" type="text" placeholder="KZ-041" />
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `htmlFor` | `string` | Associates the label with its control id. |
+| `required` | `boolean` | Shows a visual asterisk beside the text. |
+| `disabled` | `boolean` | Dims the label to match a disabled control. |
+| `…props` | `label attributes` | Standard HTML label props, `className` and `ref`. |
+
+
+### Input (`fold-input`)
+
+A plain paper text input without a label wrapper. Static, with square edges and a 44 px minimum height. Use Field when you want a label, hint and folding error slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-input.json
+```
+
+```tsx
+"use client";
+
+import { FoldInput } from "@/components/ui/fold-input";
+
+export default function Demo() {
+  return <FoldInput type="email" aria-label="Email" placeholder="name@example.com" />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `type` | `string` | Input type. `"text"` by default. |
+| `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled value. |
+| `disabled, readOnly, required` | `boolean` | Native control states. |
+| `…props` | `input attributes` | Standard HTML input props, `name`, `aria-invalid`, `className` and `ref`. |
+
+
+### Native Select (`fold-native-select`)
+
+A real HTML `<select>` with the square paper look and a creased chevron edge. Static, keeping native OS picking on phones and keyboards.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-native-select.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldNativeSelect,
+  FoldNativeSelectOptGroup,
+  FoldNativeSelectOption,
+} from "@/components/ui/fold-native-select";
+
+export default function Demo() {
+  return (
+    <FoldNativeSelect name="fibre" defaultValue="kozo" aria-label="Paper fibre">
+      <FoldNativeSelectOptGroup label="Bast fibres">
+        <FoldNativeSelectOption value="kozo">Kozo</FoldNativeSelectOption>
+        <FoldNativeSelectOption value="gampi">Gampi</FoldNativeSelectOption>
+      </FoldNativeSelectOptGroup>
+    </FoldNativeSelect>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `size` | `"default" \| "sm"` | Control padding density while keeping a 44 px minimum height. |
+| `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled selection. |
+| `wrapperClassName` | `string` | Classes on the outer wrapper. |
+| `…props` | `select attributes` | Standard HTML select props, `name`, `disabled`, `aria-invalid`, `className` and `ref`. |
+
+
+### Toggle (`fold-toggle`)
+
+A two-state paper button that turns over around its horizontal midline on an interruptible spring. Reduced motion cross-fades between faces over 180 ms.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-toggle.json
+```
+
+```tsx
+"use client";
+
+import { FoldToggle } from "@/components/ui/fold-toggle";
+
+export default function Demo() {
+  return (
+    <FoldToggle variant="outline" defaultPressed>
+      Deckle edge
+    </FoldToggle>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `pressed, defaultPressed, onPressedChange` | `boolean, boolean, function` | Controlled or uncontrolled pressed state. |
+| `variant` | `"default" \| "outline"` | Quiet or bordered paper face. |
+| `size` | `"default" \| "sm" \| "lg"` | Size density, always at least 44 px tall. |
+| `grain` | `number` | Paper fibre opacity, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `…props` | `button attributes` | Standard HTML button props, `disabled`, `className` and `ref`. |
+
+
+### Button Group (`fold-button-group`)
+
+Joins related buttons, labels and inputs along shared 1 px crease seams. Static layout container with horizontal or vertical orientation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-button-group.json
+```
+
+```tsx
+"use client";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import {
+  FoldButtonGroup,
+  FoldButtonGroupSeparator,
+  FoldButtonGroupText,
+} from "@/components/ui/fold-button-group";
+
+export default function Demo() {
+  return (
+    <FoldButtonGroup aria-label="Sheet actions">
+      <FoldButtonGroupText>Size</FoldButtonGroupText>
+      <FoldButton size="sm" variant="secondary">A5</FoldButton>
+      <FoldButtonGroupSeparator />
+      <FoldButton size="sm" variant="ink">A4</FoldButton>
+    </FoldButtonGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation` | `"horizontal" \| "vertical"` | Direction along which children are joined. |
+| `asChild` (`FoldButtonGroupText`) | `boolean` | Merges group text styling onto its single child element. |
+| `orientation` (`FoldButtonGroupSeparator`) | `"horizontal" \| "vertical"` | Crease line orientation. Defaults to `"vertical"`. |
+| `…props` | `div attributes` | `aria-label`, `className` and `ref`. |
+
+
+### Input Group (`fold-input-group`)
+
+A single square paper strip joining an input or textarea with prefix, suffix, header, footer or button addons along thin 1 px creases. Clicking an addon focuses its control.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-input-group.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldInputGroup,
+  FoldInputGroupAddon,
+  FoldInputGroupButton,
+  FoldInputGroupInput,
+  FoldInputGroupText,
+} from "@/components/ui/fold-input-group";
+
+export default function Demo() {
+  return (
+    <FoldInputGroup className="max-w-sm">
+      <FoldInputGroupAddon align="inline-start">
+        <FoldInputGroupText>gsm</FoldInputGroupText>
+      </FoldInputGroupAddon>
+      <FoldInputGroupInput aria-label="Paper weight" placeholder="30" />
+      <FoldInputGroupAddon align="inline-end">
+        <FoldInputGroupButton variant="ink">Apply</FoldInputGroupButton>
+      </FoldInputGroupAddon>
+    </FoldInputGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `disabled` (`FoldInputGroup`) | `boolean` | Visually marks the group disabled. |
+| `align` (`FoldInputGroupAddon`) | `"inline-start" \| "inline-end" \| "block-start" \| "block-end"` | Places the addon beside or above/below the control. |
+| `variant` (`FoldInputGroupButton`) | `"ghost" \| "secondary" \| "ink" \| "primary"` | Action button colour inside the strip. |
+| `size` (`FoldInputGroupButton`) | `"xs" \| "sm" \| "icon-xs" \| "icon-sm"` | Compact sizing while keeping a 44 px minimum hit area. |
+| `…props` | `HTML attributes` | Native props, `className` and `ref` on every part. |
+
+
+### Input OTP (`fold-input-otp`)
+
+One-time code slots backed by a single real `<input>` for paste, autofill and keyboard editing. Each slot turns over to its reverse paper face as a digit lands, and folds back on delete. Reduced motion cross-fades over 180 ms.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-input-otp.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldInputOTP,
+  FoldInputOTPGroup,
+  FoldInputOTPSeparator,
+  FoldInputOTPSlot,
+  REGEXP_ONLY_DIGITS,
+} from "@/components/ui/fold-input-otp";
+
+export default function Demo() {
+  return (
+    <FoldInputOTP maxLength={6} pattern={REGEXP_ONLY_DIGITS} aria-label="Dispatch code">
+      <FoldInputOTPGroup>
+        <FoldInputOTPSlot index={0} />
+        <FoldInputOTPSlot index={1} />
+        <FoldInputOTPSlot index={2} />
+      </FoldInputOTPGroup>
+      <FoldInputOTPSeparator />
+      <FoldInputOTPGroup>
+        <FoldInputOTPSlot index={3} />
+        <FoldInputOTPSlot index={4} />
+        <FoldInputOTPSlot index={5} />
+      </FoldInputOTPGroup>
+    </FoldInputOTP>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `maxLength` | `number` | Number of characters in the code. |
+| `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled code string. |
+| `onComplete` | `(value: string) => void` | Fires once when the code reaches `maxLength`. |
+| `pattern` | `string \| RegExp` | Allowed character pattern (`REGEXP_ONLY_DIGITS`, `REGEXP_ONLY_CHARS`, `REGEXP_ONLY_DIGITS_AND_CHARS`). |
+| `index` (`FoldInputOTPSlot`) | `number` | Zero-based slot position. |
+| `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
+| `…props` | `input attributes` | `name`, `disabled`, `autoComplete`, `aria-label`, `className` and `ref`. |
+
+
+### Item (`fold-item`)
+
+A static square paper slip for structured list rows, settings, or linked entries, with media, title, description, actions, header and footer slots.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-item.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldItem,
+  FoldItemActions,
+  FoldItemContent,
+  FoldItemDescription,
+  FoldItemGroup,
+  FoldItemTitle,
+} from "@/components/ui/fold-item";
+
+export default function Demo() {
+  return (
+    <FoldItemGroup>
+      <FoldItem variant="outline">
+        <FoldItemContent>
+          <FoldItemTitle>Kozo 30 gsm</FoldItemTitle>
+          <FoldItemDescription>Undyed mulberry, 50 by 70 cm.</FoldItemDescription>
+        </FoldItemContent>
+        <FoldItemActions>
+          <span>In stock</span>
+        </FoldItemActions>
+      </FoldItem>
+    </FoldItemGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` (`FoldItem`) | `"default" \| "outline" \| "muted"` | Paper backing and border style. |
+| `size` (`FoldItem`) | `"default" \| "sm" \| "xs"` | Row padding density. |
+| `asChild` (`FoldItem`) | `boolean` | Merges item props onto a single child such as `<a>` or `<button>`. |
+| `variant` (`FoldItemMedia`) | `"default" \| "icon" \| "image"` | Square framing for icons or images. |
+| `…props` | `HTML attributes` | Native props, `className` and `ref` on every part. |
+
+
+### Form (`fold-form`)
+
+A native `<form>` that composes Field, runs field and form validation on submit, unfolds red paper error slips beneath invalid controls and moves focus to the first invalid input.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-form.json
+```
+
+```tsx
+"use client";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import { FoldForm, FoldFormField } from "@/components/ui/fold-form";
+
+export default function Demo() {
+  return (
+    <FoldForm
+      defaultValues={{ email: "" }}
+      onValidSubmit={(values) => console.log(values)}
+    >
+      <FoldFormField
+        name="email"
+        label="Email"
+        required="Enter an email."
+        validate={(v) => (/^\S+@\S+\.\S+$/.test(v) ? undefined : "Enter a valid email.")}
+      >
+        {(field) => <input {...field} type="email" placeholder="name@example.com" />}
+      </FoldFormField>
+      <FoldButton type="submit" variant="ink">Send</FoldButton>
+    </FoldForm>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `values, defaultValues, onValuesChange` | `Record<string, string>, Record<string, string>, function` | Controlled or uncontrolled form values. |
+| `errors` | `Record<string, string \| undefined>` | Optional externally controlled error map. |
+| `validate` | `(values) => errors` | Form-level validator run on submit. |
+| `onValidSubmit, onInvalidSubmit` | `function` | Submit callbacks for valid and invalid submissions. |
+| `name, label, required, validate, progress` (`FoldFormField`) | `string, ReactNode, boolean \| string, function, number \| function` | Field registration and FoldField composition. |
+| `disabled, speed` | `boolean, number` | Disables all fields and sets slip fold speed. |
+| `…props` | `form attributes` | Standard HTML form props, `className` and `ref`. |
