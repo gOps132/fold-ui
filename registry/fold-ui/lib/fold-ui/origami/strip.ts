@@ -42,7 +42,13 @@ export type Strip = {
   creases: Joint[];
   parents?: number[];
   colors?: (string | undefined)[];
+  /** What is printed on the front of each panel, over its colour. */
+  print?: Print[][];
+  /** Panels that show once folded; the others turn the strip around behind them. */
+  front?: boolean[];
 };
+/** A patch of colour on a panel, in glyph space. */
+export type Print = { color: string; rings: Point[][] };
 /** One or more strips plus the glyph's advance width. */
 export type StripGlyph = {
   strips: Strip[];

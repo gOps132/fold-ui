@@ -6,6 +6,7 @@
 import { ask, learn } from "./answers";
 import { compileChain, type ChainOptions, type CompiledChain } from "./chain";
 import { drawText as drawOnPage, drawingKey, type Drawing } from "./glyph";
+import { flatSheets, lanesOf, wordBoxes } from "./letters";
 import { listStandardShapes, resolveTarget, standardTarget, type OrigamiTarget } from "./morph";
 import type { FromThread, SolveRequest, ToThread } from "./solver-worker";
 
@@ -55,7 +56,7 @@ export function chainNow(targets: readonly OrigamiTarget[], options: ChainOption
 
 /** As many sheets as there are targets, all still flat: what to show until the chain is there. */
 export const flatChain = (targets: readonly OrigamiTarget[], { startShape = "square" }: ChainOptions = {}) =>
-  compileChain(targets.map(() => standardTarget(startShape)), { startShape });
+  flatSheets(targets, { startShape }, compileChain);
 
 /** Works the chain out in the background, then calls `done`. Returns a function that calls it off. */
 export function chainLater(
@@ -80,17 +81,15 @@ export function chainLater(
 function requestOf(targets: readonly OrigamiTarget[], { drawText, ...options }: ChainOptions): SolveRequest {
   const draw = drawText ?? drawOnPage;
   const drawings = new Map<string, Drawing | undefined>();
-  for (const target of targets) {
-    if (target.type !== "text") continue;
-    resolveTarget(target, {
-      ...options,
-      drawText: (text, font) => {
-        const drawing = draw(text, font);
-        drawings.set(drawingKey(text, font), drawing);
-        return drawing;
-      },
-    });
-  }
+  const record: typeof drawOnPage = (text, font) => {
+    const drawing = draw(text, font);
+    drawings.set(drawingKey(text, font), drawing);
+    return drawing;
+  };
+  const lanes = lanesOf(targets, options.startShape);
+  for (const target of lanes?.flat() ?? targets)
+    if (target.type === "text") resolveTarget(target, { ...options, drawText: record });
+  if (lanes) for (const target of targets) if (target.type === "text") wordBoxes(target, record);
   return { targets, options, drawings: [...drawings], sheets: listStandardShapes() };
 }
 

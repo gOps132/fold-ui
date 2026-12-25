@@ -14,6 +14,7 @@ import {
   project,
   traceMask,
 } from "../registry/fold-ui/lib/fold-ui/origami/layout";
+import { rowStrips } from "../registry/fold-ui/lib/fold-ui/origami/rows";
 import { designed } from "../registry/fold-ui/lib/fold-ui/origami/strip";
 
 const masks = JSON.parse(
@@ -148,4 +149,20 @@ test("loose is still available and keeps panels apart", () => {
   const [layout] = layouts.letter("O");
   const s = scene({ connection: "loose", start: "blob" });
   assert.equal(pieces(layout, 0.5, s).length, pieces(layout, 0.5, scene({ connection: "letter" })).length);
+});
+
+test("colours printed on a strip stay on it, however it is connected", () => {
+  const ring = [[0, 0], [100, 0], [100, 100], [0, 100]];
+  const eye = [[30, 30], [60, 30], [60, 60], [30, 60]];
+  const { strips } = rowStrips([
+    { outer: ring, holes: [eye], color: "#d12a2a" },
+    { outer: eye, holes: [], color: "#ffffff" },
+  ]);
+  const layout = plan({ strips, width: 100, preserveColors: true });
+  for (const connection of ["letter", "word", "loose"]) {
+    const colours = new Set(
+      pieces(layout, 1, scene({ connection })).flatMap((piece) => (piece.print ?? []).map((on) => on.color)),
+    );
+    assert.ok(colours.has("#ffffff"), connection);
+  }
 });

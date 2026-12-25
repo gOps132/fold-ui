@@ -163,3 +163,12 @@ export function swell(poly: Point[], by: number): Point[] {
     ];
   });
 }
+
+/** Colours on paper that already lies where they belong, face up. */
+export const printed = (regions: PolygonRegion[]): Print[] =>
+  regions.map(({ outer, holes, color }) => ({
+    rings: [outer, ...holes],
+    color,
+    side: 1,
+    box: boxOf([outer]),
+  }));

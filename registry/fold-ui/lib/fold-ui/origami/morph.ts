@@ -208,6 +208,8 @@ export type OrigamiTarget =
       font?: FontSpec;
       /** Keep the colours of emoji and colour fonts (default true). */
       preserveColors?: boolean;
+      /** Fold every letter and emoji from a sheet of its own, instead of the whole text from one. */
+      perLetter?: boolean;
       label?: string;
     }
   | { type: "svg"; svg: string; options?: SvgOptions; label?: string };
@@ -221,12 +223,13 @@ export const standardTarget = (shape: StandardShapeId, label?: string): OrigamiT
 export const textTarget = (
   text: string,
   label?: string,
-  options: { font?: FontSpec; preserveColors?: boolean } = {},
+  options: { font?: FontSpec; preserveColors?: boolean; perLetter?: boolean } = {},
 ): OrigamiTarget => ({
   type: "text",
   text,
   ...(options.font ? { font: options.font } : {}),
   ...(options.preserveColors === undefined ? {} : { preserveColors: options.preserveColors }),
+  ...(options.perLetter ? { perLetter: true } : {}),
   label: label ?? (text.trim() || "Blank"),
 });
 
@@ -346,6 +349,14 @@ export type EvaluatedPanel = {
   outward?: 1 | -1;
   /** One of a run of equal pleats, listed in order along the sheet. */
   pleat?: boolean;
+  /** How its own sheet is printed and seen, where that is not the same for the whole frame. */
+  sheet?: SheetLook;
+};
+
+/** Colours and perspective of one sheet of paper. */
+export type SheetLook = Pick<EvaluatedFrame, "prints" | "preserveColors" | "colorBlend" | "perspective"> & {
+  /** The point straight below the eye, when that is not the middle of the picture. */
+  eye?: Point;
 };
 
 export type EvaluatedFrame = {
