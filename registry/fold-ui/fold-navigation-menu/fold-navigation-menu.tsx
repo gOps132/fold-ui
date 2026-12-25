@@ -6,7 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 import { clamp, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
-import { useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { shade } from "@/registry/fold-ui/lib/fold-ui/paper";
 
 const subscribeNever = () => () => {};
@@ -225,8 +225,7 @@ export const FoldNavigationMenu = React.forwardRef<HTMLElement, FoldNavigationMe
         setActiveValue("", false);
       };
       const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key !== "Escape" || !isTopOverlay()) return;
-        e.preventDefault();
+        if (!isTopOverlay() || !claimEscape(e)) return;
         closeAndRestore(activeValue);
       };
       document.addEventListener("pointerdown", onPointerDown, true);
@@ -403,8 +402,7 @@ export const FoldNavigationMenuTrigger = React.forwardRef<HTMLButtonElement, Fol
           } else if (e.key === "ArrowDown") {
             e.preventDefault();
             nav.setActiveValue(item.value, true);
-          } else if (e.key === "Escape" && item.open) {
-            e.preventDefault();
+          } else if (item.open && claimEscape(e)) {
             nav.setActiveValue("", false);
           }
         }}
@@ -566,9 +564,7 @@ export const FoldNavigationMenuContent = React.forwardRef<HTMLDivElement, FoldNa
         }}
         onKeyDown={(e) => {
           onKeyDown?.(e);
-          if (e.defaultPrevented) return;
-          if (e.key === "Escape") {
-            e.preventDefault();
+          if (claimEscape(e)) {
             nav.closeAndRestore(item.value);
           }
         }}

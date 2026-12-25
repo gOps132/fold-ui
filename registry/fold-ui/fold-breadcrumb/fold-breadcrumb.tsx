@@ -6,7 +6,7 @@ import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Leaves, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { readCssSpeed, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, readCssSpeed, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 const subscribeNever = () => () => {};
 const EDGE = 12;
@@ -283,8 +283,7 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
         close(false);
       };
       const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key !== "Escape" || !isTopOverlay()) return;
-        e.preventDefault();
+        if (!isTopOverlay() || !claimEscape(e)) return;
         e.stopPropagation();
         close(true);
       };
@@ -370,8 +369,7 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
         e.preventDefault();
         if (open) close(true);
         else setOpen(true, "first");
-      } else if (e.key === "Escape" && open) {
-        e.preventDefault();
+      } else if (open && claimEscape(e)) {
         close(true);
       }
       props.onKeyDown?.(e);
@@ -395,8 +393,7 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
         list[list.length - 1]?.focus();
       } else if (e.key === "Tab") {
         close(false);
-      } else if (e.key === "Escape") {
-        e.preventDefault();
+      } else if (claimEscape(e)) {
         e.stopPropagation();
         close(true);
       }

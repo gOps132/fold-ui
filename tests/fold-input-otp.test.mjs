@@ -134,3 +134,13 @@ test("cross-fades slots without 3D rotation when reduced motion is enabled", asy
   assert.equal(leaf.style.transform, "");
   assert.equal(back.style.opacity, "1");
 });
+
+test("onComplete fires again when a full code is overtyped with a different one", async () => {
+  const completed = [];
+  const box = await render(otpTree({ onComplete: (v) => completed.push(v) }));
+  const input = box.querySelector("input");
+  await React.act(async () => typeInto(input, "123456"));
+  await React.act(async () => typeInto(input, "123457"));
+  await React.act(async () => typeInto(input, "123457"));
+  assert.deepEqual(completed, ["123456", "123457"]);
+});

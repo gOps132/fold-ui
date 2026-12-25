@@ -6,7 +6,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Leaves, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import type { SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 
 const subscribeNever = () => () => {};
@@ -245,8 +245,7 @@ export const FoldMenubar = React.forwardRef<HTMLDivElement, FoldMenubarProps>(
         setActiveValue("");
       };
       const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key !== "Escape" || !isTopOverlay()) return;
-        e.preventDefault();
+        if (!isTopOverlay() || !claimEscape(e)) return;
         closeAll(activeValue);
       };
       document.addEventListener("pointerdown", onPointerDown, true);
@@ -421,8 +420,7 @@ export const FoldMenubarTrigger = React.forwardRef<HTMLButtonElement, FoldMenuba
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
             bar.setActiveValue(menu.value, "last");
-          } else if (e.key === "Escape" && menu.open) {
-            e.preventDefault();
+          } else if (menu.open && claimEscape(e)) {
             bar.setActiveValue("");
           }
         }}
@@ -1088,7 +1086,7 @@ export const FoldMenubarSubContent = React.forwardRef<HTMLDivElement, FoldMenuba
             e.preventDefault();
             e.stopPropagation();
             items[items.length - 1]?.focus();
-          } else if (e.key === "ArrowLeft" || e.key === "Escape") {
+          } else if (e.key === "ArrowLeft" || claimEscape(e)) {
             e.preventDefault();
             e.stopPropagation();
             setOpen(false);

@@ -5,7 +5,7 @@ import { ChevronDown, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Crease, Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 import { FoldButton } from "@/registry/fold-ui/fold-button/fold-button";
-import { useOverlayTop } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useOverlayTop } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 export type FoldNavItem = {
   href: string;
@@ -108,12 +108,11 @@ export function FoldNav({
   React.useEffect(() => {
     if (!mobileOpen && !drawerOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (drawerOpen && drawerIsTop()) {
+      if (drawerOpen && drawerIsTop() && claimEscape(e)) {
         setDrawerOpen(false);
         drawerTriggerRef.current?.focus();
       }
-      if (mobileOpen && mobileIsTop()) {
+      if (mobileOpen && mobileIsTop() && claimEscape(e)) {
         setMobileOpen(false);
         mobileTriggerRef.current?.focus();
       }

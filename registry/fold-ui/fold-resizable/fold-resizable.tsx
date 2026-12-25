@@ -421,6 +421,10 @@ export const FoldResizableHandle = React.forwardRef<HTMLDivElement, FoldResizabl
       { k: 240 * kScale * kScale, c: 26 * kScale },
     );
 
+    // Ends a drag that is still running when the handle unmounts.
+    const endDragRef = React.useRef<(() => void) | null>(null);
+    React.useEffect(() => () => endDragRef.current?.(), []);
+
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
       onPointerDown?.(e);
       if (disabled || !ctx || index < 0) return;
@@ -449,7 +453,9 @@ export const FoldResizableHandle = React.forwardRef<HTMLDivElement, FoldResizabl
         window.removeEventListener("pointermove", onMove);
         window.removeEventListener("pointerup", onUp);
         window.removeEventListener("pointercancel", onUp);
+        endDragRef.current = null;
       };
+      endDragRef.current = onUp;
 
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);

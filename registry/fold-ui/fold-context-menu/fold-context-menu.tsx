@@ -6,7 +6,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Leaves, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { readCssSpeed, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, readCssSpeed, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import type { SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 
 const subscribeNever = () => () => {};
@@ -149,8 +149,7 @@ export const FoldContextMenu = React.forwardRef<HTMLDivElement, FoldContextMenuP
         setOpen(false);
       };
       const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key !== "Escape" || !isTopOverlay()) return;
-        e.preventDefault();
+        if (!isTopOverlay() || !claimEscape(e)) return;
         closeAll(true);
       };
       document.addEventListener("pointerdown", onPointerDown, true);

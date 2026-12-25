@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { clamp, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { readCssSpeed, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, readCssSpeed, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 
 const subscribeNever = () => () => {};
@@ -142,8 +142,7 @@ export const FoldHoverCard = React.forwardRef<HTMLSpanElement, FoldHoverCardProp
         setOpen(false);
       };
       const onKeyDown = (e: KeyboardEvent) => {
-        if (e.key !== "Escape" || !isTopOverlay()) return;
-        e.preventDefault();
+        if (!isTopOverlay() || !claimEscape(e)) return;
         const insideCard = contentRef.current?.contains(document.activeElement);
         setOpen(false);
         if (insideCard) triggerRef.current?.focus();

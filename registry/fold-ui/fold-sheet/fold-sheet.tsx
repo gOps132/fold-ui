@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 import { clamp, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import {
+  claimEscape,
   resolveDialogLayerDepth,
   useBodyScrollLock,
   useOverlayDepth,
@@ -293,8 +294,7 @@ export const FoldSheetContent = React.forwardRef<HTMLDivElement, FoldSheetConten
       if (!open) return;
       const onKey = (e: KeyboardEvent) => {
         if (!isTopOverlay()) return;
-        if (e.key === "Escape") {
-          e.preventDefault();
+        if (claimEscape(e)) {
           setOpen(false);
           return;
         }

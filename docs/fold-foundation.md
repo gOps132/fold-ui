@@ -1965,7 +1965,7 @@ export default function Demo() {
 | :--- | :--- | :--- |
 | `maxLength` | `number` | Number of characters in the code. |
 | `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled code string. |
-| `onComplete` | `(value: string) => void` | Fires once when the code reaches `maxLength`. |
+| `onComplete` | `(value: string) => void` | Fires when the code reaches `maxLength`, and again when a full code changes to a different one. |
 | `pattern` | `string \| RegExp` | Allowed character pattern (`REGEXP_ONLY_DIGITS`, `REGEXP_ONLY_CHARS`, `REGEXP_ONLY_DIGITS_AND_CHARS`). |
 | `index` (`FoldInputOTPSlot`) | `number` | Zero-based slot position. |
 | `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |

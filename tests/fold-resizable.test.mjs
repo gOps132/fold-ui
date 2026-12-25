@@ -172,3 +172,20 @@ test("FoldResizable supports vertical orientation, controlled layout, disabled s
   await key(disabledHandle, "ArrowRight");
   assert.equal(disabledHandle.getAttribute("aria-valuenow"), "50");
 });
+
+test("FoldResizable stops following the pointer when it unmounts mid-drag", async () => {
+  const seen = [];
+  const container = await render(
+    React.createElement(
+      FoldResizablePanelGroup,
+      { defaultLayout: [50, 50], onLayoutChange: (next) => seen.push(next) },
+      React.createElement(FoldResizablePanel, null, "Left"),
+      React.createElement(FoldResizableHandle, { label: "Resize" }),
+      React.createElement(FoldResizablePanel, null, "Right"),
+    ),
+  );
+  await pointer(container.querySelector('[role="separator"]'), "pointerdown", { clientX: 200, pointerId: 3 });
+  await cleanup();
+  await pointer(window, "pointermove", { clientX: 260, pointerId: 3 });
+  assert.equal(seen.length, 0);
+});

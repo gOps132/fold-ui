@@ -144,3 +144,26 @@ test("focus moves to the current page when Next or Previous runs out", async () 
   await click(previous);
   assertFocus(button(box, "Page 1"));
 });
+
+test("data table follows a later pageSize change", async () => {
+  function Sized() {
+    const [size, setSize] = React.useState(3);
+    return h(
+      "div",
+      null,
+      h("button", { type: "button", onClick: () => setSize(5) }, "More rows"),
+      h(FoldDataTable, {
+        label: "Paper stock",
+        columns: COLUMNS,
+        data: SHEETS,
+        getRowId: (row) => row.id,
+        rowLabel: (row) => row.paper,
+        pageSize: size,
+      }),
+    );
+  }
+  const box = await render(h(Sized));
+  assert.equal(papers(box).length, 3);
+  await click(button(box, "More rows"));
+  assert.equal(papers(box).length, 5);
+});

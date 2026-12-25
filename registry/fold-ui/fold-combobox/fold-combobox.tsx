@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Leaves, clamp, still, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
-import { useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
 
 export type FoldComboboxOption = {
@@ -278,8 +278,7 @@ export function FoldCombobox({
       }
       return;
     }
-    if (e.key === "Escape" && open && isTop()) {
-      e.preventDefault();
+    if (open && isTop() && claimEscape(e)) {
       e.stopPropagation();
       dismiss();
     }

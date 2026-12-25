@@ -45,7 +45,7 @@ export interface FoldInputOTPProps
   defaultValue?: string;
   /** Called with the sanitized code string whenever it changes. */
   onChange?: (value: string) => void;
-  /** Called once when the code reaches maxLength. */
+  /** Called when the code reaches maxLength, and again if a full code changes. */
   onComplete?: (value: string) => void;
   /** Character validation regex (string or RegExp), e.g. REGEXP_ONLY_DIGITS. */
   pattern?: string | RegExp;
@@ -142,7 +142,7 @@ export function FoldInputOTP({
     const pos = Math.min(event.target.selectionStart ?? next.length, next.length);
     setSelection([pos, pos]);
     onChange?.(next);
-    if (next.length === maxLength && prev.length < maxLength) {
+    if (next.length === maxLength && next !== prev) {
       onComplete?.(next);
     }
   };

@@ -255,6 +255,20 @@ export function useBodyScrollLock(locked: boolean): void {
   }, [locked]);
 }
 
+/**
+ * The one Escape rule for layered UI: the layer that acts on an Escape claims it
+ * with preventDefault, and every other listener leaves a claimed Escape alone.
+ * The overlay stack is not enough, because a browser lets React take the closed
+ * layer off the stack before the next listener runs.
+ *
+ * Call it last in a condition, once the layer knows it will act.
+ */
+export function claimEscape(event: { key: string; defaultPrevented: boolean; preventDefault(): void }): boolean {
+  if (event.key !== "Escape" || event.defaultPrevented) return false;
+  event.preventDefault();
+  return true;
+}
+
 /** Register an overlay ID in the LIFO modal stack and return an `isTop()` check. */
 export function useOverlayTop(id: string, active: boolean): () => boolean {
   React.useEffect(() => {

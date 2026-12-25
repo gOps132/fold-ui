@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Leaves, clamp, still, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import {
+  claimEscape,
   useBodyScrollLock,
   useOverlayDepth,
   useOverlayTop,
@@ -669,8 +670,7 @@ export function FoldCommandDialog({
   React.useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isTop()) {
-        e.preventDefault();
+      if (isTop() && claimEscape(e)) {
         setOpen(false);
       }
     };

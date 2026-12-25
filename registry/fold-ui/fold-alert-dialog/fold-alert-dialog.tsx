@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Leaves, clamp, still, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import {
+  claimEscape,
   useBodyScrollLock,
   useOverlayDepth,
   useOverlayTop,
@@ -472,8 +473,7 @@ export function FoldAlertDialogContent({
     if (!open || !ctx) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (!isTop()) return;
-      if (e.key === "Escape") {
-        e.preventDefault();
+      if (claimEscape(e)) {
         ctx.setOpen(false);
         return;
       }

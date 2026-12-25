@@ -134,6 +134,13 @@ export function FoldDataTable<TData extends RowData>({
     state: { rowSelection },
     onRowSelectionChange: setRowSelection,
   });
+  // initialState is read once, so pass a later pageSize prop on to the table.
+  const sizeRef = React.useRef(pageSize);
+  React.useEffect(() => {
+    if (sizeRef.current === pageSize) return;
+    sizeRef.current = pageSize;
+    table.setPageSize(pageSize);
+  }, [pageSize, table]);
   // Previous and Next disable at the ends, which would drop keyboard focus.
   const pagerRef = React.useRef<HTMLElement>(null);
   const refocus = React.useRef(false);

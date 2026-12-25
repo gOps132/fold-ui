@@ -4,7 +4,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Leaves, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { readCssSpeed, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, readCssSpeed, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 export type FoldTooltipProps = {
   /** What the tooltip says. Keep it short; it cannot hold controls. */
@@ -66,9 +66,8 @@ export function FoldTooltip({ content, art, children, grain, speed, className }:
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      if (!claimEscape(e)) return;
       // Only the tooltip goes: a dialog underneath stays open.
-      e.preventDefault();
       e.stopPropagation();
       // Dismissed, so it goes at once.
       setOpen(false);

@@ -4,7 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Leaves, clamp, still, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
-import { useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
 
 type PopoverContextValue = {
@@ -360,8 +360,7 @@ export function FoldPopoverContent({
   React.useEffect(() => {
     if (!open || !ctx) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isTop()) {
-        e.preventDefault();
+      if (isTop() && claimEscape(e)) {
         ctx.setOpen(false);
         ctx.getTrigger()?.focus();
       }

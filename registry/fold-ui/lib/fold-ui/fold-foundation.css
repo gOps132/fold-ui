@@ -1210,6 +1210,28 @@
     opacity: 1;
   }
 
+  /* Some but not all: two opposite corners are folded in and the other two lie flat. */
+  input:indeterminate + .fold-blintz > span > i {
+    transform: rotate3d(1, -1, 0, 0deg);
+  }
+  input:indeterminate + .fold-blintz > span:nth-of-type(1) > i,
+  input:indeterminate + .fold-blintz > span:nth-of-type(3) > i {
+    transform: rotate3d(1, -1, 0, 180deg);
+  }
+  input:indeterminate + .fold-blintz > svg {
+    opacity: 0;
+  }
+  input:indeterminate + .fold-blintz > .fold-blintz-flat {
+    opacity: 1;
+  }
+  input:indeterminate + .fold-blintz > .fold-blintz-done {
+    opacity: 1;
+    clip-path: polygon(50% 0, 50% 50%, 50% 100%, 100% 50%, 50% 50%, 0 50%);
+  }
+  input:indeterminate + .fold-blintz > .fold-blintz-done > svg {
+    opacity: 0;
+  }
+
   /* Switch: one flap with two sides, hinged in the middle. */
   .fold-switch {
     perspective: 600px;
@@ -1972,6 +1994,13 @@
 
   .fold-pagination-nav {
     padding: 0 0.75rem;
+  }
+
+  /* On a phone Previous and Next keep only their chevrons; aria-label still names them. */
+  @media (max-width: 479px) {
+    .fold-pagination-nav .fold-pagination-label > span {
+      display: none;
+    }
   }
 
   .fold-pagination-link[data-active="true"] {

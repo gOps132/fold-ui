@@ -5,7 +5,7 @@ import { AlertCircle, AlertTriangle, Check, CircleDashed, Info, X } from "lucide
 import { cn } from "@/lib/utils";
 import { clamp, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { foldVars, Grain } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 
@@ -392,8 +392,7 @@ function SonnerSlip({
       className={cn("fold-sonner-item", record.className)}
       style={itemStyle}
       onKeyDown={(e) => {
-        if (e.key !== "Escape" || !record.dismissible) return;
-        e.preventDefault();
+        if (!record.dismissible || !claimEscape(e)) return;
         e.stopPropagation();
         dismissRecord(record.id, "manual");
       }}
