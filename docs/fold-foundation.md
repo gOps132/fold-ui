@@ -1130,3 +1130,52 @@ export default function Demo() {
 | `variant` (`FoldInputGroupButton`) | `"ghost" \| "secondary" \| "ink" \| "primary"` | Action button colour inside the strip. |
 | `size` (`FoldInputGroupButton`) | `"xs" \| "sm" \| "icon-xs" \| "icon-sm"` | Compact sizing while keeping a 44 px minimum hit area. |
 | `…props` | `HTML attributes` | Native props, `className` and `ref` on every part. |
+
+
+### Input OTP (`fold-input-otp`)
+
+One-time code slots backed by a single real `<input>` for paste, autofill and keyboard editing. Each slot turns over to its reverse paper face as a digit lands, and folds back on delete. Reduced motion cross-fades over 180 ms.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-input-otp.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldInputOTP,
+  FoldInputOTPGroup,
+  FoldInputOTPSeparator,
+  FoldInputOTPSlot,
+  REGEXP_ONLY_DIGITS,
+} from "@/components/ui/fold-input-otp";
+
+export default function Demo() {
+  return (
+    <FoldInputOTP maxLength={6} pattern={REGEXP_ONLY_DIGITS} aria-label="Dispatch code">
+      <FoldInputOTPGroup>
+        <FoldInputOTPSlot index={0} />
+        <FoldInputOTPSlot index={1} />
+        <FoldInputOTPSlot index={2} />
+      </FoldInputOTPGroup>
+      <FoldInputOTPSeparator />
+      <FoldInputOTPGroup>
+        <FoldInputOTPSlot index={3} />
+        <FoldInputOTPSlot index={4} />
+        <FoldInputOTPSlot index={5} />
+      </FoldInputOTPGroup>
+    </FoldInputOTP>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `maxLength` | `number` | Number of characters in the code. |
+| `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled code string. |
+| `onComplete` | `(value: string) => void` | Fires once when the code reaches `maxLength`. |
+| `pattern` | `string \| RegExp` | Allowed character pattern (`REGEXP_ONLY_DIGITS`, `REGEXP_ONLY_CHARS`, `REGEXP_ONLY_DIGITS_AND_CHARS`). |
+| `index` (`FoldInputOTPSlot`) | `number` | Zero-based slot position. |
+| `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
+| `…props` | `input attributes` | `name`, `disabled`, `autoComplete`, `aria-label`, `className` and `ref`. |

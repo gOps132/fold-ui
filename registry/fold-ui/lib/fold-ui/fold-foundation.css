@@ -1811,6 +1811,141 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
+
+  .fold-otp {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+  }
+
+  .fold-otp[data-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .fold-otp-input {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: transparent;
+    caret-color: transparent;
+    opacity: 0;
+    cursor: text;
+    font-size: 1rem;
+  }
+
+  .fold-otp-input:disabled {
+    cursor: not-allowed;
+  }
+
+  .fold-otp-slots {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    pointer-events: none;
+  }
+
+  .fold-otp-group {
+    display: inline-flex;
+    align-items: stretch;
+  }
+
+  .fold-otp-group > .fold-otp-slot:not(:first-child) {
+    margin-left: -1px;
+  }
+
+  .fold-otp-slot {
+    position: relative;
+    width: clamp(2.5rem, 12vw, 3rem);
+    height: 3.25rem;
+    perspective: 600px;
+  }
+
+  .fold-otp-slot[data-active="true"] {
+    z-index: 1;
+  }
+
+  .fold-otp-leaf {
+    position: absolute;
+    inset: 0;
+    display: block;
+    transform-style: preserve-3d;
+  }
+
+  .fold-otp-face {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 0;
+    border: 1px solid var(--fold-ink);
+    backface-visibility: hidden;
+  }
+
+  .fold-otp-front {
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-otp-back {
+    transform: rotateX(180deg);
+    background: var(--fold-stage);
+    color: var(--fold-ink);
+  }
+
+  .fold-otp-leaf[data-reduced="true"] .fold-otp-back {
+    transform: none;
+  }
+
+  .fold-otp-slot[data-invalid="true"] .fold-otp-face {
+    border-color: var(--fold-accent);
+  }
+
+  .fold-otp-slot[data-active="true"] .fold-otp-face {
+    border-color: var(--fold-accent);
+  }
+
+  .fold-otp-char {
+    position: relative;
+    z-index: 1;
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  .fold-otp-caret {
+    position: absolute;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.4rem;
+    z-index: 2;
+    height: 2px;
+    background: var(--fold-accent);
+  }
+
+  .fold-otp-separator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.125rem;
+    color: var(--fold-rule-strong);
+  }
+
+  .fold-otp-dash {
+    display: block;
+    width: 0.625rem;
+    height: 2px;
+    background: currentColor;
+  }
 }
 
 @media (hover: hover) {
