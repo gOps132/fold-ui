@@ -954,3 +954,29 @@ export default function Demo() {
 | `required` | `boolean` | Shows a visual asterisk beside the text. |
 | `disabled` | `boolean` | Dims the label to match a disabled control. |
 | `…props` | `label attributes` | Standard HTML label props, `className` and `ref`. |
+
+
+### Input (`fold-input`)
+
+A plain paper text input without a label wrapper. Static, with square edges and a 44 px minimum height. Use Field when you want a label, hint and folding error slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-input.json
+```
+
+```tsx
+"use client";
+
+import { FoldInput } from "@/components/ui/fold-input";
+
+export default function Demo() {
+  return <FoldInput type="email" aria-label="Email" placeholder="name@example.com" />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `type` | `string` | Input type. `"text"` by default. |
+| `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled value. |
+| `disabled, readOnly, required` | `boolean` | Native control states. |
+| `…props` | `input attributes` | Standard HTML input props, `name`, `aria-invalid`, `className` and `ref`. |
