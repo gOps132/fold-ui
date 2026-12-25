@@ -1431,5 +1431,38 @@
   .fold-sep[data-disabled="true"] {
     opacity: 0.45;
   }
+
+  .fold-aspect {
+    position: relative;
+    width: 100%;
+    aspect-ratio: var(--fold-aspect-ratio, 1.777778);
+    overflow: hidden;
+    border-radius: 0;
+  }
+
+  .fold-aspect[data-framed="true"] {
+    background: var(--fold-surface);
+    border: 1px solid var(--fold-rule);
+  }
+
+  .fold-aspect[data-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .fold-aspect-inner {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .fold-aspect-inner > img,
+  .fold-aspect-inner > video,
+  .fold-aspect-inner > picture {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
 }
 /* === /fold-ui batch: content-b === */

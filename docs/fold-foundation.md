@@ -989,3 +989,32 @@ export default function Demo() {
 | `label` | `ReactNode` | Optional centred label resting on the crease. |
 | `disabled` | `boolean` | Mutes the crease visually. |
 | `className` | `string` | Classes on the outer element. |
+
+### Aspect Ratio (`fold-aspect-ratio`)
+
+A cut-paper frame that holds media or artwork at a fixed width-to-height ratio.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-aspect-ratio.json
+```
+
+```tsx
+"use client";
+
+import { FoldAspectRatio } from "@/components/ui/fold-aspect-ratio";
+
+export default function Demo() {
+  return (
+    <FoldAspectRatio ratio={16 / 9} className="w-full max-w-md">
+      <img src="/sheet.jpg" alt="Folded kozo sheet" />
+    </FoldAspectRatio>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `ratio` | `number` | Width divided by height. `16 / 9` by default. |
+| `framed` | `boolean` | Draws the paper frame border and surface. True by default. |
+| `disabled` | `boolean` | Mutes the frame visually. |
+| `className` | `string` | Classes on the outer element. |
