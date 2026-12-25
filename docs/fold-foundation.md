@@ -1145,3 +1145,63 @@ import {
 | grain | `number` | - | Paper fibre grain opacity (0 to 1) |
 | speed | `number` | - | Spring speed multiplier (0.25 to 4) |
 | className | `string` | - | Added to the dialog container (`FoldSheetContent`) |
+
+---
+
+## Sidebar
+
+Collapsible workspace rail that folds along a single vertical crease on desktop and opens as a hinged modal sheet on mobile.
+
+```bash
+npx shadcn@latest add https://fold-ui.com/r/fold-sidebar.json
+```
+
+```tsx
+import {
+  FoldSidebarProvider,
+  FoldSidebar,
+  FoldSidebarHeader,
+  FoldSidebarContent,
+  FoldSidebarGroup,
+  FoldSidebarGroupLabel,
+  FoldSidebarMenu,
+  FoldSidebarMenuItem,
+  FoldSidebarMenuButton,
+  FoldSidebarInset,
+  FoldSidebarTrigger,
+  FoldSidebarRail,
+} from "@/components/fold-ui/fold-sidebar";
+
+<FoldSidebarProvider>
+  <FoldSidebar>
+    <FoldSidebarHeader>Binder</FoldSidebarHeader>
+    <FoldSidebarContent>
+      <FoldSidebarGroup>
+        <FoldSidebarGroupLabel>Index</FoldSidebarGroupLabel>
+        <FoldSidebarMenu>
+          <FoldSidebarMenuItem>
+            <FoldSidebarMenuButton isActive>Sheets</FoldSidebarMenuButton>
+          </FoldSidebarMenuItem>
+        </FoldSidebarMenu>
+      </FoldSidebarGroup>
+    </FoldSidebarContent>
+    <FoldSidebarRail />
+  </FoldSidebar>
+  <FoldSidebarInset>
+    <FoldSidebarTrigger />
+  </FoldSidebarInset>
+</FoldSidebarProvider>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| open | `boolean` | - | Controlled desktop open state (`FoldSidebarProvider`) |
+| defaultOpen | `boolean` | `true` | Initial desktop open state (`FoldSidebarProvider`) |
+| onOpenChange | `(open: boolean) => void` | - | Called when open state changes |
+| side | `"left" \| "right"` | `"left"` | Which edge the sidebar sits on (`FoldSidebar`) |
+| variant | `"sidebar" \| "floating" \| "inset"` | `"sidebar"` | Visual framing (`FoldSidebar`) |
+| collapsible | `"offcanvas" \| "icon" \| "none"` | `"offcanvas"` | Collapse behavior (`FoldSidebar`) |
+| disabled | `boolean` | `false` | Disable toggling and shortcut |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the provider or sidebar element |
