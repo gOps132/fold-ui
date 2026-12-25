@@ -15,14 +15,14 @@ export function DirectionDemo() {
     <div className="grid w-full max-w-md justify-items-center gap-4">
       <div className="flex flex-wrap items-center justify-center gap-2">
         <FoldButton
-          variant={dir === "ltr" ? "ink" : "secondary"}
+          variant={dir === "ltr" ? "primary" : "secondary"}
           aria-pressed={dir === "ltr"}
           onClick={() => setDir("ltr")}
         >
           LTR
         </FoldButton>
         <FoldButton
-          variant={dir === "rtl" ? "ink" : "secondary"}
+          variant={dir === "rtl" ? "primary" : "secondary"}
           aria-pressed={dir === "rtl"}
           onClick={() => setDir("rtl")}
         >

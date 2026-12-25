@@ -18,8 +18,8 @@ export function ResizableDemo() {
         onLayoutChange={setLayout}
         className="h-44 w-full"
       >
-        <FoldResizablePanel minSize={24} maxSize={76} className="px-5 py-4 text-start">
-          <p className="m-0 text-xs font-semibold uppercase tracking-wider text-[var(--fold-ink-muted)]">
+        <FoldResizablePanel minSize={24} maxSize={76} className="min-w-0 px-3.5 py-3 text-start sm:px-5 sm:py-4">
+          <p className="m-0 break-words text-xs font-semibold uppercase tracking-wider text-[var(--fold-ink-muted)]">
             Front face
           </p>
           <p className="mt-1.5 text-sm font-medium text-[var(--fold-ink)]">
@@ -35,9 +35,9 @@ export function ResizableDemo() {
         <FoldResizablePanel
           minSize={24}
           maxSize={76}
-          className="bg-[var(--fold-stage)] px-5 py-4 text-start"
+          className="min-w-0 bg-[var(--fold-stage)] px-3.5 py-3 text-start sm:px-5 sm:py-4"
         >
-          <p className="m-0 text-xs font-semibold uppercase tracking-wider text-[var(--fold-ink-muted)]">
+          <p className="m-0 break-words text-xs font-semibold uppercase tracking-wider text-[var(--fold-ink-muted)]">
             Reverse face
           </p>
           <p className="mt-1.5 text-sm font-medium text-[var(--fold-ink)]">

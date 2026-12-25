@@ -76,10 +76,7 @@ export default function Demo() {
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-[var(--fold-ink-muted)]">
-          Scroll up to read older turns without losing your place.
-        </span>
+      <div className="flex items-center justify-end">
         <button
           type="button"
           disabled={streaming}

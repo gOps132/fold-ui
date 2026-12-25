@@ -70,7 +70,11 @@
       "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
       "--fold-seam": "var(--seam, 6px)",
       "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
-      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))",
+      "--fold-sheet-dip": "rgb(var(--fold-shade) / 0.065)",
+      "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
+      "--fold-sheet-glint": "rgb(var(--fold-lit) / 0.08)",
+      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.3)"
     },
     ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
       "--fold-surface": "#1b2026",
@@ -90,7 +94,12 @@
       "--fold-on-block-3": "#14171a",
       "--fold-crease": "0 0 0",
       "--fold-lit": "255 250 240",
-      "--fold-shade": "0 0 0"
+      "--fold-shade": "0 0 0",
+      "--fold-grain": "0.25",
+      "--fold-sheet-dip": "rgb(0 0 0 / 0.24)",
+      "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.06)",
+      "--fold-sheet-glint": "transparent",
+      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.07)"
     },
     "@layer components": {
       ".fold-sheet": {
@@ -102,9 +111,9 @@
         "--ink-2": "var(--fold-ink-muted)",
         "--rule": "var(--fold-rule)",
         "--rule-strong": "var(--fold-rule-strong)",
-        "--sheet-dip": "rgb(var(--fold-shade) / 0.065)",
-        "--sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
-        "--sheet-glint": "rgb(var(--fold-lit) / 0.08)",
+        "--sheet-dip": "var(--fold-sheet-dip, rgb(var(--fold-shade) / 0.065))",
+        "--sheet-ridge": "var(--fold-sheet-ridge, rgb(var(--fold-lit) / 0.34))",
+        "--sheet-glint": "var(--fold-sheet-glint, rgb(var(--fold-lit) / 0.08))",
         "--sheet-crease-angle": "94deg",
         "--sheet-crease-at": "62%",
         "position": "relative",
@@ -114,7 +123,7 @@
         "background-color": "var(--sheet-bg)",
         "background-image": "linear-gradient( var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem) )",
         "color": "var(--sheet-fg)",
-        "box-shadow": "inset 1px 1px 0 rgb(var(--fold-lit) / 0.3), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
+        "box-shadow": "inset 1px 1px 0 var(--fold-sheet-edge, rgb(var(--fold-lit) / 0.3)), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
       },
       ".fold-sheet::before": {
         "content": "\"\"",

@@ -31,6 +31,10 @@
   --fold-shade: var(--shade, 22 32 42);
   --fold-grain: 1;
   --fold-speed: 1;
+  --fold-sheet-dip: rgb(var(--fold-shade) / 0.065);
+  --fold-sheet-ridge: rgb(var(--fold-lit) / 0.34);
+  --fold-sheet-glint: rgb(var(--fold-lit) / 0.08);
+  --fold-sheet-edge: rgb(var(--fold-lit) / 0.3);
   --fold-pad: var(--pad, clamp(1.25rem, 2.8vw, 2.25rem));
   --fold-seam: var(--seam, 6px);
   --fold-washi: var(
@@ -70,6 +74,11 @@
   --fold-crease: 0 0 0;
   --fold-lit: 255 250 240;
   --fold-shade: 0 0 0;
+  --fold-grain: 0.25;
+  --fold-sheet-dip: rgb(0 0 0 / 0.24);
+  --fold-sheet-ridge: rgb(var(--fold-lit) / 0.06);
+  --fold-sheet-glint: transparent;
+  --fold-sheet-edge: rgb(var(--fold-lit) / 0.07);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -96,6 +105,11 @@
     --fold-crease: 0 0 0;
     --fold-lit: 255 250 240;
     --fold-shade: 0 0 0;
+    --fold-grain: 0.25;
+    --fold-sheet-dip: rgb(0 0 0 / 0.24);
+    --fold-sheet-ridge: rgb(var(--fold-lit) / 0.06);
+    --fold-sheet-glint: transparent;
+    --fold-sheet-edge: rgb(var(--fold-lit) / 0.07);
   }
 }
 
@@ -110,9 +124,9 @@
     --ink-2: var(--fold-ink-muted);
     --rule: var(--fold-rule);
     --rule-strong: var(--fold-rule-strong);
-    --sheet-dip: rgb(var(--fold-shade) / 0.065);
-    --sheet-ridge: rgb(var(--fold-lit) / 0.34);
-    --sheet-glint: rgb(var(--fold-lit) / 0.08);
+    --sheet-dip: var(--fold-sheet-dip, rgb(var(--fold-shade) / 0.065));
+    --sheet-ridge: var(--fold-sheet-ridge, rgb(var(--fold-lit) / 0.34));
+    --sheet-glint: var(--fold-sheet-glint, rgb(var(--fold-lit) / 0.08));
     --sheet-crease-angle: 94deg;
     --sheet-crease-at: 62%;
     position: relative;
@@ -130,7 +144,7 @@
     );
     color: var(--sheet-fg);
     box-shadow:
-      inset 1px 1px 0 rgb(var(--fold-lit) / 0.3),
+      inset 1px 1px 0 var(--fold-sheet-edge, rgb(var(--fold-lit) / 0.3)),
       inset -1px -1px 0 rgb(var(--fold-shade) / 0.14);
   }
 
@@ -1697,7 +1711,7 @@
   }
 
   .fold-toggle-item[data-state="on"] {
-    color: var(--fold-on-ink);
+    color: var(--fold-surface);
   }
 
   .fold-toggle-item:focus-visible {
@@ -1727,19 +1741,19 @@
     transform-style: preserve-3d;
   }
 
-  .fold-toggle-front,
-  .fold-toggle-back {
+  .fold-toggle-flap > .fold-toggle-front,
+  .fold-toggle-flap > .fold-toggle-back {
     position: absolute;
     inset: 0;
     backface-visibility: hidden;
   }
 
-  .fold-toggle-front {
+  .fold-toggle-flap > .fold-toggle-front {
     background-color: var(--fold-surface);
   }
 
-  .fold-toggle-back {
-    background-color: var(--fold-block-ink);
+  .fold-toggle-flap > .fold-toggle-back {
+    background-color: var(--fold-ink);
     transform: rotateX(180deg);
   }
 
@@ -2879,13 +2893,13 @@
     transform: none;
   }
 
-  .fold-toggle-back {
+  .fold-toggle-flap > .fold-toggle-back {
     transform: none;
     opacity: 0;
     transition: opacity 180ms;
   }
 
-  .fold-toggle-flap[data-state="on"] .fold-toggle-back {
+  .fold-toggle-flap[data-state="on"] > .fold-toggle-back {
     opacity: 1;
   }
 
@@ -4811,26 +4825,26 @@
     gap: 0.45rem;
   }
 
-  .fold-toggle-front {
+  .fold-toggle-face.fold-toggle-front {
     background: transparent;
     border: 1px solid var(--fold-rule);
     color: var(--sheet-fg, var(--fold-ink));
   }
 
-  .fold-toggle-front[data-variant="outline"] {
+  .fold-toggle-face.fold-toggle-front[data-variant="outline"] {
     background: var(--fold-surface);
     border-color: var(--fold-ink);
     color: var(--fold-ink);
   }
 
-  .fold-toggle-back {
+  .fold-toggle-face.fold-toggle-back {
     transform: rotateX(180deg);
     background: var(--fold-ink);
     border: 1px solid var(--fold-ink);
     color: var(--fold-surface);
   }
 
-  .fold-toggle-back[data-variant="outline"] {
+  .fold-toggle-face.fold-toggle-back[data-variant="outline"] {
     background: var(--fold-accent);
     border-color: var(--fold-accent);
     color: var(--fold-accent-ink);
@@ -6877,6 +6891,7 @@
 
   .fold-table-wrap {
     width: 100%;
+    min-width: 0;
     max-width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -6933,10 +6948,9 @@
   .fold-table-th,
   .fold-table-td {
     padding-block: 0.6875rem;
-    padding-inline: 0.875rem;
+    padding-inline: clamp(0.5rem, 2.2vw, 0.875rem);
     vertical-align: middle;
     text-align: start;
-    white-space: nowrap;
   }
 
   .fold-table-th {
@@ -6945,6 +6959,7 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--fold-ink-muted);
+    white-space: nowrap;
   }
 
   .fold-table-th[data-align="center"],
@@ -6955,6 +6970,7 @@
   .fold-table-th[data-align="end"],
   .fold-table-td[data-align="end"] {
     text-align: end;
+    white-space: nowrap;
   }
 
   .fold-table-caption {
@@ -7089,10 +7105,20 @@
     min-width: 1.75rem;
   }
 
-  .fold-scroll-thumb::after {
+  .fold-scroll-bar[data-fold-scrollbar="vertical"] > .fold-scroll-thumb::after {
     content: "";
     position: absolute;
-    inset: -14px;
+    inset-block: -14px;
+    inset-inline-start: -34px;
+    inset-inline-end: -4px;
+  }
+
+  .fold-scroll-bar[data-fold-scrollbar="horizontal"] > .fold-scroll-thumb::after {
+    content: "";
+    position: absolute;
+    inset-inline: -14px;
+    inset-block-start: -34px;
+    inset-block-end: -4px;
   }
 
   .fold-resize {

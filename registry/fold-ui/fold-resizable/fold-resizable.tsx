@@ -318,7 +318,11 @@ export const FoldResizablePanel = React.forwardRef<HTMLDivElement, FoldResizable
         data-collapsed={collapsed ? "true" : undefined}
         className={cn("fold-resize-panel", className)}
         style={{
-          ...(size !== undefined ? { flexBasis: `${size}%`, flexGrow: 0, flexShrink: 0 } : undefined),
+          ...(size !== undefined
+            ? size <= 0.01
+              ? { flexBasis: "0%", flexGrow: 0, flexShrink: 0 }
+              : { flexBasis: "0%", flexGrow: size, flexShrink: 1 }
+            : undefined),
           ...style,
         }}
         {...rest}

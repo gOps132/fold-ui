@@ -22,7 +22,7 @@ export function TableDemo() {
   const total = STOCK.reduce((sum, item) => sum + item.sheets, 0);
 
   return (
-    <div className="w-full max-w-lg">
+    <div className="w-full min-w-0 max-w-lg">
       <FoldTable label="Paper stock ledger">
         <FoldTableCaption>Studio paper stock, updated today.</FoldTableCaption>
         <FoldTableHeader>
@@ -36,7 +36,7 @@ export function TableDemo() {
         <FoldTableBody>
           {STOCK.map((item, idx) => (
             <FoldTableRow key={item.code} selected={idx === 1}>
-              <FoldTableCell className="font-mono text-xs">{item.code}</FoldTableCell>
+              <FoldTableCell className="whitespace-nowrap font-mono text-xs">{item.code}</FoldTableCell>
               <FoldTableCell>{item.paper}</FoldTableCell>
               <FoldTableCell align="end">{item.weight}</FoldTableCell>
               <FoldTableCell align="end">{item.sheets}</FoldTableCell>
