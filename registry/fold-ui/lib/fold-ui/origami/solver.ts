@@ -7,7 +7,7 @@ import { ask, learn } from "./answers";
 import { compileChain, type ChainOptions, type CompiledChain } from "./chain";
 import { drawText as drawOnPage, drawingKey, type Drawing } from "./glyph";
 import { flatSheets, lanesOf, wordBoxes } from "./letters";
-import { listStandardShapes, resolveTarget, standardTarget, type OrigamiTarget } from "./morph";
+import { listStandardShapes, resolveTarget, type OrigamiTarget } from "./morph";
 import type { FromThread, SolveRequest, ToThread } from "./solver-worker";
 
 type Job = { key: string; request: SolveRequest; waiting: Set<() => void> };

@@ -988,7 +988,7 @@ export function Playground() {
                 options={descriptor.params.mode.enum}
                 names={{ strip: "Strips", sheet: "Sheet" }}
                 value={settings.mode}
-                onChange={(mode) => set({ mode, overlay: mode === "sheet" })}
+                onChange={(mode) => set({ mode })}
               />
             )}
             <div className="grid gap-1">
