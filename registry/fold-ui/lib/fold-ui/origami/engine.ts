@@ -280,7 +280,8 @@ export function random(seed: number) {
 }
 const clamp = (v: number) =>
   v >= 1 - Number.EPSILON ? 1 : Math.min(1, Math.max(0, v));
-function delays(scene: Scene, n: number) {
+/** When each of `n` letters starts, from 0 (first) to 1 (last). */
+export function delays(scene: Pick<Scene, "order" | "seed" | "custom">, n: number) {
   const ids = Array.from({ length: n }, (_, i) => i);
   if (scene.order === "center-out")
     return ids.map((i) =>

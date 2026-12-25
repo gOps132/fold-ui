@@ -14,7 +14,8 @@ import {
   traceMask,
   type Layout,
 } from "./layout";
-import { buildMesh, NORM_SIZE } from "./mesh";
+import { buildMesh, NORM_SIZE, resolveLayers } from "./mesh";
+import { rowStrips } from "./rows";
 import { createMaterial, faceLight, turnedToViewer, type Affine, type Material } from "./material";
 import { paintOrder, screenHeight } from "./paint-order";
 import { designed, type StripGlyph } from "./strip";
@@ -97,7 +98,8 @@ const GLYPH_PANELS = 280;
 function drawn(char: string, font?: FontSpec): StripGlyph | undefined {
   const drawing = drawText(char, font);
   if (!drawing) return undefined;
-  const { strips } = buildMesh(drawing.layers, { maxPanels: GLYPH_PANELS });
+  const rows = drawing.coloured && rowStrips(resolveLayers(drawing.layers).regions);
+  const strips = rows ? rows.strips : buildMesh(drawing.layers, { maxPanels: GLYPH_PANELS }).strips;
   if (!strips.length) return undefined;
   // The mesh is normalized to its longest side; put it back where it was drawn,
   // so letters keep their sizes, baselines and descenders.
@@ -111,6 +113,9 @@ function drawn(char: string, font?: FontSpec): StripGlyph | undefined {
       ...strip,
       panels: strip.panels.map((poly) => poly.map(back)),
       creases: strip.creases.map(([a, b]): [Point, Point] => [back(a), back(b)]),
+      print: strip.print?.map((on) =>
+        on.map(({ color, rings }) => ({ color, rings: rings.map((r) => r.map(back)) })),
+      ),
     })),
     width: drawing.width,
     height: EM,
@@ -169,9 +174,21 @@ function folded(chars: string[], s: Scene, material: Material): Glyph {
           : parseInt(piece.color.slice(1), 16)
         : parseInt((back ? s.back : s.paper).slice(1), 16);
     const amount = faceLight(s, pose);
-    const fill = `rgb(${[16, 8, 0].map((shift) => ((n >> shift) & 255) + amount * 135).join(",")})`;
+    const tint = (c: number) =>
+      `rgb(${[16, 8, 0].map((shift) => ((c >> shift) & 255) + amount * 135).join(",")})`;
+    const fill = tint(n);
     ctx.fillStyle = fill;
     ctx.fill();
+    if (preserveColors && !back)
+      for (const { color, rings } of piece.print ?? []) {
+        ctx.beginPath();
+        for (const ring of rings) {
+          ring.forEach((pt, i) => (i ? ctx.lineTo(...at(pt)) : ctx.moveTo(...at(pt))));
+          ctx.closePath();
+        }
+        ctx.fillStyle = tint(parseInt(color.slice(1), 16));
+        ctx.fill("evenodd");
+      }
     if (piece.tree && seamWidth > 0) {
       ctx.strokeStyle = fill;
       ctx.lineWidth = seamWidth;
@@ -238,22 +255,31 @@ function folded(chars: string[], s: Scene, material: Material): Glyph {
       // Flat paper has no folds to catch the light.
       const lift = Math.min(1, Math.max(...[t].flat()) * 4);
       const list = pieces(l, t, s).filter(({ poly }) => area(poly) >= 1e-3);
-      const faces = list.map(({ poly, pose, matrix }, layer) => {
+      const faces = list.map(({ poly, pose, matrix, layer }, i) => {
         const points = poly.map((pt) => map(pose, pt));
         return {
           shape: points.map(([x, y, z]) => view([...place(matrix, [x, y]), z])),
           heights: points.map(([, , z]) => screenHeight(z, magnify(z))),
-          layer,
+          layer: layer ?? i,
         };
       });
       // Each strip is a sheet of its own. Held apart along the line of sight they never
-      // meet, and look the same, so they are painted whole, one over the other.
+      // meet, and look the same, so they are painted whole, one over the other. Only what
+      // a strip has tucked behind itself goes first, or it would cover its neighbours.
+      const over: number[] = [];
+      const paint = (i: number) => panel(ctx, list[i], view, seamWidth, unit, lift);
       for (let from = 0, to; from < list.length; from = to) {
         to = from + 1;
         while (to < list.length && list[to].strip === list[from].strip) to++;
-        for (const i of paintOrder(faces.slice(from, to)))
-          panel(ctx, list[from + i], view, seamWidth, unit, lift);
+        const ids = Array.from({ length: to - from }, (_, i) => from + i);
+        const behind = (i: number) => (list[i].layer ?? 1) <= 0;
+        if (list[from].layer !== undefined) ids.sort((i, j) => +behind(j) - +behind(i) || i - j);
+        const order = paintOrder(ids.map((i) => faces[i])).map((i) => ids[i]);
+        const first = order.findIndex((i) => !behind(i));
+        order.slice(0, first).forEach(paint);
+        over.push(...order.slice(first));
       }
+      over.forEach(paint);
     },
   };
 }
