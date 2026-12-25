@@ -73,3 +73,5 @@ export function SheetDemo() {
     </div>
   );
 }
+
+export default SheetDemo;

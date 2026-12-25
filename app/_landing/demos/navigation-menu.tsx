@@ -98,3 +98,5 @@ export function NavigationMenuDemo() {
     </div>
   );
 }
+
+export default NavigationMenuDemo;

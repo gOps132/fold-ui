@@ -1008,8 +1008,8 @@ export default function Demo() {
 
 Horizontal application menubar whose menus unfold beneath each trigger as cascading paper leaves.
 
-```bash
-npx shadcn@latest add https://fold-ui.com/r/fold-menubar.json
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-menubar.json
 ```
 
 ```tsx
@@ -1021,7 +1021,7 @@ import {
   FoldMenubarItem,
   FoldMenubarSeparator,
   FoldMenubarShortcut,
-} from "@/components/fold-ui/fold-menubar";
+} from "@/components/ui/fold-menubar";
 
 <FoldMenubar>
   <FoldMenubarMenu value="file">
@@ -1040,14 +1040,14 @@ import {
 
 | Prop | Type | Default | What it does |
 | --- | --- | --- | --- |
-| value | `string` | — | Controlled active menu value |
+| value | `string` | - | Controlled active menu value |
 | defaultValue | `string` | `""` | Initial active menu value |
-| onValueChange | `(value: string) => void` | — | Called when the active menu changes |
+| onValueChange | `(value: string) => void` | - | Called when the active menu changes |
 | loop | `boolean` | `true` | Wrap keyboard focus across bar triggers |
 | disabled | `boolean` | `false` | Disable all triggers in the bar |
-| grain | `number` | — | Paper fibre grain opacity (0 to 1) |
-| speed | `number` | — | Spring speed multiplier (0.25 to 4) |
-| className | `string` | — | Added to the menubar element |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the menubar element |
 
 ---
 
@@ -1055,8 +1055,8 @@ import {
 
 Horizontal navigation bar whose panels swing down as a two-sided hinged paper sheet beneath the bar crease.
 
-```bash
-npx shadcn@latest add https://fold-ui.com/r/fold-navigation-menu.json
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-navigation-menu.json
 ```
 
 ```tsx
@@ -1068,7 +1068,7 @@ import {
   FoldNavigationMenuContent,
   FoldNavigationMenuLink,
   foldNavigationMenuTriggerStyle,
-} from "@/components/fold-ui/fold-navigation-menu";
+} from "@/components/ui/fold-navigation-menu";
 
 <FoldNavigationMenu>
   <FoldNavigationMenuList>
@@ -1104,8 +1104,8 @@ import {
 
 Modal side panel hinged to any viewport edge as a two-sided paper leaf.
 
-```bash
-npx shadcn@latest add https://fold-ui.com/r/fold-sheet.json
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-sheet.json
 ```
 
 ```tsx
@@ -1118,7 +1118,7 @@ import {
   FoldSheetDescription,
   FoldSheetFooter,
   FoldSheetClose,
-} from "@/components/fold-ui/fold-sheet";
+} from "@/components/ui/fold-sheet";
 
 <FoldSheet>
   <FoldSheetTrigger>Open sheet</FoldSheetTrigger>
@@ -1152,8 +1152,8 @@ import {
 
 Collapsible workspace rail that folds along a single vertical crease on desktop and opens as a hinged modal sheet on mobile.
 
-```bash
-npx shadcn@latest add https://fold-ui.com/r/fold-sidebar.json
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-sidebar.json
 ```
 
 ```tsx
@@ -1170,7 +1170,7 @@ import {
   FoldSidebarInset,
   FoldSidebarTrigger,
   FoldSidebarRail,
-} from "@/components/fold-ui/fold-sidebar";
+} from "@/components/ui/fold-sidebar";
 
 <FoldSidebarProvider>
   <FoldSidebar>

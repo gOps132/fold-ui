@@ -96,3 +96,5 @@ export function MenubarDemo() {
     </div>
   );
 }
+
+export default MenubarDemo;

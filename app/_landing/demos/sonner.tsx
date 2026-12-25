@@ -71,3 +71,5 @@ export function SonnerDemo() {
     </div>
   );
 }
+
+export default SonnerDemo;

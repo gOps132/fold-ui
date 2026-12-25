@@ -82,3 +82,5 @@ export function SidebarDemo() {
     </div>
   );
 }
+
+export default SidebarDemo;

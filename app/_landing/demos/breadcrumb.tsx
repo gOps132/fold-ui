@@ -65,3 +65,5 @@ export function BreadcrumbDemo() {
     </div>
   );
 }
+
+export default BreadcrumbDemo;
