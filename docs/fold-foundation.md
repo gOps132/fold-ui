@@ -1097,3 +1097,59 @@ export default function Demo() {
 | `disabled` | `boolean` | Disables the jump button and keyboard focus on the viewport. |
 | `speed` | `number` | Fold speed for the jump button, 0.25 to 4. |
 | `className` | `string` | Classes on the scroller root. |
+
+### Questionnaire (`fold-questionnaire`)
+
+Multi-step form on cut paper presenting one question at a time. Advancing or going back folds the active page over, and required-field errors hinge down on a paper slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-questionnaire.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldQuestionnaire,
+  FoldQuestionnaireChoice,
+  FoldQuestionnaireChoices,
+  FoldQuestionnaireError,
+  FoldQuestionnaireItem,
+  FoldQuestionnaireNext,
+  FoldQuestionnairePrevious,
+  FoldQuestionnaireProgress,
+  FoldQuestionnaireSubmit,
+  FoldQuestionnaireTitle,
+} from "@/components/ui/fold-questionnaire";
+
+export default function Demo() {
+  return (
+    <FoldQuestionnaire onComplete={(values) => console.log(values)}>
+      <FoldQuestionnaireProgress />
+      <FoldQuestionnaireItem name="stock" type="single" required>
+        <FoldQuestionnaireTitle>Paper stock</FoldQuestionnaireTitle>
+        <FoldQuestionnaireChoices>
+          <FoldQuestionnaireChoice value="laid" shortcut="A">Cream laid</FoldQuestionnaireChoice>
+          <FoldQuestionnaireChoice value="cotton" shortcut="B">Cotton wove</FoldQuestionnaireChoice>
+        </FoldQuestionnaireChoices>
+      </FoldQuestionnaireItem>
+      <FoldQuestionnaireError />
+      <div className="flex justify-between gap-2">
+        <FoldQuestionnairePrevious />
+        <FoldQuestionnaireNext />
+        <FoldQuestionnaireSubmit />
+      </div>
+    </FoldQuestionnaire>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `step, defaultStep, onStepChange` | `number, number, (step: number) => void` | Controlled or uncontrolled zero-based step index. |
+| `values, defaultValues, onValuesChange` | `Record<string, string \| string[]>` | Controlled or uncontrolled answers keyed by item `name`. |
+| `onComplete` | `(values) => void` | Called with all answers when the last valid step is submitted. |
+| `disabled` | `boolean` | Disables all choices, inputs, and navigation buttons. |
+| `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Paper surface colour. |
+| `speed` | `number` | Fold speed multiplier, 0.25 to 4. |
+| `className` | `string` | Classes on the `<form>` element. |

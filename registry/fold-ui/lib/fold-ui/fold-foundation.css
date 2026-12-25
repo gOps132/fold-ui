@@ -1439,11 +1439,34 @@
     transform-origin: 50% 100%;
     backface-visibility: hidden;
   }
+
+  .fold-questionnaire,
+  .fold-questionnaire-sheet,
+  .fold-questionnaire-choice,
+  .fold-questionnaire-input,
+  .fold-questionnaire-nav,
+  .fold-questionnaire-error {
+    border-radius: 0;
+  }
+
+  .fold-questionnaire-track-fill {
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
 }
 
 @media (hover: hover) {
   .fold-attachment-trigger:not(:disabled):hover::after {
     transform: scale(1);
+  }
+
+  .fold-questionnaire-choice[data-checked="false"]:not(:disabled):hover {
+    background-color: var(--fold-stage);
+    border-color: var(--fold-rule-strong);
+  }
+
+  .fold-questionnaire-nav:not(:disabled):hover {
+    opacity: 0.9;
   }
 }
 
