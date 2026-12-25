@@ -967,3 +967,38 @@ export default function Demo() {
 | `onLoadingStatusChange` | `(status) => void` | Fires as the image moves through loading, loaded, or error. |
 | `delayMs` | `number` | Delay before showing `FoldAvatarFallback`. |
 | `className` | `string` | Classes on any part. |
+
+### Badge (`fold-badge`)
+
+A cut-paper status or category slip. Static when used as text; when rendered as a link or button with `asChild`, a small corner dog-ear turns on hover or focus.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-badge.json
+```
+
+```tsx
+"use client";
+
+import { FoldBadge } from "@/components/ui/fold-badge";
+
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <FoldBadge>First run</FoldBadge>
+      <FoldBadge variant="secondary">120 gsm</FoldBadge>
+      <FoldBadge variant="outline">Deckle edge</FoldBadge>
+      <FoldBadge variant="destructive">Out of stock</FoldBadge>
+      <FoldBadge variant="outline" asChild>
+        <a href="/specs">Spec sheet</a>
+      </FoldBadge>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` | `"default" \| "secondary" \| "destructive" \| "outline" \| "ghost" \| "link"` | Paper stock and border style. |
+| `asChild` | `boolean` | Merges props, class, and ref onto the child element. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `className` | `string` | Classes on the badge element. |
