@@ -64,7 +64,6 @@ test("renders avatar image when src is provided and handles disabled state", asy
   const root = box.querySelector('[data-fold-component="message"]');
   assert.equal(root?.dataset.align, "start");
   assert.equal(root?.dataset.disabled, "true");
-  assert.equal(root?.getAttribute("aria-disabled"), "true");
 
   const img = box.querySelector("img");
   assert.ok(img);

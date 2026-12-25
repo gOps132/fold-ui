@@ -34,7 +34,6 @@ export const FoldMessage = React.forwardRef<HTMLElement, FoldMessageProps>(
           data-fold-component="message"
           data-align={align}
           data-disabled={disabled ? "true" : undefined}
-          aria-disabled={disabled || undefined}
           className={cn(
             "fold-message flex min-w-0 max-w-full items-start gap-3",
             align === "end" && "flex-row-reverse",
