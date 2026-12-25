@@ -209,6 +209,14 @@ export function ScrollFold() {
 /* 4. The brief for an agent is a letter, so it arrives folded in thirds. */
 const PROMPT = `Read ${SITE}/llms.txt, then add a folded paper <describe the shape> to this page. Style it <describe the look>. Check it with element.problems before you finish.`;
 
+// Eight pleats twisted flat around a small octagon, the way a tato pouch closes. Light comes from the top left.
+const SEAL = (() => {
+  const at = (r: number, deg: number) => `${(r * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(-r * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
+  const reds = ["#b5353f", "#a62c37", "#962731", "#84202a", "#7a1d26", "#84202a", "#9c2933", "#bd3d47"];
+  const pleats = reds.map((fill, i) => [`M${at(50, i * 45 - 22.5)}L${at(50, i * 45 + 22.5)}L${at(19, i * 45 + 80)}L${at(19, i * 45 + 35)}Z`, fill]);
+  return [...pleats, [`M${reds.map((_, i) => at(19.4, i * 45 + 35)).join("L")}Z`, "#c4525b"]];
+})();
+
 /** A sheet folded in three and held by a paper seal. It opens to be read; copying folds it shut and seals it again. */
 export function AgentLetter() {
   const [box, near] = useNear("0px 0px -45% 0px");
@@ -216,6 +224,7 @@ export function AgentLetter() {
   const [sealed, setSealed] = React.useState(true);
   const [said, setSaid] = React.useState<"" | "copied" | "failed">("");
   const top = React.useRef<HTMLDivElement>(null), mid = React.useRef<HTMLDivElement>(null), low = React.useRef<HTMLDivElement>(null);
+  const left = React.useRef<HTMLDivElement>(null), right = React.useRef<HTMLDivElement>(null), cast = React.useRef<HTMLDivElement>(null);
   const copyRef = React.useRef<HTMLButtonElement>(null), sealRef = React.useRef<HTMLButtonElement>(null);
 
   // The bottom flap may only move once the top one is past upright, or the two sheets would cross.
@@ -226,6 +235,13 @@ export function AgentLetter() {
       el?.style.setProperty("transform", `translateZ(${(by * lift).toFixed(2)}px) rotateX(${(sign * by * 180).toFixed(2)}deg)`);
       el?.style.setProperty("--dim", (Math.sin(by * Math.PI) * 0.17).toFixed(3));
     };
+    // The corners turn in before the top comes over, and turn out again only once it is flat.
+    const tuck = 1 - ease(clamp((p - 0.58) / 0.42));
+    for (const [el, y] of [[left.current, -1], [right.current, 1]] as const) {
+      el?.style.setProperty("transform", `translateZ(${(tuck * 0.5).toFixed(2)}px) rotate3d(1, ${y}, 0, ${(-180 * tuck).toFixed(2)}deg)`);
+      el?.style.setProperty("--dim", (Math.sin(tuck * Math.PI) * 0.17).toFixed(3));
+    }
+    cast.current?.style.setProperty("opacity", clamp((up - 0.8) / 0.2).toFixed(3));
     fold(low.current, down, 1, 1);
     fold(top.current, up, -1, 2);
     mid.current?.style.setProperty("--dim", (Math.max(up, down) * 0.12).toFixed(3));
@@ -278,15 +294,16 @@ export function AgentLetter() {
             </div>
             <div className="l-face l-back" />
           </div>
+          <div ref={cast} className="l-cast" aria-hidden />
           <div ref={top} className="l-part l-top" inert={sealed}>
             <div className="l-face"><h3 className="d-m">To your agent,</h3></div>
             <div className="l-face l-back" aria-hidden><span className="d-m">For your agent</span></div>
+            <div ref={left} className="l-corner" aria-hidden><i /><i /></div>
+            <div ref={right} className="l-corner l-right" aria-hidden><i /><i /></div>
           </div>
           <button ref={sealRef} type="button" className="l-seal" aria-label="Open the letter" inert={!sealed} onClick={unseal}>
             <svg viewBox="-50 -50 100 100" aria-hidden>
-              {Array.from({ length: 8 }, (_, i) => <path key={i} d="M0 0-20.7-50H20.7Z" transform={`rotate(${i * 45})`} fill={["#a62c37", "#8d222d"][i % 2]} />)}
-              <path d="M0-37 37 0 0 37-37 0Z" fill="#b8404a" /><path d="M0-37 37 0H0Z" fill="#a62c37" /><path d="M0 37-37 0H0Z" fill="#a62c37" />
-              {[-15, 1].map((x) => <path key={x} d={`M${x}-17H${x + 7}L${x + 14} 0 ${x + 7} 17H${x}L${x + 7} 0Z`} fill="#fbfbf9" />)}
+              {SEAL.map(([d, fill]) => <path key={d} d={d} fill={fill} />)}
             </svg>
           </button>
         </div>

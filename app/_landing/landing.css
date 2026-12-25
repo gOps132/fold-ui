@@ -198,17 +198,32 @@ html:root:has(.d) {
 .s-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; border-top: 0; }
 .s-links { display: flex; gap: 1.75rem; }
 .s-links a { padding-block: 0.6rem; text-decoration: underline; text-underline-offset: 0.3em; }
-.s-letter { --third: 10rem; --lip: calc(0.72 * var(--third)); position: relative; height: calc(3 * var(--third)); perspective: 1400px; }
+.s-letter { --third: 10rem; --lip: calc(0.72 * var(--third)); --cut: var(--lip); --low: calc(0.8 * var(--third)); position: relative; height: calc(3 * var(--third)); perspective: 1400px; }
 .l-sheet { position: absolute; inset: 0; transform-style: preserve-3d; }
 .l-part { position: absolute; inset-inline: 0; top: var(--third); height: var(--third); transform-style: preserve-3d; }
 .l-top { top: calc(var(--third) - var(--lip)); height: var(--lip); transform: rotateX(-180deg); transform-origin: bottom; }
-.l-low { top: calc(2 * var(--third)); transform: rotateX(180deg); transform-origin: top; }
+.l-low { top: calc(2 * var(--third)); height: var(--low); transform: rotateX(180deg); transform-origin: top; }
 .l-face { position: absolute; inset: 0; display: grid; align-content: center; gap: 0.75rem; padding-inline: clamp(1.25rem, 4vw, 3rem); background: var(--sheet) var(--washi); border: 1px solid var(--rule-strong); backface-visibility: hidden; }
 .l-face::after { content: ""; position: absolute; inset: 0; background: rgb(var(--shade)); opacity: var(--dim, 0); pointer-events: none; }
 .l-mid > .l-face { border-block-color: var(--rule); }
-.l-top > .l-face:first-child { border-bottom: 0; }
+.l-top > .l-face:first-child { border-bottom: 0; align-content: end; padding-bottom: 0.75rem; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut)); }
 .l-low > .l-face:first-child { border-top: 0; }
-.l-back { background: var(--fold-back) var(--washi); border-color: var(--ink); transform: rotateX(180deg); align-content: start; padding-top: 1.25rem; font-size: 1.375rem; }
+.l-back { background: var(--fold-back) var(--washi); border: 0; transform: rotateX(180deg); align-content: start; justify-items: center; padding-top: 1.125rem; font-size: 1.375rem; }
+.l-low > .l-back::before, .l-top > .l-back::before { content: ""; position: absolute; inset: 0; background: rgb(var(--shade)); opacity: 0.17; }
+.l-top > .l-back { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+/* The tucked corners double the paper, so they read as a second tone through the flap. */
+.l-top > .l-back::before { opacity: 0.07; clip-path: polygon(0 calc(100% - var(--cut)), var(--cut) calc(100% - var(--cut)), var(--cut) 100%, calc(100% - var(--cut)) 100%, calc(100% - var(--cut)) calc(100% - var(--cut)), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%); }
+.l-corner { position: absolute; top: 0; left: 0; width: var(--cut); height: var(--cut); transform-style: preserve-3d; }
+.l-corner i { position: absolute; inset: 0; background: var(--sheet) var(--washi); border: solid var(--rule-strong); border-width: 1px 0 0 1px; backface-visibility: hidden; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.l-corner i + i { background: var(--fold-back) var(--washi); border: 0; transform: rotate3d(1, -1, 0, 180deg); clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.l-corner i::after { content: ""; position: absolute; inset: 0; background: rgb(var(--shade)); opacity: var(--dim, 0); }
+.l-right { left: auto; right: 0; }
+.l-right i { border-width: 1px 1px 0 0; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.l-right i + i { transform: rotate3d(1, 1, 0, 180deg); clip-path: polygon(0 0, 100% 100%, 0 100%); }
+.l-cast { position: absolute; inset-inline: 0; top: var(--third); height: calc(var(--lip) + 5px); background: rgb(var(--shade)); opacity: 0; transform: translateZ(1.2px); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); filter: opacity(0.26); pointer-events: none; }
+.l-mid { transition: box-shadow 0.2s; }
+.s-letter[data-sealed] .l-mid > .l-face { border-inline-color: var(--rule); }
+.s-letter[data-sealed] .l-mid { box-shadow: 5px 6px 0 rgb(var(--shade) / 0.16); }
 .l-seal { position: absolute; left: 50%; top: calc(var(--third) + var(--lip)); width: 5rem; height: 5rem; margin: -2.5rem 0 0 -2.5rem; cursor: pointer; opacity: 0; transform: translateZ(4px) scale(1.7) rotate(-14deg); transition: transform 0.22s ease-out, opacity 0.18s ease-out; }
 .l-seal svg { display: block; width: 100%; height: 100%; }
 .s-letter[data-sealed] .l-seal { opacity: 1; transform: translateZ(4px); transition: transform 0.26s cubic-bezier(0.5, 0, 0.9, 0.6), opacity 0.1s; }
@@ -240,7 +255,8 @@ html:root:has(.d) {
   .s-screen { height: 66rem; }
   .s-panel { width: 100%; height: 22rem; transform-origin: top; padding: 1.5rem; }
   .s-panel + .s-panel { border-left: 1px solid rgb(var(--shade) / 0.3); border-top: 0; }
-  .s-letter { --third: 11.5rem; }
+  .s-letter { --third: 11.5rem; --cut: 5.5rem; }
+  .l-back { font-size: 1.25rem; }
 }
 @media (min-width: 52rem) {
   .s-top { grid-template-columns: 1.25fr 1fr; align-items: end; }
