@@ -8,7 +8,7 @@ import { magnify, type ChainFrame, type ChainOptions, type CompiledChain } from 
 import { delays, type Scene } from "./engine";
 import type { Point, Pose } from "./geometry";
 import { map } from "./geometry";
-import { drawText } from "./glyph";
+import { drawText, simplifyClosed, type Drawing } from "./glyph";
 import { EM, GAP } from "./layout";
 import { getStandardShape, standardTarget, type OrigamiTarget, type SheetLook, type StandardShapeId } from "./morph";
 import { designed } from "./strip";
@@ -114,11 +114,12 @@ function seenBox(frame: ChainFrame, eye?: Point): Box {
   const box: Box = [Infinity, Infinity, -Infinity, -Infinity];
   for (const { opacity, poly, pose } of frame.panels) {
     if (opacity <= 0) continue;
+    const [u, v, , o] = pose;
     for (const q of poly) {
-      const [px, py, z] = map(pose, q);
-      let [x, y] = [px, py];
+      let x = o[0] + q[0] * u[0] + q[1] * v[0];
+      let y = o[1] + q[0] * u[1] + q[1] * v[1];
       if (eye) {
-        const larger = magnify(z, frame.perspective);
+        const larger = magnify(o[2] + q[0] * u[2] + q[1] * v[2], frame.perspective);
         x = eye[0] + (x - eye[0]) * larger;
         y = eye[1] + (y - eye[1]) * larger;
       }
@@ -135,6 +136,19 @@ function seenBox(frame: ChainFrame, eye?: Point): Box {
 const lag = (u: number, delay: number, stagger: number) =>
   u >= 1 || stagger >= 1 ? u : Math.min(1, Math.max(0, (u - delay * stagger) / (1 - stagger)));
 
+/**
+ * How far the outline of a letter may stray in a word of `count` letters. Letters get smaller as the
+ * word gets longer, so a curve needs fewer corners, and every corner costs creases in every frame.
+ */
+const strayOf = (count: number) => (count < 6 ? 0 : EM * Math.min(0.008, 0.0005 * count));
+
+/** The drawing with fewer corners. Colours are left alone: their edges have to keep meeting. */
+function coarser(drawing: Drawing | undefined, stray: number): Drawing | undefined {
+  if (!stray || !drawing || drawing.coloured) return drawing;
+  const layers = drawing.layers.map((l) => ({ ...l, rings: l.rings.map((r) => simplifyClosed(r, stray)) }));
+  return { ...drawing, layers };
+}
+
 /** Compile text that folds letter by letter. Undefined when it has to fold from one sheet. */
 export function compileLetters(
   targets: readonly OrigamiTarget[],
@@ -145,9 +159,12 @@ export function compileLetters(
   if (!lanes) return undefined;
   // A letter that comes twice is worked out once.
   const known = new Map<string, CompiledChain>();
+  const draw = options.drawText ?? drawText;
+  const stray = strayOf(lanes.length);
+  const rough: ChainOptions = { ...options, drawText: (text, font) => coarser(draw(text, font), stray) };
   const chains = lanes.map((lane) => {
     const key = JSON.stringify(lane);
-    const chain = known.get(key) ?? compile(lane, options);
+    const chain = known.get(key) ?? compile(lane, rough);
     known.set(key, chain);
     return chain;
   });
@@ -236,13 +253,21 @@ export function compileLetters(
       stepProgress: u,
       progress: p,
     };
+    // Letters that come twice are folded once, unless one of them is late.
+    const folded = new Map<CompiledChain, { own: number; frame: ChainFrame; look: Point; seen: Box }>();
     chains.forEach((chain, i) => {
       const own = maxProgress ? lag(u, late[i], scene?.stagger ?? 0) : 1;
-      const frame = chain.evaluate(maxProgress ? step + own : 0, scene, shownOnly);
-      // Every sheet is seen from right above, so that paper standing up never leans over the next.
-      const look = middle(seenBox(frame));
+      let twin = folded.get(chain);
+      if (twin?.own !== own) {
+        const frame = chain.evaluate(maxProgress ? step + own : 0, scene, shownOnly);
+        // Every sheet is seen from right above, so that paper standing up never leans over the next.
+        const look = middle(seenBox(frame));
+        twin = { own, frame, look, seen: seenBox(frame, look) };
+        folded.set(chain, twin);
+      }
+      const { frame, look, seen } = twin;
       const space = spaceAt(i, step, u);
-      const { k, from, to } = fitted(seenBox(frame, look), space);
+      const { k, from, to } = fitted(seen, space);
       const at = ([x, y]: Point): Point => [to[0] + k * (x - from[0]), to[1] + k * (y - from[1])];
       const eye = at(look);
       const looks = new Map<SheetLook, SheetLook>();
@@ -264,17 +289,28 @@ export function compileLetters(
       const before = merged.panels.length;
       for (const panel of frame.panels) {
         const [r, d, n, o] = panel.pose;
-        const pose: Pose = [r, d, n, [...at([o[0], o[1]]), k * o[2]]];
+        const { poly, crease } = panel;
+        const scaled: Point[] = new Array(poly.length);
+        for (let c = 0; c < poly.length; c++) scaled[c] = [poly[c][0] * k, poly[c][1] * k];
+        // Spelled out, because spreading a panel is slow and a word can have ten thousand.
         merged.panels.push({
-          ...panel,
-          poly: panel.poly.map(([x, y]): Point => [x * k, y * k]),
-          crease: [
-            [panel.crease[0][0] * k, panel.crease[0][1] * k],
-            [panel.crease[1][0] * k, panel.crease[1][1] * k],
-          ],
-          pose,
+          poly: scaled,
+          pose: [r, d, n, [to[0] + k * (o[0] - from[0]), to[1] + k * (o[1] - from[1]), k * o[2]]],
           parent: panel.parent < 0 ? panel.parent : panel.parent + before,
+          crease: [
+            [crease[0][0] * k, crease[0][1] * k],
+            [crease[1][0] * k, crease[1][1] * k],
+          ],
+          visible: panel.visible,
+          layer: panel.layer,
+          color: panel.color,
+          odd: panel.odd,
+          opacity: panel.opacity,
+          isCrease: panel.isCrease,
+          foldAmount: panel.foldAmount,
           area3d: panel.area3d * k * k,
+          outward: panel.outward,
+          pleat: panel.pleat,
           sheet: lookOf(panel.sheet ?? frame),
         });
       }

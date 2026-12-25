@@ -591,35 +591,3 @@ export class OrigamiEngine {
     };
   }
 }
-
-// Follow the silhouette from the first occupied scanline to the last.
-export function route(
-  alpha: Uint8Array,
-  width: number,
-  height: number,
-  step: number,
-) {
-  const bands = [];
-  for (let y = 0; y < height; y++) {
-    if (!alpha.subarray(y * width, (y + 1) * width).some((a) => a > 0))
-      continue;
-    let left = width,
-      right = 0,
-      bottom = y;
-    for (
-      let row = y;
-      row < Math.min(y + Math.max(1, Math.round(step)), height);
-      row++
-    ) {
-      for (let x = 0; x < width; x++)
-        if (alpha[row * width + x]) {
-          left = Math.min(left, x);
-          right = Math.max(right, x + 1);
-          bottom = row;
-        }
-    }
-    bands.push({ x: left, y, w: right - left, h: bottom - y + 1 });
-    y = bottom;
-  }
-  return bands;
-}

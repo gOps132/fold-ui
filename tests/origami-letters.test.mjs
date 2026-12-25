@@ -123,3 +123,32 @@ test("an emoji that is cut out keeps all its colours", () => {
   const colours = JSON.stringify(compile("❤️A", "cut").evaluate(1).panels.map((panel) => panel.sheet ?? null));
   for (const colour of ["#d12a2a", "#ffffff"]) assert.ok(colours.includes(colour), colour);
 });
+
+test("a letter that comes twice folds in its own time", () => {
+  const chain = compile("AAA", "fold");
+  const lanes = (stagger) => {
+    const { panels } = chain.evaluate(0.5, { angle: 180, panelStagger: 0, stagger, order: "left-to-right" });
+    const size = panels.length / 3;
+    return [0, 1, 2].map((i) => panels.slice(i * size, (i + 1) * size).map((panel) => panel.foldAmount));
+  };
+  const together = lanes(0);
+  assert.deepEqual(together[0], together[2]);
+  const [early, , late] = lanes(0.3);
+  assert.notDeepEqual(early, late);
+});
+
+test("letters lose small bumps in a long word, never in a short one", () => {
+  // A bar with a step in its side, too small to see once twenty letters share the page.
+  const bumpy = () => ({
+    layers: [{ rings: [[[0, 0], [40, 0], [40, 50], [40.6, 50], [40.6, 100], [0, 100]]] }],
+    width: 40,
+    coloured: false,
+  });
+  const facesPerLetter = (text) => {
+    const chain = compileChain(word(text), { startShape: "square", morphMode: "cut", drawText: bumpy });
+    const { panels } = chain.evaluate(1, undefined, true);
+    return panels.length / text.length;
+  };
+  const [short, long] = [facesPerLetter("ABC"), facesPerLetter("ABCDEFGHIJKLMNOPQRST")];
+  assert.ok(long < short, `${long} faces for a letter, ${short} in a short word`);
+});

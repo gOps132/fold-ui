@@ -1,0 +1,374 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "fold-code-block",
+  "title": "Fold Code Block",
+  "description": "Cut-paper code sheet with header, line numbers, diff lines, horizontal scrolling, and a two-sided turning copy slip.",
+  "dependencies": [
+    "lucide-react"
+  ],
+  "files": [
+    {
+      "path": "registry/fold-ui/fold-code-block/fold-code-block.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { Check, Copy } from \"lucide-react\";\nimport { cn } from \"@/lib/utils\";\nimport { clamp, still, useSpring } from \"@/registry/fold-ui/lib/fold-ui/fold-mechanics\";\n\ntype CodeBlockContextValue = {\n  codeRef: React.RefObject<string>;\n};\n\nconst CodeBlockContext = React.createContext<CodeBlockContextValue | null>(null);\n\nexport type FoldCodeBlockProps = React.ComponentPropsWithoutRef<\"div\"> & {\n  /** Paper fibre grain opacity, 0 to 1. */\n  grain?: number;\n  /** Fold spring speed multiplier, 0.25 to 4. */\n  speed?: number;\n};\n\n/**\n * Cut-paper code sheet with header, line numbers, diff highlighting,\n * horizontal scrolling on small screens, and a two-sided turning copy slip.\n */\nexport const FoldCodeBlock = React.forwardRef<HTMLDivElement, FoldCodeBlockProps>(\n  function FoldCodeBlock({ grain, speed, className, style, children, ...rest }, ref) {\n    const codeRef = React.useRef(\"\");\n    const ctx = React.useMemo(() => ({ codeRef }), []);\n    const vars: React.CSSProperties = {\n      ...(grain === undefined ? {} : { \"--fold-grain\": Math.min(1, Math.max(0, grain)) }),\n      ...(speed === undefined ? {} : { \"--fold-speed\": Math.min(4, Math.max(0.25, speed)) }),\n      ...style,\n    } as React.CSSProperties;\n\n    return (\n      <CodeBlockContext.Provider value={ctx}>\n        <div\n          ref={ref}\n          data-slot=\"code-block\"\n          data-fold-component=\"code-block\"\n          className={cn(\"fold-code-block\", className)}\n          style={vars}\n          {...rest}\n        >\n          {children}\n        </div>\n      </CodeBlockContext.Provider>\n    );\n  },\n);\n\nexport type FoldCodeBlockHeaderProps = React.ComponentPropsWithoutRef<\"div\">;\n\nexport const FoldCodeBlockHeader = React.forwardRef<HTMLDivElement, FoldCodeBlockHeaderProps>(\n  function FoldCodeBlockHeader({ className, ...rest }, ref) {\n    return (\n      <div\n        ref={ref}\n        data-slot=\"code-block-header\"\n        className={cn(\"fold-code-block-header\", className)}\n        {...rest}\n      />\n    );\n  },\n);\n\nexport type FoldCodeBlockTitleProps = React.ComponentPropsWithoutRef<\"div\">;\n\nexport const FoldCodeBlockTitle = React.forwardRef<HTMLDivElement, FoldCodeBlockTitleProps>(\n  function FoldCodeBlockTitle({ className, ...rest }, ref) {\n    return (\n      <div\n        ref={ref}\n        data-slot=\"code-block-title\"\n        className={cn(\"fold-code-block-title\", className)}\n        {...rest}\n      />\n    );\n  },\n);\n\nexport type FoldCodeBlockActionsProps = React.ComponentPropsWithoutRef<\"div\">;\n\nexport const FoldCodeBlockActions = React.forwardRef<HTMLDivElement, FoldCodeBlockActionsProps>(\n  function FoldCodeBlockActions({ className, ...rest }, ref) {\n    return (\n      <div\n        ref={ref}\n        data-slot=\"code-block-actions\"\n        className={cn(\"fold-code-block-actions\", className)}\n        {...rest}\n      />\n    );\n  },\n);\n\nexport type FoldCodeBlockCopyButtonProps = Omit<\n  React.ComponentPropsWithoutRef<\"button\">,\n  \"onCopy\"\n> & {\n  /** Text copied to the clipboard. Defaults to the plain text inside `FoldCodeBlockContent`. */\n  value?: string;\n  /** Controlled copied state. */\n  copied?: boolean;\n  /** Initial copied state in uncontrolled mode. */\n  defaultCopied?: boolean;\n  onCopiedChange?: (copied: boolean) => void;\n  onCopy?: (value: string) => void;\n  /** Milliseconds before the slip turns back in uncontrolled mode. */\n  timeout?: number;\n  label?: string;\n  copiedLabel?: string;\n};\n\nexport const FoldCodeBlockCopyButton = React.forwardRef<\n  HTMLButtonElement,\n  FoldCodeBlockCopyButtonProps\n>(function FoldCodeBlockCopyButton(\n  {\n    value,\n    copied: controlledCopied,\n    defaultCopied = false,\n    onCopiedChange,\n    onCopy,\n    timeout = 2000,\n    label = \"Copy\",\n    copiedLabel = \"Copied\",\n    disabled = false,\n    onClick,\n    className,\n    ...rest\n  },\n  ref,\n) {\n  const ctx = React.useContext(CodeBlockContext);\n  const [uncontrolledCopied, setUncontrolledCopied] = React.useState(defaultCopied);\n  const isControlled = controlledCopied !== undefined;\n  const isCopied = isControlled ? controlledCopied : uncontrolledCopied;\n\n  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);\n  const leafRef = React.useRef<HTMLSpanElement>(null);\n\n  useSpring(\n    isCopied ? 1 : 0,\n    (p) => {\n      const leaf = leafRef.current;\n      if (!leaf) return;\n      const clamped = clamp(p);\n      if (still()) {\n        leaf.style.transform = \"\";\n        leaf.style.setProperty(\"--dim\", \"0\");\n        return;\n      }\n      const angle = clamped * 180;\n      leaf.style.transform = angle < 0.05 ? \"\" : `rotateX(${angle.toFixed(2)}deg)`;\n      const shade = Math.sin(clamped * Math.PI) * 0.28;\n      leaf.style.setProperty(\"--dim\", shade.toFixed(3));\n    },\n    { k: 220, c: 24 },\n  );\n\n  React.useEffect(() => {\n    return () => {\n      if (timerRef.current !== null) clearTimeout(timerRef.current);\n    };\n  }, []);\n\n  const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {\n    onClick?.(event);\n    if (event.defaultPrevented || disabled) return;\n\n    const text = value ?? ctx?.codeRef.current ?? \"\";\n    if (typeof navigator !== \"undefined\" && navigator.clipboard?.writeText) {\n      void navigator.clipboard.writeText(text).catch(() => {});\n    }\n    onCopy?.(text);\n\n    if (!isControlled) setUncontrolledCopied(true);\n    onCopiedChange?.(true);\n\n    if (timerRef.current !== null) clearTimeout(timerRef.current);\n    if (!isControlled && timeout > 0) {\n      timerRef.current = setTimeout(() => {\n        timerRef.current = null;\n        setUncontrolledCopied(false);\n        onCopiedChange?.(false);\n      }, timeout);\n    }\n  };\n\n  return (\n    <button\n      ref={ref}\n      type=\"button\"\n      disabled={disabled}\n      data-slot=\"code-block-copy\"\n      data-copied={isCopied ? \"true\" : \"false\"}\n      aria-label={isCopied ? copiedLabel : `${label} code`}\n      className={cn(\"fold-code-block-copy\", className)}\n      onClick={handleClick}\n      {...rest}\n    >\n      <span className=\"fold-code-block-copy-stage\" aria-hidden=\"true\">\n        <span ref={leafRef} className=\"fold-code-block-copy-leaf\">\n          <span className=\"fold-code-block-copy-front\">\n            <Copy className=\"h-3.5 w-3.5 shrink-0\" />\n            <span>{label}</span>\n          </span>\n          <span className=\"fold-code-block-copy-back\">\n            <Check className=\"h-3.5 w-3.5 shrink-0\" />\n            <span>{copiedLabel}</span>\n          </span>\n        </span>\n      </span>\n      <span role=\"status\" aria-live=\"polite\" className=\"sr-only\">\n        {isCopied ? copiedLabel : \"\"}\n      </span>\n    </button>\n  );\n});\n\nexport type FoldCodeBlockContentProps = React.ComponentPropsWithoutRef<\"div\"> & {\n  showLineNumbers?: boolean;\n  wrap?: boolean;\n};\n\nexport const FoldCodeBlockContent = React.forwardRef<HTMLDivElement, FoldCodeBlockContentProps>(\n  function FoldCodeBlockContent(\n    { showLineNumbers = false, wrap = false, className, children, ...rest },\n    ref,\n  ) {\n    const ctx = React.useContext(CodeBlockContext);\n    const codeElRef = React.useRef<HTMLElement>(null);\n\n    React.useLayoutEffect(() => {\n      if (!ctx) return;\n      if (typeof children === \"string\") {\n        ctx.codeRef.current = children;\n      } else if (codeElRef.current) {\n        ctx.codeRef.current = codeElRef.current.textContent ?? \"\";\n      }\n    }, [ctx, children]);\n\n    const body =\n      typeof children === \"string\" && showLineNumbers\n        ? children.split(\"\\n\").map((line, idx) => (\n            <FoldCodeBlockLine key={idx} lineNumber={idx + 1}>\n              {line.length ? line : \" \"}\n            </FoldCodeBlockLine>\n          ))\n        : children;\n\n    return (\n      <div\n        ref={ref}\n        dir=\"ltr\"\n        data-slot=\"code-block-content\"\n        data-line-numbers={showLineNumbers ? \"true\" : \"false\"}\n        data-wrap={wrap ? \"true\" : \"false\"}\n        className={cn(\"fold-code-block-content\", className)}\n        {...rest}\n      >\n        <pre className=\"fold-code-block-pre\">\n          <code ref={codeElRef} className=\"fold-code-block-code\">\n            {body}\n          </code>\n        </pre>\n      </div>\n    );\n  },\n);\n\nexport type FoldCodeBlockLineVariant = \"default\" | \"added\" | \"removed\" | \"highlight\";\n\nexport type FoldCodeBlockLineProps = React.ComponentPropsWithoutRef<\"span\"> & {\n  lineNumber?: number;\n  variant?: FoldCodeBlockLineVariant;\n};\n\nexport const FoldCodeBlockLine = React.forwardRef<HTMLSpanElement, FoldCodeBlockLineProps>(\n  function FoldCodeBlockLine(\n    { lineNumber, variant = \"default\", className, children, ...rest },\n    ref,\n  ) {\n    const marker = variant === \"added\" ? \"+\" : variant === \"removed\" ? \"-\" : null;\n\n    return (\n      <span\n        ref={ref}\n        data-slot=\"code-block-line\"\n        data-variant={variant}\n        className={cn(\"fold-code-block-line\", className)}\n        {...rest}\n      >\n        {lineNumber !== undefined && (\n          <span\n            aria-hidden=\"true\"\n            data-slot=\"code-block-line-number\"\n            className=\"fold-code-block-gutter\"\n          >\n            {lineNumber}\n          </span>\n        )}\n        {marker && (\n          <span aria-hidden=\"true\" className=\"fold-code-block-diff-mark\">\n            {marker}\n          </span>\n        )}\n        <span className=\"fold-code-block-line-text\">{children}</span>\n      </span>\n    );\n  },\n);\n\nexport type FoldCodeBlockFooterProps = React.ComponentPropsWithoutRef<\"div\">;\n\nexport const FoldCodeBlockFooter = React.forwardRef<HTMLDivElement, FoldCodeBlockFooterProps>(\n  function FoldCodeBlockFooter({ className, ...rest }, ref) {\n    return (\n      <div\n        ref={ref}\n        data-slot=\"code-block-footer\"\n        className={cn(\"fold-code-block-footer\", className)}\n        {...rest}\n      />\n    );\n  },\n);\n",
+      "type": "registry:ui"
+    },
+    {
+      "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\n\n/** The paper mechanics every piece shares: a spring, a peeled corner, a chain of leaves and a row of pleats. */\nexport const still = () => typeof matchMedia === \"function\" && matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\nexport const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));\nconst rad = Math.PI / 180;\n\nexport type Spring = ReturnType<typeof spring>;\nexport function spring(from: number, draw: (x: number) => void, { k = 190, c = 25, eps = 0.001 } = {}) {\n  let x = from, v = 0, goal = from, raf = 0, last = 0;\n  const step = (now: number) => {\n    const dt = Math.min(0.032, (now - last) / 1000) / 4;\n    last = now;\n    for (let i = 0; i < 4; i++) { v += (k * (goal - x) - c * v) * dt; x += v * dt; }\n    if (Math.abs(goal - x) < eps && Math.abs(v) < eps * 20) { x = goal; v = 0; raf = 0; }\n    else raf = requestAnimationFrame(step);\n    draw(x);\n  };\n  const stop = () => { cancelAnimationFrame(raf); raf = 0; };\n  return {\n    get: () => x,\n    stop,\n    paint(next: typeof draw) { draw = next; },\n    /** Draws the current frame again, for new measurements; a running spring carries on. */\n    redraw() { draw(x); },\n    set(to: number) { stop(); goal = x = to; v = 0; draw(x); },\n    to(next: number) {\n      goal = next;\n      if (still()) { stop(); x = next; v = 0; draw(x); }\n      else if (!raf && x !== next) { last = performance.now(); raf = requestAnimationFrame(step); }\n    },\n  };\n}\n\n/** Follows `target`; `draw` paints each frame straight to the DOM. */\nexport function useSpring(target: number, draw: (x: number) => void, opts?: { k?: number; c?: number; eps?: number }) {\n  const [s] = React.useState(() => spring(target, draw, opts));\n  React.useLayoutEffect(() => s.paint(draw));\n  React.useLayoutEffect(() => { s.set(s.get()); return s.stop; }, [s]);\n  React.useEffect(() => s.to(target), [s, target]);\n  return s;\n}\n\ntype P = [number, number];\n/** The part of a polygon where `keep` is positive. */\nexport const cut = (poly: P[], keep: (p: P) => number): P[] =>\n  poly.flatMap((p, i) => {\n    const q = poly[(i + 1) % poly.length], a = keep(p), b = keep(q), out: P[] = a >= 0 ? [p] : [];\n    if (a >= 0 !== b >= 0) out.push([p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]);\n    return out;\n  });\n\n/** Pulls one corner of a sheet toward a point. The crease is where paper would really bend: halfway between the two. */\nexport function peeler(box: HTMLElement, under: HTMLElement, svg: SVGSVGElement) {\n  const [cast, flap, dim] = Array.from(svg.children) as SVGPolygonElement[];\n  let c: P = [1, 0], d: P = [0, 0], v: P = [0, 0], goal: P = [0, 0], next: { c: P; goal: P } | null = null;\n  let raf = 0, last = 0, sweep: { from: P; t0: number; done: () => void } | null = null;\n  const draw = () => {\n    const W = box.offsetWidth, H = box.offsetHeight, L = Math.hypot(d[0], d[1]);\n    svg.style.visibility = L < 0.6 ? \"hidden\" : \"visible\";\n    if (L < 0.6) { under.style.clipPath = \"polygon(0 0,0 0,0 0)\"; return; }\n    const n: P = [d[0] / L, d[1] / L], at = (p: P) => p[0] * n[0] + p[1] * n[1];\n    const m = at([c[0] * W, c[1] * H]) + L / 2, sheet: P[] = [[0, 0], [W, 0], [W, H], [0, H]];\n    const str = (poly: P[], unit = \"\", dx = 0, dy = 0) => poly.map((p) => `${(p[0] + dx).toFixed(1)}${unit} ${(p[1] + dy).toFixed(1)}${unit}`).join(\",\");\n    // The sheet under shows through where the corner has lifted away.\n    under.style.clipPath = `polygon(${str(cut(sheet, (p) => m - at(p)), \"px\") || \"0 0\"})`;\n    const over = cut(sheet, (p) => m - at(p)).map((p): P => { const k = 2 * (m - at(p)); return [p[0] + k * n[0], p[1] + k * n[1]]; });\n    svg.style.overflow = sweep ? \"hidden\" : \"visible\";\n    cast.setAttribute(\"points\", str(over, \"\", 3 * n[0], 3 * n[1] + 3));\n    flap.setAttribute(\"points\", str(over));\n    dim.setAttribute(\"points\", str(over));\n  };\n  const step = (now: number) => {\n    const dt = Math.min(0.032, (now - last) / 1000) / 4;\n    last = now;\n    raf = requestAnimationFrame(step);\n    if (sweep) {\n      const t = clamp((now - sweep.t0) / 520), e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;\n      const end: P = [(c[0] ? -1 : 1) * 2.02 * box.offsetWidth, (c[1] ? -1 : 1) * 2.02 * box.offsetHeight];\n      d = [sweep.from[0] + (end[0] - sweep.from[0]) * e, sweep.from[1] + (end[1] - sweep.from[1]) * e];\n      if (t === 1) { const { done } = sweep; sweep = null; done(); d = [0, 0]; v = [0, 0]; }\n    } else {\n      const to = next ? [0, 0] : goal;\n      for (let i = 0; i < 4; i++) for (const a of [0, 1] as const) { v[a] += (260 * (to[a] - d[a]) - 24 * v[a]) * dt; d[a] += v[a] * dt; }\n      // A sheet can't be pulled outward past its own corner.\n      for (const a of [0, 1] as const) if (d[a] * (c[a] ? -1 : 1) < 0) { d[a] = 0; v[a] = 0; }\n      if (next && Math.hypot(d[0], d[1]) < 6) { c = next.c; goal = next.goal; next = null; d = [0, 0]; v = [0, 0]; }\n      else if (!next && Math.hypot(d[0] - goal[0], d[1] - goal[1]) < 0.3 && Math.hypot(v[0], v[1]) < 3) { d = [...goal]; cancelAnimationFrame(raf); raf = 0; }\n    }\n    draw();\n  };\n  const go = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };\n  const pull = (corner: P, to: P) => {\n    if (sweep) return;\n    if (still()) { c = corner; d = [...to]; goal = to; draw(); return; }\n    if (corner[0] === c[0] && corner[1] === c[1]) { goal = to; next = null; } else next = { c: corner, goal: to };\n    go();\n  };\n  return {\n    stop() { cancelAnimationFrame(raf); raf = 0; },\n    pull,\n    rest: () => pull(next?.c ?? c, [0, 0]),\n    /** Lean the nearest corner toward the pointer. */\n    lean(x: number, y: number, press = false) {\n      const W = box.offsetWidth, H = box.offsetHeight, corner: P = [x > W / 2 ? 1 : 0, y > H / 2 ? 1 : 0];\n      let a = 12 + 0.4 * Math.abs(x - corner[0] * W), b = 12 + 0.55 * Math.abs(y - corner[1] * H);\n      const cap = Math.min(1, ((press ? 0.95 : 0.72) * H) / Math.hypot(a, b));\n      a *= cap; b *= cap;\n      pull(corner, [corner[0] ? -a : a, corner[1] ? -b : b]);\n    },\n    /** Turn the whole sheet over, starting at the lifted corner. */\n    sweep(done: () => void, corner?: P) {\n      if (sweep) return;\n      if (corner && (corner[0] !== c[0] || corner[1] !== c[1])) { c = corner; d = [0, 0]; v = [0, 0]; }\n      if (still()) { d = [0, 0]; goal = [0, 0]; draw(); done(); return; }\n      next = null; goal = [0, 0];\n      sweep = { from: [...d], t0: performance.now(), done };\n      go();\n    },\n  };\n}\n\nexport function Flap({ ref }: { ref: React.Ref<SVGSVGElement> }) {\n  return <svg ref={ref} className=\"fold-flap\" aria-hidden><polygon /><polygon /><polygon /></svg>;\n}\n\n/** Leaves joined end to end, each hinged to the one before. */\nexport function Leaves({ items, dir = \"down\", at, as: Tag = \"div\" }: { items: React.ReactNode[]; dir?: \"up\" | \"down\"; at: React.RefObject<(HTMLElement | null)[]>; as?: \"div\" | \"span\" }) {\n  const leaf = (i: number): React.ReactNode =>\n    i < items.length && (\n      <Tag role=\"none\" className=\"fold-leaf\" data-dir={dir} ref={(el: HTMLElement | null) => { at.current[i] = el; }}>\n        <Tag role=\"none\" className=\"fold-leaf-face\">{items[i]}</Tag>\n        <i className=\"fold-leaf-back\" aria-hidden />\n        {leaf(i + 1)}\n      </Tag>\n    );\n  return leaf(0);\n}\n/** 0 is a closed packet behind the first hinge, 1 is flat. Leaves let go one after another. */\nexport function unfold(leaves: (HTMLElement | null)[], count: number, p: number, dir: \"up\" | \"down\" = \"down\") {\n  const lag = 0.4, span = 1 + lag * (count - 1);\n  for (let i = 0; i < count; i++) {\n    const el = leaves[i];\n    if (!el) continue;\n    const t = clamp(p * span - lag * i), sign = (i % 2 ? 1 : -1) * (dir === \"up\" ? -1 : 1);\n    const a = (1 - t) * 178;\n    el.style.transform = a ? `rotateX(${(sign * a).toFixed(2)}deg)` : \"\";\n    el.style.setProperty(\"--dim\", (Math.sin(a * rad) * 0.32).toFixed(3));\n    el.style.visibility = p < 0.004 ? \"hidden\" : \"visible\";\n  }\n}\n\n/** Zigzag panels, end to end. Angles are in degrees from flat; returns the length they cover. */\nexport function pleat(panels: (HTMLElement | null)[], sizes: number[], angles: number[], axis: \"x\" | \"y\", raised = false) {\n  let at = 0, z = 0;\n  panels.forEach((el, i) => {\n    if (!el) return;\n    const away = (i % 2 === 0) !== raised, a = angles[i], r = a * rad;\n    const turn = axis === \"x\" ? `rotateY(${away ? a : -a}deg)` : `rotateX(${away ? -a : a}deg)`;\n    el.style.transform = axis === \"x\" ? `translate3d(${at.toFixed(2)}px,0,${z.toFixed(2)}px) ${turn}` : `translate3d(0,${at.toFixed(2)}px,${z.toFixed(2)}px) ${turn}`;\n    el.style.setProperty(\"--dim\", (Math.sin(r) * (away ? 0.42 : 0.14)).toFixed(3));\n    z += (away ? -1 : 1) * sizes[i] * Math.sin(r);\n    at += sizes[i] * Math.cos(r);\n  });\n  return at;\n}\n\n/** Content on pleats that pushes the page down as it opens. */\nexport function PleatBox({ open, children, className = \"\", ...rest }: { open: boolean; children: React.ReactNode[] } & Omit<React.ComponentProps<\"div\">, \"children\">) {\n  const box = React.useRef<HTMLDivElement>(null);\n  const panels = React.useRef<(HTMLElement | null)[]>([]);\n  const motion = useSpring(open ? 1 : 0, (p) => {\n    const el = box.current, a = Math.acos(clamp(p)) / rad;\n    if (!el) return;\n    el.style.height = `${pleat(panels.current, children.map((_, i) => panels.current[i]?.offsetHeight ?? 0), children.map(() => a), \"y\")}px`;\n    el.style.visibility = p < 0.004 ? \"hidden\" : \"visible\";\n  }, { k: 150, c: 23 });\n  // A narrower page wraps the words and makes a panel taller, so the pleats are laid out again.\n  React.useEffect(() => {\n    if (typeof ResizeObserver === \"undefined\") return;\n    const watch = new ResizeObserver(() => motion.redraw());\n    panels.current.forEach((panel) => panel && watch.observe(panel));\n    return () => watch.disconnect();\n  }, [motion, children.length]);\n  return (\n    <div {...rest} ref={box} inert={!open} className={`fold-pleats ${className}`}>\n      {children.map((c, i) => <div key={i} ref={(el) => { panels.current[i] = el; }} className=\"fold-pleat-panel\">{c}</div>)}\n    </div>\n  );\n}\n",
+      "type": "registry:lib"
+    }
+  ],
+  "cssVars": {
+    "light": {
+      "fold-face": "#a62c37",
+      "fold-back": "#a5c8d1",
+      "fold-on-back": "#111314"
+    },
+    "dark": {
+      "fold-face": "#d85a47",
+      "fold-back": "#86aba2",
+      "fold-on-back": "#111618"
+    }
+  },
+  "css": {
+    ":root": {
+      "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+      "--fold-nav": "var(--nav, var(--fold-surface))",
+      "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+      "--fold-ink": "var(--ink, var(--foreground, #111314))",
+      "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+      "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+      "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+      "--fold-accent": "var(--primary, #a62c37)",
+      "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+      "--fold-block-ink": "var(--block-1, #16202a)",
+      "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+      "--fold-block-2": "var(--block-2, #1f463d)",
+      "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+      "--fold-block-3": "var(--block-3, #c99b49)",
+      "--fold-on-block-3": "var(--on-block-3, #111314)",
+      "--fold-crease": "17 19 20",
+      "--fold-lit": "var(--lit, 255 252 244)",
+      "--fold-shade": "var(--shade, 22 32 42)",
+      "--fold-grain": "1",
+      "--fold-speed": "1",
+      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+      "--fold-seam": "var(--seam, 6px)",
+      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+    },
+    ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+      "--fold-surface": "#1b2026",
+      "--fold-nav": "#171c22",
+      "--fold-stage": "#242b33",
+      "--fold-ink": "#efe7d8",
+      "--fold-ink-muted": "#b7afa0",
+      "--fold-rule": "#3e4752",
+      "--fold-rule-strong": "#efe7d8",
+      "--fold-accent": "var(--primary, #e8735f)",
+      "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+      "--fold-block-ink": "#11151a",
+      "--fold-on-ink": "#efe7d8",
+      "--fold-block-2": "#244d43",
+      "--fold-on-block-2": "#efe7d8",
+      "--fold-block-3": "#cfa252",
+      "--fold-on-block-3": "#14171a",
+      "--fold-crease": "0 0 0",
+      "--fold-lit": "255 250 240",
+      "--fold-shade": "0 0 0"
+    },
+    "@layer components": {
+      ".fold-flap": {
+        "position": "absolute",
+        "inset": "0",
+        "width": "100%",
+        "height": "100%",
+        "overflow": "visible",
+        "visibility": "hidden",
+        "pointer-events": "none"
+      },
+      ".fold-flap polygon": {
+        "fill": "rgb(var(--fold-shade) / 0.18)"
+      },
+      ".fold-flap polygon + polygon": {
+        "fill": "var(--fold-flap, var(--fold-back))",
+        "stroke": "rgb(var(--fold-shade) / 0.55)",
+        "stroke-width": "1",
+        "stroke-linejoin": "round"
+      },
+      ".fold-flap polygon + polygon + polygon": {
+        "fill": "rgb(var(--fold-shade) / 0.06)",
+        "stroke": "none"
+      },
+      ".fold-leaf": {
+        "position": "absolute",
+        "left": "0",
+        "right": "0",
+        "top": "100%",
+        "height": "var(--fold-leaf, 4.5rem)",
+        "transform-origin": "top",
+        "transform-style": "preserve-3d"
+      },
+      ".fold-leaf[data-dir=\"up\"]": {
+        "top": "auto",
+        "bottom": "100%",
+        "transform-origin": "bottom"
+      },
+      ".fold-leaf-face, .fold-leaf-back": {
+        "position": "absolute",
+        "inset": "0",
+        "backface-visibility": "hidden",
+        "border": "1px solid var(--fold-ink)"
+      },
+      ".fold-leaf-face": {
+        "background": "var(--fold-surface)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-leaf-back": {
+        "background": "var(--fold-back)",
+        "transform": "rotateX(180deg)"
+      },
+      ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+        "border-top-width": "0"
+      },
+      ".fold-leaf[data-dir=\"up\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+        "border-bottom-width": "0"
+      },
+      ".fold-leaf-face::after, .fold-leaf-back::after, .fold-pleat-panel::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset": "0",
+        "background": "rgb(var(--fold-shade))",
+        "opacity": "var(--dim, 0)",
+        "pointer-events": "none"
+      },
+      ".fold-pleats": {
+        "position": "relative",
+        "perspective": "1100px"
+      },
+      ".fold-pleat-panel": {
+        "position": "absolute",
+        "inset-inline": "0",
+        "top": "0",
+        "height": "var(--fold-panel, 4rem)",
+        "display": "flex",
+        "align-items": "center",
+        "gap": "1.5rem",
+        "padding-inline": "1.5rem",
+        "transform-origin": "top",
+        "background": "var(--fold-surface)",
+        "border-inline": "1px solid var(--fold-ink)"
+      },
+      ".fold-code-block": {
+        "position": "relative",
+        "isolation": "isolate",
+        "width": "100%",
+        "min-width": "0",
+        "max-width": "100%",
+        "border": "1px solid var(--fold-rule-strong)",
+        "border-radius": "0",
+        "background": "var(--fold-surface)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-code-block::before": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset": "0",
+        "z-index": "-1",
+        "pointer-events": "none",
+        "background-image": "var(--fold-washi)",
+        "opacity": "var(--fold-grain, 1)"
+      },
+      ".fold-code-block-header": {
+        "display": "flex",
+        "align-items": "center",
+        "justify-content": "space-between",
+        "gap": "0.75rem",
+        "min-height": "2.75rem",
+        "padding": "0 0 0 0.875rem",
+        "border-bottom": "1px solid var(--fold-rule)",
+        "background": "var(--fold-stage)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-code-block-title": {
+        "min-width": "0",
+        "overflow": "hidden",
+        "text-overflow": "ellipsis",
+        "white-space": "nowrap",
+        "font-family": "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
+        "font-size": "0.8125rem",
+        "font-weight": "500",
+        "color": "var(--fold-ink-muted)"
+      },
+      ".fold-code-block-actions": {
+        "display": "inline-flex",
+        "flex": "none",
+        "align-items": "stretch"
+      },
+      ".fold-code-block > .fold-code-block-actions": {
+        "position": "absolute",
+        "top": "0",
+        "right": "0",
+        "z-index": "10"
+      },
+      ".fold-code-block-copy": {
+        "position": "relative",
+        "display": "inline-flex",
+        "align-items": "center",
+        "justify-content": "center",
+        "min-width": "5.75rem",
+        "min-height": "2.75rem",
+        "padding": "0",
+        "border": "0",
+        "border-left": "1px solid var(--fold-rule)",
+        "border-radius": "0",
+        "background": "transparent",
+        "color": "var(--fold-ink)",
+        "font-size": "0.75rem",
+        "font-weight": "600",
+        "cursor": "pointer"
+      },
+      ".fold-code-block-copy:disabled": {
+        "opacity": "0.5",
+        "cursor": "not-allowed"
+      },
+      ".fold-code-block-copy-stage": {
+        "position": "relative",
+        "display": "block",
+        "width": "100%",
+        "height": "2.75rem",
+        "perspective": "420px"
+      },
+      ".fold-code-block-copy-leaf": {
+        "position": "absolute",
+        "inset": "0",
+        "display": "block",
+        "transform-origin": "center",
+        "transform-style": "preserve-3d"
+      },
+      ".fold-code-block-copy-front, .fold-code-block-copy-back": {
+        "position": "absolute",
+        "inset": "0",
+        "display": "inline-flex",
+        "align-items": "center",
+        "justify-content": "center",
+        "gap": "0.375rem",
+        "padding-inline": "0.75rem",
+        "backface-visibility": "hidden",
+        "white-space": "nowrap"
+      },
+      ".fold-code-block-copy-front": {
+        "background": "var(--fold-surface)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-code-block-copy-back": {
+        "background": "var(--fold-back)",
+        "color": "var(--fold-on-back)",
+        "transform": "rotateX(180deg)"
+      },
+      ".fold-code-block-copy-front::after, .fold-code-block-copy-back::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset": "0",
+        "background": "rgb(var(--fold-shade))",
+        "opacity": "var(--dim, 0)",
+        "pointer-events": "none"
+      },
+      ".fold-code-block-content": {
+        "min-width": "0",
+        "max-width": "100%",
+        "overflow-x": "auto"
+      },
+      ".fold-code-block-pre": {
+        "margin": "0",
+        "padding": "0.875rem 0",
+        "font-family": "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
+        "font-size": "0.8125rem",
+        "line-height": "1.6",
+        "tab-size": "2"
+      },
+      ".fold-code-block-content[data-wrap=\"true\"] .fold-code-block-pre": {
+        "white-space": "pre-wrap",
+        "overflow-wrap": "anywhere"
+      },
+      ".fold-code-block-code": {
+        "display": "block",
+        "min-width": "fit-content",
+        "font-family": "inherit"
+      },
+      ".fold-code-block-content[data-line-numbers=\"false\"] .fold-code-block-code": {
+        "padding-inline": "1rem"
+      },
+      ".fold-code-block-line": {
+        "display": "flex",
+        "align-items": "baseline",
+        "min-width": "100%",
+        "padding-inline": "1rem"
+      },
+      ".fold-code-block-line[data-variant=\"added\"]": {
+        "border-left": "2px solid color-mix(in srgb, var(--fold-back) 75%, var(--fold-ink))",
+        "background": "color-mix(in srgb, var(--fold-back) 26%, transparent)",
+        "padding-inline-start": "calc(1rem - 2px)"
+      },
+      ".fold-code-block-line[data-variant=\"removed\"]": {
+        "border-left": "2px solid var(--fold-accent)",
+        "background": "color-mix(in srgb, var(--fold-accent) 14%, transparent)",
+        "padding-inline-start": "calc(1rem - 2px)"
+      },
+      ".fold-code-block-line[data-variant=\"highlight\"]": {
+        "border-left": "2px solid var(--fold-rule-strong)",
+        "background": "var(--fold-stage)",
+        "padding-inline-start": "calc(1rem - 2px)"
+      },
+      ".fold-code-block-gutter": {
+        "flex": "none",
+        "width": "2rem",
+        "margin-inline-end": "0.875rem",
+        "text-align": "right",
+        "color": "var(--fold-ink-muted)",
+        "font-variant-numeric": "tabular-nums",
+        "user-select": "none"
+      },
+      ".fold-code-block-diff-mark": {
+        "flex": "none",
+        "width": "1rem",
+        "color": "var(--fold-ink-muted)",
+        "user-select": "none"
+      },
+      ".fold-code-block-line-text": {
+        "min-width": "0",
+        "flex": "1"
+      },
+      ".fold-code-block-footer": {
+        "display": "flex",
+        "align-items": "center",
+        "justify-content": "space-between",
+        "gap": "0.75rem",
+        "padding": "0.5rem 0.875rem",
+        "border-top": "1px solid var(--fold-rule)",
+        "background": "var(--fold-stage)",
+        "color": "var(--fold-ink-muted)",
+        "font-size": "0.75rem"
+      }
+    },
+    "@media (prefers-reduced-motion: reduce)": {
+      ".fold-code-block-copy-front, .fold-code-block-copy-back": {
+        "transform": "none",
+        "transition": "opacity 180ms ease"
+      },
+      ".fold-code-block-copy[data-copied=\"false\"] .fold-code-block-copy-front": {
+        "opacity": "1"
+      },
+      ".fold-code-block-copy[data-copied=\"false\"] .fold-code-block-copy-back": {
+        "opacity": "0"
+      },
+      ".fold-code-block-copy[data-copied=\"true\"] .fold-code-block-copy-front": {
+        "opacity": "0"
+      },
+      ".fold-code-block-copy[data-copied=\"true\"] .fold-code-block-copy-back": {
+        "opacity": "1"
+      }
+    }
+  },
+  "type": "registry:ui"
+}

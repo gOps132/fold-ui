@@ -1,0 +1,268 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "fold-spinner",
+  "title": "Fold Spinner",
+  "description": "Non-looping four-flap paper indicator that advances folds only on real progress or status changes.",
+  "files": [
+    {
+      "path": "registry/fold-ui/fold-spinner/fold-spinner.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { clamp, still, useSpring } from \"@/registry/fold-ui/lib/fold-ui/fold-mechanics\";\n\nexport type FoldSpinnerSize = \"sm\" | \"md\" | \"lg\";\n\nexport type FoldSpinnerProps = React.HTMLAttributes<HTMLDivElement> & {\n  /** Current status text announced in the polite live region. */\n  status?: string;\n  /** Numeric progress value (0 to `max`). Advances the four paper folds continuously. */\n  value?: number;\n  /** Upper bound for `value`. Defaults to `100`. */\n  max?: number;\n  /** Discrete step count (0 to `steps`). Used when `value` is omitted. */\n  step?: number;\n  /** Total number of discrete steps. Defaults to `4`. */\n  steps?: number;\n  /** Hides the status label visually while keeping it accessible to screen readers. */\n  hideLabel?: boolean;\n  /** Size of the four-flap square glyph. */\n  size?: FoldSpinnerSize;\n  /** Spring speed multiplier (0.25 to 4). */\n  speed?: number;\n  /** Mutes the indicator visually. */\n  disabled?: boolean;\n};\n\nconst RAD = Math.PI / 180;\n\n// Each quadrant turns 180° in place clockwise (top-left, top-right, bottom-right, bottom-left).\nconst FLAP_AXES: Array<{ axis: \"X\" | \"Y\"; sign: 1 | -1 }> = [\n  { axis: \"X\", sign: -1 }, // top-left turns vertically\n  { axis: \"Y\", sign: -1 }, // top-right turns horizontally\n  { axis: \"X\", sign: 1 },  // bottom-right turns vertically\n  { axis: \"Y\", sign: 1 },  // bottom-left turns horizontally\n];\n\n/**\n * Non-looping progress indicator built from four hinged paper flaps.\n * Folds advance only when `value`, `step`, or `status` changes, paired with\n * a clear polite status readout.\n */\nexport const FoldSpinner = React.forwardRef<HTMLDivElement, FoldSpinnerProps>(\n  function FoldSpinner(\n    {\n      status = \"Waiting\",\n      value,\n      max = 100,\n      step,\n      steps = 4,\n      hideLabel = false,\n      size = \"md\",\n      speed,\n      disabled = false,\n      className,\n      ...rest\n    },\n    ref,\n  ) {\n    const [statusTrack, setStatusTrack] = React.useState(() => ({\n      last: status,\n      count: 0,\n    }));\n\n    if (status !== statusTrack.last) {\n      setStatusTrack({\n        last: status,\n        count: status ? statusTrack.count + 1 : statusTrack.count,\n      });\n    }\n\n    const safeMax = max > 0 ? max : 100;\n    const safeSteps = steps > 0 ? steps : 4;\n\n    const hasNumeric = value !== undefined;\n    const hasStep = step !== undefined;\n\n    const derivedStep = hasStep\n      ? clamp(step, 0, safeSteps)\n      : statusTrack.count % (safeSteps + 1);\n\n    const targetProgress = hasNumeric\n      ? clamp(value / safeMax, 0, 1)\n      : clamp(derivedStep / safeSteps, 0, 1);\n\n    const flapsRef = React.useRef<(HTMLSpanElement | null)[]>([]);\n    const kScale = speed && speed > 0 ? Math.min(4, Math.max(0.25, speed)) : 1;\n\n    useSpring(\n      targetProgress,\n      (raw) => {\n        const p = clamp(raw, 0, 1);\n        const reduced = still();\n        for (let i = 0; i < 4; i++) {\n          const el = flapsRef.current[i];\n          if (!el) continue;\n          const local = clamp(p * 4 - i, 0, 1);\n          el.dataset.folded = local >= 0.5 ? \"true\" : \"false\";\n          if (reduced) {\n            el.style.transform = \"\";\n            el.style.setProperty(\"--dim\", \"0\");\n            el.style.setProperty(\"--fold-flap-fade\", local >= 0.5 ? \"1\" : \"0\");\n          } else {\n            const angle = local * 180;\n            const { axis, sign } = FLAP_AXES[i];\n            el.style.transform =\n              angle > 0.1 ? `rotate${axis}(${(sign * angle).toFixed(2)}deg)` : \"\";\n            el.style.setProperty(\"--dim\", (Math.sin(angle * RAD) * 0.3).toFixed(3));\n            el.style.removeProperty(\"--fold-flap-fade\");\n          }\n        }\n      },\n      { k: 185 * kScale * kScale, c: 25 * kScale },\n    );\n\n    const roundedProgress = Number(targetProgress.toFixed(4));\n\n    return (\n      <div\n        ref={ref}\n        role=\"status\"\n        aria-live=\"polite\"\n        aria-atomic=\"true\"\n        data-fold-component=\"spinner\"\n        data-size={size}\n        data-progress={String(roundedProgress)}\n        data-step={String(hasNumeric ? Math.round(targetProgress * 4) : derivedStep)}\n        data-disabled={disabled ? \"true\" : undefined}\n        className={cn(\"fold-spinner\", className)}\n        {...rest}\n      >\n        <span className=\"fold-spinner-sheet\" aria-hidden=\"true\">\n          {[0, 1, 2, 3].map((i) => (\n            <span key={i} className=\"fold-spinner-cell\" data-quadrant={i}>\n              <span\n                ref={(el) => {\n                  flapsRef.current[i] = el;\n                }}\n                className=\"fold-spinner-flap\"\n                data-quadrant={i}\n                data-folded={targetProgress * 4 - i >= 0.5 ? \"true\" : \"false\"}\n              >\n                <span className=\"fold-spinner-face\" />\n                <span className=\"fold-spinner-back\" />\n              </span>\n            </span>\n          ))}\n        </span>\n        <span className={cn(\"fold-spinner-label\", hideLabel && \"sr-only\")}>\n          {status}\n        </span>\n      </div>\n    );\n  },\n);\n",
+      "type": "registry:ui"
+    },
+    {
+      "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\n\n/** The paper mechanics every piece shares: a spring, a peeled corner, a chain of leaves and a row of pleats. */\nexport const still = () => typeof matchMedia === \"function\" && matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\nexport const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));\nconst rad = Math.PI / 180;\n\nexport type Spring = ReturnType<typeof spring>;\nexport function spring(from: number, draw: (x: number) => void, { k = 190, c = 25, eps = 0.001 } = {}) {\n  let x = from, v = 0, goal = from, raf = 0, last = 0;\n  const step = (now: number) => {\n    const dt = Math.min(0.032, (now - last) / 1000) / 4;\n    last = now;\n    for (let i = 0; i < 4; i++) { v += (k * (goal - x) - c * v) * dt; x += v * dt; }\n    if (Math.abs(goal - x) < eps && Math.abs(v) < eps * 20) { x = goal; v = 0; raf = 0; }\n    else raf = requestAnimationFrame(step);\n    draw(x);\n  };\n  const stop = () => { cancelAnimationFrame(raf); raf = 0; };\n  return {\n    get: () => x,\n    stop,\n    paint(next: typeof draw) { draw = next; },\n    /** Draws the current frame again, for new measurements; a running spring carries on. */\n    redraw() { draw(x); },\n    set(to: number) { stop(); goal = x = to; v = 0; draw(x); },\n    to(next: number) {\n      goal = next;\n      if (still()) { stop(); x = next; v = 0; draw(x); }\n      else if (!raf && x !== next) { last = performance.now(); raf = requestAnimationFrame(step); }\n    },\n  };\n}\n\n/** Follows `target`; `draw` paints each frame straight to the DOM. */\nexport function useSpring(target: number, draw: (x: number) => void, opts?: { k?: number; c?: number; eps?: number }) {\n  const [s] = React.useState(() => spring(target, draw, opts));\n  React.useLayoutEffect(() => s.paint(draw));\n  React.useLayoutEffect(() => { s.set(s.get()); return s.stop; }, [s]);\n  React.useEffect(() => s.to(target), [s, target]);\n  return s;\n}\n\ntype P = [number, number];\n/** The part of a polygon where `keep` is positive. */\nexport const cut = (poly: P[], keep: (p: P) => number): P[] =>\n  poly.flatMap((p, i) => {\n    const q = poly[(i + 1) % poly.length], a = keep(p), b = keep(q), out: P[] = a >= 0 ? [p] : [];\n    if (a >= 0 !== b >= 0) out.push([p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]);\n    return out;\n  });\n\n/** Pulls one corner of a sheet toward a point. The crease is where paper would really bend: halfway between the two. */\nexport function peeler(box: HTMLElement, under: HTMLElement, svg: SVGSVGElement) {\n  const [cast, flap, dim] = Array.from(svg.children) as SVGPolygonElement[];\n  let c: P = [1, 0], d: P = [0, 0], v: P = [0, 0], goal: P = [0, 0], next: { c: P; goal: P } | null = null;\n  let raf = 0, last = 0, sweep: { from: P; t0: number; done: () => void } | null = null;\n  const draw = () => {\n    const W = box.offsetWidth, H = box.offsetHeight, L = Math.hypot(d[0], d[1]);\n    svg.style.visibility = L < 0.6 ? \"hidden\" : \"visible\";\n    if (L < 0.6) { under.style.clipPath = \"polygon(0 0,0 0,0 0)\"; return; }\n    const n: P = [d[0] / L, d[1] / L], at = (p: P) => p[0] * n[0] + p[1] * n[1];\n    const m = at([c[0] * W, c[1] * H]) + L / 2, sheet: P[] = [[0, 0], [W, 0], [W, H], [0, H]];\n    const str = (poly: P[], unit = \"\", dx = 0, dy = 0) => poly.map((p) => `${(p[0] + dx).toFixed(1)}${unit} ${(p[1] + dy).toFixed(1)}${unit}`).join(\",\");\n    // The sheet under shows through where the corner has lifted away.\n    under.style.clipPath = `polygon(${str(cut(sheet, (p) => m - at(p)), \"px\") || \"0 0\"})`;\n    const over = cut(sheet, (p) => m - at(p)).map((p): P => { const k = 2 * (m - at(p)); return [p[0] + k * n[0], p[1] + k * n[1]]; });\n    svg.style.overflow = sweep ? \"hidden\" : \"visible\";\n    cast.setAttribute(\"points\", str(over, \"\", 3 * n[0], 3 * n[1] + 3));\n    flap.setAttribute(\"points\", str(over));\n    dim.setAttribute(\"points\", str(over));\n  };\n  const step = (now: number) => {\n    const dt = Math.min(0.032, (now - last) / 1000) / 4;\n    last = now;\n    raf = requestAnimationFrame(step);\n    if (sweep) {\n      const t = clamp((now - sweep.t0) / 520), e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;\n      const end: P = [(c[0] ? -1 : 1) * 2.02 * box.offsetWidth, (c[1] ? -1 : 1) * 2.02 * box.offsetHeight];\n      d = [sweep.from[0] + (end[0] - sweep.from[0]) * e, sweep.from[1] + (end[1] - sweep.from[1]) * e];\n      if (t === 1) { const { done } = sweep; sweep = null; done(); d = [0, 0]; v = [0, 0]; }\n    } else {\n      const to = next ? [0, 0] : goal;\n      for (let i = 0; i < 4; i++) for (const a of [0, 1] as const) { v[a] += (260 * (to[a] - d[a]) - 24 * v[a]) * dt; d[a] += v[a] * dt; }\n      // A sheet can't be pulled outward past its own corner.\n      for (const a of [0, 1] as const) if (d[a] * (c[a] ? -1 : 1) < 0) { d[a] = 0; v[a] = 0; }\n      if (next && Math.hypot(d[0], d[1]) < 6) { c = next.c; goal = next.goal; next = null; d = [0, 0]; v = [0, 0]; }\n      else if (!next && Math.hypot(d[0] - goal[0], d[1] - goal[1]) < 0.3 && Math.hypot(v[0], v[1]) < 3) { d = [...goal]; cancelAnimationFrame(raf); raf = 0; }\n    }\n    draw();\n  };\n  const go = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };\n  const pull = (corner: P, to: P) => {\n    if (sweep) return;\n    if (still()) { c = corner; d = [...to]; goal = to; draw(); return; }\n    if (corner[0] === c[0] && corner[1] === c[1]) { goal = to; next = null; } else next = { c: corner, goal: to };\n    go();\n  };\n  return {\n    stop() { cancelAnimationFrame(raf); raf = 0; },\n    pull,\n    rest: () => pull(next?.c ?? c, [0, 0]),\n    /** Lean the nearest corner toward the pointer. */\n    lean(x: number, y: number, press = false) {\n      const W = box.offsetWidth, H = box.offsetHeight, corner: P = [x > W / 2 ? 1 : 0, y > H / 2 ? 1 : 0];\n      let a = 12 + 0.4 * Math.abs(x - corner[0] * W), b = 12 + 0.55 * Math.abs(y - corner[1] * H);\n      const cap = Math.min(1, ((press ? 0.95 : 0.72) * H) / Math.hypot(a, b));\n      a *= cap; b *= cap;\n      pull(corner, [corner[0] ? -a : a, corner[1] ? -b : b]);\n    },\n    /** Turn the whole sheet over, starting at the lifted corner. */\n    sweep(done: () => void, corner?: P) {\n      if (sweep) return;\n      if (corner && (corner[0] !== c[0] || corner[1] !== c[1])) { c = corner; d = [0, 0]; v = [0, 0]; }\n      if (still()) { d = [0, 0]; goal = [0, 0]; draw(); done(); return; }\n      next = null; goal = [0, 0];\n      sweep = { from: [...d], t0: performance.now(), done };\n      go();\n    },\n  };\n}\n\nexport function Flap({ ref }: { ref: React.Ref<SVGSVGElement> }) {\n  return <svg ref={ref} className=\"fold-flap\" aria-hidden><polygon /><polygon /><polygon /></svg>;\n}\n\n/** Leaves joined end to end, each hinged to the one before. */\nexport function Leaves({ items, dir = \"down\", at, as: Tag = \"div\" }: { items: React.ReactNode[]; dir?: \"up\" | \"down\"; at: React.RefObject<(HTMLElement | null)[]>; as?: \"div\" | \"span\" }) {\n  const leaf = (i: number): React.ReactNode =>\n    i < items.length && (\n      <Tag role=\"none\" className=\"fold-leaf\" data-dir={dir} ref={(el: HTMLElement | null) => { at.current[i] = el; }}>\n        <Tag role=\"none\" className=\"fold-leaf-face\">{items[i]}</Tag>\n        <i className=\"fold-leaf-back\" aria-hidden />\n        {leaf(i + 1)}\n      </Tag>\n    );\n  return leaf(0);\n}\n/** 0 is a closed packet behind the first hinge, 1 is flat. Leaves let go one after another. */\nexport function unfold(leaves: (HTMLElement | null)[], count: number, p: number, dir: \"up\" | \"down\" = \"down\") {\n  const lag = 0.4, span = 1 + lag * (count - 1);\n  for (let i = 0; i < count; i++) {\n    const el = leaves[i];\n    if (!el) continue;\n    const t = clamp(p * span - lag * i), sign = (i % 2 ? 1 : -1) * (dir === \"up\" ? -1 : 1);\n    const a = (1 - t) * 178;\n    el.style.transform = a ? `rotateX(${(sign * a).toFixed(2)}deg)` : \"\";\n    el.style.setProperty(\"--dim\", (Math.sin(a * rad) * 0.32).toFixed(3));\n    el.style.visibility = p < 0.004 ? \"hidden\" : \"visible\";\n  }\n}\n\n/** Zigzag panels, end to end. Angles are in degrees from flat; returns the length they cover. */\nexport function pleat(panels: (HTMLElement | null)[], sizes: number[], angles: number[], axis: \"x\" | \"y\", raised = false) {\n  let at = 0, z = 0;\n  panels.forEach((el, i) => {\n    if (!el) return;\n    const away = (i % 2 === 0) !== raised, a = angles[i], r = a * rad;\n    const turn = axis === \"x\" ? `rotateY(${away ? a : -a}deg)` : `rotateX(${away ? -a : a}deg)`;\n    el.style.transform = axis === \"x\" ? `translate3d(${at.toFixed(2)}px,0,${z.toFixed(2)}px) ${turn}` : `translate3d(0,${at.toFixed(2)}px,${z.toFixed(2)}px) ${turn}`;\n    el.style.setProperty(\"--dim\", (Math.sin(r) * (away ? 0.42 : 0.14)).toFixed(3));\n    z += (away ? -1 : 1) * sizes[i] * Math.sin(r);\n    at += sizes[i] * Math.cos(r);\n  });\n  return at;\n}\n\n/** Content on pleats that pushes the page down as it opens. */\nexport function PleatBox({ open, children, className = \"\", ...rest }: { open: boolean; children: React.ReactNode[] } & Omit<React.ComponentProps<\"div\">, \"children\">) {\n  const box = React.useRef<HTMLDivElement>(null);\n  const panels = React.useRef<(HTMLElement | null)[]>([]);\n  const motion = useSpring(open ? 1 : 0, (p) => {\n    const el = box.current, a = Math.acos(clamp(p)) / rad;\n    if (!el) return;\n    el.style.height = `${pleat(panels.current, children.map((_, i) => panels.current[i]?.offsetHeight ?? 0), children.map(() => a), \"y\")}px`;\n    el.style.visibility = p < 0.004 ? \"hidden\" : \"visible\";\n  }, { k: 150, c: 23 });\n  // A narrower page wraps the words and makes a panel taller, so the pleats are laid out again.\n  React.useEffect(() => {\n    if (typeof ResizeObserver === \"undefined\") return;\n    const watch = new ResizeObserver(() => motion.redraw());\n    panels.current.forEach((panel) => panel && watch.observe(panel));\n    return () => watch.disconnect();\n  }, [motion, children.length]);\n  return (\n    <div {...rest} ref={box} inert={!open} className={`fold-pleats ${className}`}>\n      {children.map((c, i) => <div key={i} ref={(el) => { panels.current[i] = el; }} className=\"fold-pleat-panel\">{c}</div>)}\n    </div>\n  );\n}\n",
+      "type": "registry:lib"
+    }
+  ],
+  "cssVars": {
+    "light": {
+      "fold-face": "#a62c37",
+      "fold-back": "#a5c8d1",
+      "fold-on-back": "#111314"
+    },
+    "dark": {
+      "fold-face": "#d85a47",
+      "fold-back": "#86aba2",
+      "fold-on-back": "#111618"
+    }
+  },
+  "css": {
+    ":root": {
+      "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+      "--fold-nav": "var(--nav, var(--fold-surface))",
+      "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+      "--fold-ink": "var(--ink, var(--foreground, #111314))",
+      "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+      "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+      "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+      "--fold-accent": "var(--primary, #a62c37)",
+      "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+      "--fold-block-ink": "var(--block-1, #16202a)",
+      "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+      "--fold-block-2": "var(--block-2, #1f463d)",
+      "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+      "--fold-block-3": "var(--block-3, #c99b49)",
+      "--fold-on-block-3": "var(--on-block-3, #111314)",
+      "--fold-crease": "17 19 20",
+      "--fold-lit": "var(--lit, 255 252 244)",
+      "--fold-shade": "var(--shade, 22 32 42)",
+      "--fold-grain": "1",
+      "--fold-speed": "1",
+      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+      "--fold-seam": "var(--seam, 6px)",
+      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+    },
+    ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+      "--fold-surface": "#1b2026",
+      "--fold-nav": "#171c22",
+      "--fold-stage": "#242b33",
+      "--fold-ink": "#efe7d8",
+      "--fold-ink-muted": "#b7afa0",
+      "--fold-rule": "#3e4752",
+      "--fold-rule-strong": "#efe7d8",
+      "--fold-accent": "var(--primary, #e8735f)",
+      "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+      "--fold-block-ink": "#11151a",
+      "--fold-on-ink": "#efe7d8",
+      "--fold-block-2": "#244d43",
+      "--fold-on-block-2": "#efe7d8",
+      "--fold-block-3": "#cfa252",
+      "--fold-on-block-3": "#14171a",
+      "--fold-crease": "0 0 0",
+      "--fold-lit": "255 250 240",
+      "--fold-shade": "0 0 0"
+    },
+    "@layer components": {
+      ".fold-flap": {
+        "position": "absolute",
+        "inset": "0",
+        "width": "100%",
+        "height": "100%",
+        "overflow": "visible",
+        "visibility": "hidden",
+        "pointer-events": "none"
+      },
+      ".fold-flap polygon": {
+        "fill": "rgb(var(--fold-shade) / 0.18)"
+      },
+      ".fold-flap polygon + polygon": {
+        "fill": "var(--fold-flap, var(--fold-back))",
+        "stroke": "rgb(var(--fold-shade) / 0.55)",
+        "stroke-width": "1",
+        "stroke-linejoin": "round"
+      },
+      ".fold-flap polygon + polygon + polygon": {
+        "fill": "rgb(var(--fold-shade) / 0.06)",
+        "stroke": "none"
+      },
+      ".fold-leaf": {
+        "position": "absolute",
+        "left": "0",
+        "right": "0",
+        "top": "100%",
+        "height": "var(--fold-leaf, 4.5rem)",
+        "transform-origin": "top",
+        "transform-style": "preserve-3d"
+      },
+      ".fold-leaf[data-dir=\"up\"]": {
+        "top": "auto",
+        "bottom": "100%",
+        "transform-origin": "bottom"
+      },
+      ".fold-leaf-face, .fold-leaf-back": {
+        "position": "absolute",
+        "inset": "0",
+        "backface-visibility": "hidden",
+        "border": "1px solid var(--fold-ink)"
+      },
+      ".fold-leaf-face": {
+        "background": "var(--fold-surface)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-leaf-back": {
+        "background": "var(--fold-back)",
+        "transform": "rotateX(180deg)"
+      },
+      ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+        "border-top-width": "0"
+      },
+      ".fold-leaf[data-dir=\"up\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+        "border-bottom-width": "0"
+      },
+      ".fold-leaf-face::after, .fold-leaf-back::after, .fold-pleat-panel::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset": "0",
+        "background": "rgb(var(--fold-shade))",
+        "opacity": "var(--dim, 0)",
+        "pointer-events": "none"
+      },
+      ".fold-pleats": {
+        "position": "relative",
+        "perspective": "1100px"
+      },
+      ".fold-pleat-panel": {
+        "position": "absolute",
+        "inset-inline": "0",
+        "top": "0",
+        "height": "var(--fold-panel, 4rem)",
+        "display": "flex",
+        "align-items": "center",
+        "gap": "1.5rem",
+        "padding-inline": "1.5rem",
+        "transform-origin": "top",
+        "background": "var(--fold-surface)",
+        "border-inline": "1px solid var(--fold-ink)"
+      },
+      ".fold-spinner": {
+        "display": "inline-flex",
+        "align-items": "center",
+        "gap": "0.75rem",
+        "color": "var(--fold-ink)",
+        "font-size": "0.875rem",
+        "line-height": "1.35"
+      },
+      ".fold-spinner[data-disabled=\"true\"]": {
+        "opacity": "0.5"
+      },
+      ".fold-spinner-sheet": {
+        "--fold-spin-size": "1.75rem",
+        "position": "relative",
+        "display": "grid",
+        "grid-template-columns": "1fr 1fr",
+        "grid-template-rows": "1fr 1fr",
+        "width": "var(--fold-spin-size)",
+        "height": "var(--fold-spin-size)",
+        "flex": "none",
+        "background": "var(--fold-surface)",
+        "border": "1px solid var(--fold-rule-strong)",
+        "border-radius": "0",
+        "direction": "ltr",
+        "perspective": "220px"
+      },
+      ".fold-spinner[data-size=\"sm\"] .fold-spinner-sheet": {
+        "--fold-spin-size": "1.25rem"
+      },
+      ".fold-spinner[data-size=\"lg\"] .fold-spinner-sheet": {
+        "--fold-spin-size": "2.25rem"
+      },
+      ".fold-spinner-cell": {
+        "position": "relative",
+        "display": "block",
+        "width": "100%",
+        "height": "100%",
+        "transform-style": "preserve-3d"
+      },
+      ".fold-spinner-cell[data-quadrant=\"0\"]": {
+        "grid-column": "1",
+        "grid-row": "1"
+      },
+      ".fold-spinner-cell[data-quadrant=\"1\"]": {
+        "grid-column": "2",
+        "grid-row": "1"
+      },
+      ".fold-spinner-cell[data-quadrant=\"2\"]": {
+        "grid-column": "2",
+        "grid-row": "2"
+      },
+      ".fold-spinner-cell[data-quadrant=\"3\"]": {
+        "grid-column": "1",
+        "grid-row": "2"
+      },
+      ".fold-spinner-flap": {
+        "position": "absolute",
+        "inset": "0",
+        "display": "block",
+        "transform-origin": "center",
+        "transform-style": "preserve-3d",
+        "will-change": "transform"
+      },
+      ".fold-spinner-face, .fold-spinner-back": {
+        "position": "absolute",
+        "inset": "0",
+        "display": "block",
+        "backface-visibility": "hidden",
+        "border-radius": "0",
+        "border": "1px solid var(--fold-rule)"
+      },
+      ".fold-spinner-face": {
+        "background": "var(--fold-stage)"
+      },
+      ".fold-spinner-back": {
+        "background": "var(--fold-accent)",
+        "border-color": "var(--fold-rule-strong)"
+      },
+      ".fold-spinner-flap[data-quadrant=\"0\"] .fold-spinner-back, .fold-spinner-flap[data-quadrant=\"2\"] .fold-spinner-back": {
+        "transform": "rotateX(180deg)"
+      },
+      ".fold-spinner-flap[data-quadrant=\"1\"] .fold-spinner-back, .fold-spinner-flap[data-quadrant=\"3\"] .fold-spinner-back": {
+        "transform": "rotateY(180deg)"
+      },
+      ".fold-spinner-face::after, .fold-spinner-back::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset": "0",
+        "background": "rgb(var(--fold-shade))",
+        "opacity": "var(--dim, 0)",
+        "pointer-events": "none"
+      },
+      ".fold-spinner-label": {
+        "font-weight": "500",
+        "text-align": "start"
+      }
+    },
+    "@media (prefers-reduced-motion: reduce)": {
+      ".fold-spinner-flap": {
+        "transform": "none"
+      },
+      ".fold-spinner-flap .fold-spinner-back": {
+        "transform": "none",
+        "opacity": "var(--fold-flap-fade, 0)",
+        "transition": "opacity 180ms ease"
+      }
+    }
+  },
+  "type": "registry:ui"
+}

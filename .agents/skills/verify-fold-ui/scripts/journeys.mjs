@@ -170,7 +170,7 @@ export const FEATURES = [
     slug: "theme-switch",
     title: "Colour palette switch changes the ground and persists",
     async run(h) {
-      const { page, errors } = await h.open("/playground", { width: 1280 });
+      const { page, errors } = await h.open("/playground/editor", { width: 1280 });
       const trigger = page.locator('button[aria-label^="Colours:"]').first();
       await trigger.waitFor();
       const before = await page.evaluate(() => document.documentElement.dataset.theme);
@@ -383,7 +383,7 @@ export const FEATURES = [
     slug: "origami-svg",
     title: "Origami SVG: samples, markup input, fallback message, OrigamiSvg toggle",
     async run(h) {
-      const { page, errors } = await h.open("/playground", { width: 1280 });
+      const { page, errors } = await h.open("/playground/editor", { width: 1280 });
       await page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true }).click();
       const live = page.locator('[aria-live="polite"]').filter({ hasText: /panels/ }).first();
 
@@ -422,10 +422,72 @@ export const FEATURES = [
   },
 
   {
+    slug: "canvas",
+    title: "Canvas playground: add, move, fold, set and copy folds",
+    async run(h) {
+      const { page, errors } = await h.open("/playground", { width: 1280 });
+      const folds = page.locator(".c-fold");
+      await folds.first().waitFor();
+      h.check("a first visit shows three folds", (await folds.count()) === 3, `${await folds.count()}`);
+      for (const name of ["Add text", "Add shape", "Add chain"]) await page.getByRole("button", { name }).click();
+      h.check("the toolbar adds text, a shape and a chain", (await folds.count()) === 6, `${await folds.count()}`);
+      const sheet = await page.locator(".c-stage").boundingBox();
+      const panel = await page.getByRole("complementary", { name: "Settings" }).boundingBox();
+      const boxes = await folds.evaluateAll((els) => els.slice(3).map((el) => el.getBoundingClientRect().toJSON()));
+      h.check("added folds land in view", boxes.every((b) => b.left >= sheet.x - 1 && b.right <= panel.x + 1 && b.top >= sheet.y - 1 && b.bottom <= sheet.y + sheet.height + 1), JSON.stringify(boxes.map((b) => [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)])));
+      await settleCanvas(page, ".c-fold canvas", { timeout: 20000 });
+      await h.shot(page, "added");
+
+      const chain = await folds.nth(5).boundingBox();
+      await page.mouse.move(chain.x + chain.width / 2, chain.y + chain.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(chain.x + chain.width / 2 + 40, chain.y + chain.height / 2 + 20, { steps: 5 });
+      await page.mouse.up();
+      const moved = await folds.nth(5).boundingBox();
+      h.check("dragging moves a fold", Math.abs(moved.x - chain.x - 40) < 2 && Math.abs(moved.y - chain.y - 20) < 2);
+
+      const settings = page.getByRole("complementary", { name: "Settings" });
+      h.check("the selected fold has its settings", (await settings.getByRole("heading", { name: "Chain" }).count()) === 1);
+      await settings.getByRole("button", { name: "Copy React" }).click();
+      const code = () => settings.locator(".c-code").textContent();
+      h.check("its React code is shown", /<OrigamiChain/.test((await code()) ?? ""));
+
+      await page.getByRole("button", { name: "Flatten all" }).click();
+      await page.waitForTimeout(2500);
+      await h.shot(page, "flat");
+      await page.getByRole("button", { name: "Fold all" }).click();
+      await page.waitForTimeout(3000);
+      await h.shot(page, "folded");
+
+      await page.locator(".c-grab").nth(5).press("Delete");
+      h.check("Delete removes the selected fold", (await folds.count()) === 5);
+      await settings.getByRole("button", { name: "Copy React" }).click();
+      const all = (await code()) ?? "";
+      h.check("the whole scene's code carries every kind",
+        ["<OrigamiText", "<OrigamiSvg", "<OrigamiChain"].every((tag) => all.includes(tag)), all.slice(0, 200));
+      await page.waitForTimeout(600);
+      await page.reload({ waitUntil: "networkidle" });
+      await folds.first().waitFor();
+      h.check("the sheet is kept after a reload", (await folds.count()) === 5, `${await folds.count()}`);
+      noErrors(h, "canvas", errors);
+
+      const phone = await h.open("/playground", { width: 390 });
+      await phone.page.locator(".c-fold").first().waitFor();
+      h.check("390px: the settings start closed", (await phone.page.getByRole("complementary", { name: "Settings" }).count()) === 0);
+      await phone.page.getByRole("button", { name: "Settings" }).click();
+      h.check("390px: Settings opens a sheet", (await phone.page.getByRole("complementary", { name: "Settings" }).count()) === 1);
+      h.check("390px: no sideways scroll", await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      h.check("390px: the toolbar shows every button", await phone.page.locator(".c-tools").evaluate((el) => el.scrollWidth <= el.clientWidth));
+      await h.shot(phone.page, "phone");
+      noErrors(h, "canvas phone", phone.errors);
+    },
+  },
+
+  {
     slug: "playground",
     title: "Playground: preview, progress, shapes, generated config and React",
     async run(h) {
-      const { page, errors } = await h.open("/playground", { width: 1280 });
+      const { page, errors } = await h.open("/playground/editor", { width: 1280 });
       const preview = page.locator('section[aria-label="Preview"]');
       await preview.waitFor();
       h.check("preview canvas renders", (await preview.locator("canvas[role=img]").count()) === 1);

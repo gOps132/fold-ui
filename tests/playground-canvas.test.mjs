@@ -1,0 +1,178 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import ts from "typescript";
+import {
+  addItem, duplicateItem, emptyBoard, fitView, itemConfig, parseBoard, removeItem, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
+} from "../lib/playground-canvas.ts";
+
+const theme = { id: "221", name: "Test" };
+const two = () => addItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "shape", { x: 400, y: 100 });
+
+test("adding places a new fold at the given point, with its own id", () => {
+  const board = two();
+  assert.deepEqual(board.items.map((i) => i.kind), ["text", "shape"]);
+  assert.notEqual(board.items[0].id, board.items[1].id);
+  const [text] = board.items;
+  assert.equal(text.x + text.w / 2, 0);
+  assert.equal(text.y + text.h / 2, 0);
+});
+
+test("duplicate offsets a copy that changes on its own; remove drops only that one", () => {
+  let board = two();
+  const [first] = board.items;
+  board = duplicateItem(board, first.id);
+  const copy = board.items.at(-1);
+  assert.equal(copy.x, first.x + 24);
+  assert.notEqual(copy.id, first.id);
+  board = updateItem(board, copy.id, { text: "Other" });
+  assert.equal(board.items[0].text, first.text);
+  assert.deepEqual(removeItem(board, first.id).items.map((i) => i.id), [board.items[1].id, copy.id]);
+});
+
+test("sizes and positions stay usable", () => {
+  const board = updateItem(two(), two().items[0].id, { w: 3, h: 99999, x: Number.NaN });
+  const [item] = board.items;
+  assert.equal(item.w, 80);
+  assert.equal(item.h, 1600);
+  assert.ok(Number.isFinite(item.x));
+});
+
+test("zooming keeps the point under the pointer where it is, within limits", () => {
+  const view = zoomAt({ x: 10, y: 20, zoom: 1 }, { x: 110, y: 220 }, 2);
+  assert.deepEqual(view, { x: -90, y: -180, zoom: 2 });
+  assert.equal(zoomAt(view, { x: 0, y: 0 }, 100).zoom, 4);
+  assert.equal(zoomAt(view, { x: 0, y: 0 }, 0.001).zoom, 0.25);
+});
+
+test("show all centres every fold in the window", () => {
+  const board = two();
+  const view = fitView(board, { width: 1000, height: 600 });
+  const left = Math.min(...board.items.map((i) => i.x)) * view.zoom + view.x;
+  const right = Math.max(...board.items.map((i) => i.x + i.w)) * view.zoom + view.x;
+  assert.ok(Math.abs(left + right - 1000) < 1);
+  assert.ok(view.zoom <= 1);
+});
+
+test("a saved board comes back, and damaged parts of it are dropped", () => {
+  const board = updateItem(two(), two().items[0].id, { style: { shading: 0.5 }, colours: { face: "#112233", back: "#445566" } });
+  assert.deepEqual(parseBoard(JSON.stringify(board)), board);
+  for (const bad of [null, "", "{", "[]", '{"version":9,"items":[]}']) assert.equal(parseBoard(bad), null);
+  const damaged = JSON.parse(JSON.stringify(board));
+  damaged.items[0].style = { shading: 12, angle: "wide", lines: true, nonsense: 1 };
+  damaged.items[0].colours = { face: "red", back: "#445566" };
+  damaged.items.push({ kind: "bomb" }, null);
+  const read = parseBoard(JSON.stringify(damaged));
+  assert.equal(read.items.length, 2);
+  assert.deepEqual(read.items[0].style, { lines: true });
+  assert.equal(read.items[0].colours, undefined);
+});
+
+test("copying one fold names its component and carries its settings", () => {
+  const board = two();
+  const [text, shape] = board.items;
+  assert.match(itemConfig(text, theme).react, /<OrigamiText text=\{"Fold"\}/);
+  assert.match(itemConfig(shape, theme).react, /<OrigamiSvg/);
+  assert.equal(JSON.parse(itemConfig(shape, theme).json).theme, "221");
+});
+
+test("copying the whole scene gives a component that places every fold", () => {
+  const code = sceneSnippet(two(), { ...theme, face: "#000000", back: "#ffffff" });
+  assert.match(code, /import \{ OrigamiText \}/);
+  assert.match(code, /import \{ OrigamiSvg \}/);
+  assert.doesNotMatch(code, /OrigamiChain/);
+  assert.equal(code.match(/position: "absolute"/g).length, 2);
+});
+
+test("a fold added where others lie goes to clear paper nearby", () => {
+  let board = emptyBoard();
+  for (let n = 0; n < 6; n++) board = addItem(board, "shape", { x: 0, y: 0 });
+  for (const a of board.items)
+    for (const b of board.items)
+      if (a !== b) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+  assert.ok(board.items.every((i) => Math.hypot(i.x + i.w / 2, i.y + i.h / 2) < 800));
+});
+
+test("a new fold takes a free spot inside the room, and with none it still covers no other", () => {
+  const room = { left: -400, top: -300, right: 400, bottom: 300 };
+  const apart = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+  const first = addItem(emptyBoard(), "text", { x: 300, y: 250 }, room);
+  const [only] = first.items;
+  assert.ok(only.x >= room.left && only.x + only.w <= room.right);
+  assert.ok(only.y >= room.top && only.y + only.h <= room.bottom);
+  let board = first;
+  for (let i = 0; i < 8; i++) board = addItem(board, "shape", { x: 0, y: 0 }, room);
+  for (const [i, a] of board.items.entries())
+    for (const b of board.items.slice(i + 1)) assert.ok(apart(a, b), `${a.id} covers ${b.id}`);
+});
+
+test("words fold from strips, a sheet, or letter by letter", () => {
+  const board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const { id } = board.items[0];
+  const as = (change) => updateItem(board, id, { text: "Hi", ...change }).items[0];
+  assert.equal(sceneOf(as({})).mode, "strip");
+  assert.equal(sceneOf(as({ method: "sheet" })).mode, "sheet");
+  const [start, words] = targetsOf(as({ method: "morph", startShape: "circle" }));
+  assert.equal(start.shape ?? start.id, "circle");
+  assert.equal(words.perLetter, true);
+  const code = sceneSnippet({ ...board, items: [as({ method: "morph" })] }, { ...theme, face: "#000000", back: "#ffffff" });
+  assert.match(code, /<OrigamiChain targets=.*"perLetter":true.*label=\{"Hi"\}/);
+  assert.doesNotMatch(code, /"mode"/);
+});
+
+test("a typeface moves words off strips and the sheet, on a saved board too", () => {
+  const board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const { id } = board.items[0];
+  const font = { family: "Georgia" };
+  const [picked] = updateItem(board, id, { font }).items;
+  assert.equal(picked.method, "morph");
+  assert.equal(picked.morphMode, "fold");
+  assert.equal(updateItem(board, id, { font, method: "sheet" }).items[0].method, "morph");
+  const old = JSON.parse(JSON.stringify(board));
+  old.items[0].font = font;
+  delete old.items[0].method;
+  assert.equal(parseBoard(JSON.stringify(old)).items[0].method, "morph");
+});
+
+/** The props every fold gets when the copied component runs. */
+function rendered(code) {
+  const { outputText, diagnostics } = ts.transpileModule(code, {
+    reportDiagnostics: true,
+    compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  assert.deepEqual(diagnostics.map((d) => d.messageText), []);
+  const seen = [];
+  const React = { createElement: (type, props) => void (type !== "div" && seen.push({ type, ...props })) };
+  const parts = { OrigamiText: "OrigamiText", OrigamiSvg: "OrigamiSvg", OrigamiChain: "OrigamiChain" };
+  const exports = {};
+  new Function("React", "require", "exports", outputText)(React, () => parts, exports);
+  (exports.Scene ?? exports.Folded)();
+  return seen;
+}
+
+const copied = (kind, change) => {
+  const board = addItem(emptyBoard(), kind, { x: 0, y: 0 });
+  const colours = { ...theme, face: "#000000", back: "#ffffff" };
+  return rendered(sceneSnippet(updateItem(board, board.items[0].id, change), colours))[0];
+};
+
+test("a copied scene compiles and keeps quotes, backslashes and braces in the words", () => {
+  const text = 'say "hi" \\ {you}';
+  assert.equal(copied("text", { text }).text, text);
+  assert.equal(copied("text", { text, method: "morph" }).label, text);
+  const [item] = addItem(emptyBoard(), "text", { x: 0, y: 0 }).items;
+  assert.equal(rendered(itemConfig({ ...item, text }, theme).react)[0].text, text);
+});
+
+test("a copied scene keeps the tolerance and the most panels, and leaves out the defaults", () => {
+  assert.deepEqual(copied("shape", { tolerance: 0.01, maxPanels: 40 }).fidelity, { tolerance: 0.01, maxPanels: 40 });
+  assert.deepEqual(copied("chain", { maxPanels: 40 }).fidelity, { maxPanels: 40 });
+  assert.equal(copied("shape", {}).fidelity, undefined);
+});
+
+test("a copied scene keeps the start sheet for words, emoji, drawings and chains", () => {
+  const startShape = "circle";
+  assert.equal(copied("text", { text: "Hi", method: "morph", startShape }).startShape, startShape);
+  assert.equal(copied("shape", { shape: "🌸", startShape }).startShape, startShape);
+  assert.equal(copied("shape", { startShape }).startShape, startShape);
+  assert.equal(copied("chain", { startShape }).startShape, startShape);
+});

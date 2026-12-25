@@ -1,6 +1,6 @@
 // Browser checks: folds turn in 3D without 2D scaling, no console errors, no
 // horizontal overflow, axe clean, keyboard paths. The landing page at / and the
-// colour list on /playground, and the drawer, scroll stack and viewport sheet on
+// colour list on /playground/editor, and the drawer, scroll stack and viewport sheet on
 // /fixtures/motion. What / does when used is in e2e-sdk.mjs.
 //
 //   pnpm build && pnpm start -p 3100 &
@@ -41,7 +41,7 @@ async function open(width, { reduced = false, height = 900, url = BASE } = {}) {
 }
 
 // ---- Layout, console and axe at three widths -------------------------------
-for (const path of ["/", "/playground", "/fixtures/motion"]) {
+for (const path of ["/", "/playground/editor", "/fixtures/motion"]) {
   for (const width of [375, 768, 1280]) {
     // Axe measures target sizes on the rendered, turned boxes, so a section that is
     // still folded below the viewport reads as a sliver. Reduced motion lays them flat.
@@ -243,7 +243,7 @@ for (const [width, height] of [[320, 568], [375, 667], [1280, 720]]) {
 
 // ---- Chrome: the colour list and the menu are FoldDrawers ------------------
 {
-  const { page, errors, context } = await open(1280, { url: new URL("/playground", BASE).href });
+  const { page, errors, context } = await open(1280, { url: new URL("/playground/editor", BASE).href });
   const trigger = page.getByRole("button", { name: /^Colours:/ }).first();
   await trigger.focus();
   await page.keyboard.press("ArrowDown");
@@ -272,7 +272,7 @@ for (const [width, height] of [[320, 568], [375, 667], [1280, 720]]) {
 // The playground's switch sits far down on a narrow screen. A drawer positioned
 // against the page can then land several panels away from its trigger.
 for (const width of [375, 768, 1280]) {
-  const path = "/playground";
+  const path = "/playground/editor";
   const { page, context, errors } = await open(width, { reduced: true, url: new URL(path, BASE).href });
   {
     const triggers = page.getByRole("button", { name: /^Colours:/ });
@@ -317,7 +317,7 @@ for (const width of [375, 768, 1280]) {
 
 // The colour drawer must sit fully inside the viewport at every width.
 for (const width of [320, 375, 768, 1280]) {
-  const { page, context } = await open(width, { url: new URL("/playground", BASE).href });
+  const { page, context } = await open(width, { url: new URL("/playground/editor", BASE).href });
   const trigger = page.getByRole("button", { name: /^Colours:/ }).first();
   await trigger.click();
   await page.waitForTimeout(800);

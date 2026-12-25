@@ -1,0 +1,304 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "fold-resizable",
+  "title": "Fold Resizable",
+  "description": "Split panels separated by a draggable paper crease with a folding seam tab.",
+  "files": [
+    {
+      "path": "registry/fold-ui/fold-resizable/fold-resizable.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { clamp, still, useSpring } from \"@/registry/fold-ui/lib/fold-ui/fold-mechanics\";\n\nexport type FoldResizableOrientation = \"horizontal\" | \"vertical\";\n\ntype PanelSpec = {\n  id: string;\n  defaultSize?: number;\n  minSize: number;\n  maxSize: number;\n  collapsible: boolean;\n  collapsedSize: number;\n};\n\ntype ResizableContextValue = {\n  orientation: FoldResizableOrientation;\n  sizes: number[];\n  specs: PanelSpec[];\n  disabled: boolean;\n  speed?: number;\n  groupRef: React.RefObject<HTMLDivElement | null>;\n  resizePair: (handleIndex: number, nextBefore: number) => void;\n  togglePair: (handleIndex: number) => void;\n};\n\nconst ResizableContext = React.createContext<ResizableContextValue | null>(null);\nconst PanelSlotContext = React.createContext<number>(-1);\nconst HandleSlotContext = React.createContext<number>(-1);\n\nfunction isRtlElement(el: HTMLElement | null): boolean {\n  if (!el) return false;\n  const closest = el.closest(\"[dir]\");\n  if (closest) return closest.getAttribute(\"dir\")?.toLowerCase() === \"rtl\";\n  if (typeof getComputedStyle === \"function\") {\n    return getComputedStyle(el).direction === \"rtl\";\n  }\n  return false;\n}\n\nfunction normalizeSizes(specs: PanelSpec[], requested?: number[]): number[] {\n  const count = specs.length;\n  if (count === 0) return [];\n  if (requested && requested.length === count) {\n    const sum = requested.reduce((acc, v) => acc + Math.max(0, v), 0);\n    if (sum > 0) return requested.map((v) => (Math.max(0, v) / sum) * 100);\n  }\n  const explicit = specs.map((s) => (typeof s.defaultSize === \"number\" ? Math.max(0, s.defaultSize) : null));\n  const used = explicit.reduce<number>((acc, v) => acc + (v ?? 0), 0);\n  const unset = explicit.filter((v) => v === null).length;\n  const fallback = unset > 0 ? Math.max(0, 100 - used) / unset : 0;\n  const raw = explicit.map((v) => (v === null ? fallback : v));\n  const sum = raw.reduce((acc, v) => acc + v, 0);\n  if (sum <= 0) return specs.map(() => 100 / count);\n  return raw.map((v) => (v / sum) * 100);\n}\n\nexport type FoldResizableProps = React.HTMLAttributes<HTMLDivElement> & {\n  /** Axis along which panels sit. Defaults to `\"horizontal\"`. */\n  orientation?: FoldResizableOrientation;\n  /** Alias for `orientation` matching react-resizable-panels. */\n  direction?: FoldResizableOrientation;\n  /** Controlled panel sizes in percent (summing to 100). */\n  layout?: number[];\n  /** Initial panel sizes in percent when uncontrolled. */\n  defaultLayout?: number[];\n  /** Called with updated panel percentages whenever a crease moves. */\n  onLayoutChange?: (sizes: number[]) => void;\n  /** Disables pointer and keyboard resizing across all handles. */\n  disabled?: boolean;\n  /** Spring speed multiplier for the hinged crease tab (0.25 to 4). */\n  speed?: number;\n};\n\n/**\n * Split-panel container joined by creased paper handles. Supports 1:1 pointer\n * dragging, WAI-ARIA window splitter keyboard controls, RTL horizontal layout,\n * and responsive percentage sizing.\n */\nexport const FoldResizable = React.forwardRef<HTMLDivElement, FoldResizableProps>(\n  function FoldResizable(\n    {\n      orientation: orientationProp,\n      direction: directionProp,\n      layout: controlledLayout,\n      defaultLayout,\n      onLayoutChange,\n      disabled = false,\n      speed,\n      className,\n      children,\n      ...rest\n    },\n    ref,\n  ) {\n    const orientation: FoldResizableOrientation = orientationProp ?? directionProp ?? \"horizontal\";\n    const groupRef = React.useRef<HTMLDivElement | null>(null);\n    const baseId = React.useId();\n    const restoreRef = React.useRef<Record<number, number>>({});\n\n    const setGroupNode = React.useCallback(\n      (node: HTMLDivElement | null) => {\n        groupRef.current = node;\n        if (typeof ref === \"function\") ref(node);\n        else if (ref && \"current\" in ref) {\n          (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;\n        }\n      },\n      [ref],\n    );\n\n    const { items, specs } = React.useMemo(() => {\n      const childList = React.Children.toArray(children);\n      const panelSpecs: PanelSpec[] = [];\n      let panelCursor = 0;\n\n      for (const child of childList) {\n        if (React.isValidElement<FoldResizablePanelProps>(child) && child.type === FoldResizablePanel) {\n          const idx = panelCursor++;\n          panelSpecs.push({\n            id: child.props.id ?? `${baseId}-panel-${idx}`,\n            defaultSize: child.props.defaultSize,\n            minSize: child.props.minSize ?? 10,\n            maxSize: child.props.maxSize ?? 90,\n            collapsible: Boolean(child.props.collapsible),\n            collapsedSize: child.props.collapsedSize ?? 0,\n          });\n        }\n      }\n      return { items: childList, specs: panelSpecs };\n    }, [children, baseId]);\n\n    const [internalSizes, setInternalSizes] = React.useState<number[]>(() =>\n      normalizeSizes(specs, defaultLayout),\n    );\n\n    const sizes = React.useMemo(() => {\n      if (controlledLayout && controlledLayout.length === specs.length) {\n        return controlledLayout;\n      }\n      if (internalSizes.length === specs.length) return internalSizes;\n      return normalizeSizes(specs, defaultLayout);\n    }, [controlledLayout, internalSizes, specs, defaultLayout]);\n\n    const sizesRef = React.useRef(sizes);\n    sizesRef.current = sizes;\n\n    const specsRef = React.useRef(specs);\n    specsRef.current = specs;\n\n    const commitSizes = React.useCallback(\n      (next: number[]) => {\n        if (controlledLayout === undefined) setInternalSizes(next);\n        onLayoutChange?.(next);\n      },\n      [controlledLayout, onLayoutChange],\n    );\n\n    const resizePair = React.useCallback(\n      (handleIndex: number, desiredBefore: number) => {\n        if (disabled) return;\n        const current = sizesRef.current;\n        const list = specsRef.current;\n        if (handleIndex < 0 || handleIndex + 1 >= current.length) return;\n        const a = list[handleIndex];\n        const b = list[handleIndex + 1];\n        const pairTotal = current[handleIndex] + current[handleIndex + 1];\n\n        const floorA = a.collapsible ? a.collapsedSize : a.minSize;\n        const minBefore = Math.max(floorA, pairTotal - b.maxSize);\n        const maxBefore = Math.min(a.maxSize, pairTotal - (b.collapsible ? b.collapsedSize : b.minSize));\n        let nextA = clamp(desiredBefore, minBefore, maxBefore);\n\n        if (a.collapsible && nextA < a.minSize) {\n          const mid = (a.collapsedSize + a.minSize) / 2;\n          nextA = nextA < mid ? a.collapsedSize : a.minSize;\n        }\n        const nextB = pairTotal - nextA;\n        if (Math.abs(nextA - current[handleIndex]) < 0.01) return;\n\n        const next = current.slice();\n        next[handleIndex] = Number(nextA.toFixed(2));\n        next[handleIndex + 1] = Number(nextB.toFixed(2));\n        commitSizes(next);\n      },\n      [commitSizes, disabled],\n    );\n\n    const togglePair = React.useCallback(\n      (handleIndex: number) => {\n        if (disabled) return;\n        const current = sizesRef.current;\n        const list = specsRef.current;\n        if (handleIndex < 0 || handleIndex + 1 >= current.length) return;\n        const a = list[handleIndex];\n        const b = list[handleIndex + 1];\n        const pairTotal = current[handleIndex] + current[handleIndex + 1];\n        const floorA = a.collapsible ? a.collapsedSize : a.minSize;\n        const minBefore = Math.max(floorA, pairTotal - b.maxSize);\n        const curA = current[handleIndex];\n\n        if (curA <= minBefore + 0.5) {\n          const target = restoreRef.current[handleIndex] ?? a.defaultSize ?? pairTotal / 2;\n          resizePair(handleIndex, Math.max(target, a.minSize));\n        } else {\n          restoreRef.current[handleIndex] = curA;\n          resizePair(handleIndex, minBefore);\n        }\n      },\n      [disabled, resizePair],\n    );\n\n    const ctxValue = React.useMemo<ResizableContextValue>(\n      () => ({\n        orientation,\n        sizes,\n        specs,\n        disabled,\n        speed,\n        groupRef,\n        resizePair,\n        togglePair,\n      }),\n      [orientation, sizes, specs, disabled, speed, resizePair, togglePair],\n    );\n\n    let pIdx = 0;\n    let hIdx = 0;\n\n    return (\n      <ResizableContext.Provider value={ctxValue}>\n        <div\n          ref={setGroupNode}\n          data-fold-component=\"resizable\"\n          data-orientation={orientation}\n          data-disabled={disabled ? \"true\" : undefined}\n          className={cn(\"fold-resize\", className)}\n          {...rest}\n        >\n          {items.map((child, idx) => {\n            if (React.isValidElement(child) && child.type === FoldResizablePanel) {\n              const slot = pIdx++;\n              return (\n                <PanelSlotContext.Provider key={child.key ?? `p-${idx}`} value={slot}>\n                  {child}\n                </PanelSlotContext.Provider>\n              );\n            }\n            if (React.isValidElement(child) && child.type === FoldResizableHandle) {\n              const slot = hIdx++;\n              return (\n                <HandleSlotContext.Provider key={child.key ?? `h-${idx}`} value={slot}>\n                  {child}\n                </HandleSlotContext.Provider>\n              );\n            }\n            return child;\n          })}\n        </div>\n      </ResizableContext.Provider>\n    );\n  },\n);\n\nexport const FoldResizablePanelGroup = FoldResizable;\n\nexport type FoldResizablePanelProps = React.HTMLAttributes<HTMLDivElement> & {\n  /** Initial percentage size when uncontrolled. */\n  defaultSize?: number;\n  /** Minimum percentage size (default `10`). */\n  minSize?: number;\n  /** Maximum percentage size (default `90`). */\n  maxSize?: number;\n  /** Allows collapsing below `minSize` down to `collapsedSize`. */\n  collapsible?: boolean;\n  /** Size when collapsed (default `0`). */\n  collapsedSize?: number;\n};\n\n/**\n * Single panel inside `FoldResizable`.\n */\nexport const FoldResizablePanel = React.forwardRef<HTMLDivElement, FoldResizablePanelProps>(\n  function FoldResizablePanel(\n    {\n      defaultSize: _defaultSize,\n      minSize: _minSize,\n      maxSize: _maxSize,\n      collapsible: _collapsible,\n      collapsedSize: _collapsedSize,\n      id: idProp,\n      style,\n      className,\n      children,\n      ...rest\n    },\n    ref,\n  ) {\n    void _defaultSize;\n    void _minSize;\n    void _maxSize;\n    void _collapsible;\n    void _collapsedSize;\n\n    const ctx = React.useContext(ResizableContext);\n    const index = React.useContext(PanelSlotContext);\n    const size = ctx && index >= 0 ? ctx.sizes[index] : undefined;\n    const spec = ctx && index >= 0 ? ctx.specs[index] : undefined;\n    const collapsed = spec ? Boolean(spec.collapsible && (size ?? 100) <= spec.collapsedSize + 0.5) : false;\n\n    return (\n      <div\n        ref={ref}\n        id={idProp ?? spec?.id}\n        data-fold-resize-panel=\"\"\n        data-collapsed={collapsed ? \"true\" : undefined}\n        className={cn(\"fold-resize-panel\", className)}\n        style={{\n          ...(size !== undefined ? { flexBasis: `${size}%`, flexGrow: 0, flexShrink: 0 } : undefined),\n          ...style,\n        }}\n        {...rest}\n      >\n        {children}\n      </div>\n    );\n  },\n);\n\nexport type FoldResizableHandleProps = React.HTMLAttributes<HTMLDivElement> & {\n  /** Renders the visible hinged paper crease tab in the middle of the seam. Defaults to `true`. */\n  withHandle?: boolean;\n  /** Accessible name for the splitter control. */\n  label?: string;\n  /** Disables this handle independently. */\n  disabled?: boolean;\n};\n\nconst RAD = Math.PI / 180;\n\n/**\n * Draggable and keyboard-accessible WAI-ARIA window splitter between two\n * `FoldResizablePanel` panes. Lifts a hinged paper crease tab while active.\n */\nexport const FoldResizableHandle = React.forwardRef<HTMLDivElement, FoldResizableHandleProps>(\n  function FoldResizableHandle(\n    {\n      withHandle = true,\n      label = \"Resize panels\",\n      disabled: handleDisabled = false,\n      className,\n      onKeyDown,\n      onFocus,\n      onBlur,\n      onPointerDown,\n      ...rest\n    },\n    ref,\n  ) {\n    const ctx = React.useContext(ResizableContext);\n    const index = React.useContext(HandleSlotContext);\n    const seamRef = React.useRef<HTMLSpanElement>(null);\n    const [active, setActive] = React.useState(false);\n    const [focused, setFocused] = React.useState(false);\n\n    const orientation = ctx?.orientation ?? \"horizontal\";\n    const isHorizontalGroup = orientation === \"horizontal\";\n    const disabled = Boolean(ctx?.disabled || handleDisabled);\n\n    const beforeSize = ctx && index >= 0 ? ctx.sizes[index] ?? 50 : 50;\n    const afterSize = ctx && index >= 0 ? ctx.sizes[index + 1] ?? 50 : 50;\n    const beforeSpec = ctx && index >= 0 ? ctx.specs[index] : undefined;\n    const afterSpec = ctx && index >= 0 ? ctx.specs[index + 1] : undefined;\n\n    const pairTotal = beforeSize + afterSize;\n    const minVal = beforeSpec\n      ? Math.round(\n          Math.max(\n            beforeSpec.collapsible ? beforeSpec.collapsedSize : beforeSpec.minSize,\n            pairTotal - (afterSpec?.maxSize ?? 90),\n          ),\n        )\n      : 10;\n    const maxVal = beforeSpec\n      ? Math.round(\n          Math.min(\n            beforeSpec.maxSize,\n            pairTotal - (afterSpec?.collapsible ? afterSpec.collapsedSize : (afterSpec?.minSize ?? 10)),\n          ),\n        )\n      : 90;\n\n    const kScale = ctx?.speed && ctx.speed > 0 ? Math.min(4, Math.max(0.25, ctx.speed)) : 1;\n\n    useSpring(\n      active ? 1 : focused ? 0.55 : 0,\n      (raw) => {\n        const p = clamp(raw, 0, 1);\n        const seam = seamRef.current;\n        if (!seam) return;\n        if (still()) {\n          seam.style.transform = \"\";\n          seam.style.setProperty(\"--dim\", \"0\");\n        } else {\n          const angle = p * 34;\n          seam.style.transform =\n            angle > 0.1\n              ? isHorizontalGroup\n                ? `rotateY(${angle.toFixed(2)}deg)`\n                : `rotateX(${(-angle).toFixed(2)}deg)`\n              : \"\";\n          seam.style.setProperty(\"--dim\", (Math.sin(angle * RAD) * 0.22).toFixed(3));\n        }\n      },\n      { k: 240 * kScale * kScale, c: 26 * kScale },\n    );\n\n    const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {\n      onPointerDown?.(e);\n      if (disabled || !ctx || index < 0) return;\n      const groupEl = ctx.groupRef.current;\n      if (!groupEl) return;\n      e.preventDefault();\n\n      const rect = groupEl.getBoundingClientRect();\n      const span = Math.max(1, isHorizontalGroup ? rect.width : rect.height);\n      const startCoord = isHorizontalGroup ? e.clientX : e.clientY;\n      const startBefore = ctx.sizes[index] ?? 50;\n      const rtl = isHorizontalGroup && isRtlElement(groupEl);\n      const axisSign = rtl ? -1 : 1;\n\n      setActive(true);\n      e.currentTarget.focus();\n\n      const onMove = (ev: PointerEvent) => {\n        const deltaPx = (isHorizontalGroup ? ev.clientX : ev.clientY) - startCoord;\n        const deltaPct = ((deltaPx * axisSign) / span) * 100;\n        ctx.resizePair(index, startBefore + deltaPct);\n      };\n\n      const onUp = () => {\n        setActive(false);\n        window.removeEventListener(\"pointermove\", onMove);\n        window.removeEventListener(\"pointerup\", onUp);\n        window.removeEventListener(\"pointercancel\", onUp);\n      };\n\n      window.addEventListener(\"pointermove\", onMove);\n      window.addEventListener(\"pointerup\", onUp);\n      window.addEventListener(\"pointercancel\", onUp);\n    };\n\n    const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {\n      onKeyDown?.(e);\n      if (disabled || !ctx || index < 0) return;\n      const step = e.shiftKey ? 15 : 5;\n      const rtl = isHorizontalGroup && isRtlElement(ctx.groupRef.current);\n      const axisSign = rtl ? -1 : 1;\n\n      if (isHorizontalGroup && e.key === \"ArrowRight\") {\n        e.preventDefault();\n        ctx.resizePair(index, beforeSize + step * axisSign);\n      } else if (isHorizontalGroup && e.key === \"ArrowLeft\") {\n        e.preventDefault();\n        ctx.resizePair(index, beforeSize - step * axisSign);\n      } else if (!isHorizontalGroup && e.key === \"ArrowDown\") {\n        e.preventDefault();\n        ctx.resizePair(index, beforeSize + step);\n      } else if (!isHorizontalGroup && e.key === \"ArrowUp\") {\n        e.preventDefault();\n        ctx.resizePair(index, beforeSize - step);\n      } else if (e.key === \"Home\") {\n        e.preventDefault();\n        ctx.resizePair(index, minVal);\n      } else if (e.key === \"End\") {\n        e.preventDefault();\n        ctx.resizePair(index, maxVal);\n      } else if (e.key === \"Enter\") {\n        e.preventDefault();\n        ctx.togglePair(index);\n      }\n    };\n\n    return (\n      <div\n        ref={ref}\n        role=\"separator\"\n        aria-orientation={isHorizontalGroup ? \"vertical\" : \"horizontal\"}\n        aria-label={label}\n        aria-valuenow={Math.round(beforeSize)}\n        aria-valuemin={minVal}\n        aria-valuemax={maxVal}\n        aria-controls={beforeSpec?.id}\n        aria-disabled={disabled ? \"true\" : undefined}\n        tabIndex={disabled ? -1 : 0}\n        data-fold-resize-handle=\"\"\n        data-orientation={orientation}\n        data-active={active ? \"true\" : \"false\"}\n        data-disabled={disabled ? \"true\" : undefined}\n        onPointerDown={handlePointerDown}\n        onKeyDown={handleKeyDown}\n        onFocus={(e) => {\n          setFocused(true);\n          onFocus?.(e);\n        }}\n        onBlur={(e) => {\n          setFocused(false);\n          onBlur?.(e);\n        }}\n        className={cn(\"fold-resize-handle\", className)}\n        {...rest}\n      >\n        <span className=\"fold-resize-line\" aria-hidden=\"true\" />\n        {withHandle ? (\n          <span ref={seamRef} className=\"fold-resize-seam\" aria-hidden=\"true\">\n            <span className=\"fold-resize-grip\" />\n            <span className=\"fold-resize-grip\" />\n          </span>\n        ) : null}\n      </div>\n    );\n  },\n);\n",
+      "type": "registry:ui"
+    },
+    {
+      "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\n\n/** The paper mechanics every piece shares: a spring, a peeled corner, a chain of leaves and a row of pleats. */\nexport const still = () => typeof matchMedia === \"function\" && matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\nexport const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));\nconst rad = Math.PI / 180;\n\nexport type Spring = ReturnType<typeof spring>;\nexport function spring(from: number, draw: (x: number) => void, { k = 190, c = 25, eps = 0.001 } = {}) {\n  let x = from, v = 0, goal = from, raf = 0, last = 0;\n  const step = (now: number) => {\n    const dt = Math.min(0.032, (now - last) / 1000) / 4;\n    last = now;\n    for (let i = 0; i < 4; i++) { v += (k * (goal - x) - c * v) * dt; x += v * dt; }\n    if (Math.abs(goal - x) < eps && Math.abs(v) < eps * 20) { x = goal; v = 0; raf = 0; }\n    else raf = requestAnimationFrame(step);\n    draw(x);\n  };\n  const stop = () => { cancelAnimationFrame(raf); raf = 0; };\n  return {\n    get: () => x,\n    stop,\n    paint(next: typeof draw) { draw = next; },\n    /** Draws the current frame again, for new measurements; a running spring carries on. */\n    redraw() { draw(x); },\n    set(to: number) { stop(); goal = x = to; v = 0; draw(x); },\n    to(next: number) {\n      goal = next;\n      if (still()) { stop(); x = next; v = 0; draw(x); }\n      else if (!raf && x !== next) { last = performance.now(); raf = requestAnimationFrame(step); }\n    },\n  };\n}\n\n/** Follows `target`; `draw` paints each frame straight to the DOM. */\nexport function useSpring(target: number, draw: (x: number) => void, opts?: { k?: number; c?: number; eps?: number }) {\n  const [s] = React.useState(() => spring(target, draw, opts));\n  React.useLayoutEffect(() => s.paint(draw));\n  React.useLayoutEffect(() => { s.set(s.get()); return s.stop; }, [s]);\n  React.useEffect(() => s.to(target), [s, target]);\n  return s;\n}\n\ntype P = [number, number];\n/** The part of a polygon where `keep` is positive. */\nexport const cut = (poly: P[], keep: (p: P) => number): P[] =>\n  poly.flatMap((p, i) => {\n    const q = poly[(i + 1) % poly.length], a = keep(p), b = keep(q), out: P[] = a >= 0 ? [p] : [];\n    if (a >= 0 !== b >= 0) out.push([p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]);\n    return out;\n  });\n\n/** Pulls one corner of a sheet toward a point. The crease is where paper would really bend: halfway between the two. */\nexport function peeler(box: HTMLElement, under: HTMLElement, svg: SVGSVGElement) {\n  const [cast, flap, dim] = Array.from(svg.children) as SVGPolygonElement[];\n  let c: P = [1, 0], d: P = [0, 0], v: P = [0, 0], goal: P = [0, 0], next: { c: P; goal: P } | null = null;\n  let raf = 0, last = 0, sweep: { from: P; t0: number; done: () => void } | null = null;\n  const draw = () => {\n    const W = box.offsetWidth, H = box.offsetHeight, L = Math.hypot(d[0], d[1]);\n    svg.style.visibility = L < 0.6 ? \"hidden\" : \"visible\";\n    if (L < 0.6) { under.style.clipPath = \"polygon(0 0,0 0,0 0)\"; return; }\n    const n: P = [d[0] / L, d[1] / L], at = (p: P) => p[0] * n[0] + p[1] * n[1];\n    const m = at([c[0] * W, c[1] * H]) + L / 2, sheet: P[] = [[0, 0], [W, 0], [W, H], [0, H]];\n    const str = (poly: P[], unit = \"\", dx = 0, dy = 0) => poly.map((p) => `${(p[0] + dx).toFixed(1)}${unit} ${(p[1] + dy).toFixed(1)}${unit}`).join(\",\");\n    // The sheet under shows through where the corner has lifted away.\n    under.style.clipPath = `polygon(${str(cut(sheet, (p) => m - at(p)), \"px\") || \"0 0\"})`;\n    const over = cut(sheet, (p) => m - at(p)).map((p): P => { const k = 2 * (m - at(p)); return [p[0] + k * n[0], p[1] + k * n[1]]; });\n    svg.style.overflow = sweep ? \"hidden\" : \"visible\";\n    cast.setAttribute(\"points\", str(over, \"\", 3 * n[0], 3 * n[1] + 3));\n    flap.setAttribute(\"points\", str(over));\n    dim.setAttribute(\"points\", str(over));\n  };\n  const step = (now: number) => {\n    const dt = Math.min(0.032, (now - last) / 1000) / 4;\n    last = now;\n    raf = requestAnimationFrame(step);\n    if (sweep) {\n      const t = clamp((now - sweep.t0) / 520), e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;\n      const end: P = [(c[0] ? -1 : 1) * 2.02 * box.offsetWidth, (c[1] ? -1 : 1) * 2.02 * box.offsetHeight];\n      d = [sweep.from[0] + (end[0] - sweep.from[0]) * e, sweep.from[1] + (end[1] - sweep.from[1]) * e];\n      if (t === 1) { const { done } = sweep; sweep = null; done(); d = [0, 0]; v = [0, 0]; }\n    } else {\n      const to = next ? [0, 0] : goal;\n      for (let i = 0; i < 4; i++) for (const a of [0, 1] as const) { v[a] += (260 * (to[a] - d[a]) - 24 * v[a]) * dt; d[a] += v[a] * dt; }\n      // A sheet can't be pulled outward past its own corner.\n      for (const a of [0, 1] as const) if (d[a] * (c[a] ? -1 : 1) < 0) { d[a] = 0; v[a] = 0; }\n      if (next && Math.hypot(d[0], d[1]) < 6) { c = next.c; goal = next.goal; next = null; d = [0, 0]; v = [0, 0]; }\n      else if (!next && Math.hypot(d[0] - goal[0], d[1] - goal[1]) < 0.3 && Math.hypot(v[0], v[1]) < 3) { d = [...goal]; cancelAnimationFrame(raf); raf = 0; }\n    }\n    draw();\n  };\n  const go = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };\n  const pull = (corner: P, to: P) => {\n    if (sweep) return;\n    if (still()) { c = corner; d = [...to]; goal = to; draw(); return; }\n    if (corner[0] === c[0] && corner[1] === c[1]) { goal = to; next = null; } else next = { c: corner, goal: to };\n    go();\n  };\n  return {\n    stop() { cancelAnimationFrame(raf); raf = 0; },\n    pull,\n    rest: () => pull(next?.c ?? c, [0, 0]),\n    /** Lean the nearest corner toward the pointer. */\n    lean(x: number, y: number, press = false) {\n      const W = box.offsetWidth, H = box.offsetHeight, corner: P = [x > W / 2 ? 1 : 0, y > H / 2 ? 1 : 0];\n      let a = 12 + 0.4 * Math.abs(x - corner[0] * W), b = 12 + 0.55 * Math.abs(y - corner[1] * H);\n      const cap = Math.min(1, ((press ? 0.95 : 0.72) * H) / Math.hypot(a, b));\n      a *= cap; b *= cap;\n      pull(corner, [corner[0] ? -a : a, corner[1] ? -b : b]);\n    },\n    /** Turn the whole sheet over, starting at the lifted corner. */\n    sweep(done: () => void, corner?: P) {\n      if (sweep) return;\n      if (corner && (corner[0] !== c[0] || corner[1] !== c[1])) { c = corner; d = [0, 0]; v = [0, 0]; }\n      if (still()) { d = [0, 0]; goal = [0, 0]; draw(); done(); return; }\n      next = null; goal = [0, 0];\n      sweep = { from: [...d], t0: performance.now(), done };\n      go();\n    },\n  };\n}\n\nexport function Flap({ ref }: { ref: React.Ref<SVGSVGElement> }) {\n  return <svg ref={ref} className=\"fold-flap\" aria-hidden><polygon /><polygon /><polygon /></svg>;\n}\n\n/** Leaves joined end to end, each hinged to the one before. */\nexport function Leaves({ items, dir = \"down\", at, as: Tag = \"div\" }: { items: React.ReactNode[]; dir?: \"up\" | \"down\"; at: React.RefObject<(HTMLElement | null)[]>; as?: \"div\" | \"span\" }) {\n  const leaf = (i: number): React.ReactNode =>\n    i < items.length && (\n      <Tag role=\"none\" className=\"fold-leaf\" data-dir={dir} ref={(el: HTMLElement | null) => { at.current[i] = el; }}>\n        <Tag role=\"none\" className=\"fold-leaf-face\">{items[i]}</Tag>\n        <i className=\"fold-leaf-back\" aria-hidden />\n        {leaf(i + 1)}\n      </Tag>\n    );\n  return leaf(0);\n}\n/** 0 is a closed packet behind the first hinge, 1 is flat. Leaves let go one after another. */\nexport function unfold(leaves: (HTMLElement | null)[], count: number, p: number, dir: \"up\" | \"down\" = \"down\") {\n  const lag = 0.4, span = 1 + lag * (count - 1);\n  for (let i = 0; i < count; i++) {\n    const el = leaves[i];\n    if (!el) continue;\n    const t = clamp(p * span - lag * i), sign = (i % 2 ? 1 : -1) * (dir === \"up\" ? -1 : 1);\n    const a = (1 - t) * 178;\n    el.style.transform = a ? `rotateX(${(sign * a).toFixed(2)}deg)` : \"\";\n    el.style.setProperty(\"--dim\", (Math.sin(a * rad) * 0.32).toFixed(3));\n    el.style.visibility = p < 0.004 ? \"hidden\" : \"visible\";\n  }\n}\n\n/** Zigzag panels, end to end. Angles are in degrees from flat; returns the length they cover. */\nexport function pleat(panels: (HTMLElement | null)[], sizes: number[], angles: number[], axis: \"x\" | \"y\", raised = false) {\n  let at = 0, z = 0;\n  panels.forEach((el, i) => {\n    if (!el) return;\n    const away = (i % 2 === 0) !== raised, a = angles[i], r = a * rad;\n    const turn = axis === \"x\" ? `rotateY(${away ? a : -a}deg)` : `rotateX(${away ? -a : a}deg)`;\n    el.style.transform = axis === \"x\" ? `translate3d(${at.toFixed(2)}px,0,${z.toFixed(2)}px) ${turn}` : `translate3d(0,${at.toFixed(2)}px,${z.toFixed(2)}px) ${turn}`;\n    el.style.setProperty(\"--dim\", (Math.sin(r) * (away ? 0.42 : 0.14)).toFixed(3));\n    z += (away ? -1 : 1) * sizes[i] * Math.sin(r);\n    at += sizes[i] * Math.cos(r);\n  });\n  return at;\n}\n\n/** Content on pleats that pushes the page down as it opens. */\nexport function PleatBox({ open, children, className = \"\", ...rest }: { open: boolean; children: React.ReactNode[] } & Omit<React.ComponentProps<\"div\">, \"children\">) {\n  const box = React.useRef<HTMLDivElement>(null);\n  const panels = React.useRef<(HTMLElement | null)[]>([]);\n  const motion = useSpring(open ? 1 : 0, (p) => {\n    const el = box.current, a = Math.acos(clamp(p)) / rad;\n    if (!el) return;\n    el.style.height = `${pleat(panels.current, children.map((_, i) => panels.current[i]?.offsetHeight ?? 0), children.map(() => a), \"y\")}px`;\n    el.style.visibility = p < 0.004 ? \"hidden\" : \"visible\";\n  }, { k: 150, c: 23 });\n  // A narrower page wraps the words and makes a panel taller, so the pleats are laid out again.\n  React.useEffect(() => {\n    if (typeof ResizeObserver === \"undefined\") return;\n    const watch = new ResizeObserver(() => motion.redraw());\n    panels.current.forEach((panel) => panel && watch.observe(panel));\n    return () => watch.disconnect();\n  }, [motion, children.length]);\n  return (\n    <div {...rest} ref={box} inert={!open} className={`fold-pleats ${className}`}>\n      {children.map((c, i) => <div key={i} ref={(el) => { panels.current[i] = el; }} className=\"fold-pleat-panel\">{c}</div>)}\n    </div>\n  );\n}\n",
+      "type": "registry:lib"
+    }
+  ],
+  "cssVars": {
+    "light": {
+      "fold-face": "#a62c37",
+      "fold-back": "#a5c8d1",
+      "fold-on-back": "#111314"
+    },
+    "dark": {
+      "fold-face": "#d85a47",
+      "fold-back": "#86aba2",
+      "fold-on-back": "#111618"
+    }
+  },
+  "css": {
+    ":root": {
+      "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+      "--fold-nav": "var(--nav, var(--fold-surface))",
+      "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+      "--fold-ink": "var(--ink, var(--foreground, #111314))",
+      "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+      "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+      "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+      "--fold-accent": "var(--primary, #a62c37)",
+      "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+      "--fold-block-ink": "var(--block-1, #16202a)",
+      "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+      "--fold-block-2": "var(--block-2, #1f463d)",
+      "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+      "--fold-block-3": "var(--block-3, #c99b49)",
+      "--fold-on-block-3": "var(--on-block-3, #111314)",
+      "--fold-crease": "17 19 20",
+      "--fold-lit": "var(--lit, 255 252 244)",
+      "--fold-shade": "var(--shade, 22 32 42)",
+      "--fold-grain": "1",
+      "--fold-speed": "1",
+      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+      "--fold-seam": "var(--seam, 6px)",
+      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+    },
+    ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+      "--fold-surface": "#1b2026",
+      "--fold-nav": "#171c22",
+      "--fold-stage": "#242b33",
+      "--fold-ink": "#efe7d8",
+      "--fold-ink-muted": "#b7afa0",
+      "--fold-rule": "#3e4752",
+      "--fold-rule-strong": "#efe7d8",
+      "--fold-accent": "var(--primary, #e8735f)",
+      "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+      "--fold-block-ink": "#11151a",
+      "--fold-on-ink": "#efe7d8",
+      "--fold-block-2": "#244d43",
+      "--fold-on-block-2": "#efe7d8",
+      "--fold-block-3": "#cfa252",
+      "--fold-on-block-3": "#14171a",
+      "--fold-crease": "0 0 0",
+      "--fold-lit": "255 250 240",
+      "--fold-shade": "0 0 0"
+    },
+    "@layer components": {
+      ".fold-flap": {
+        "position": "absolute",
+        "inset": "0",
+        "width": "100%",
+        "height": "100%",
+        "overflow": "visible",
+        "visibility": "hidden",
+        "pointer-events": "none"
+      },
+      ".fold-flap polygon": {
+        "fill": "rgb(var(--fold-shade) / 0.18)"
+      },
+      ".fold-flap polygon + polygon": {
+        "fill": "var(--fold-flap, var(--fold-back))",
+        "stroke": "rgb(var(--fold-shade) / 0.55)",
+        "stroke-width": "1",
+        "stroke-linejoin": "round"
+      },
+      ".fold-flap polygon + polygon + polygon": {
+        "fill": "rgb(var(--fold-shade) / 0.06)",
+        "stroke": "none"
+      },
+      ".fold-leaf": {
+        "position": "absolute",
+        "left": "0",
+        "right": "0",
+        "top": "100%",
+        "height": "var(--fold-leaf, 4.5rem)",
+        "transform-origin": "top",
+        "transform-style": "preserve-3d"
+      },
+      ".fold-leaf[data-dir=\"up\"]": {
+        "top": "auto",
+        "bottom": "100%",
+        "transform-origin": "bottom"
+      },
+      ".fold-leaf-face, .fold-leaf-back": {
+        "position": "absolute",
+        "inset": "0",
+        "backface-visibility": "hidden",
+        "border": "1px solid var(--fold-ink)"
+      },
+      ".fold-leaf-face": {
+        "background": "var(--fold-surface)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-leaf-back": {
+        "background": "var(--fold-back)",
+        "transform": "rotateX(180deg)"
+      },
+      ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+        "border-top-width": "0"
+      },
+      ".fold-leaf[data-dir=\"up\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+        "border-bottom-width": "0"
+      },
+      ".fold-leaf-face::after, .fold-leaf-back::after, .fold-pleat-panel::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset": "0",
+        "background": "rgb(var(--fold-shade))",
+        "opacity": "var(--dim, 0)",
+        "pointer-events": "none"
+      },
+      ".fold-pleats": {
+        "position": "relative",
+        "perspective": "1100px"
+      },
+      ".fold-pleat-panel": {
+        "position": "absolute",
+        "inset-inline": "0",
+        "top": "0",
+        "height": "var(--fold-panel, 4rem)",
+        "display": "flex",
+        "align-items": "center",
+        "gap": "1.5rem",
+        "padding-inline": "1.5rem",
+        "transform-origin": "top",
+        "background": "var(--fold-surface)",
+        "border-inline": "1px solid var(--fold-ink)"
+      },
+      ".fold-resize": {
+        "display": "flex",
+        "width": "100%",
+        "min-width": "0",
+        "background": "var(--fold-surface)",
+        "border": "1px solid var(--fold-rule)",
+        "border-radius": "0",
+        "overflow": "hidden"
+      },
+      ".fold-resize[data-orientation=\"horizontal\"]": {
+        "flex-direction": "row"
+      },
+      ".fold-resize[data-orientation=\"vertical\"]": {
+        "flex-direction": "column"
+      },
+      ".fold-resize[data-disabled=\"true\"]": {
+        "opacity": "0.55"
+      },
+      ".fold-resize-panel": {
+        "min-width": "0",
+        "min-height": "0",
+        "overflow": "hidden",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-resize-panel[data-collapsed=\"true\"]": {
+        "padding": "0",
+        "overflow": "hidden"
+      },
+      ".fold-resize-handle": {
+        "position": "relative",
+        "z-index": "3",
+        "flex": "none",
+        "display": "flex",
+        "align-items": "center",
+        "justify-content": "center",
+        "user-select": "none",
+        "touch-action": "none",
+        "background": "transparent",
+        "perspective": "420px"
+      },
+      ".fold-resize-handle[data-orientation=\"horizontal\"]": {
+        "width": "44px",
+        "margin-inline": "-21px",
+        "cursor": "col-resize"
+      },
+      ".fold-resize-handle[data-orientation=\"vertical\"]": {
+        "height": "44px",
+        "margin-block": "-21px",
+        "width": "100%",
+        "cursor": "row-resize"
+      },
+      ".fold-resize-handle[data-disabled=\"true\"]": {
+        "cursor": "not-allowed"
+      },
+      ".fold-resize-handle:focus-visible": {
+        "outline": "none !important"
+      },
+      ".fold-resize-handle:focus-visible > .fold-resize-line": {
+        "border-color": "var(--fold-accent)"
+      },
+      ".fold-resize-handle:focus-visible .fold-resize-seam": {
+        "outline": "2px solid var(--fold-accent)",
+        "outline-offset": "2px"
+      },
+      ".fold-resize-line": {
+        "position": "absolute",
+        "pointer-events": "none"
+      },
+      ".fold-resize-handle[data-orientation=\"horizontal\"] > .fold-resize-line": {
+        "inset-block": "0",
+        "width": "2px",
+        "border-inline-start": "1px solid var(--fold-rule)",
+        "border-inline-end": "1px solid rgb(var(--fold-lit) / 0.55)"
+      },
+      ".fold-resize-handle[data-orientation=\"vertical\"] > .fold-resize-line": {
+        "inset-inline": "0",
+        "height": "2px",
+        "border-top": "1px solid var(--fold-rule)",
+        "border-bottom": "1px solid rgb(var(--fold-lit) / 0.55)"
+      },
+      ".fold-resize-handle[data-active=\"true\"] > .fold-resize-line": {
+        "border-color": "var(--fold-accent)"
+      },
+      ".fold-resize-seam": {
+        "position": "relative",
+        "display": "inline-flex",
+        "align-items": "center",
+        "justify-content": "center",
+        "gap": "2px",
+        "background": "var(--fold-surface)",
+        "border": "1px solid var(--fold-rule-strong)",
+        "border-radius": "0",
+        "pointer-events": "none",
+        "transform-origin": "center",
+        "will-change": "transform"
+      },
+      ".fold-resize-seam::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset": "0",
+        "background": "rgb(var(--fold-shade))",
+        "opacity": "var(--dim, 0)",
+        "pointer-events": "none"
+      },
+      ".fold-resize-handle[data-orientation=\"horizontal\"] .fold-resize-seam": {
+        "width": "14px",
+        "height": "32px",
+        "flex-direction": "row"
+      },
+      ".fold-resize-handle[data-orientation=\"vertical\"] .fold-resize-seam": {
+        "width": "32px",
+        "height": "14px",
+        "flex-direction": "column"
+      },
+      ".fold-resize-handle[data-active=\"true\"] .fold-resize-seam": {
+        "background": "var(--fold-back)",
+        "border-color": "var(--fold-accent)"
+      },
+      ".fold-resize-grip": {
+        "display": "block",
+        "background": "var(--fold-ink-muted)"
+      },
+      ".fold-resize-handle[data-orientation=\"horizontal\"] .fold-resize-grip": {
+        "width": "1px",
+        "height": "12px"
+      },
+      ".fold-resize-handle[data-orientation=\"vertical\"] .fold-resize-grip": {
+        "width": "12px",
+        "height": "1px"
+      }
+    },
+    "@media (hover: hover)": {
+      ".fold-resize-handle:not([data-disabled=\"true\"]):hover .fold-resize-seam": {
+        "background": "var(--fold-stage)",
+        "border-color": "var(--fold-accent)"
+      }
+    },
+    "@media (prefers-reduced-motion: reduce)": {
+      ".fold-resize-seam": {
+        "transform": "none",
+        "transition": "opacity 180ms ease, background-color 180ms ease, border-color 180ms ease"
+      }
+    }
+  },
+  "type": "registry:ui"
+}

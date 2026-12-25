@@ -1,0 +1,187 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "fold-item",
+  "title": "Fold Item",
+  "description": "A static square paper list slip with media, content, title, description, actions, header, footer, and crease separator parts.",
+  "files": [
+    {
+      "path": "registry/fold-ui/fold-item/fold-item.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldItemVariant = \"default\" | \"outline\" | \"muted\";\nexport type FoldItemSize = \"default\" | \"sm\" | \"xs\";\nexport type FoldItemMediaVariant = \"default\" | \"icon\" | \"image\";\n\nconst ItemGroupContext = React.createContext(false);\n\nfunction setRef<T>(ref: React.Ref<T> | undefined, node: T | null) {\n  if (!ref) return;\n  if (typeof ref === \"function\") ref(node);\n  else (ref as React.MutableRefObject<T | null>).current = node;\n}\n\nexport type FoldItemGroupProps = React.ComponentPropsWithRef<\"div\">;\nexport type FoldItemSeparatorProps = React.ComponentPropsWithRef<\"div\">;\n\nexport interface FoldItemProps extends React.ComponentPropsWithRef<\"div\"> {\n  /** Paper surface style. */\n  variant?: FoldItemVariant;\n  /** Row padding density. */\n  size?: FoldItemSize;\n  /** Render the single child element (such as an anchor or button) directly. */\n  asChild?: boolean;\n  /** Visually marks the item disabled. */\n  disabled?: boolean;\n}\n\nexport interface FoldItemMediaProps extends React.ComponentPropsWithRef<\"div\"> {\n  /** Visual framing for icons or thumbnails. */\n  variant?: FoldItemMediaVariant;\n}\n\nexport type FoldItemContentProps = React.ComponentPropsWithRef<\"div\">;\nexport type FoldItemTitleProps = React.ComponentPropsWithRef<\"div\">;\nexport type FoldItemDescriptionProps = React.ComponentPropsWithRef<\"p\">;\nexport type FoldItemActionsProps = React.ComponentPropsWithRef<\"div\">;\nexport type FoldItemHeaderProps = React.ComponentPropsWithRef<\"div\">;\nexport type FoldItemFooterProps = React.ComponentPropsWithRef<\"div\">;\n\n/**\n * Groups related paper item slips into an accessible list.\n */\nexport function FoldItemGroup({\n  className,\n  children,\n  ref,\n  ...props\n}: FoldItemGroupProps) {\n  return (\n    <ItemGroupContext.Provider value={true}>\n      <div\n        ref={ref}\n        role=\"list\"\n        data-slot=\"item-group\"\n        className={cn(\"fold-item-group\", className)}\n        {...props}\n      >\n        {children}\n      </div>\n    </ItemGroupContext.Provider>\n  );\n}\n\nexport function FoldItemSeparator({\n  className,\n  ref,\n  ...props\n}: FoldItemSeparatorProps) {\n  return (\n    <div\n      ref={ref}\n      role=\"separator\"\n      aria-orientation=\"horizontal\"\n      data-slot=\"item-separator\"\n      className={cn(\"fold-item-separator\", className)}\n      {...props}\n    />\n  );\n}\n\n/**\n * Square paper list slip with media, content, actions, header, and footer slots.\n */\nexport function FoldItem({\n  className,\n  variant = \"default\",\n  size = \"default\",\n  asChild = false,\n  disabled,\n  role,\n  children,\n  ref,\n  ...props\n}: FoldItemProps) {\n  const insideGroup = React.useContext(ItemGroupContext);\n  const child =\n    asChild && React.isValidElement<Record<string, unknown>>(children)\n      ? children\n      : null;\n  const childRef = child\n    ? (child.props as { ref?: React.Ref<HTMLElement> }).ref\n    : undefined;\n  const mergedRef = React.useCallback(\n    (node: HTMLElement | null) => {\n      setRef(ref as React.Ref<HTMLElement> | undefined, node);\n      setRef(childRef, node);\n    },\n    [ref, childRef],\n  );\n\n  if (child) {\n    const childProps = child.props as { className?: string };\n    return React.cloneElement(child, {\n      ...props,\n      ...(role !== undefined ? { role } : {}),\n      \"data-slot\": \"item\",\n      \"data-fold-component\": \"item\",\n      \"data-variant\": variant,\n      \"data-size\": size,\n      \"data-disabled\": disabled ? \"true\" : undefined,\n      className: cn(\"fold-item\", className, childProps.className),\n      ref: mergedRef,\n    });\n  }\n\n  return (\n    <div\n      ref={ref}\n      role={role ?? (insideGroup ? \"listitem\" : undefined)}\n      data-slot=\"item\"\n      data-fold-component=\"item\"\n      data-variant={variant}\n      data-size={size}\n      data-disabled={disabled ? \"true\" : undefined}\n      className={cn(\"fold-item\", className)}\n      {...props}\n    >\n      {children}\n    </div>\n  );\n}\n\nexport function FoldItemMedia({\n  className,\n  variant = \"default\",\n  ref,\n  ...props\n}: FoldItemMediaProps) {\n  return (\n    <div\n      ref={ref}\n      data-slot=\"item-media\"\n      data-variant={variant}\n      className={cn(\"fold-item-media\", className)}\n      {...props}\n    />\n  );\n}\n\nexport function FoldItemContent({\n  className,\n  ref,\n  ...props\n}: FoldItemContentProps) {\n  return (\n    <div\n      ref={ref}\n      data-slot=\"item-content\"\n      className={cn(\"fold-item-content\", className)}\n      {...props}\n    />\n  );\n}\n\nexport function FoldItemTitle({\n  className,\n  ref,\n  ...props\n}: FoldItemTitleProps) {\n  return (\n    <div\n      ref={ref}\n      data-slot=\"item-title\"\n      className={cn(\"fold-item-title\", className)}\n      {...props}\n    />\n  );\n}\n\nexport function FoldItemDescription({\n  className,\n  ref,\n  ...props\n}: FoldItemDescriptionProps) {\n  return (\n    <p\n      ref={ref}\n      data-slot=\"item-description\"\n      className={cn(\"fold-item-description\", className)}\n      {...props}\n    />\n  );\n}\n\nexport function FoldItemActions({\n  className,\n  ref,\n  ...props\n}: FoldItemActionsProps) {\n  return (\n    <div\n      ref={ref}\n      data-slot=\"item-actions\"\n      className={cn(\"fold-item-actions\", className)}\n      {...props}\n    />\n  );\n}\n\nexport function FoldItemHeader({\n  className,\n  ref,\n  ...props\n}: FoldItemHeaderProps) {\n  return (\n    <div\n      ref={ref}\n      data-slot=\"item-header\"\n      className={cn(\"fold-item-header\", className)}\n      {...props}\n    />\n  );\n}\n\nexport function FoldItemFooter({\n  className,\n  ref,\n  ...props\n}: FoldItemFooterProps) {\n  return (\n    <div\n      ref={ref}\n      data-slot=\"item-footer\"\n      className={cn(\"fold-item-footer\", className)}\n      {...props}\n    />\n  );\n}\n",
+      "type": "registry:ui"
+    }
+  ],
+  "cssVars": {
+    "light": {
+      "fold-face": "#a62c37",
+      "fold-back": "#a5c8d1",
+      "fold-on-back": "#111314"
+    },
+    "dark": {
+      "fold-face": "#d85a47",
+      "fold-back": "#86aba2",
+      "fold-on-back": "#111618"
+    }
+  },
+  "css": {
+    ":root": {
+      "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+      "--fold-nav": "var(--nav, var(--fold-surface))",
+      "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+      "--fold-ink": "var(--ink, var(--foreground, #111314))",
+      "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+      "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+      "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+      "--fold-accent": "var(--primary, #a62c37)",
+      "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+      "--fold-block-ink": "var(--block-1, #16202a)",
+      "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+      "--fold-block-2": "var(--block-2, #1f463d)",
+      "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+      "--fold-block-3": "var(--block-3, #c99b49)",
+      "--fold-on-block-3": "var(--on-block-3, #111314)",
+      "--fold-crease": "17 19 20",
+      "--fold-lit": "var(--lit, 255 252 244)",
+      "--fold-shade": "var(--shade, 22 32 42)",
+      "--fold-grain": "1",
+      "--fold-speed": "1",
+      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+      "--fold-seam": "var(--seam, 6px)",
+      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+    },
+    ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+      "--fold-surface": "#1b2026",
+      "--fold-nav": "#171c22",
+      "--fold-stage": "#242b33",
+      "--fold-ink": "#efe7d8",
+      "--fold-ink-muted": "#b7afa0",
+      "--fold-rule": "#3e4752",
+      "--fold-rule-strong": "#efe7d8",
+      "--fold-accent": "var(--primary, #e8735f)",
+      "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+      "--fold-block-ink": "#11151a",
+      "--fold-on-ink": "#efe7d8",
+      "--fold-block-2": "#244d43",
+      "--fold-on-block-2": "#efe7d8",
+      "--fold-block-3": "#cfa252",
+      "--fold-on-block-3": "#14171a",
+      "--fold-crease": "0 0 0",
+      "--fold-lit": "255 250 240",
+      "--fold-shade": "0 0 0"
+    },
+    "@layer components": {
+      ".fold-item-group": {
+        "display": "flex",
+        "flex-direction": "column",
+        "width": "100%",
+        "min-width": "0"
+      },
+      ".fold-item-separator": {
+        "width": "100%",
+        "height": "1px",
+        "background": "var(--fold-rule)"
+      },
+      ".fold-item": {
+        "display": "flex",
+        "flex-wrap": "wrap",
+        "align-items": "center",
+        "gap": "0.875rem",
+        "width": "100%",
+        "min-width": "0",
+        "min-height": "2.75rem",
+        "padding": "0.875rem 1rem",
+        "border-radius": "0",
+        "border": "1px solid transparent",
+        "color": "var(--sheet-fg, var(--fold-ink))",
+        "text-decoration": "none"
+      },
+      ".fold-item[data-variant=\"outline\"]": {
+        "border-color": "var(--fold-ink)",
+        "background": "var(--fold-surface)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-item[data-variant=\"muted\"]": {
+        "border-color": "var(--fold-rule)",
+        "background": "var(--fold-stage)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-item[data-size=\"sm\"]": {
+        "gap": "0.75rem",
+        "padding": "0.625rem 0.875rem"
+      },
+      ".fold-item[data-size=\"xs\"]": {
+        "gap": "0.5rem",
+        "padding": "0.5rem 0.75rem"
+      },
+      ".fold-item[data-disabled=\"true\"]": {
+        "opacity": "0.5",
+        "pointer-events": "none"
+      },
+      ".fold-item:focus-visible": {
+        "outline": "2px solid var(--fold-accent)",
+        "outline-offset": "2px"
+      },
+      ".fold-item-media": {
+        "display": "flex",
+        "flex-shrink": "0",
+        "align-items": "center",
+        "justify-content": "center",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-item-media[data-variant=\"icon\"]": {
+        "width": "2.5rem",
+        "height": "2.5rem",
+        "border-radius": "0",
+        "border": "1px solid var(--fold-rule-strong)",
+        "background": "var(--fold-stage)"
+      },
+      ".fold-item-media[data-variant=\"image\"]": {
+        "width": "2.75rem",
+        "height": "2.75rem",
+        "overflow": "hidden",
+        "border-radius": "0",
+        "border": "1px solid var(--fold-rule)"
+      },
+      ".fold-item-content": {
+        "display": "flex",
+        "flex": "1 1 0%",
+        "flex-direction": "column",
+        "gap": "0.2rem",
+        "min-width": "0"
+      },
+      ".fold-item-title": {
+        "font-size": "0.9375rem",
+        "font-weight": "560",
+        "line-height": "1.35",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-item-description": {
+        "margin": "0",
+        "font-size": "0.875rem",
+        "line-height": "1.45",
+        "color": "var(--fold-ink-muted)"
+      },
+      ".fold-item-actions": {
+        "display": "flex",
+        "flex-shrink": "0",
+        "align-items": "center",
+        "gap": "0.5rem"
+      },
+      ".fold-item-header, .fold-item-footer": {
+        "display": "flex",
+        "flex-basis": "100%",
+        "align-items": "center",
+        "justify-content": "space-between",
+        "gap": "0.5rem",
+        "font-size": "0.8125rem",
+        "color": "var(--fold-ink-muted)"
+      }
+    },
+    "@media (hover: hover)": {
+      "a.fold-item:hover, button.fold-item:hover": {
+        "background": "var(--fold-stage)"
+      }
+    }
+  },
+  "type": "registry:ui"
+}
