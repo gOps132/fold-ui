@@ -1631,6 +1631,108 @@
     line-height: 1.35;
     color: var(--fold-ink-muted);
   }
+
+  .fold-toggle-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    border: 1px solid var(--fold-rule);
+    border-radius: 0;
+    background-color: var(--fold-surface);
+  }
+
+  .fold-toggle-group[data-orientation="vertical"] {
+    flex-direction: column;
+  }
+
+  .fold-toggle-item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.875rem;
+    border: 0;
+    border-right: 1px solid var(--fold-rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--fold-ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    isolation: isolate;
+  }
+
+  .fold-toggle-item:last-of-type {
+    border-right: 0;
+  }
+
+  .fold-toggle-group[data-orientation="vertical"] .fold-toggle-item {
+    border-right: 0;
+    border-bottom: 1px solid var(--fold-rule);
+  }
+
+  .fold-toggle-group[data-orientation="vertical"] .fold-toggle-item:last-of-type {
+    border-bottom: 0;
+  }
+
+  .fold-toggle-item[data-state="on"] {
+    color: var(--fold-on-ink);
+  }
+
+  .fold-toggle-item:focus-visible {
+    outline: 2px solid var(--fold-rule-strong);
+    outline-offset: -2px;
+    z-index: 2;
+  }
+
+  .fold-toggle-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-toggle-stage {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    perspective: 420px;
+    pointer-events: none;
+  }
+
+  .fold-toggle-flap {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+  }
+
+  .fold-toggle-front,
+  .fold-toggle-back {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+  }
+
+  .fold-toggle-front {
+    background-color: var(--fold-surface);
+  }
+
+  .fold-toggle-back {
+    background-color: var(--fold-block-ink);
+    transform: rotateX(180deg);
+  }
+
+  .fold-toggle-label {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1664,6 +1766,20 @@
   }
 
   .fold-radio-flap[data-checked="true"] .fold-radio-back {
+    opacity: 1;
+  }
+
+  .fold-toggle-flap {
+    transform: none;
+  }
+
+  .fold-toggle-back {
+    transform: none;
+    opacity: 0;
+    transition: opacity 180ms;
+  }
+
+  .fold-toggle-flap[data-state="on"] .fold-toggle-back {
     opacity: 1;
   }
 }

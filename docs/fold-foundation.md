@@ -1017,3 +1017,35 @@ export default function Demo() {
 | `name, disabled, required` | `string, boolean, boolean` | Native form submission and state. |
 | `orientation` | `"vertical" \| "horizontal"` | Layout axis and `aria-orientation`. |
 | `label, detail` | `ReactNode` | Text and optional subline on `FoldRadioGroupItem`. |
+
+### Toggle Group (`fold-toggle-group`)
+
+A ruled strip of toggle tiles that flip over onto their ink face when pressed.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-toggle-group.json
+```
+
+```tsx
+import {
+  FoldToggleGroup,
+  FoldToggleGroupItem,
+} from "@/components/ui/fold-toggle-group";
+
+export default function Demo() {
+  return (
+    <FoldToggleGroup type="multiple" defaultValue={["deckle"]} aria-label="Finish">
+      <FoldToggleGroupItem value="deckle">Deckle</FoldToggleGroupItem>
+      <FoldToggleGroupItem value="sized">Sized</FoldToggleGroupItem>
+    </FoldToggleGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `type` | `"single" \| "multiple"` | Allows one or several pressed items. |
+| `value, defaultValue` | `string \| string[]` | Controlled or initial active value(s). |
+| `onValueChange` | `(value) => void` | Called when pressed state changes. |
+| `orientation, loop` | `"horizontal" \| "vertical", boolean` | Axis and arrow-key wrapping. |
+| `name, disabled` | `string, boolean` | Hidden form input submission and disabled state. |
