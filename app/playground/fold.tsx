@@ -1,0 +1,137 @@
+"use client";
+
+import * as React from "react";
+import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
+import { OrigamiEngine } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import { createOrigami, type OrigamiController, type OrigamiOptions } from "@/registry/fold-ui/lib/fold-ui/origami/sdk";
+import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
+import { sceneOf, targetsOf, type Colours, type Item } from "@/lib/playground-canvas";
+
+/** What the toolbar and the panel can ask of one fold on the canvas. */
+export type Handle = {
+  canvas: HTMLCanvasElement;
+  fold(): void;
+  flatten(): void;
+  toggle(): void;
+  /** Shows either end at once, for paper nobody can see. */
+  jump(folded: boolean): void;
+  /** Draws the present frame again, as a saved picture needs it. */
+  repaint(): void;
+};
+
+type Props = { item: Item; paper: Colours; fresh: boolean; register: (id: string, handle: Handle | null) => void };
+
+/** Keeps the canvas at the size it is shown at, so the paper stays sharp at any zoom. */
+function fit(el: HTMLCanvasElement) {
+  const w = Math.round(el.clientWidth * devicePixelRatio);
+  const h = Math.round(el.clientHeight * devicePixelRatio);
+  if (el.width !== w || el.height !== h) {
+    el.width = w;
+    el.height = h;
+  }
+}
+
+/** Words, folded from strips by the text engine. */
+function Words({ item, paper, fresh, register }: Props) {
+  const ref = React.useRef<HTMLCanvasElement>(null);
+  const at = React.useRef(fresh ? 0 : 1);
+  const scene = React.useMemo(() => sceneOf(item, paper), [item, paper]);
+  const key = JSON.stringify(scene);
+  const fonts = useFonts([scene]);
+
+  React.useEffect(() => {
+    const el = ref.current!;
+    const made = sceneOf(item, paper);
+    const words = { ...made, text: made.text.trim() || " " };
+    const engine = new OrigamiEngine(words);
+    const draw = renderer(el, engine.glyphs, words);
+    engine.onFrame = (values, progress, fade) => {
+      at.current = Math.min(1, Math.max(0, progress));
+      draw(values, progress, fade);
+    };
+    const size = () => {
+      fit(el);
+      if (!engine.animating) engine.setProgress(engine.progress);
+    };
+    const observer = new ResizeObserver(size);
+    fit(el);
+    engine.seek(at.current);
+    observer.observe(el);
+    if (at.current === 0) engine.play();
+    register(item.id, {
+      canvas: el,
+      fold: () => engine.animateTo(1),
+      flatten: () => engine.animateTo(0),
+      toggle: () => engine.animateTo((engine.goal ?? engine.progress) >= 0.5 ? 0 : 1),
+      jump: (folded) => engine.seek(folded ? 1 : 0),
+      repaint: () => engine.setProgress(engine.progress),
+    });
+    return () => {
+      observer.disconnect();
+      engine.pause();
+      register(item.id, null);
+    };
+    // The scene is compared by value: moving a fold must not rebuild its paper.
+  }, [key, fonts, register]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return <canvas ref={ref} aria-hidden="true" />;
+}
+
+/** A shape or a chain, folded by the SDK. */
+function Shapes({ item, paper, fresh, register }: Props) {
+  const ref = React.useRef<HTMLCanvasElement>(null);
+  const fold = React.useRef<OrigamiController | null>(null);
+  const rest = React.useRef<number | undefined>(undefined);
+  const style: Partial<ReturnType<typeof sceneOf>> = sceneOf(item, paper);
+  delete style.text;
+  delete style.mode;
+  const options: OrigamiOptions = {
+    targets: targetsOf(item),
+    startShape: item.startShape,
+    morphMode: item.morphMode,
+    surface: item.table ? "table" : "none",
+    fidelity: { tolerance: item.tolerance, maxPanels: item.maxPanels },
+    preserveColors: item.preserveColors,
+    scene: style,
+    themed: false,
+    view: { tilt: item.tilt, turn: item.turn },
+  };
+  const key = JSON.stringify(options);
+  const latest = React.useRef(options);
+  const ends = React.useRef(targetsOf(item).length - 1);
+  React.useEffect(() => {
+    latest.current = options;
+    ends.current = targetsOf(item).length - 1;
+  });
+
+  React.useEffect(() => {
+    const el = ref.current!;
+    const made = createOrigami(el, { ...latest.current, start: rest.current ?? (fresh ? 0 : ends.current) });
+    fold.current = made;
+    if (rest.current === undefined && fresh) made.play();
+    register(item.id, {
+      canvas: el,
+      fold: () => made.play(),
+      flatten: () => made.reverse(),
+      toggle: () => made.toggle(),
+      jump: (folded) => made.seek(folded ? made.maxProgress : 0),
+      repaint: () => made.seek(made.progress),
+    });
+    return () => {
+      rest.current = made.progress;
+      made.destroy();
+      fold.current = null;
+      register(item.id, null);
+    };
+  }, [item.id, fresh, register]);
+
+  React.useEffect(() => {
+    fold.current?.update(latest.current);
+  }, [key]);
+
+  return <canvas ref={ref} aria-hidden="true" />;
+}
+
+export const Paper = React.memo(function Paper(props: Props) {
+  return props.item.kind === "text" ? <Words {...props} /> : <Shapes {...props} />;
+});

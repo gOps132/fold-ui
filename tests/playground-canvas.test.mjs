@@ -1,0 +1,92 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  addItem, duplicateItem, emptyBoard, fitView, itemConfig, parseBoard, removeItem, sceneSnippet, updateItem, zoomAt,
+} from "../lib/playground-canvas.ts";
+
+const theme = { id: "221", name: "Test" };
+const two = () => addItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "shape", { x: 400, y: 100 });
+
+test("adding places a new fold at the given point, with its own id", () => {
+  const board = two();
+  assert.deepEqual(board.items.map((i) => i.kind), ["text", "shape"]);
+  assert.notEqual(board.items[0].id, board.items[1].id);
+  const [text] = board.items;
+  assert.equal(text.x + text.w / 2, 0);
+  assert.equal(text.y + text.h / 2, 0);
+});
+
+test("duplicate offsets a copy that changes on its own; remove drops only that one", () => {
+  let board = two();
+  const [first] = board.items;
+  board = duplicateItem(board, first.id);
+  const copy = board.items.at(-1);
+  assert.equal(copy.x, first.x + 24);
+  assert.notEqual(copy.id, first.id);
+  board = updateItem(board, copy.id, { text: "Other" });
+  assert.equal(board.items[0].text, first.text);
+  assert.deepEqual(removeItem(board, first.id).items.map((i) => i.id), [board.items[1].id, copy.id]);
+});
+
+test("sizes and positions stay usable", () => {
+  const board = updateItem(two(), two().items[0].id, { w: 3, h: 99999, x: Number.NaN });
+  const [item] = board.items;
+  assert.equal(item.w, 80);
+  assert.equal(item.h, 1600);
+  assert.ok(Number.isFinite(item.x));
+});
+
+test("zooming keeps the point under the pointer where it is, within limits", () => {
+  const view = zoomAt({ x: 10, y: 20, zoom: 1 }, { x: 110, y: 220 }, 2);
+  assert.deepEqual(view, { x: -90, y: -180, zoom: 2 });
+  assert.equal(zoomAt(view, { x: 0, y: 0 }, 100).zoom, 4);
+  assert.equal(zoomAt(view, { x: 0, y: 0 }, 0.001).zoom, 0.25);
+});
+
+test("show all centres every fold in the window", () => {
+  const board = two();
+  const view = fitView(board, { width: 1000, height: 600 });
+  const left = Math.min(...board.items.map((i) => i.x)) * view.zoom + view.x;
+  const right = Math.max(...board.items.map((i) => i.x + i.w)) * view.zoom + view.x;
+  assert.ok(Math.abs(left + right - 1000) < 1);
+  assert.ok(view.zoom <= 1);
+});
+
+test("a saved board comes back, and damaged parts of it are dropped", () => {
+  const board = updateItem(two(), two().items[0].id, { style: { shading: 0.5 }, colours: { face: "#112233", back: "#445566" } });
+  assert.deepEqual(parseBoard(JSON.stringify(board)), board);
+  for (const bad of [null, "", "{", "[]", '{"version":9,"items":[]}']) assert.equal(parseBoard(bad), null);
+  const damaged = JSON.parse(JSON.stringify(board));
+  damaged.items[0].style = { shading: 12, angle: "wide", lines: true, nonsense: 1 };
+  damaged.items[0].colours = { face: "red", back: "#445566" };
+  damaged.items.push({ kind: "bomb" }, null);
+  const read = parseBoard(JSON.stringify(damaged));
+  assert.equal(read.items.length, 2);
+  assert.deepEqual(read.items[0].style, { lines: true });
+  assert.equal(read.items[0].colours, undefined);
+});
+
+test("copying one fold names its component and carries its settings", () => {
+  const board = two();
+  const [text, shape] = board.items;
+  assert.match(itemConfig(text, theme).react, /<OrigamiText text="Fold"/);
+  assert.match(itemConfig(shape, theme).react, /<OrigamiSvg/);
+  assert.equal(JSON.parse(itemConfig(shape, theme).json).theme, "221");
+});
+
+test("copying the whole scene gives a component that places every fold", () => {
+  const code = sceneSnippet(two(), { ...theme, face: "#000000", back: "#ffffff" });
+  assert.match(code, /import \{ OrigamiText \}/);
+  assert.match(code, /import \{ OrigamiSvg \}/);
+  assert.doesNotMatch(code, /OrigamiChain/);
+  assert.equal(code.match(/position: "absolute"/g).length, 2);
+});
+
+test("a fold added where others lie goes to clear paper nearby", () => {
+  let board = emptyBoard();
+  for (let n = 0; n < 6; n++) board = addItem(board, "shape", { x: 0, y: 0 });
+  for (const a of board.items)
+    for (const b of board.items)
+      if (a !== b) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+  assert.ok(board.items.every((i) => Math.hypot(i.x + i.w / 2, i.y + i.h / 2) < 800));
+});

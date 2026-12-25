@@ -1,5 +1,5 @@
 // Browser E2E checks & before/after screenshot capture for Standard Start Shapes,
-// Fold/Cut morph modes, and Origami Chains in /playground.
+// Fold/Cut morph modes, and Origami Chains in /playground/editor.
 //
 //   BASE_URL=http://localhost:3180 SHOTS=docs/origami-chain node scripts/e2e-chain.mjs
 import { createRequire } from "node:module";
@@ -36,7 +36,7 @@ async function openMode(width, mode, { reduced = false, height = 900 } = {}) {
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(`${BASE}/playground`, { waitUntil: "networkidle" });
+  await page.goto(`${BASE}/playground/editor`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: mode, exact: true }).click();
   await settled(page, 350);
   return { page, errors, context };

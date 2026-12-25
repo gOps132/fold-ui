@@ -1,4 +1,4 @@
-// Browser E2E checks for Origami SVG mode in /playground:
+// Browser E2E checks for Origami SVG mode in /playground/editor:
 // - Pastes each of the 6 golden fixtures in SVG mode
 // - Captures start (0), mid (0.5), and end (1) screenshots when SHOTS is set
 // - Rasterizes the original SVG in Chromium and asserts canvas silhouette IoU >= 0.95
@@ -41,7 +41,7 @@ async function openPlayground(width, { reduced = false, height = 900 } = {}) {
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(`${BASE}/playground`, { waitUntil: "networkidle" });
+  await page.goto(`${BASE}/playground/editor`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "SVG", exact: true }).click();
   await settled(page, 300);
   return { page, errors, context };

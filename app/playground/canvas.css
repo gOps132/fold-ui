@@ -1,0 +1,42 @@
+/* The canvas: one sheet the size of the window, with slips of paper laid over it. */
+.c-root { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-height: 30rem; overflow: hidden; }
+.c-head { position: relative; border-bottom: 1px solid var(--rule); }
+.c-head-row { display: flex; align-items: center; gap: 1rem 2rem; padding: 0.625rem var(--gutter); }
+.c-head .d-brand { white-space: nowrap; }
+.c-head-row nav { display: flex; flex: 1; gap: 1.5rem; font-size: 0.9375rem; }
+.c-main { min-height: 0; }
+.c-board { position: relative; height: 100%; }
+.c-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background: var(--sheet) var(--washi); }
+.c-stage:active { cursor: grabbing; }
+.c-board[data-ground="sheet"] .c-stage { background: var(--sheet); }
+.c-board[data-ground="stage"] .c-stage { background: var(--stage); }
+.c-empty { position: absolute; inset: 45% var(--gutter) auto; text-align: center; color: var(--ink-2); pointer-events: none; }
+
+.c-fold { position: absolute; }
+.c-fold canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.c-grab { position: absolute; inset: 0; width: 100%; height: 100%; border: 1px solid transparent; cursor: move; touch-action: none; }
+.c-fold:hover .c-grab { border-color: var(--rule); }
+.c-fold[data-selected] .c-grab { border-color: var(--ink); }
+.c-size { position: absolute; right: -0.625rem; bottom: -0.625rem; width: 1.25rem; height: 1.25rem; background: var(--ink); cursor: nwse-resize; touch-action: none; }
+
+.c-bar { position: absolute; z-index: 3; display: flex; max-width: calc(100% - 1.5rem); overflow-x: auto; border: 1px solid var(--rule-strong); background: var(--sheet); }
+.c-tools { left: 0.75rem; top: 0.75rem; }
+.c-zoom { left: 0.75rem; bottom: 0.75rem; }
+.c-tool { flex: none; min-height: 2.75rem; min-width: 2.75rem; padding-inline: 0.875rem; font-size: 0.875rem; cursor: pointer; border-left: 1px solid var(--rule); }
+.c-tool:first-child { border-left: 0; }
+.c-tool[data-add] { font-weight: 500; }
+.c-tool[aria-expanded="true"] { background: var(--ink); color: var(--sheet); }
+@media (hover: hover) { .c-tool:hover { background: var(--ink); color: var(--sheet); } }
+
+.c-panel { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; width: 23rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 1.25rem 0; background: var(--paper); border-left: 1px solid var(--rule-strong); }
+.c-panel .p-group:first-child { border-top: 0; }
+.c-panel .p-range { grid-template-columns: 7.5rem minmax(0, 1fr) 3rem; }
+.c-panel input[type="color"] { width: 2.75rem; height: 2rem; border: 1px solid var(--rule-strong); padding: 0; background: none; }
+.c-code { max-height: 18rem; overflow: auto; padding: 0.875rem; background: var(--sheet); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.6; }
+
+@media (max-width: 51.99rem) {
+  .c-head-row { gap: 1rem; }
+  .c-head-row nav { gap: 1rem; }
+  .c-zoom { bottom: auto; top: 4.25rem; }
+  .c-panel { top: auto; left: 0; width: auto; height: 46%; border-left: 0; border-top: 1px solid var(--rule-strong); }
+}

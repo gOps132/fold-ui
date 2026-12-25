@@ -21,7 +21,7 @@ The folding surfaces are washi, an opaque, fibrous paper, set against woven clot
 - **Components.** A grouped index sits beside one stage sheet that shows the chosen component. Choosing another folds the sheet to show it, each component with its own fold. The face of the sheet alternates between paper and a tinted back.
 - **One component, one source.** The stage renders the registry components themselves. When the page needs something to look or move better, change the registry component, so people who install it get the same result.
 
-**`/playground` is the workbench** for the same paper. It shares the front page's header and colours (`app/paper.css`): the sheet and its text first, then the settings on plain paper, separated by space and thin rules, with square corners.
+**`/playground` is one big sheet** to fill with folds: it fills the window, tools and settings lie on it as square slips, and the paper pans and zooms under them. **`/playground/editor` is the workbench** for a single fold. Both share the colours; the editor shares the front page's header and colours (`app/paper.css`): the sheet and its text first, then the settings on plain paper, separated by space and thin rules, with square corners.
 
 ## 3. Ma (間): the space is part of the work
 

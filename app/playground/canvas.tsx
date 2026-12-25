@@ -1,0 +1,386 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { ThemeSwitch } from "@/components/landing/theme-switch";
+import {
+  addItem, duplicateItem, emptyBoard, fitView, parseBoard, removeItem, updateItem, zoomAt,
+  type Board, type Item, type Kind, type View,
+} from "@/lib/playground-canvas";
+import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
+import { Paper, type Handle } from "./fold";
+import { CanvasSettings, FoldSettings, type Printed } from "./panel";
+
+const STORAGE = "fold-ui:canvas";
+const WIDE = "(min-width: 52rem)";
+const KINDS: { kind: Kind; label: string }[] = [
+  { kind: "text", label: "Text" },
+  { kind: "shape", label: "Shape" },
+  { kind: "chain", label: "Chain" },
+];
+
+function subscribe(change: () => void) {
+  const observer = new MutationObserver(change);
+  observer.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
+}
+
+/** The Wada combination the whole page is printed in, as the site switch sets it. */
+function usePrinted(): Printed {
+  const attr = React.useSyncExternalStore(
+    subscribe,
+    () => document.documentElement.getAttribute("data-theme") ?? DEFAULT_THEME,
+    () => DEFAULT_THEME,
+  );
+  const theme = THEMES.find((t) => t.id === attr) ?? THEMES[0];
+  return React.useMemo(() => {
+    const hex = (name: string) => bookColours(theme.id).find((c) => c.name === name)!.hex;
+    return { id: theme.id, name: theme.name, face: hex(theme.face), back: hex(theme.back) };
+  }, [theme]);
+}
+
+/** Fits the folds into what the two toolbars leave of a space, so none starts under them. */
+function show(board: Board, width: number, height: number): View {
+  const top = matchMedia(WIDE).matches ? 72 : 120;
+  const view = fitView(board, { width, height: height - top - (matchMedia(WIDE).matches ? 64 : 0) });
+  return { ...view, y: view.y + top };
+}
+
+/** A first sheet with one of each, so there is something to take hold of. */
+function starter(): Board {
+  let board = addItem(emptyBoard(), "text", { x: 0, y: -130 });
+  board = addItem(board, "shape", { x: -140, y: 110 });
+  return addItem(board, "chain", { x: 140, y: 110 });
+}
+
+const never = () => () => {};
+
+export function Canvas() {
+  // The sheet is kept in this browser, so there is nothing to render before it.
+  const here = React.useSyncExternalStore(never, () => true, () => false);
+  return (
+    <div className="d c-root">
+      <header className="d-head-bar c-head">
+        <div className="c-head-row">
+          <Link href="/" prefetch={false} className="d-brand d-m"><span>fold-ui</span></Link>
+          <nav aria-label="Main">
+            <Link className="d-link" href="/#components" prefetch={false}>Components</Link>
+            <Link className="d-link" aria-current="page" href="/playground">Playground</Link>
+            <Link className="d-link" data-wide href="/playground/editor" prefetch={false}>Single fold editor</Link>
+            <Link className="d-link" data-wide href="/#install" prefetch={false}>Install</Link>
+            <a className="d-link" data-wide href="https://github.com/gOps132/fold-ui">GitHub</a>
+          </nav>
+          <ThemeSwitch className="c-colours" />
+        </div>
+      </header>
+      <main className="c-main">
+        <h1 className="sr-only">Playground</h1>
+        {here && <Sheet />}
+      </main>
+    </div>
+  );
+}
+
+function load() {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(STORAGE);
+  } catch {
+    // Private mode: the sheet lasts for this visit only.
+  }
+  const kept = parseBoard(saved);
+  if (kept) return kept;
+  // The first sheet is shown whole, in what the header and the panel leave of the window.
+  const board = starter();
+  const wide = matchMedia(WIDE).matches;
+  return { ...board, view: show(board, innerWidth - (wide ? 368 : 0), innerHeight - 60) };
+}
+
+function Sheet() {
+  const [board, setBoard] = React.useState(load);
+  const [picked, setPicked] = React.useState<string>();
+  const [panel, setPanel] = React.useState(() => matchMedia(WIDE).matches);
+  const [added] = React.useState(() => new Set<string>());
+  const printed = usePrinted();
+  const paper = React.useMemo(() => ({ face: printed.face, back: printed.back }), [printed]);
+  const stage = React.useRef<HTMLDivElement>(null);
+  const side = React.useRef<HTMLElement>(null);
+  const handles = React.useRef(new Map<string, Handle>());
+  const register = React.useCallback((id: string, handle: Handle | null) => {
+    if (handle) handles.current.set(id, handle);
+    else handles.current.delete(id);
+  }, []);
+
+  const { view, items } = board;
+  const selected = items.find((item) => item.id === picked);
+  const setView = (next: (view: View) => View) => setBoard((b) => ({ ...b, view: next(b.view) }));
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE, JSON.stringify(board));
+      } catch {
+        // Full or private storage: the sheet is still there until the page is left.
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [board]);
+
+  /** The part of the stage the panel does not cover. */
+  const room = React.useCallback(() => {
+    const box = stage.current!.getBoundingClientRect();
+    const cover = side.current?.getBoundingClientRect();
+    const beside = cover && cover.width < box.width / 2 ? cover.width : 0;
+    const below = cover && !beside ? cover.height : 0;
+    return { left: box.left, top: box.top, width: box.width - beside, height: box.height - below };
+  }, []);
+
+  const showAll = () => {
+    const box = room();
+    setBoard((b) => ({ ...b, view: show(b, box.width, box.height) }));
+  };
+
+  React.useEffect(() => {
+    const el = stage.current!;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const box = el.getBoundingClientRect();
+      const at = { x: e.clientX - box.left, y: e.clientY - box.top };
+      setView((v) =>
+        e.ctrlKey || e.metaKey
+          ? zoomAt(v, at, Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.01))
+          : { ...v, x: v.x - e.deltaX, y: v.y - e.deltaY },
+      );
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
+
+  // Fingers or the mouse on the bare sheet: one pans, two pinch.
+  const fingers = React.useRef(new Map<number, { x: number; y: number }>());
+  const down = (e: React.PointerEvent) => {
+    if (e.target !== e.currentTarget || (e.pointerType === "mouse" && e.button > 1)) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    setPicked(undefined);
+  };
+  const move = (e: React.PointerEvent) => {
+    const before = fingers.current.get(e.pointerId);
+    if (!before) return;
+    const now = { x: e.clientX, y: e.clientY };
+    const other = [...fingers.current].find(([id]) => id !== e.pointerId)?.[1];
+    fingers.current.set(e.pointerId, now);
+    if (!other) return setView((v) => ({ ...v, x: v.x + now.x - before.x, y: v.y + now.y - before.y }));
+    const box = stage.current!.getBoundingClientRect();
+    const mid = { x: (now.x + other.x) / 2 - box.left, y: (now.y + other.y) / 2 - box.top };
+    const apart = (p: { x: number; y: number }) => Math.max(1, Math.hypot(p.x - other.x, p.y - other.y));
+    setView((v) => {
+      const zoomed = zoomAt(v, mid, apart(now) / apart(before));
+      return { ...zoomed, x: zoomed.x + (now.x - before.x) / 2, y: zoomed.y + (now.y - before.y) / 2 };
+    });
+  };
+  const up = (e: React.PointerEvent) => fingers.current.delete(e.pointerId);
+
+  const zoomBy = (factor: number) => {
+    const box = room();
+    setView((v) => zoomAt(v, { x: box.width / 2, y: box.height / 2 }, factor));
+  };
+
+  const add = (kind: Kind) => {
+    const box = room();
+    const next = addItem(board, kind, { x: (box.width / 2 - view.x) / view.zoom, y: (box.height / 2 - view.y) / view.zoom });
+    const id = next.items.at(-1)!.id;
+    added.add(id);
+    setBoard(next);
+    setPicked(id);
+  };
+
+  /** Folds or flattens everything. Paper off the screen is set there at once. */
+  const all = (folded: boolean) => {
+    const box = stage.current!.getBoundingClientRect();
+    handles.current.forEach((handle) => {
+      const r = handle.canvas.getBoundingClientRect();
+      const seen = r.right > box.left && r.left < box.right && r.bottom > box.top && r.top < box.bottom;
+      if (!seen) handle.jump(folded);
+      else if (folded) handle.fold();
+      else handle.flatten();
+    });
+  };
+
+  const change = (id: string, next: Partial<Item>) => setBoard((b) => updateItem(b, id, next));
+  const remove = (id: string) => {
+    setBoard((b) => removeItem(b, id));
+    setPicked(undefined);
+    stage.current?.focus();
+  };
+  const duplicate = (id: string) => {
+    const next = duplicateItem(board, id);
+    const copy = next.items.at(-1)!.id;
+    added.add(copy);
+    setBoard(next);
+    setPicked(copy);
+  };
+
+  return (
+    <div className="c-board" data-ground={board.ground}>
+      <div
+        ref={stage}
+        className="c-stage"
+        tabIndex={-1}
+        role="region"
+        aria-label={`Canvas with ${items.length} ${items.length === 1 ? "fold" : "folds"}`}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+      >
+        {items.map((item) => (
+          <Frame
+            key={item.id}
+            item={item}
+            view={view}
+            selected={item.id === picked}
+            onSelect={() => setPicked(item.id)}
+            onClear={() => setPicked(undefined)}
+            onChange={(next) => change(item.id, next)}
+            onRemove={() => remove(item.id)}
+            onDuplicate={() => duplicate(item.id)}
+            onToggle={() => handles.current.get(item.id)?.toggle()}
+          >
+            <Paper item={item} paper={paper} fresh={added.has(item.id)} register={register} />
+          </Frame>
+        ))}
+        {!items.length && <p className="c-empty">The sheet is bare. Add text, a shape or a chain.</p>}
+      </div>
+
+      <div className="c-bar c-tools" role="toolbar" aria-label="Add and fold">
+        {KINDS.map(({ kind, label }) => (
+          <button key={kind} type="button" className="c-tool target" data-add="" onClick={() => add(kind)}>
+            Add {label.toLowerCase()}
+          </button>
+        ))}
+        <button type="button" className="c-tool target" onClick={() => all(true)}>Fold all</button>
+        <button type="button" className="c-tool target" onClick={() => all(false)}>Flatten all</button>
+      </div>
+
+      <div className="c-bar c-zoom" role="toolbar" aria-label="Zoom">
+        <button type="button" className="c-tool target" aria-label="Zoom out" onClick={() => zoomBy(0.8)}>−</button>
+        <button type="button" className="c-tool target" aria-label="Zoom to 100%" onClick={() => zoomBy(1 / view.zoom)}>
+          {Math.round(view.zoom * 100)}%
+        </button>
+        <button type="button" className="c-tool target" aria-label="Zoom in" onClick={() => zoomBy(1.25)}>+</button>
+        <button type="button" className="c-tool target" onClick={showAll}>Show all</button>
+        <button type="button" className="c-tool target" aria-expanded={panel} onClick={() => setPanel((p) => !p)}>
+          Settings
+        </button>
+      </div>
+
+      {panel && (
+        <aside ref={side} className="c-panel" aria-label="Settings">
+          {selected ? (
+            <FoldSettings
+              key={selected.id}
+              item={selected}
+              printed={printed}
+              handle={() => handles.current.get(selected.id)}
+              onChange={(next) => change(selected.id, next)}
+              onDuplicate={() => duplicate(selected.id)}
+              onDelete={() => remove(selected.id)}
+            />
+          ) : (
+            <CanvasSettings
+              board={board}
+              printed={printed}
+              onChange={setBoard}
+              onClear={() => {
+                if (window.confirm("Remove every fold from the sheet?")) setBoard((b) => ({ ...b, items: [] }));
+              }}
+            />
+          )}
+        </aside>
+      )}
+    </div>
+  );
+}
+
+const describe = (item: Item) =>
+  item.kind === "text" ? `Text fold: ${item.text || "empty"}` : item.kind === "shape" ? "Shape fold" : `Chain of ${item.chain.length} shapes`;
+
+/** One fold's place on the sheet: it is selected, moved and sized here, above the paper. */
+function Frame({ item, view, selected, children, onSelect, onClear, onChange, onRemove, onDuplicate, onToggle }: {
+  item: Item;
+  view: View;
+  selected: boolean;
+  children: React.ReactNode;
+  onSelect: () => void;
+  onClear: () => void;
+  onChange: (change: Partial<Item>) => void;
+  onRemove: () => void;
+  onDuplicate: () => void;
+  onToggle: () => void;
+}) {
+  const drag = React.useRef<{ id: number; x: number; y: number; from: Item; size: boolean }>(null);
+  const start = (e: React.PointerEvent<HTMLElement>, size: boolean) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: item, size };
+    onSelect();
+  };
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = (e.clientX - d.x) / view.zoom;
+    const dy = (e.clientY - d.y) / view.zoom;
+    onChange(d.size ? { w: Math.round(d.from.w + dx), h: Math.round(d.from.h + dy) } : { x: Math.round(d.from.x + dx), y: Math.round(d.from.y + dy) });
+  };
+  const end = () => {
+    drag.current = null;
+  };
+  const keys = (e: React.KeyboardEvent) => {
+    const by = e.shiftKey ? 32 : 8;
+    const step = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[e.key];
+    if (step) onChange({ x: item.x + step[0], y: item.y + step[1] });
+    else if (e.key === "Delete" || e.key === "Backspace") onRemove();
+    else if (e.key === "Escape") onClear();
+    else if (e.key === "d" && (e.metaKey || e.ctrlKey)) onDuplicate();
+    else if (e.key === "Enter" || e.key === " ") {
+      onSelect();
+      onToggle();
+    } else return;
+    e.preventDefault();
+  };
+  return (
+    <div
+      className="c-fold"
+      data-selected={selected || undefined}
+      data-kind={item.kind}
+      style={{ left: item.x * view.zoom + view.x, top: item.y * view.zoom + view.y, width: item.w * view.zoom, height: item.h * view.zoom }}
+    >
+      {children}
+      <button
+        type="button"
+        className="c-grab"
+        aria-label={describe(item)}
+        aria-pressed={selected}
+        onPointerDown={(e) => start(e, false)}
+        onPointerMove={move}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onDoubleClick={onToggle}
+        onKeyDown={keys}
+        onClick={onSelect}
+      />
+      {selected && (
+        <span
+          className="c-size"
+          aria-hidden="true"
+          onPointerDown={(e) => start(e, true)}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+        />
+      )}
+    </div>
+  );
+}

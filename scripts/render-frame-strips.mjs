@@ -1,4 +1,4 @@
-// Render labeled contact-sheet frame strips of fold-mode chains on /playground.
+// Render labeled contact-sheet frame strips of fold-mode chains on /playground/editor.
 //   BASE_URL=http://localhost:3180 OUT=docs/origami-chain PREFIX=after node scripts/render-frame-strips.mjs
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -12,11 +12,11 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await context.newPage();
 
-await page.goto(`${BASE}/playground`, { waitUntil: "networkidle" });
+await page.goto(`${BASE}/playground/editor`, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: "Chain", exact: true }).click();
 await page.waitForTimeout(350);
 
-// Helper: set exact chain targets in /playground via UI controls.
+// Helper: set exact chain targets in /playground/editor via UI controls.
 async function setChain(spec) {
   await page.getByRole("button", { name: "Reset chain", exact: true }).click();
   await page.waitForTimeout(200);
