@@ -921,3 +921,36 @@ export default function Demo() {
 | `autoplay, scroll, progress` | `boolean, boolean, number` | What drives the fold. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `className` | `string` | Classes on the outer element. |
+
+
+### Label (`fold-label`)
+
+A plain paper label bound to its control by `htmlFor`. Static, with no motion.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-label.json
+```
+
+```tsx
+"use client";
+
+import { FoldLabel } from "@/components/ui/fold-label";
+
+export default function Demo() {
+  return (
+    <div className="grid w-full max-w-xs gap-2">
+      <FoldLabel htmlFor="batch" required>
+        Mill batch number
+      </FoldLabel>
+      <input id="batch" type="text" placeholder="KZ-041" />
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `htmlFor` | `string` | Associates the label with its control id. |
+| `required` | `boolean` | Shows a visual asterisk beside the text. |
+| `disabled` | `boolean` | Dims the label to match a disabled control. |
+| `…props` | `label attributes` | Standard HTML label props, `className` and `ref`. |
