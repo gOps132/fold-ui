@@ -5430,3 +5430,1105 @@
   }
 }
 /* === END BATCH: forms === */
+
+/* === batch: content-a === */
+@layer components {
+  /* Avatar: square cut-paper portrait, turned-back stock for fallback, crisp stacked edges. */
+  .fold-avatar {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    vertical-align: middle;
+    user-select: none;
+  }
+
+  .fold-avatar[data-size="sm"] {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 0.6875rem;
+  }
+
+  .fold-avatar[data-size="lg"] {
+    width: 3rem;
+    height: 3rem;
+    font-size: 0.9375rem;
+  }
+
+  .fold-avatar-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+  }
+
+  .fold-avatar-image[data-state="loading"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .fold-avatar-fallback {
+    position: relative;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .fold-avatar-fallback::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-avatar-badge {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    z-index: 20;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0.6875rem;
+    min-height: 0.6875rem;
+    border: 1.5px solid var(--fold-surface);
+    border-radius: 0;
+    background: var(--fold-accent);
+    color: var(--fold-accent-ink);
+    font-size: 0.5625rem;
+    line-height: 1;
+  }
+
+  .fold-avatar[data-size="sm"] > .fold-avatar-badge {
+    min-width: 0.5625rem;
+    min-height: 0.5625rem;
+  }
+
+  .fold-avatar[data-size="lg"] > .fold-avatar-badge {
+    min-width: 0.875rem;
+    min-height: 0.875rem;
+  }
+
+  .fold-avatar-group {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .fold-avatar-group > .fold-avatar,
+  .fold-avatar-group > .fold-avatar-group-count {
+    box-shadow: 0 0 0 2px var(--fold-surface);
+  }
+
+  .fold-avatar-group > .fold-avatar + .fold-avatar,
+  .fold-avatar-group > .fold-avatar + .fold-avatar-group-count,
+  .fold-avatar-group > .fold-avatar-group-count + .fold-avatar {
+    margin-inline-start: -0.25rem;
+  }
+
+  .fold-avatar-group-count {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding-inline: 0.375rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-stage);
+    color: var(--fold-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Badge: cut-paper label slip. Interactive badges turn a crisp corner dog-ear. */
+  .fold-badge {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    width: fit-content;
+    max-width: 100%;
+    padding: 0.1875rem 0.5625rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-block-ink);
+    color: var(--fold-on-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-decoration: none;
+  }
+
+  .fold-badge::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-badge > svg {
+    width: 0.75rem;
+    height: 0.75rem;
+    flex: none;
+    pointer-events: none;
+  }
+
+  .fold-badge-default {
+    border-color: var(--fold-rule-strong);
+    background: var(--fold-block-ink);
+    color: var(--fold-on-ink);
+  }
+
+  .fold-badge-secondary {
+    border-color: var(--fold-rule-strong);
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+  }
+
+  .fold-badge-destructive {
+    border-color: var(--fold-accent);
+    background: var(--fold-accent);
+    color: var(--fold-accent-ink);
+  }
+
+  .fold-badge-outline {
+    border-color: var(--fold-rule-strong);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-badge-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--fold-ink);
+  }
+
+  .fold-badge-ghost::before {
+    display: none;
+  }
+
+  .fold-badge-link {
+    border-color: transparent;
+    background: transparent;
+    color: var(--fold-ink);
+    text-underline-offset: 0.25em;
+  }
+
+  .fold-badge-link::before {
+    display: none;
+  }
+
+  a.fold-badge,
+  button.fold-badge {
+    cursor: pointer;
+  }
+
+  a.fold-badge::after,
+  button.fold-badge::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--fold-back);
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    transform-origin: 100% 0;
+    transform: rotate(90deg);
+    transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+    pointer-events: none;
+  }
+
+  a.fold-badge-secondary::after,
+  button.fold-badge-secondary::after {
+    background: var(--fold-surface);
+  }
+
+  a.fold-badge-link::after,
+  button.fold-badge-link::after {
+    display: none;
+  }
+
+  a.fold-badge:focus-visible::after,
+  button.fold-badge:focus-visible::after {
+    transform: rotate(0deg);
+  }
+
+  a.fold-badge-link:hover,
+  button.fold-badge-link:hover,
+  a.fold-badge-link:focus-visible,
+  button.fold-badge-link:focus-visible {
+    text-decoration: underline;
+  }
+
+  /* Kbd: pressed paper keycap with crisp 2px base thickness, zero blur. */
+  .fold-kbd {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding-inline: 0.375rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    box-shadow: 0 2px 0 0 var(--fold-rule-strong);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    vertical-align: middle;
+    user-select: none;
+  }
+
+  .fold-kbd::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-kbd-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-family: inherit;
+  }
+
+  /* Empty: blank cut-paper sheet with dashed crease border and static folded corner. */
+  .fold-empty {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    min-width: 0;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.25rem;
+    padding: clamp(1.75rem, 4vw, 3rem) clamp(1.25rem, 3vw, 2rem);
+    border: 1px dashed var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    text-align: center;
+    clip-path: polygon(0 0, calc(100% - 1.125rem) 0, 100% 1.125rem, 100% 100%, 0 100%);
+  }
+
+  .fold-empty::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-empty::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    right: -1px;
+    width: 1.125rem;
+    height: 1.125rem;
+    background: var(--fold-back);
+    border-left: 1px solid var(--fold-rule-strong);
+    border-bottom: 1px solid var(--fold-rule-strong);
+    pointer-events: none;
+  }
+
+  .fold-empty-header {
+    display: flex;
+    max-width: 24rem;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: center;
+  }
+
+  .fold-empty-media {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.25rem;
+  }
+
+  .fold-empty-media[data-variant="icon"] {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-stage);
+    color: var(--fold-ink);
+  }
+
+  .fold-empty-media[data-variant="icon"] > svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .fold-empty-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    color: var(--fold-ink);
+  }
+
+  .fold-empty-description {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--fold-ink-muted);
+    text-wrap: pretty;
+  }
+
+  .fold-empty-description a {
+    color: var(--fold-ink);
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .fold-empty-content {
+    display: flex;
+    width: 100%;
+    max-width: 24rem;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  /* Marker: inline note, bordered row, or crease-ruled separator. Static paper, no looping motion. */
+  .fold-marker {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 0;
+    color: var(--fold-ink-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .fold-marker[data-variant="default"] {
+    padding: 0.25rem 0;
+  }
+
+  .fold-marker[data-variant="border"] {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--fold-rule);
+    border-left: 2px solid var(--fold-rule-strong);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-marker[data-variant="border"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-marker[data-variant="separator"] {
+    gap: 0.75rem;
+    justify-content: center;
+    padding-block: 0.25rem;
+    text-align: center;
+  }
+
+  .fold-marker[data-variant="separator"]::before,
+  .fold-marker[data-variant="separator"]::after {
+    content: "";
+    flex: 1 1 0%;
+    height: 1px;
+    background: var(--fold-rule);
+  }
+
+  .fold-marker-icon {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    color: var(--fold-ink);
+  }
+
+  .fold-marker-icon > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .fold-marker-content {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Collapsible: hinged paper disclosure panel. */
+  .fold-collapsible {
+    min-width: 0;
+    border-radius: 0;
+  }
+
+  .fold-collapsible-trigger {
+    min-height: 2.75rem;
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  .fold-collapsible-trigger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .fold-collapsible-crease {
+    min-width: 0;
+  }
+
+  .fold-collapsible-content {
+    position: relative;
+    min-width: 0;
+    border-radius: 0;
+  }
+
+  /* Code Block: cut-paper code sheet with turning two-sided copy slip. */
+  .fold-code-block {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-code-block::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-code-block-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0 0 0 0.875rem;
+    border-bottom: 1px solid var(--fold-rule);
+    background: var(--fold-stage);
+    color: var(--fold-ink);
+  }
+
+  .fold-code-block-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--fold-ink-muted);
+  }
+
+  .fold-code-block-actions {
+    display: inline-flex;
+    flex: none;
+    align-items: stretch;
+  }
+
+  .fold-code-block > .fold-code-block-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 10;
+  }
+
+  .fold-code-block-copy {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 5.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--fold-rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--fold-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .fold-code-block-copy:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .fold-code-block-copy-stage {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 2.75rem;
+    perspective: 420px;
+  }
+
+  .fold-code-block-copy-leaf {
+    position: absolute;
+    inset: 0;
+    display: block;
+    transform-origin: center;
+    transform-style: preserve-3d;
+  }
+
+  .fold-code-block-copy-front,
+  .fold-code-block-copy-back {
+    position: absolute;
+    inset: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding-inline: 0.75rem;
+    backface-visibility: hidden;
+    white-space: nowrap;
+  }
+
+  .fold-code-block-copy-front {
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-code-block-copy-back {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    transform: rotateX(180deg);
+  }
+
+  .fold-code-block-copy-front::after,
+  .fold-code-block-copy-back::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-code-block-content {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .fold-code-block-pre {
+    margin: 0;
+    padding: 0.875rem 0;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    tab-size: 2;
+  }
+
+  .fold-code-block-content[data-wrap="true"] .fold-code-block-pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .fold-code-block-code {
+    display: block;
+    min-width: fit-content;
+    font-family: inherit;
+  }
+
+  .fold-code-block-content[data-line-numbers="false"] .fold-code-block-code {
+    padding-inline: 1rem;
+  }
+
+  .fold-code-block-line {
+    display: flex;
+    align-items: baseline;
+    min-width: 100%;
+    padding-inline: 1rem;
+  }
+
+  .fold-code-block-line[data-variant="added"] {
+    border-left: 2px solid color-mix(in srgb, var(--fold-back) 75%, var(--fold-ink));
+    background: color-mix(in srgb, var(--fold-back) 26%, transparent);
+    padding-inline-start: calc(1rem - 2px);
+  }
+
+  .fold-code-block-line[data-variant="removed"] {
+    border-left: 2px solid var(--fold-accent);
+    background: color-mix(in srgb, var(--fold-accent) 14%, transparent);
+    padding-inline-start: calc(1rem - 2px);
+  }
+
+  .fold-code-block-line[data-variant="highlight"] {
+    border-left: 2px solid var(--fold-rule-strong);
+    background: var(--fold-stage);
+    padding-inline-start: calc(1rem - 2px);
+  }
+
+  .fold-code-block-gutter {
+    flex: none;
+    width: 2rem;
+    margin-inline-end: 0.875rem;
+    text-align: right;
+    color: var(--fold-ink-muted);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+
+  .fold-code-block-diff-mark {
+    flex: none;
+    width: 1rem;
+    color: var(--fold-ink-muted);
+    user-select: none;
+  }
+
+  .fold-code-block-line-text {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .fold-code-block-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    border-top: 1px solid var(--fold-rule);
+    background: var(--fold-stage);
+    color: var(--fold-ink-muted);
+    font-size: 0.75rem;
+  }
+
+  /* Chart: folded-paper bars and faceted SVG line hinged along the baseline crease. */
+  .fold-chart {
+    position: relative;
+    isolation: isolate;
+    margin: 0;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: clamp(1rem, 2.5vw, 1.5rem);
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-chart::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-chart-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1.25rem;
+    padding-bottom: 0.875rem;
+    border-bottom: 1px solid var(--fold-rule);
+  }
+
+  .fold-chart-title {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--fold-ink);
+  }
+
+  .fold-chart-description {
+    margin: 0.25rem 0 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--fold-ink-muted);
+  }
+
+  .fold-chart-readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.875rem;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .fold-chart-readout-cat {
+    padding: 0.125rem 0.4375rem;
+    border: 1px solid var(--fold-rule-strong);
+    background: var(--fold-stage);
+    color: var(--fold-ink);
+    font-weight: 600;
+  }
+
+  .fold-chart-readout-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--fold-ink-muted);
+  }
+
+  .fold-chart-readout-label {
+    font-size: 0.75rem;
+  }
+
+  .fold-chart-readout-val {
+    font-weight: 600;
+    color: var(--fold-ink);
+  }
+
+  .fold-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+  }
+
+  .fold-chart-legend-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 180ms ease;
+  }
+
+  .fold-chart-legend-btn[aria-pressed="false"] {
+    border-style: dashed;
+    border-color: var(--fold-rule);
+    background: var(--fold-stage);
+    color: var(--fold-ink-muted);
+    opacity: 0.72;
+  }
+
+  .fold-chart-legend-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .fold-chart-swatch {
+    display: inline-block;
+    width: 0.625rem;
+    height: 0.625rem;
+    flex: none;
+    border: 1px solid var(--fold-rule-strong);
+    background: var(--swatch-color, var(--fold-accent));
+  }
+
+  .fold-chart-swatch-line {
+    width: 0.875rem;
+    height: 2px;
+    border: 0;
+    background: var(--swatch-color, var(--fold-accent));
+  }
+
+  .fold-chart-body {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.625rem;
+    padding-top: 0.5rem;
+  }
+
+  .fold-chart-yaxis {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 12.25rem;
+    text-align: right;
+    font-size: 0.75rem;
+    line-height: 1;
+    color: var(--fold-ink-muted);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+
+  .fold-chart-ytick {
+    white-space: nowrap;
+  }
+
+  .fold-chart-plot-wrap {
+    min-width: 0;
+  }
+
+  .fold-chart-plot {
+    position: relative;
+    height: 12.25rem;
+    width: 100%;
+    border-bottom: 1.5px solid var(--fold-rule-strong);
+    perspective: 720px;
+  }
+
+  .fold-chart-grid {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .fold-chart-grid-line {
+    display: block;
+    width: 100%;
+    height: 1px;
+    background: var(--fold-rule);
+    opacity: 0.65;
+  }
+
+  .fold-chart-grid-line:last-child {
+    opacity: 0;
+  }
+
+  .fold-chart-columns {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    width: 100%;
+    height: 100%;
+    align-items: stretch;
+  }
+
+  .fold-chart-column {
+    position: relative;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 2.75rem;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 clamp(0.125rem, 0.8vw, 0.5rem);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .fold-chart-column:disabled {
+    cursor: default;
+  }
+
+  .fold-chart-column[data-active="true"] {
+    background: color-mix(in srgb, var(--fold-stage) 70%, transparent);
+  }
+
+  .fold-chart-bars {
+    display: flex;
+    width: 100%;
+    max-width: 4.5rem;
+    height: 100%;
+    align-items: flex-end;
+    justify-content: center;
+    gap: clamp(0.125rem, 0.6vw, 0.375rem);
+    perspective: 620px;
+  }
+
+  .fold-chart-bar-slot {
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    height: 100%;
+    align-items: flex-end;
+  }
+
+  .fold-chart-bar {
+    position: relative;
+    display: block;
+    width: 100%;
+    border: 1px solid var(--fold-rule-strong);
+    border-bottom: 0;
+    border-radius: 0;
+    background: var(--bar-color, var(--fold-accent));
+    transform-origin: 50% 100%;
+  }
+
+  /* Center vertical valley crease on each cut-paper bar. */
+  .fold-chart-bar-half {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 50%;
+    border-left: 1px solid rgb(var(--fold-lit) / 0.25);
+    background: rgb(var(--fold-shade) / 0.14);
+    pointer-events: none;
+  }
+
+  .fold-chart-bar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-chart-line-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    transform-origin: 50% 100%;
+  }
+
+  .fold-chart-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .fold-chart-xaxis {
+    display: flex;
+    width: 100%;
+    padding-top: 0.5rem;
+  }
+
+  .fold-chart-xlabel {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: center;
+    font-size: 0.75rem;
+    color: var(--fold-ink-muted);
+  }
+
+  .fold-chart-xlabel[data-active="true"] {
+    font-weight: 600;
+    color: var(--fold-ink);
+  }
+}
+
+@media (hover: hover) {
+  a.fold-badge:hover::after,
+  button.fold-badge:hover::after {
+    transform: rotate(0deg);
+  }
+}
+
+@media (pointer: coarse) {
+  a.fold-badge,
+  button.fold-badge {
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a.fold-badge::after,
+  button.fold-badge::after {
+    transform: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+
+  a.fold-badge:is(:hover, :focus-visible)::after,
+  button.fold-badge:is(:hover, :focus-visible)::after {
+    opacity: 1;
+  }
+
+  .fold-code-block-copy-front,
+  .fold-code-block-copy-back {
+    transform: none;
+    transition: opacity 180ms ease;
+  }
+
+  .fold-code-block-copy[data-copied="false"] .fold-code-block-copy-front {
+    opacity: 1;
+  }
+
+  .fold-code-block-copy[data-copied="false"] .fold-code-block-copy-back {
+    opacity: 0;
+  }
+
+  .fold-code-block-copy[data-copied="true"] .fold-code-block-copy-front {
+    opacity: 0;
+  }
+
+  .fold-code-block-copy[data-copied="true"] .fold-code-block-copy-back {
+    opacity: 1;
+  }
+
+  .fold-chart-bar,
+  .fold-chart-line-layer {
+    transform: none;
+    transition: opacity 180ms ease;
+  }
+}
+/* === /batch: content-a === */
