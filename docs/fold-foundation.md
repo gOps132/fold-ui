@@ -1205,3 +1205,50 @@ export default function Demo() {
 | `lineNumber, variant` | `number, "default" \| "added" \| "removed" \| "highlight"` | Line number and diff highlight on `FoldCodeBlockLine`. |
 | `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
 | `className` | `string` | Classes on any part. |
+
+### Chart (`fold-chart`)
+
+Folded-paper bars and a faceted SVG line ribbon drawn with no chart library. Series toggles fold bars and lines down to the baseline crease, arrow keys move across columns, and a real semantic data table stays available for screen readers.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-chart.json
+```
+
+```tsx
+"use client";
+
+import { FoldChart } from "@/components/ui/fold-chart";
+
+const DATA = [
+  { month: "Jan", sheets: 140, proofs: 92, target: 115 },
+  { month: "Feb", sheets: 185, proofs: 124, target: 145 },
+  { month: "Mar", sheets: 160, proofs: 138, target: 155 },
+];
+
+export default function Demo() {
+  return (
+    <FoldChart
+      title="Monthly press runs"
+      categoryKey="month"
+      data={DATA}
+      series={[
+        { key: "sheets", label: "Sheets", type: "bar" },
+        { key: "proofs", label: "Proofs", type: "bar" },
+        { key: "target", label: "Target", type: "line" },
+      ]}
+    />
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `title, description` | `string, string` | Chart title (also table caption) and optional subtitle. |
+| `data` | `Record<string, string \| number>[]` | Rows of chart values. |
+| `series, config` | `FoldChartSeries[], FoldChartConfig` | Series keys, labels, `"bar" \| "line"` type, and optional colours. |
+| `categoryKey, categoryLabel` | `string, string` | Datum key for x-axis labels and header for the screen-reader table. |
+| `activeIndex, defaultActiveIndex, onActiveIndexChange` | `number, number, function` | Controlled or uncontrolled active column. |
+| `hiddenSeries, defaultHiddenSeries, onHiddenSeriesChange` | `string[], string[], function` | Controlled or uncontrolled folded-down series keys. |
+| `showLegend, formatValue, disabled` | `boolean, function, boolean` | Legend toggle bar, value formatter, and disabled state. |
+| `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
+| `className` | `string` | Classes on the `<figure>` root. |
