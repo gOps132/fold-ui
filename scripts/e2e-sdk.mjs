@@ -1,6 +1,6 @@
 // Browser checks for the page at /: every component opens and works by keyboard and
 // by pointer, stays centred and inside the screen, and the stage settles. Also hash
-// links and /sdk, the hero docking into the nav, the agent letter and the settings list. Run against a production build.
+// links and /sdk, the hero docking into the nav, the word "or", the agent letter and the settings list. Run against a production build.
 //
 //   BASE_URL=http://localhost:3300 SHOTS=.verification/sdk node scripts/e2e-sdk.mjs
 import { mkdirSync } from "node:fs";
@@ -22,9 +22,9 @@ const check = (ok, message) => {
 
 const browser = await chromium.launch();
 
-async function open(width, { reduced = false, hash = "" } = {}) {
+async function open(width, { reduced = false, hash = "", height = width < 600 ? 844 : 900 } = {}) {
   const context = await browser.newContext({
-    viewport: { width, height: width < 600 ? 844 : 900 },
+    viewport: { width, height },
     reducedMotion: reduced ? "reduce" : "no-preference",
   });
   const page = await context.newPage();
@@ -377,41 +377,109 @@ const POINTER = {
   },
 };
 
-/** The agent letter: opens when reached, seals on copy, opens from the seal, says when a copy is blocked. */
-async function letter(width, blocked) {
-  const { page, errors, context } = await open(width);
-  if (!blocked) await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
-  else await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"))));
-  const box = page.locator(".s-letter");
-  const sealed = async () => (await box.getAttribute("data-sealed")) !== null;
-  /** Waits for the letter to be open or sealed, then for the paper to come to rest. */
-  const becomes = async (shut) => {
-    await page.waitForFunction((shut) => document.querySelector(".s-letter").hasAttribute("data-sealed") === shut, shut, { timeout: 10000 }).catch(() => {});
-    await wait(page, 1500);
-  };
-  await box.evaluate((n) => n.scrollIntoView({ block: "center" }));
-  await becomes(false);
+/** What the letter looks like right now: where it is, what it holds and what has focus. */
+const letterNow = (page) =>
+  page.evaluate(() => {
+    const dialog = document.querySelector(".s-letter dialog");
+    const parts = [...document.querySelectorAll(".l-top, .l-mid, .l-low")].map((n) => n.getBoundingClientRect());
+    const left = Math.min(...parts.map((r) => r.left));
+    const right = Math.max(...parts.map((r) => r.right));
+    const top = Math.min(...parts.map((r) => r.top));
+    const bottom = Math.max(...parts.map((r) => r.bottom));
+    return {
+      modal: Boolean(dialog?.matches(":modal")),
+      sealed: document.querySelector(".s-letter").hasAttribute("data-sealed"),
+      sheets: document.querySelectorAll(".l-sheet").length,
+      off: [(left + right - innerWidth) / 2, (top + bottom - innerHeight) / 2].map(Math.round),
+      onScreen: left >= -0.5 && top >= -0.5 && right <= innerWidth + 0.5 && bottom <= innerHeight + 0.5,
+      spill: Math.max(...[...document.querySelectorAll(".l-face:not(.l-back)")].map((n) => Math.max(n.scrollHeight - n.clientHeight, n.scrollWidth - n.clientWidth))),
+      side: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    };
+  });
+
+/** The agent letter: sealed until pressed, read in the middle of the screen, then put back. */
+async function letter(width, height, { reduced = false } = {}) {
+  const { page, errors, context } = await open(width, { height, reduced });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+  const at = `${width}x${height}${reduced ? " reduced motion" : ""} letter:`;
+  const seal = page.getByRole("button", { name: "Open the letter" });
   const copy = page.locator(".l-low .s-copy");
-  check(!(await sealed()) && (await copy.isVisible()), `${width} letter: opens when scrolled to`);
-  await copy.focus();
-  await press(page, "Enter", 500);
-  if (!blocked) await becomes(true);
-  if (blocked) {
-    check(!(await sealed()) && (await box.getByText("Your browser blocked the copy.", { exact: false }).isVisible()), `${width} letter: a blocked copy stays open and says so`);
-  } else {
-    const text = await page.evaluate(() => navigator.clipboard.readText());
-    check(text.includes("/llms.txt") && (await sealed()) && (await box.getByText("Copied. Paste it to your agent.").isVisible()), `${width} letter: Copy copies the prompt, then seals`);
-    check((await focused(page)).name === "Open the letter", `${width} letter: focus moves to the seal`);
-    await press(page, "Enter", 100);
-    await becomes(false);
-    check(!(await sealed()) && (await focused(page)).name.startsWith("Cop"), `${width} letter: the seal opens it and focus returns to Copy`);
-    await copy.click();
-    await becomes(true);
-    await page.getByRole("button", { name: "Open the letter" }).click();
-    await becomes(false);
-    check(!(await sealed()), `${width} letter: seals and reopens by pointer`);
+  const scrollToIt = () => page.locator(".s-letter").evaluate((n) => n.scrollIntoView({ block: "center", behavior: "instant" }));
+  /** Waits until the letter is back in the page, sealed. */
+  const home = () =>
+    page
+      .waitForFunction(() => !document.querySelector(".s-letter dialog")?.open && document.querySelector(".s-letter").hasAttribute("data-sealed"), null, { timeout: 12000 })
+      .then(() => true, () => false);
+  const read = async () => {
+    await seal.click();
+    await wait(page, reduced ? 600 : 3000);
+  };
+
+  await scrollToIt();
+  await wait(page, 1500);
+  let now = await letterNow(page);
+  check(now.sealed && !now.modal && now.sheets === 1 && now.side <= 0, `${at} stays sealed when scrolled to ${JSON.stringify(now)}`);
+
+  await read();
+  now = await letterNow(page);
+  check(now.modal && !now.sealed && now.sheets === 1, `${at} pressing it opens one sheet in a modal dialog`);
+  check(Math.abs(now.off[0]) <= 2 && Math.abs(now.off[1]) <= 2 && now.onScreen && now.spill <= 0 && now.side <= 0, `${at} open, centred and on screen ${JSON.stringify(now)}`);
+  check((await focused(page)).name === "Copy the letter", `${at} focus goes to Copy`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/letter-open-${width}x${height}${reduced ? "-reduced" : ""}.png` });
+
+  await press(page, "Enter", 0);
+  check((await home()) && (await page.evaluate(() => navigator.clipboard.readText())).includes("/llms.txt"), `${at} Copy puts the prompt on the clipboard and it returns sealed`);
+  check((await focused(page)).name === "Open the letter" && (await page.getByText("Copied. Paste it to your agent.").isVisible()), `${at} focus returns to the letter, which says it was copied`);
+
+  for (const [how, shut] of [
+    ["Esc", () => page.keyboard.press("Escape")],
+    ["Close", () => page.getByRole("button", { name: "Close" }).click()],
+    ["a click outside", () => page.mouse.click(4, 4)],
+  ]) {
+    await read();
+    await shut();
+    check(await home(), `${at} ${how} puts it back`);
   }
-  check(errors.length === 0, `${width} letter: no console errors ${errors.join(" | ")}`);
+
+  await seal.click();
+  await wait(page, 120);
+  await page.keyboard.press("Escape");
+  await wait(page, 100);
+  check(await home(), `${at} Esc while it is opening puts it back`);
+  check((await focused(page)).name === "Open the letter", `${at} and focus returns to the letter`);
+
+  await read();
+  await page.evaluate(() => (navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"))));
+  await copy.click();
+  await wait(page, 1500);
+  now = await letterNow(page);
+  check(now.modal && !now.sealed && now.spill <= 0 && (await page.getByText("Your browser blocked the copy.", { exact: false }).isVisible()), `${at} a blocked copy stays open and says so`);
+  check(errors.length === 0, `${at} no console errors ${errors.join(" | ")}`);
+  await context.close();
+}
+
+/** The folded "or" before the letter, and the order of the sections around it. */
+async function or(width, { reduced = false } = {}) {
+  const { page, errors, context } = await open(width, { reduced });
+  const at = `${width}${reduced ? " reduced motion" : ""} or:`;
+  const rule = page.locator(".s-or");
+  const said = async () => /\bor\b/.test(await rule.ariaSnapshot({ timeout: 2000 }).catch(() => ""));
+  const order = await page.locator("main :is(h2, .s-or)").evaluateAll((all) => all.map((n) => (n.matches(".s-or") ? "or" : n.textContent.trim())));
+  const wanted = ["Fold anything", "Style it from CSS", "Fold it by scrolling", "Install", "or", "Hand it to an agent"];
+  check(order.filter((n) => wanted.includes(n)).join() === wanted.join(), `${at} sections in order ${JSON.stringify(order)}`);
+  check(await said(), `${at} readable before it folds`);
+  await rule.evaluate((n) => n.scrollIntoView({ block: "center", behavior: "instant" }), null, { timeout: 2000 }).catch(() => {});
+  const paper = rule.locator("fold-origami");
+  await paper.waitFor({ timeout: 5000 }).catch(() => {});
+  const canvas = () => paper.evaluate((n) => n.shadowRoot.querySelector("canvas").toDataURL(), null, { timeout: 2000 }).catch(() => "");
+  await wait(page, reduced ? 600 : 250);
+  const early = await canvas();
+  await wait(page, 4000);
+  const late = await canvas();
+  check(late !== "" && (reduced ? early === late : early !== late), `${at} ${reduced ? "shows already folded" : "folds as it comes into view"}`);
+  check((await said()) && (await paper.evaluate((n) => n.problems.length, null, { timeout: 2000 }).catch(() => -1)) === 0, `${at} still readable once folded`);
+  check((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0 && errors.length === 0, `${at} no sideways overflow or console errors ${errors.join(" | ")}`);
+  if (SHOTS) await rule.screenshot({ path: `${SHOTS}/or-${width}${reduced ? "-reduced" : ""}.png`, timeout: 2000 }).catch(() => {});
   await context.close();
 }
 
@@ -551,8 +619,7 @@ for (const width of [1440, 390]) {
     check((await tab.getAttribute("aria-selected")) === "true" && top >= 0 && top < 200 && new URL(linked.page.url()).pathname === "/", `${width} /${hash}: lands on / with ${id} on the stage (${top})`);
     await linked.context.close();
   }
-  await letter(width, false);
-  await letter(width, true);
+  await or(width);
   await settings(width);
   await hero(width);
   await links(width);
@@ -575,6 +642,10 @@ for (const width of [1440, 390]) {
   check(still.errors.length === 0, `${width} reduced motion: no console errors ${still.errors.join(" | ")}`);
   await still.context.close();
 }
+
+for (const [width, height] of [[1440, 900], [1024, 600], [390, 844], [320, 568]]) await letter(width, height);
+await letter(1440, 900, { reduced: true });
+await or(1440, { reduced: true });
 
 await browser.close();
 console.log(failures.length ? `\n${failures.length} failed` : "\nall page checks passed");

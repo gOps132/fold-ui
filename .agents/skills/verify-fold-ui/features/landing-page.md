@@ -1,31 +1,32 @@
 # landing-page
 
-The front page at `/`: hero, header nav, sections, the paper settings list, the agent letter and the `/sdk` redirect.
+The front page at `/`: hero, header nav, sections, the paper settings list, the word "or", the agent letter and the `/sdk` redirect.
 
 ## Sub-features
 
 - The `h1` reads "Interface components that fold like paper."
-- The header nav (`nav[aria-label="Main"]`) has Components, Write your own, Install and GitHub.
+- The header nav (`nav[aria-label="Main"]`) has Components, Fold anything, Install and GitHub, in that order.
 - Sections `#top`, `#components`, `#element`, `#install` exist once each, and the headings "Style it from CSS", "Fold it by scrolling" and "Hand it to an agent".
+- After the components the order is: the editor ("Fold anything"), style, folding by scrolling, install, a folded "or", the agent letter.
 - Scrolling folds the hero into the mark beside the name (`[data-dock]`).
 - "All N paper settings" starts shut, opens to N rows, and Enter shuts it.
-- The agent letter opens when reached, Copy puts the prompt on the clipboard and seals it, the seal opens it again.
+- The agent letter stays sealed until pressed, then opens as a modal. Copy puts the prompt on the clipboard and the letter returns sealed; Esc puts it back too.
 - `/sdk#calendar` lands on `/#calendar`.
 - At 375px, no horizontal overflow.
 - No console errors or page errors.
-- Screenshots: `landing-page-hero.png`, `-docked.png`, `-settings-open.png`, `-letter-open.png`, `-letter-sealed.png`, `-mobile.png`.
+- Screenshots: `landing-page-hero.png`, `-docked.png`, `-settings-open.png`, `-or.png`, `-letter-sealed.png`, `-letter-open.png`, `-mobile.png`.
 
 ## How to get to it (user POV)
 
-Open `/` and scroll to the end. Open the settings list under Install; copy the letter and press its seal.
+Open `/` and scroll to the end. Open the settings list under Install; press the sealed letter and copy it.
 
 ## Driving it with Playwright
 
 - The dock: clip a screenshot to the `[data-dock]` box before and after `mouse.wheel`.
-- The letter: `.s-letter` has `data-sealed` while it is shut.
+- The letter: `.s-letter` has `data-sealed` while it is shut, and its `dialog` matches `:modal` while it is being read.
 - The list: the button matching `/^All \d+ paper settings$/`, then the table named by it.
 
 ## Gotchas
 
-- `scripts/e2e-sdk.mjs` covers more: the blocked copy, focus moves, reduced motion, 1440 and 390 px, and that the three CSS examples draw their hearts.
-- The header has no menu button. On a phone "Write your own" is hidden and the other links stay.
+- `scripts/e2e-sdk.mjs` covers more: the blocked copy, Close and click outside, focus moves, reduced motion, four screen sizes, the accessible "or", and that the three CSS examples draw their hearts.
+- The header has no menu button. On a phone "Fold anything" is hidden and the other links stay.

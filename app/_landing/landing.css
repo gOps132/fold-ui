@@ -198,7 +198,20 @@ html:root:has(.d) {
 .s-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem; border-top: 0; }
 .s-links { display: flex; gap: 1.75rem; }
 .s-links a { padding-block: 0.6rem; text-decoration: underline; text-underline-offset: 0.3em; }
-.s-letter { --third: 10rem; --lip: calc(0.72 * var(--third)); --cut: var(--lip); --low: calc(0.8 * var(--third)); position: relative; height: calc(3 * var(--third)); perspective: 1400px; }
+/* The rule between two sections, interrupted by the folded word. */
+.s-or { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; margin-block: clamp(-3rem, -4vh, -1rem); }
+.s-or::before, .s-or::after { content: ""; height: 1px; background: var(--rule); }
+/* The flat sheet is the page itself: its back is --paper as it looks under the washi grain, lit evenly, so it only shows once it lifts. */
+.s-or-word { width: 5rem; aspect-ratio: 1.6; --fold-face: var(--ink-2); --fold-back: #edefed; --fold-ambient: 1; --fold-shading: 0; --fold-grain: 0; --fold-shadow: 0.6; }
+/* A letterhead and two equal thirds. The slot in the page is as big as the sealed letter, and the open one is centred on the screen. */
+.s-letter { --wide: min(34rem, 100vw - 2 * var(--gutter)); --third: clamp(9.5rem, (100svh - 4rem) / 2.8, 13rem); --lip: calc(0.8 * var(--third)); --cut: calc(0.5 * var(--lip)); --low: var(--third); position: relative; justify-self: center; width: var(--wide); height: var(--third); margin-bottom: 6rem; }
+.l-dialog { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; background: none; border: 0; overflow: visible; color: var(--ink); }
+.l-dialog[open] { position: fixed; overflow: hidden; }
+.l-dialog::backdrop { background: none; }
+.l-dim { position: absolute; inset: 0; background: rgb(var(--shade)); opacity: 0; }
+.l-dialog:not([open]) .l-dim { display: none; }
+.l-stage { position: absolute; left: 50%; top: 50%; width: var(--wide); height: calc(3 * var(--third)); margin: calc(-1.5 * var(--third)) 0 0 calc(var(--wide) / -2); perspective: 1400px; pointer-events: none; }
+.l-part, .l-seal { pointer-events: auto; }
 .l-sheet { position: absolute; inset: 0; transform-style: preserve-3d; }
 .l-part { position: absolute; inset-inline: 0; top: var(--third); height: var(--third); transform-style: preserve-3d; }
 .l-top { top: calc(var(--third) - var(--lip)); height: var(--lip); transform: rotateX(-180deg); transform-origin: bottom; }
@@ -206,7 +219,7 @@ html:root:has(.d) {
 .l-face { position: absolute; inset: 0; display: grid; align-content: center; gap: 0.75rem; padding-inline: clamp(1.25rem, 4vw, 3rem); background: var(--sheet) var(--washi); border: 1px solid var(--rule-strong); backface-visibility: hidden; }
 .l-face::after { content: ""; position: absolute; inset: 0; background: rgb(var(--shade)); opacity: var(--dim, 0); pointer-events: none; }
 .l-mid > .l-face { border-block-color: var(--rule); }
-.l-top > .l-face:first-child { border-bottom: 0; align-content: end; padding-bottom: 0.75rem; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut)); }
+.l-top > .l-face:first-child { border-bottom: 0; clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut)); }
 .l-low > .l-face:first-child { border-top: 0; }
 .l-back { background: var(--fold-back) var(--washi); border: 0; transform: rotateX(180deg); align-content: start; justify-items: center; padding-top: 1.125rem; font-size: 1.375rem; }
 .l-low > .l-back::before, .l-top > .l-back::before { content: ""; position: absolute; inset: 0; background: rgb(var(--shade)); opacity: 0.17; }
@@ -224,15 +237,18 @@ html:root:has(.d) {
 .l-mid { transition: box-shadow 0.2s; }
 .s-letter[data-sealed] .l-mid > .l-face { border-inline-color: var(--rule); }
 .s-letter[data-sealed] .l-mid { box-shadow: 5px 6px 0 rgb(var(--shade) / 0.16); }
-.l-seal { position: absolute; left: 50%; top: calc(var(--third) + var(--lip)); width: 5rem; height: 5rem; margin: -2.5rem 0 0 -2.5rem; cursor: pointer; opacity: 0; transform: translateZ(4px) scale(1.7) rotate(-14deg); transition: transform 0.22s ease-out, opacity 0.18s ease-out; }
-.l-seal svg { display: block; width: 100%; height: 100%; }
-.s-letter[data-sealed] .l-seal { opacity: 1; transform: translateZ(4px); transition: transform 0.26s cubic-bezier(0.5, 0, 0.9, 0.6), opacity 0.1s; }
-.s-letter[data-sealed] .l-seal:hover { transform: translateZ(4px) scale(1.06) rotate(-4deg); transition: transform 0.18s ease-out; }
+/* The whole sealed letter is the button; the paper seal sits on the edge of the flap. */
+.l-seal { position: absolute; inset-inline: 0; top: var(--third); height: var(--third); transform: translateZ(4px); cursor: pointer; }
+.l-seal svg { position: absolute; left: 50%; top: var(--lip); width: 5rem; height: 5rem; margin: -2.75rem 0 0 -2.5rem; opacity: 0; transform: scale(1.7) rotate(-14deg); transition: transform 0.22s ease-out, opacity 0.18s ease-out; }
+.s-letter[data-sealed] .l-seal svg { opacity: 1; transform: none; transition: transform 0.26s cubic-bezier(0.5, 0, 0.9, 0.6), opacity 0.1s; }
+.s-letter[data-sealed] .l-seal:hover svg { transform: scale(1.06) rotate(-4deg); transition: transform 0.18s ease-out; }
 .s-letter[data-sealed] .l-sheet { animation: l-press 0.26s 0.24s ease-out; }
 @keyframes l-press { 35% { transform: scale(0.985); } }
-.l-said { position: absolute; inset-inline: 0; top: calc(2 * var(--third) + 1.75rem); color: var(--ink-2); text-align: center; }
+.l-said { position: absolute; inset-inline: 0; top: calc(var(--third) + 1.75rem); color: var(--ink-2); text-align: center; }
 .l-said b { display: block; color: var(--ink); font-size: 1.375rem; font-weight: 500; }
 .s-letter h3 { font-size: 1.75rem; font-weight: 500; }
+.l-acts { display: flex; align-items: center; gap: 1.75rem; }
+.l-shut { min-height: 2.75rem; text-decoration: underline; text-underline-offset: 0.3em; cursor: pointer; }
 .l-face p { font-size: clamp(0.9375rem, 0.85rem + 0.4vw, 1.125rem); line-height: 1.6; overflow-wrap: anywhere; }
 .d .s-copy { justify-self: start; min-height: 3.25rem; padding-inline: 1.5rem; background: var(--accent); color: var(--accent-ink); font-size: 1rem; }
 .d .s-copy:hover { background: var(--ink); color: var(--sheet); }
@@ -255,7 +271,6 @@ html:root:has(.d) {
   .s-screen { height: 66rem; }
   .s-panel { width: 100%; height: 22rem; transform-origin: top; padding: 1.5rem; }
   .s-panel + .s-panel { border-left: 1px solid rgb(var(--shade) / 0.3); border-top: 0; }
-  .s-letter { --third: 11.5rem; --cut: 5.5rem; }
   .l-back { font-size: 1.25rem; }
 }
 @media (min-width: 52rem) {
@@ -269,7 +284,9 @@ html:root:has(.d) {
 
 @media (prefers-reduced-motion: reduce) {
   .s-letter[data-sealed] .l-sheet { animation: none; }
-  .l-seal, .s-letter[data-sealed] .l-seal, .s-letter[data-sealed] .l-seal:hover { transform: translateZ(4px); transition: opacity 0.18s; }
+  .l-seal svg, .s-letter[data-sealed] .l-seal svg, .s-letter[data-sealed] .l-seal:hover svg { transform: none; transition: opacity 0.18s; }
+  .l-dialog[open] .l-stage { animation: l-fade 0.18s; }
+  @keyframes l-fade { from { opacity: 0; } }
 }
 
 [data-fold-component="dialog"] :is(.fold-dialog-title, .fold-dialog-back) { font-family: var(--font-mincho), serif; }

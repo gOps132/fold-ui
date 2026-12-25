@@ -80,7 +80,7 @@ const noErrors = (h, name, errors) =>
 export const FEATURES = [
   {
     slug: "landing-page",
-    title: "Front page: hero, nav, sections, settings list, agent letter, /sdk redirect",
+    title: "Front page: hero, nav, sections, settings list, the word or, agent letter, /sdk redirect",
     async run(h) {
       const { page, errors } = await h.open("/", { width: 1280 });
       const title = page.getByRole("heading", { level: 1 });
@@ -88,8 +88,8 @@ export const FEATURES = [
       h.check("hero title renders", (await title.textContent()) === "Interface components that fold like paper.");
       const nav = page.getByRole("navigation", { name: "Main" });
       const labels = await nav.getByRole("link").allInnerTexts();
-      h.check("nav has Components, Write your own, Install, GitHub",
-        ["Components", "Write your own", "Install", "GitHub"].every((l) => labels.some((n) => n.trim() === l)), labels.join(", "));
+      h.check("nav has Components, Fold anything, Install, GitHub",
+        labels.map((n) => n.trim()).join().includes("Components,Fold anything,Install,GitHub"), labels.join(", "));
       for (const id of ["top", "components", "element", "install"]) {
         h.check(`section #${id} is on the page`, (await page.locator(`#${id}`).count()) === 1);
       }
@@ -118,20 +118,34 @@ export const FEATURES = [
       await trigger.press("Enter");
       h.check("Enter folds it shut", Boolean(await h.waitFor(async () => (await table.filter({ visible: true }).count()) === 0, { timeout: 10000 })));
 
+      const order = await page.locator("main :is(h2, .s-or)").evaluateAll((all) => all.map((n) => (n.matches(".s-or") ? "or" : n.textContent.trim())));
+      h.check("the editor, style, scrolling, install, \"or\" and the letter come in that order",
+        order.join().includes(["Fold anything", "Style it from CSS", "Fold it by scrolling", "Install", "or", "Hand it to an agent"].join()), order.join(", "));
+      await page.locator(".s-or").evaluate((n) => n.scrollIntoView({ block: "center", behavior: "instant" }));
+      h.check("\"or\" is folded from paper", Boolean(await h.waitFor(async () => (await page.locator(".s-or fold-origami").count()) === 1, { timeout: 5000 })));
+      await page.waitForTimeout(3500);
+      await h.shot(page, "or");
+
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: new URL(page.url()).origin });
       const letter = page.locator(".s-letter");
-      await letter.evaluate((n) => n.scrollIntoView({ block: "center" }));
+      await letter.evaluate((n) => n.scrollIntoView({ block: "center", behavior: "instant" }));
       const sealed = (shut) => h.waitFor(async () => ((await letter.getAttribute("data-sealed")) !== null) === shut, { timeout: 15000 });
-      h.check("the letter opens when scrolled to", Boolean(await sealed(false)));
+      const modal = () => letter.evaluate((n) => Boolean(n.querySelector("dialog")?.matches(":modal")));
+      const open = page.getByRole("button", { name: "Open the letter" });
       await page.waitForTimeout(1500);
+      h.check("the letter stays sealed until pressed", Boolean(await sealed(true)) && !(await modal()));
+      await h.shot(page, "letter-sealed");
+      await open.click();
+      h.check("pressing it opens it as a modal", Boolean(await sealed(false)) && (await modal()));
+      await page.waitForTimeout(2500);
       await h.shot(page, "letter-open");
       await page.locator(".l-low .s-copy").click();
-      h.check("Copy seals the letter", Boolean(await sealed(true)));
+      h.check("Copy puts it back sealed", Boolean(await h.waitFor(async () => !(await modal()) && (await letter.getAttribute("data-sealed")) !== null, { timeout: 15000 })));
       h.check("the prompt is on the clipboard", (await page.evaluate(() => navigator.clipboard.readText())).includes("/llms.txt"));
-      await page.waitForTimeout(1500);
-      await h.shot(page, "letter-sealed");
-      await page.getByRole("button", { name: "Open the letter" }).click();
-      h.check("the seal opens it again", Boolean(await sealed(false)));
+      await open.click();
+      h.check("it opens again", Boolean(await sealed(false)));
+      await page.keyboard.press("Escape");
+      h.check("Esc puts it back", Boolean(await h.waitFor(async () => !(await modal()), { timeout: 15000 })));
 
       await page.goto(new URL("/sdk#calendar", page.url()).href, { waitUntil: "networkidle" });
       const at = new URL(page.url());
@@ -766,6 +780,8 @@ export const FEATURES = [
           const host = document.createElement("div");
           let looks;
           if (where === "body") {
+            // Only the body may be scrolled: a window left part way down hides the paper from the engine.
+            scrollTo({ top: 0, behavior: "instant" });
             looks = Object.assign(document.createElement("style"), { textContent: "html,body{height:100%!important;overflow-x:hidden!important}" });
             document.head.append(looks);
             box.style.cssText = "";

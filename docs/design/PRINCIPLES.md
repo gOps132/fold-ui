@@ -15,7 +15,7 @@ The folding surfaces are washi, an opaque, fibrous paper, set against woven clot
 
 ## 2. The front page, and the framed pages
 
-**`/` is one long sheet.** A wrap of at most 72rem holds, in this order: the hero, the components, the editor, style, folding by scrolling, the letter for agents and install. Sections are separated by space and thin rules, not by colour blocks or gutters.
+**`/` is one long sheet.** A wrap of at most 72rem holds, in this order: the hero, the components, the editor, style, folding by scrolling, install, a folded "or" and the letter for agents. Sections are separated by space and thin rules, not by colour blocks or gutters.
 
 - **Hero.** A pleated sheet fills the first screen under a sticky header. The headline is a paper label stuck on it. Scrolling folds the sheet into the logo in the header.
 - **Components.** A grouped index sits beside one stage sheet that shows the chosen component. Choosing another folds the sheet to show it, each component with its own fold. The face of the sheet alternates between paper and a tinted back.

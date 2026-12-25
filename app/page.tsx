@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { describeStyle } from "@/registry/fold-ui/lib/fold-ui/origami/check";
 import { cssProperty } from "@/registry/fold-ui/lib/fold-ui/origami/css-style";
 import { STYLE } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
-import { AgentLetter, Editor, Install, ScrollFold, StyleScreen } from "./_landing/sections";
+import { AgentLetter, Editor, Install, Or, ScrollFold, StyleScreen } from "./_landing/sections";
 import { Showcase } from "./_landing/showcase";
 import "./_landing/landing.css";
 
@@ -23,8 +23,9 @@ export default function Page() {
       <Editor />
       <StyleScreen />
       <ScrollFold />
-      <AgentLetter />
       <Install settings={settings} />
+      <Or />
+      <AgentLetter />
     </Showcase>
   );
 }

@@ -175,7 +175,7 @@ export function Showcase({ children }: { children?: React.ReactNode }) {
         <a href="#top" className="d-brand d-m"><i data-dock aria-hidden /><span>fold-ui</span></a>
         <nav aria-label="Main">
           <a className="d-link" href="#components">Components</a>
-          <a className="d-link" data-wide href="#element">Write your own</a>
+          <a className="d-link" data-wide href="#element">Fold anything</a>
           <a className="d-link" href="#install">Install</a>
           <a className="d-link" href="https://github.com/gOps132/fold-ui">GitHub</a>
         </nav>
