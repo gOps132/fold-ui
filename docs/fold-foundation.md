@@ -1117,3 +1117,44 @@ export default function Demo() {
 | `asChild` | `boolean` | Merges props, class, and ref onto the child element. |
 | `grain` | `number` | Paper fibre on `variant="border"`, 0 to 1. |
 | `className` | `string` | Classes on any part. |
+
+### Collapsible (`fold-collapsible`)
+
+A single expandable panel that hinges open along one paper crease. Neighbouring layout tracks the folding edge without scaling.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-collapsible.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldCollapsible,
+  FoldCollapsibleContent,
+  FoldCollapsibleTrigger,
+} from "@/components/ui/fold-collapsible";
+
+export default function Demo() {
+  return (
+    <FoldCollapsible className="w-full max-w-sm border border-[var(--fold-rule-strong)]">
+      <div className="flex items-center justify-between px-4 py-2">
+        <span>Paper notes</span>
+        <FoldCollapsibleTrigger className="px-3 py-1.5">Toggle</FoldCollapsibleTrigger>
+      </div>
+      <FoldCollapsibleContent className="border-t border-[var(--fold-rule)] bg-[var(--fold-back)] p-4">
+        Store flat in a dark cabinet.
+      </FoldCollapsibleContent>
+    </FoldCollapsible>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled open state on `FoldCollapsible`. |
+| `disabled` | `boolean` | Locks the trigger and prevents toggling. |
+| `edge` | `"top" \| "bottom"` | Hinge crease edge. |
+| `asChild` | `boolean` | Merges trigger props onto its child element. |
+| `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
+| `className` | `string` | Classes on any part. |

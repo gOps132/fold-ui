@@ -1815,6 +1815,33 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+
+  /* Collapsible: hinged paper disclosure panel. */
+  .fold-collapsible {
+    min-width: 0;
+    border-radius: 0;
+  }
+
+  .fold-collapsible-trigger {
+    min-height: 2.75rem;
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  .fold-collapsible-trigger:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .fold-collapsible-crease {
+    min-width: 0;
+  }
+
+  .fold-collapsible-content {
+    position: relative;
+    min-width: 0;
+    border-radius: 0;
+  }
 }
 
 @media (hover: hover) {
