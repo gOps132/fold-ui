@@ -1087,3 +1087,46 @@ export default function Demo() {
 | `asChild` (`FoldButtonGroupText`) | `boolean` | Merges group text styling onto its single child element. |
 | `orientation` (`FoldButtonGroupSeparator`) | `"horizontal" \| "vertical"` | Crease line orientation. Defaults to `"vertical"`. |
 | `…props` | `div attributes` | `aria-label`, `className` and `ref`. |
+
+
+### Input Group (`fold-input-group`)
+
+A single square paper strip joining an input or textarea with prefix, suffix, header, footer or button addons along thin 1 px creases. Clicking an addon focuses its control.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-input-group.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldInputGroup,
+  FoldInputGroupAddon,
+  FoldInputGroupButton,
+  FoldInputGroupInput,
+  FoldInputGroupText,
+} from "@/components/ui/fold-input-group";
+
+export default function Demo() {
+  return (
+    <FoldInputGroup className="max-w-sm">
+      <FoldInputGroupAddon align="inline-start">
+        <FoldInputGroupText>gsm</FoldInputGroupText>
+      </FoldInputGroupAddon>
+      <FoldInputGroupInput aria-label="Paper weight" placeholder="30" />
+      <FoldInputGroupAddon align="inline-end">
+        <FoldInputGroupButton variant="ink">Apply</FoldInputGroupButton>
+      </FoldInputGroupAddon>
+    </FoldInputGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `disabled` (`FoldInputGroup`) | `boolean` | Visually marks the group disabled. |
+| `align` (`FoldInputGroupAddon`) | `"inline-start" \| "inline-end" \| "block-start" \| "block-end"` | Places the addon beside or above/below the control. |
+| `variant` (`FoldInputGroupButton`) | `"ghost" \| "secondary" \| "ink" \| "primary"` | Action button colour inside the strip. |
+| `size` (`FoldInputGroupButton`) | `"xs" \| "sm" \| "icon-xs" \| "icon-sm"` | Compact sizing while keeping a 44 px minimum hit area. |
+| `…props` | `HTML attributes` | Native props, `className` and `ref` on every part. |
