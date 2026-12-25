@@ -287,16 +287,20 @@ export const FoldSidebar = React.forwardRef<HTMLElement, FoldSidebarProps>(
           return;
         }
 
-        const shown = progress * FULL_WIDTH;
-        const angle = reduced ? 0 : angleForLength(FULL_WIDTH, shown, PERSPECTIVE);
-        aside.style.width = progress >= 1 - 1e-4 ? `${FULL_WIDTH}px` : `${reduced ? (progress > 0 ? FULL_WIDTH : 0) : shown}px`;
-        flap.style.visibility = progress <= 1e-4 ? "hidden" : "visible";
+        const settledClosed = progress <= 0.004;
+        const shown = settledClosed ? 0 : progress * FULL_WIDTH;
+        const angle = reduced || settledClosed ? 0 : angleForLength(FULL_WIDTH, shown, PERSPECTIVE);
+        aside.style.width =
+          progress >= 1 - 1e-4
+            ? `${FULL_WIDTH}px`
+            : `${reduced ? (settledClosed ? 0 : FULL_WIDTH) : shown}px`;
+        flap.style.visibility = settledClosed ? "hidden" : "visible";
         flap.style.transform =
           reduced || angle <= 0.05 ? "" : `rotateY(${side === "left" ? angle : -angle}deg)`;
         flap.style.opacity = reduced ? String(progress) : "";
-        flap.style.setProperty("--dim", reduced ? "0" : String(shade(angle) * 0.32));
+        flap.style.setProperty("--dim", reduced || settledClosed ? "0" : String(shade(angle) * 0.32));
       },
-      { k: 115 * (effSpeed ?? 1) ** 2, c: 20 * (effSpeed ?? 1) },
+      { k: 160 * (effSpeed ?? 1) ** 2, c: 24 * (effSpeed ?? 1) },
     );
 
     // Mobile modal sheet behavior.
@@ -450,6 +454,7 @@ export const FoldSidebar = React.forwardRef<HTMLElement, FoldSidebarProps>(
           data-state={desktopState}
           data-side={side}
           data-variant={variant}
+          data-mode={collapsible}
           data-collapsible={dataCollapsible}
           className={cn(
             "fold-sidebar",

@@ -194,6 +194,7 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
     const speed = propSpeed ?? parent.speed;
     const interactive = Boolean(items && items.length > 0);
     const [internalOpen, setInternalOpen] = React.useState(defaultOpen);
+    const [dir, setDir] = React.useState<"down" | "up">("down");
     const open = interactive && !disabled ? (controlledOpen ?? internalOpen) : false;
 
     const btnRef = React.useRef<HTMLButtonElement | null>(null);
@@ -235,18 +236,16 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
       const panelHeight = count * LEAF_PX;
       const spaceBelow = vh - rect.bottom - EDGE;
       const spaceAbove = rect.top - EDGE;
-      const dir = spaceBelow < panelHeight && spaceAbove > spaceBelow ? "up" : "down";
+      const nextDir: "down" | "up" = spaceBelow < panelHeight && spaceAbove > spaceBelow ? "up" : "down";
       const left = Math.max(EDGE, Math.min(rect.left, vw - panelWidth - EDGE));
       const top =
-        dir === "down"
+        nextDir === "down"
           ? Math.min(rect.bottom + 4, Math.max(EDGE, vh - panelHeight - EDGE))
           : Math.max(EDGE, rect.top - panelHeight - 4);
-      panel.dataset.dir = dir;
+      panel.dataset.dir = nextDir;
       panel.style.left = `${left}px`;
       panel.style.top = `${top}px`;
-      for (const leaf of leavesRef.current) {
-        if (leaf) leaf.dataset.dir = dir;
-      }
+      setDir(nextDir);
     }, [items?.length]);
 
     React.useLayoutEffect(() => {
@@ -422,13 +421,13 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
             data-slot="breadcrumb-ellipsis-menu"
             data-fold-component="breadcrumb-menu"
             data-open={open ? "true" : "false"}
-            data-dir="down"
+            data-dir={dir}
             className="fold-crumb-menu"
             style={portalStyle}
             onKeyDown={onMenuKeyDown}
           >
             <Leaves
-              dir="down"
+              dir={dir}
               at={leavesRef}
               items={(items ?? []).map((item, i) => {
                 const isDisabled = Boolean(item.disabled);

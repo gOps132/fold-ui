@@ -659,7 +659,7 @@ export const FoldMenubarContent = React.forwardRef<HTMLDivElement, FoldMenubarCo
         onKeyDown={handleKeyDown}
         {...props}
       >
-        <Leaves at={leavesRef} items={entries.map((entry) => entry.node)} />
+        <Leaves dir={dir} at={leavesRef} items={entries.map((entry) => entry.node)} />
       </div>
     );
 

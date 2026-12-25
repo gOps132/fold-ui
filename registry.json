@@ -24957,6 +24957,16 @@
             "height": "100%",
             "transform-style": "preserve-3d"
           },
+          ".fold-sidebar[data-mode=\"offcanvas\"] .fold-sidebar-flap": {
+            "position": "absolute",
+            "inset-block": "0",
+            "left": "0",
+            "width": "15rem"
+          },
+          ".fold-sidebar[data-mode=\"offcanvas\"][data-side=\"right\"] .fold-sidebar-flap": {
+            "left": "auto",
+            "right": "0"
+          },
           ".fold-sidebar-face": {
             "position": "relative",
             "display": "flex",
