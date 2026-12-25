@@ -2451,6 +2451,172 @@
     border-radius: 0;
     background-color: var(--fold-surface);
   }
+
+  .fold-carousel {
+    position: relative;
+    width: 100%;
+    outline: none;
+  }
+
+  .fold-carousel:focus-visible .fold-carousel-stage {
+    outline: 2px solid var(--fold-rule-strong);
+    outline-offset: 2px;
+  }
+
+  .fold-carousel-stage {
+    position: relative;
+    width: 100%;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background-color: var(--fold-surface);
+    perspective: 900px;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  .fold-carousel[data-orientation="vertical"] .fold-carousel-stage {
+    touch-action: pan-x;
+  }
+
+  .fold-carousel-live {
+    position: relative;
+    width: 100%;
+    background-color: var(--fold-surface);
+  }
+
+  .fold-carousel-item {
+    width: 100%;
+    background-color: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-carousel-turning {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transform-style: preserve-3d;
+  }
+
+  .fold-carousel-fade,
+  .fold-carousel-static {
+    position: absolute;
+    inset: 0;
+    background-color: var(--fold-surface);
+  }
+
+  .fold-carousel-flap {
+    position: absolute;
+    transform-style: preserve-3d;
+  }
+
+  .fold-carousel-flap-right {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 50%;
+    transform-origin: left center;
+  }
+
+  .fold-carousel-flap-left {
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 50%;
+    transform-origin: right center;
+  }
+
+  .fold-carousel-flap-top {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 50%;
+    transform-origin: center bottom;
+  }
+
+  .fold-carousel-flap-bottom {
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 50%;
+    transform-origin: center top;
+  }
+
+  .fold-carousel-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    background-color: var(--fold-surface);
+  }
+
+  .fold-carousel-face-back-y {
+    transform: rotateY(180deg);
+  }
+
+  .fold-carousel-face-back-x {
+    transform: rotateX(180deg);
+  }
+
+  .fold-carousel-half {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .fold-carousel-half-inner {
+    position: absolute;
+  }
+
+  .fold-carousel-half-left {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 200%;
+  }
+
+  .fold-carousel-half-right {
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: 200%;
+  }
+
+  .fold-carousel-half-top {
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 200%;
+  }
+
+  .fold-carousel-half-bottom {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 200%;
+  }
+
+  .fold-carousel-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 0.625rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background-color: var(--fold-surface);
+    color: var(--fold-ink);
+    cursor: pointer;
+  }
+
+  .fold-carousel-btn:focus-visible {
+    outline: 2px solid var(--fold-rule-strong);
+    outline-offset: 2px;
+  }
+
+  .fold-carousel-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2542,6 +2708,10 @@
   .fold-command-dialog-overlay .fold-leaf {
     transform: none;
     transition: opacity 180ms;
+  }
+
+  .fold-carousel-flap {
+    transform: none;
   }
 }
 /* === /batch: everyday === */

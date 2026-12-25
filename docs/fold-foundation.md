@@ -1270,3 +1270,41 @@ export default function Demo() {
 | `onSelect, keywords, disabled` | `(value: string) => void, string[], boolean` | Props on `FoldCommandItem`. |
 | `open, defaultOpen, onOpenChange` | `boolean, boolean, (open: boolean) => void` | Modal state on `FoldCommandDialog`. |
 | `grain, speed` | `number` | Paper grain and fold speed. |
+
+### Carousel (`fold-carousel`)
+
+Slide viewer that turns each page over like a half-folded book leaf, with swipe and keyboard controls.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-carousel.json
+```
+
+```tsx
+import {
+  FoldCarousel,
+  FoldCarouselContent,
+  FoldCarouselItem,
+  FoldCarouselNext,
+  FoldCarouselPrevious,
+} from "@/components/ui/fold-carousel";
+
+export default function Demo() {
+  return (
+    <FoldCarousel aria-label="Paper specimens">
+      <FoldCarouselContent>
+        <FoldCarouselItem>Kozo Natural</FoldCarouselItem>
+        <FoldCarouselItem>Gampi Torinoko</FoldCarouselItem>
+      </FoldCarouselContent>
+      <FoldCarouselPrevious />
+      <FoldCarouselNext />
+    </FoldCarousel>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `index, defaultIndex, onIndexChange` | `number, number, (i: number) => void` | Controlled or initial slide index. |
+| `orientation` | `"horizontal" \| "vertical"` | Page-turn axis and arrow keys. |
+| `loop, disabled` | `boolean` | Wrap around ends or disable navigation. |
+| `grain, speed` | `number` | Paper grain and turn speed. |
