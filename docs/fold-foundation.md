@@ -1018,3 +1018,36 @@ export default function Demo() {
 | `framed` | `boolean` | Draws the paper frame border and surface. True by default. |
 | `disabled` | `boolean` | Mutes the frame visually. |
 | `className` | `string` | Classes on the outer element. |
+
+### Skeleton (`fold-skeleton`)
+
+A still creased placeholder sheet with no looping motion. When wrapping content, it unfolds once along its top crease when loading finishes.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-skeleton.json
+```
+
+```tsx
+"use client";
+
+import { FoldSkeleton } from "@/components/ui/fold-skeleton";
+
+export default function Demo({ loading }: { loading: boolean }) {
+  return (
+    <FoldSkeleton loading={loading} label="Loading specimen">
+      <p>Unbleached Mitsumata, 35 gsm.</p>
+    </FoldSkeleton>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `loading` | `boolean` | Controlled loading state. Unfolds when false. |
+| `defaultLoading` | `boolean` | Initial loading state when uncontrolled. True by default. |
+| `label` | `string` | Status text read while loading. |
+| `lines` | `number` | Crease ribs shown on the folded sheet. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Mutes the placeholder visually. |
+| `className` | `string` | Classes on the outer element. |

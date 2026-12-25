@@ -1464,5 +1464,106 @@
     object-fit: cover;
     display: block;
   }
+
+  .fold-skeleton {
+    position: relative;
+    border-radius: 0;
+  }
+
+  .fold-skeleton[data-disabled="true"] {
+    opacity: 0.55;
+  }
+
+  .fold-skeleton-block {
+    min-height: 1rem;
+    background: var(--fold-stage);
+    border: 1px solid var(--fold-rule);
+    overflow: hidden;
+  }
+
+  .fold-skeleton-wrap {
+    perspective: 1100px;
+  }
+
+  .fold-skeleton-content {
+    transform-origin: top center;
+    will-change: transform, opacity;
+  }
+
+  .fold-skeleton-cover {
+    position: absolute;
+    inset: 0;
+    transform-origin: top center;
+    transform-style: preserve-3d;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+
+  .fold-skeleton-front,
+  .fold-skeleton-back {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border: 1px solid var(--fold-rule);
+    border-radius: 0;
+  }
+
+  .fold-skeleton-front {
+    background: var(--fold-stage);
+    overflow: hidden;
+  }
+
+  .fold-skeleton-front::after,
+  .fold-skeleton-back::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-skeleton-back {
+    background: var(--fold-back);
+    transform: rotateX(180deg);
+  }
+
+  .fold-skeleton-creases {
+    position: absolute;
+    inset: 0.75rem 1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.625rem;
+    pointer-events: none;
+  }
+
+  .fold-skeleton-block .fold-skeleton-creases {
+    inset: 0 0.5rem;
+  }
+
+  .fold-skeleton-rib {
+    display: block;
+    height: 2px;
+    width: 100%;
+    border-top: 1px solid var(--fold-rule);
+    border-bottom: 1px solid rgb(var(--fold-lit) / 0.5);
+  }
+
+  .fold-skeleton-rib:first-child:not(:only-child) {
+    width: 42%;
+  }
+
+  .fold-skeleton-rib:last-child:not(:only-child) {
+    width: 74%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold-skeleton-cover,
+  .fold-skeleton-content {
+    transform: none;
+    transition: opacity 180ms ease;
+  }
 }
 /* === /fold-ui batch: content-b === */
