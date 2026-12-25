@@ -1049,3 +1049,41 @@ export default function Demo() {
 | `grain` | `number` | Paper fibre opacity, 0 to 1. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `…props` | `button attributes` | Standard HTML button props, `disabled`, `className` and `ref`. |
+
+
+### Button Group (`fold-button-group`)
+
+Joins related buttons, labels and inputs along shared 1 px crease seams. Static layout container with horizontal or vertical orientation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-button-group.json
+```
+
+```tsx
+"use client";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import {
+  FoldButtonGroup,
+  FoldButtonGroupSeparator,
+  FoldButtonGroupText,
+} from "@/components/ui/fold-button-group";
+
+export default function Demo() {
+  return (
+    <FoldButtonGroup aria-label="Sheet actions">
+      <FoldButtonGroupText>Size</FoldButtonGroupText>
+      <FoldButton size="sm" variant="secondary">A5</FoldButton>
+      <FoldButtonGroupSeparator />
+      <FoldButton size="sm" variant="ink">A4</FoldButton>
+    </FoldButtonGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation` | `"horizontal" \| "vertical"` | Direction along which children are joined. |
+| `asChild` (`FoldButtonGroupText`) | `boolean` | Merges group text styling onto its single child element. |
+| `orientation` (`FoldButtonGroupSeparator`) | `"horizontal" \| "vertical"` | Crease line orientation. Defaults to `"vertical"`. |
+| `…props` | `div attributes` | `aria-label`, `className` and `ref`. |
