@@ -18,39 +18,87 @@
 .d-cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding-block: 0.6rem; font: inherit; }
 .d-cmd span { font-family: var(--font-sans); color: var(--accent); font-weight: 500; }
 
-.d-show { padding-block: clamp(5rem, 14vh, 9rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
-.d-list { display: flex; gap: 1.5rem; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+.d-show { padding-block: clamp(5rem, 14vh, 9rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; overflow-x: clip; }
 .d-item { flex: none; min-height: 2.75rem; font-size: 1.375rem; line-height: 1.2; color: var(--ink-2); text-align: left; cursor: pointer; border-bottom: 1px solid transparent; }
 .d-item:hover { color: var(--ink); }
 .d-item[aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
 .d-stage { min-width: 0; }
+.d-stage:focus { outline: none; }
 /* Plain paper: the folds carry the light, not a painted crease. */
 :root .fold-sheet { background-image: var(--washi); }
-.d-face { align-content: center; justify-items: center; padding: clamp(1.25rem, 4vw, 3.5rem); color: var(--ink); border: 1px solid var(--rule); }
+.d-scene { position: relative; }
+.d-face { position: relative; display: grid; min-height: 34rem; align-content: center; justify-items: center; padding: clamp(1.25rem, 4vw, 3.5rem); color: var(--ink); border: 1px solid var(--rule); background-color: var(--sheet); background-image: var(--washi); }
+.d-face[data-side="back"] { background-color: var(--tint); background-image: var(--washi); border-color: rgb(var(--shade) / 0.22); }
 .d-note { display: grid; gap: 1rem; margin-top: 1.5rem; min-height: 7.5rem; align-content: start; }
 
 .d-end { border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; padding-block: 2rem 3rem; font-size: 0.9375rem; color: var(--ink-2); }
 
+/* Grouped, searchable component index built from fold-ui primitives. */
+.d-index { min-width: 0; display: grid; align-content: start; overflow-anchor: none; }
+.d-picker-bar.fold-btn { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.25rem; padding: 0.625rem 1.25rem; background: var(--sheet) var(--washi); border: 1px solid var(--rule-strong); color: var(--ink); font-weight: 400; text-align: left; }
+.d-picker-current { display: flex; align-items: baseline; gap: 0.625rem; min-width: 0; }
+.d-picker-group { font-size: 0.8125rem; color: var(--ink-2); flex: none; }
+.d-picker-name { font-size: 1.25rem; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-picker-meta { display: inline-flex; align-items: center; gap: 0.625rem; flex: none; font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.d-index-sheet-wrap { min-width: 0; }
+.d-index-sheet { padding-top: 0.875rem; }
+.d-index-body { display: grid; gap: 0.75rem; min-width: 0; }
+
+.d-search { display: grid; gap: 0.4rem; min-width: 0; }
+.d-search-row { display: flex; align-items: stretch; min-width: 0; }
+.d-search-field { flex: 1; min-width: 0; }
+.d-search .fold-field > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; white-space: nowrap; }
+.d-search .fold-field-strip { min-height: 2.75rem; margin-bottom: 0; }
+.d-search .fold-field-strip > input { width: 100%; min-height: 2.75rem; padding-inline: 0.75rem; border: 1px solid var(--rule-strong); border-radius: 0; background: var(--sheet) var(--washi); color: var(--ink); font-size: 0.9375rem; line-height: 1.3; }
+.d-search .fold-field-strip > input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.d-search .fold-field-strip > input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.d-search-clear-wrap { flex: none; }
+.d-search-clear.fold-btn { min-height: 2.75rem; height: 100%; padding-inline: 0.75rem; border: 1px solid var(--rule-strong); border-left: 0; background: var(--sheet) var(--washi); color: var(--ink-2); font-size: 0.8125rem; font-weight: 500; }
+.d-search-clear.fold-btn:hover { color: var(--ink); }
+.d-index-count { font-size: 0.8125rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.d-index-empty-wrap { min-width: 0; }
+.d-index-empty { display: grid; gap: 0.75rem; justify-items: start; padding: 0.875rem; border: 1px solid var(--rule); background: var(--sheet) var(--washi); }
+.d-index-empty-text { font-size: 0.875rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.d-index-empty-clear.fold-btn { min-height: 2.5rem; padding: 0.375rem 0.875rem; font-size: 0.8125rem; }
+
+.d-index-groups { display: grid; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); max-height: min(56svh, 24rem); overflow-y: auto; overscroll-behavior: contain; }
+.d-group { display: grid; border-bottom: 1px solid var(--rule); }
+@media (max-width: 51.99rem) {
+  .d-group:last-child { border-bottom: 0; }
+}
+.d-group-toggle.fold-btn { justify-content: space-between; width: 100%; min-height: 2.75rem; padding: 0.5rem 0.25rem 0.5rem 0; font-size: 0.875rem; font-weight: 500; color: var(--ink-2); text-align: left; }
+.d-group-toggle.fold-btn:hover { color: var(--ink); }
+.d-group[data-open="true"] .d-group-toggle.fold-btn,
+.d-group[data-active-group="true"] .d-group-toggle.fold-btn { color: var(--ink); }
+.d-group[data-active-group="true"][data-open="false"] .d-group-name { color: var(--accent); }
+.d-group-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-group-meta { display: inline-flex; align-items: center; gap: 0.625rem; flex: none; }
+.d-group-count { font-size: 0.75rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.d-group-crease { display: inline-block; width: 0.45rem; height: 0.45rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-0.1rem) rotate(45deg); transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
+.d-group-crease[data-open="true"] { transform: translateY(0.12rem) rotate(225deg); }
+.d-index-groups[data-searching="true"] .d-group-crease { opacity: 0.4; }
+
+.d-group-drawer { min-width: 0; }
+.d-group-list { display: grid; padding: 0.125rem 0 0.75rem; }
+.d-index .d-item { width: 100%; min-height: 2.75rem; padding: 0.25rem 0.25rem 0.25rem 0; font-size: 1.1875rem; line-height: 1.25; border-bottom: 0; }
+.d-index .d-item[aria-selected="true"] { color: var(--accent); font-weight: 500; }
+
 @media (min-width: 52rem) {
-  .d-show { grid-template-columns: 13rem minmax(0, 1fr); gap: 0 clamp(3rem, 8vw, 7rem); }
-  .d-list { flex-direction: column; gap: 0; overflow: visible; margin: 0; padding: 0; }
-  .d-item { border: 0; min-height: 3.1rem; font-size: 1.625rem; }
+  .d-show { grid-template-columns: 14.5rem minmax(0, 1fr); gap: 0 clamp(2.5rem, 6.5vw, 6rem); }
+  .d-picker-bar.fold-btn { display: none; }
+  .d-index-sheet { padding-top: 0; }
+  .d-index-groups { max-height: none; overflow: visible; border-bottom: 0; }
+  .d-group-toggle.fold-btn { min-height: 2.5rem; padding: 0.375rem 0.25rem 0.375rem 0; }
+  .d-index .d-item { min-height: 2.15rem; padding: 0.125rem 0.25rem 0.125rem 0; font-size: 1.25rem; }
+  .d-stage { position: sticky; top: 7rem; align-self: start; }
   .d-note { grid-template-columns: 1fr 2.1fr; align-items: start; gap: 2rem; min-height: 4rem; }
   .d-cmd { margin-top: -0.75rem; }
 }
 
-/* The index, in groups. */
-.d-group { display: contents; }
-.d-group > span { display: none; }
-.d-show { overflow-x: clip; }
-.d-scene { position: relative; }
-.d-face { position: relative; display: grid; min-height: 34rem; background-color: var(--sheet); background-image: var(--washi); }
-.d-face[data-side="back"] { background-color: var(--tint); background-image: var(--washi); border-color: rgb(var(--shade) / 0.22); }
-@media (min-width: 52rem) {
-  .d-group { display: grid; padding-bottom: 1.1rem; }
-  .d-group > span { display: block; font-size: 0.8125rem; color: var(--ink-2); padding-bottom: 0.2rem; }
-  .d-item { font-size: 1.3125rem; min-height: 2.05rem; }
-  .d-stage { position: sticky; top: 7rem; align-self: start; }
+@media (prefers-reduced-motion: reduce) {
+  .d-group-crease { transition: opacity 180ms ease; }
 }
 
 [class^="k-"] i { font-style: normal; }
