@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import ts from "typescript";
 import {
   addItem, duplicateItem, emptyBoard, fitView, itemConfig, parseBoard, removeItem, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
@@ -69,7 +70,7 @@ test("a saved board comes back, and damaged parts of it are dropped", () => {
 test("copying one fold names its component and carries its settings", () => {
   const board = two();
   const [text, shape] = board.items;
-  assert.match(itemConfig(text, theme).react, /<OrigamiText text="Fold"/);
+  assert.match(itemConfig(text, theme).react, /<OrigamiText text=\{"Fold"\}/);
   assert.match(itemConfig(shape, theme).react, /<OrigamiSvg/);
   assert.equal(JSON.parse(itemConfig(shape, theme).json).theme, "221");
 });
@@ -114,7 +115,7 @@ test("words fold from strips, a sheet, or letter by letter", () => {
   assert.equal(start.shape ?? start.id, "circle");
   assert.equal(words.perLetter, true);
   const code = sceneSnippet({ ...board, items: [as({ method: "morph" })] }, { ...theme, face: "#000000", back: "#ffffff" });
-  assert.match(code, /<OrigamiChain targets=.*"perLetter":true.*label="Hi"/);
+  assert.match(code, /<OrigamiChain targets=.*"perLetter":true.*label=\{"Hi"\}/);
   assert.doesNotMatch(code, /"mode"/);
 });
 
@@ -130,4 +131,48 @@ test("a typeface moves words off strips and the sheet, on a saved board too", ()
   old.items[0].font = font;
   delete old.items[0].method;
   assert.equal(parseBoard(JSON.stringify(old)).items[0].method, "morph");
+});
+
+/** The props every fold gets when the copied component runs. */
+function rendered(code) {
+  const { outputText, diagnostics } = ts.transpileModule(code, {
+    reportDiagnostics: true,
+    compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  assert.deepEqual(diagnostics.map((d) => d.messageText), []);
+  const seen = [];
+  const React = { createElement: (type, props) => void (type !== "div" && seen.push({ type, ...props })) };
+  const parts = { OrigamiText: "OrigamiText", OrigamiSvg: "OrigamiSvg", OrigamiChain: "OrigamiChain" };
+  const exports = {};
+  new Function("React", "require", "exports", outputText)(React, () => parts, exports);
+  (exports.Scene ?? exports.Folded)();
+  return seen;
+}
+
+const copied = (kind, change) => {
+  const board = addItem(emptyBoard(), kind, { x: 0, y: 0 });
+  const colours = { ...theme, face: "#000000", back: "#ffffff" };
+  return rendered(sceneSnippet(updateItem(board, board.items[0].id, change), colours))[0];
+};
+
+test("a copied scene compiles and keeps quotes, backslashes and braces in the words", () => {
+  const text = 'say "hi" \\ {you}';
+  assert.equal(copied("text", { text }).text, text);
+  assert.equal(copied("text", { text, method: "morph" }).label, text);
+  const [item] = addItem(emptyBoard(), "text", { x: 0, y: 0 }).items;
+  assert.equal(rendered(itemConfig({ ...item, text }, theme).react)[0].text, text);
+});
+
+test("a copied scene keeps the tolerance and the most panels, and leaves out the defaults", () => {
+  assert.deepEqual(copied("shape", { tolerance: 0.01, maxPanels: 40 }).fidelity, { tolerance: 0.01, maxPanels: 40 });
+  assert.deepEqual(copied("chain", { maxPanels: 40 }).fidelity, { maxPanels: 40 });
+  assert.equal(copied("shape", {}).fidelity, undefined);
+});
+
+test("a copied scene keeps the start sheet for words, emoji, drawings and chains", () => {
+  const startShape = "circle";
+  assert.equal(copied("text", { text: "Hi", method: "morph", startShape }).startShape, startShape);
+  assert.equal(copied("shape", { shape: "🌸", startShape }).startShape, startShape);
+  assert.equal(copied("shape", { startShape }).startShape, startShape);
+  assert.equal(copied("chain", { startShape }).startShape, startShape);
 });

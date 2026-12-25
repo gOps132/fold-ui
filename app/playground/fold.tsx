@@ -35,6 +35,7 @@ function fit(el: HTMLCanvasElement) {
 function Words({ item, paper, fresh, register }: Props) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const at = React.useRef(fresh ? 0 : 1);
+  const goal = React.useRef<number | undefined>(undefined);
   const scene = React.useMemo(() => sceneOf(item, paper), [item, paper]);
   const key = JSON.stringify(scene);
   const fonts = useFonts([scene]);
@@ -57,7 +58,9 @@ function Words({ item, paper, fresh, register }: Props) {
     fit(el);
     engine.seek(at.current);
     observer.observe(el);
-    if (at.current === 0) engine.play();
+    // A rebuild (new words, a loaded font) finishes the fold it interrupts.
+    if (goal.current !== undefined) engine.animateTo(goal.current);
+    else if (at.current === 0) engine.play();
     register(item.id, {
       canvas: el,
       fold: () => engine.animateTo(1),
@@ -68,6 +71,7 @@ function Words({ item, paper, fresh, register }: Props) {
     });
     return () => {
       observer.disconnect();
+      goal.current = engine.goal;
       engine.pause();
       register(item.id, null);
     };

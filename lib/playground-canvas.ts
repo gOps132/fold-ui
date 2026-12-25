@@ -8,7 +8,7 @@ import {
   listStandardShapes, standardTarget, svgTarget, textTarget, type OrigamiTarget, type StandardShapeId,
 } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import { DEFAULT_FIDELITY } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
-import { configJSON, reactSnippet, type Printed } from "./playground-export";
+import { configJSON, customFidelity, reactSnippet, type Printed } from "./playground-export";
 
 export type Kind = "text" | "shape" | "chain";
 /** How words fold: from strips, from one sheet a line, or every letter like a picture. */
@@ -371,19 +371,21 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
     let element: string;
     if (isWords(item)) {
       used.set("OrigamiText", "origami-text");
-      element = `<OrigamiText text=${JSON.stringify(text)}${props.join("")} />`;
+      element = `<OrigamiText text={${JSON.stringify(text)}}${props.join("")} />`;
     } else {
       if (item.morphMode !== "fold") props.push(` morphMode="${item.morphMode}"`);
       if (item.table) props.push(` surface="table"`);
       if (item.preserveColors) props.push(" preserveColors");
+      if (item.startShape !== "square") props.push(` startShape="${item.startShape}"`);
+      const fidelity = customFidelity({ tolerance: item.tolerance, maxPanels: item.maxPanels });
+      if (fidelity) props.push(` fidelity={${JSON.stringify(fidelity)}}`);
       if (item.tilt || item.turn) props.push(` view={${JSON.stringify({ tilt: item.tilt, turn: item.turn })}}`);
       if (item.kind === "shape" && drawing(item.shape)) {
         used.set("OrigamiSvg", "origami-svg");
-        if (item.startShape !== "square") props.push(` startShape="${item.startShape}"`);
         element = `<OrigamiSvg svg={${JSON.stringify(item.shape)}} label="Folded drawing"${props.join("")} />`;
       } else {
         used.set("OrigamiChain", "origami-chain");
-        element = `<OrigamiChain targets={${JSON.stringify(targetsOf(item))}} label=${item.kind === "text" ? JSON.stringify(text) : `"Folded chain"`}${props.join("")} />`;
+        element = `<OrigamiChain targets={${JSON.stringify(targetsOf(item))}} label={${JSON.stringify(item.kind === "text" ? text : "Folded chain")}}${props.join("")} />`;
       }
     }
     const place = `position: "absolute", left: ${Math.round(item.x - left)}, top: ${Math.round(item.y - top)}, width: ${Math.round(item.w)}`;

@@ -267,8 +267,8 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
             <input type="color" value={item.colours![side]} onChange={(e) => onChange({ colours: { ...item.colours!, [side]: e.target.value } })} />
           </label>
         ))}
-        <Range label="Width" min={SIZE.min} max={800} step={1} value={Math.round(item.w)} onChange={(w) => onChange({ w })} />
-        <Range label="Height" min={SIZE.min} max={800} step={1} value={Math.round(item.h)} onChange={(h) => onChange({ h })} />
+        <Range label="Width" min={SIZE.min} max={SIZE.max} step={1} value={Math.round(item.w)} onChange={(w) => onChange({ w })} />
+        <Range label="Height" min={SIZE.min} max={SIZE.max} step={1} value={Math.round(item.h)} onChange={(h) => onChange({ h })} />
         {STYLE_PARAMS.filter(([key]) => plain || PAPER.has(key)).map(([key, rule]) => {
           const label = NAMES[key] ?? words(key);
           const value = scene[key];
