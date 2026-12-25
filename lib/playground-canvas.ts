@@ -11,6 +11,8 @@ import { DEFAULT_FIDELITY } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 import { configJSON, reactSnippet, type Printed } from "./playground-export";
 
 export type Kind = "text" | "shape" | "chain";
+/** How words fold: from strips, from one sheet a line, or every letter like a picture. */
+export type Method = "strip" | "sheet" | "morph";
 export type Colours = { face: string; back: string };
 export type Ground = "washi" | "sheet" | "stage";
 export type View = { x: number; y: number; zoom: number };
@@ -23,6 +25,7 @@ export type Item = {
   /** The words of a text fold. */
   text: string;
   font?: FontSpec;
+  method: Method;
   /** What a shape folds into: SVG markup, or a character such as an emoji. */
   shape: string;
   /** The stops of a chain: SVG markup, "@" and a sheet shape, or words. */
@@ -73,6 +76,7 @@ const fresh = (id: string, kind: Kind): Item => ({
   y: 0,
   ...SIZES[kind],
   text: "Fold",
+  method: "strip",
   shape: MARK,
   chain: ["@square", HEART, "A"],
   startShape: "square",
@@ -138,6 +142,10 @@ export function addItem(board: Board, kind: Kind, at: Point, room?: Room): Board
   return { ...board, items: [...board.items, item] };
 }
 
+/** Strips and the letter sheet only suit the letters fold-ui draws itself. A typeface crumples there, so it folds letter by letter. */
+const foldable = (item: Item): Item =>
+  item.kind === "text" && item.font && item.method !== "morph" ? { ...item, method: "morph", morphMode: "fold" } : item;
+
 export function updateItem(board: Board, id: string, change: Partial<Omit<Item, "id" | "kind">>): Board {
   return {
     ...board,
@@ -148,7 +156,7 @@ export function updateItem(board: Board, id: string, change: Partial<Omit<Item, 
       next.y = between(next.y, -1e5, 1e5, item.y);
       next.w = between(next.w, SIZE.min, SIZE.max, item.w);
       next.h = between(next.h, SIZE.min, SIZE.max, item.h);
-      return next;
+      return foldable(next);
     }),
   };
 }
@@ -229,6 +237,7 @@ function readItem(value: unknown, taken: Item[]): Item | undefined {
   item.w = between(given.w, SIZE.min, SIZE.max, item.w);
   item.h = between(given.h, SIZE.min, SIZE.max, item.h);
   item.text = string(given.text, item.text).slice(0, 24);
+  item.method = given.method === "sheet" || given.method === "morph" ? given.method : "strip";
   item.shape = string(given.shape, item.shape);
   if (Array.isArray(given.chain)) {
     const chain = given.chain.filter((v): v is string => typeof v === "string" && v !== "");
@@ -252,7 +261,7 @@ function readItem(value: unknown, taken: Item[]): Item | undefined {
   if (hex(colours.face) && hex(colours.back)) item.colours = { face: colours.face, back: colours.back };
   item.tilt = between(given.tilt, -180, 180, 0);
   item.turn = between(given.turn, -180, 180, 0);
-  return item;
+  return foldable(item);
 }
 
 /** Reads a saved board. Anything that cannot be used is left out; null when there is nothing to read. */
@@ -290,6 +299,7 @@ export function sceneOf(item: Item, paper?: Colours): Scene {
     ...item.style,
     ...(faces ? { paper: faces.face, back: faces.back } : {}),
     text: item.text,
+    mode: item.method === "sheet" ? "sheet" : "strip",
     morphMode: item.morphMode,
     ...(item.font ? { font: item.font } : {}),
   };
@@ -298,17 +308,26 @@ export function sceneOf(item: Item, paper?: Colours): Scene {
 const stop = (value: string): OrigamiTarget => {
   if (value.trimStart().startsWith("<")) return svgTarget(value);
   const sheet = listStandardShapes().find((s) => `@${s.id}` === value);
-  return sheet ? standardTarget(sheet.id, sheet.label) : textTarget(value);
+  return sheet ? standardTarget(sheet.id, sheet.label) : textTarget(value, undefined, { perLetter: true });
 };
 
 const drawing = (value: string) => value.trimStart().startsWith("<");
 
-/** What a shape or chain folds through, in order. */
+/** Whether the text engine folds it. Everything else goes through the SDK. */
+export const isWords = (item: Item) => item.kind === "text" && item.method !== "morph";
+
+/** What a fold of the SDK goes through, in order. */
 export function targetsOf(item: Item): OrigamiTarget[] {
   if (item.kind === "chain") return item.chain.map(stop);
+  if (item.kind === "text") {
+    return [
+      standardTarget(item.startShape),
+      textTarget(item.text.trim() || " ", undefined, { font: item.font, perLetter: true }),
+    ];
+  }
   return [
     standardTarget(item.startShape),
-    drawing(item.shape) ? svgTarget(item.shape, { tolerance: item.tolerance, maxPanels: item.maxPanels, preserveColors: item.preserveColors }) : textTarget(item.shape || " "),
+    drawing(item.shape) ? svgTarget(item.shape, { tolerance: item.tolerance, maxPanels: item.maxPanels, preserveColors: item.preserveColors }) : textTarget(item.shape.trim() || " ", undefined, { perLetter: true }),
   ];
 }
 
@@ -316,7 +335,7 @@ function source(item: Item, theme: Printed & Partial<Colours>) {
   const palette = theme.face && theme.back ? { face: theme.face, back: theme.back } : undefined;
   const scene = sceneOf(item, palette);
   const view = { tilt: item.tilt, turn: item.turn };
-  if (item.kind === "text") return { scene, theme, view };
+  if (isWords(item)) return { scene, theme, view };
   const svg = item.kind === "shape" && drawing(item.shape) ? item.shape : undefined;
   return {
     scene,
@@ -343,10 +362,14 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
   const folds = items.map((item) => {
     const scene = sceneOf(item, theme);
     const { text, ...style } = scene;
+    if (!isWords(item)) {
+      delete (style as Partial<Scene>).mode;
+      delete style.font;
+    }
     const canvas = ` canvasClassName="block h-[${Math.round(item.h)}px] w-full"`;
     const props = [` scene={${JSON.stringify(style)}}`, " themed={false}", canvas, " caption={null}"];
     let element: string;
-    if (item.kind === "text") {
+    if (isWords(item)) {
       used.set("OrigamiText", "origami-text");
       element = `<OrigamiText text=${JSON.stringify(text)}${props.join("")} />`;
     } else {
@@ -360,7 +383,7 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
         element = `<OrigamiSvg svg={${JSON.stringify(item.shape)}} label="Folded drawing"${props.join("")} />`;
       } else {
         used.set("OrigamiChain", "origami-chain");
-        element = `<OrigamiChain targets={${JSON.stringify(targetsOf(item))}} label="Folded chain"${props.join("")} />`;
+        element = `<OrigamiChain targets={${JSON.stringify(targetsOf(item))}} label=${item.kind === "text" ? JSON.stringify(text) : `"Folded chain"`}${props.join("")} />`;
       }
     }
     const place = `position: "absolute", left: ${Math.round(item.x - left)}, top: ${Math.round(item.y - top)}, width: ${Math.round(item.w)}`;

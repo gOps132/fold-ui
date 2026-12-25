@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import {
-  GROUNDS, HEART, MARK, SIZE, STYLE_PARAMS, itemConfig, sceneOf, sceneSnippet,
+  GROUNDS, HEART, MARK, SIZE, STYLE_PARAMS, isWords, itemConfig, sceneOf, sceneSnippet,
   type Board, type Colours, type Item,
 } from "@/lib/playground-canvas";
 import { download, savePicture } from "@/lib/save-fold";
@@ -26,6 +26,8 @@ const PAPER = new Set([
   "shading", "light", "ambient", "shadow", "lines", "lineWidth", "overlay", "angle",
   "thickness", "grain", "damping", "response", "stagger",
 ]);
+/** Every way a line of text can fold, as one choice. */
+const WAYS = { strip: "Strips", sheet: "Sheet", fold: "Fold", cut: "Cut" } as const;
 const SHAPES = [{ name: "Mark", svg: MARK }, { name: "Heart", svg: HEART }];
 
 const words = (value: string) => value.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -181,6 +183,7 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
   const id = React.useId();
   const [said, say] = React.useState("");
   const text = item.kind === "text";
+  const plain = isWords(item);
   const scene = sceneOf(item, printed) as unknown as Record<string, unknown>;
   const restyle = (key: string, value: unknown) => onChange({ style: { ...item.style, [key]: value } });
   const picture = async () => {
@@ -206,7 +209,20 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
           <>
             <label htmlFor={id} className="t-small text-ink-2">Text</label>
             <input id={id} className="p-line" value={item.text} maxLength={24} autoComplete="off" onChange={(e) => onChange({ text: e.target.value })} />
+            <EmojiRow
+              onPick={(emoji) => {
+                const next = item.text.trimEnd() + emoji;
+                if (next.length <= 24) onChange({ text: next });
+              }}
+            />
             <FontPicker id={`${id}-font`} value={item.font} onChange={(font) => onChange({ font })} />
+            <Choice
+              label="Folds from"
+              value={item.method === "morph" ? item.morphMode : item.method}
+              options={item.font ? (["fold", "cut"] as const) : (["strip", "sheet", "fold", "cut"] as const)}
+              name={(way) => WAYS[way]}
+              onChange={(way) => onChange(way === "fold" || way === "cut" ? { method: "morph", morphMode: way } : { method: way })}
+            />
           </>
         )}
         {item.kind === "shape" && (
@@ -220,9 +236,9 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
           </>
         )}
         {item.kind === "chain" && <Stops item={item} onChange={onChange} />}
-        {!text && (
+        {!plain && (
           <>
-            <Choice label="Morph mode" value={item.morphMode} options={["fold", "cut"] as const} onChange={(morphMode) => onChange({ morphMode })} />
+            {!text && <Choice label="Morph mode" value={item.morphMode} options={["fold", "cut"] as const} onChange={(morphMode) => onChange({ morphMode })} />}
             <Choice
               label="Start sheet"
               value={item.startShape}
@@ -253,7 +269,7 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
         ))}
         <Range label="Width" min={SIZE.min} max={800} step={1} value={Math.round(item.w)} onChange={(w) => onChange({ w })} />
         <Range label="Height" min={SIZE.min} max={800} step={1} value={Math.round(item.h)} onChange={(h) => onChange({ h })} />
-        {STYLE_PARAMS.filter(([key]) => text || PAPER.has(key)).map(([key, rule]) => {
+        {STYLE_PARAMS.filter(([key]) => plain || PAPER.has(key)).map(([key, rule]) => {
           const label = NAMES[key] ?? words(key);
           const value = scene[key];
           if (rule.type === "boolean") return <Toggle key={key} label={label} checked={value === true} onChange={(v) => restyle(key, v)} />;

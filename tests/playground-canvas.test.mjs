@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  addItem, duplicateItem, emptyBoard, fitView, itemConfig, parseBoard, removeItem, sceneSnippet, updateItem, zoomAt,
+  addItem, duplicateItem, emptyBoard, fitView, itemConfig, parseBoard, removeItem, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
 
 const theme = { id: "221", name: "Test" };
@@ -102,4 +102,32 @@ test("a new fold takes a free spot inside the room, and with none it still cover
   for (let i = 0; i < 8; i++) board = addItem(board, "shape", { x: 0, y: 0 }, room);
   for (const [i, a] of board.items.entries())
     for (const b of board.items.slice(i + 1)) assert.ok(apart(a, b), `${a.id} covers ${b.id}`);
+});
+
+test("words fold from strips, a sheet, or letter by letter", () => {
+  const board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const { id } = board.items[0];
+  const as = (change) => updateItem(board, id, { text: "Hi", ...change }).items[0];
+  assert.equal(sceneOf(as({})).mode, "strip");
+  assert.equal(sceneOf(as({ method: "sheet" })).mode, "sheet");
+  const [start, words] = targetsOf(as({ method: "morph", startShape: "circle" }));
+  assert.equal(start.shape ?? start.id, "circle");
+  assert.equal(words.perLetter, true);
+  const code = sceneSnippet({ ...board, items: [as({ method: "morph" })] }, { ...theme, face: "#000000", back: "#ffffff" });
+  assert.match(code, /<OrigamiChain targets=.*"perLetter":true.*label="Hi"/);
+  assert.doesNotMatch(code, /"mode"/);
+});
+
+test("a typeface moves words off strips and the sheet, on a saved board too", () => {
+  const board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const { id } = board.items[0];
+  const font = { family: "Georgia" };
+  const [picked] = updateItem(board, id, { font }).items;
+  assert.equal(picked.method, "morph");
+  assert.equal(picked.morphMode, "fold");
+  assert.equal(updateItem(board, id, { font, method: "sheet" }).items[0].method, "morph");
+  const old = JSON.parse(JSON.stringify(board));
+  old.items[0].font = font;
+  delete old.items[0].method;
+  assert.equal(parseBoard(JSON.stringify(old)).items[0].method, "morph");
 });

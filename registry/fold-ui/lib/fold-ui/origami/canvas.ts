@@ -396,6 +396,8 @@ export function renderer(
   canvas: HTMLCanvasElement,
   glyphs: string[],
   s: Scene,
+  /** How far the camera may pull back to fit the flat strips: 0.7 keeps 70% of the word's size. */
+  least = 0.7,
 ) {
   const ctx = canvas.getContext("2d")!;
   const material = createMaterial(ctx, s);
@@ -433,7 +435,7 @@ export function renderer(
   const span = (t: number) =>
     items.reduce((sum, g) => sum + g.glyph.width(t) + GAP, -GAP);
   const formed = span(1);
-  // The camera fits the line as it grows flat, but pulls back at most 30%;
+  // The camera fits the line as it grows flat, but pulls back only to `least`;
   // past that a long flat strip runs off the edges rather than the word
   // shrinking to nothing.
   function paint(values: number[], stretch: number) {
@@ -443,7 +445,7 @@ export function renderer(
     const total = widths.reduce((sum, w) => sum + w + GAP, -GAP);
     const fit = (w: number) =>
       Math.min(canvas.width / (w + 48), canvas.height / (bottom - top + 75));
-    const scale = Math.max(fit(total), fit(formed) * 0.7);
+    const scale = Math.max(fit(total), fit(formed) * least);
     ctx.resetTransform();
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(scale * stretch, scale);

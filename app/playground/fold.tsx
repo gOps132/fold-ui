@@ -5,7 +5,7 @@ import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
 import { OrigamiEngine } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import { createOrigami, type OrigamiController, type OrigamiOptions } from "@/registry/fold-ui/lib/fold-ui/origami/sdk";
 import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
-import { sceneOf, targetsOf, type Colours, type Item } from "@/lib/playground-canvas";
+import { isWords, sceneOf, targetsOf, type Colours, type Item } from "@/lib/playground-canvas";
 
 /** What the toolbar and the panel can ask of one fold on the canvas. */
 export type Handle = {
@@ -31,7 +31,7 @@ function fit(el: HTMLCanvasElement) {
   }
 }
 
-/** Words, folded from strips by the text engine. */
+/** Words, folded from strips or a sheet by the text engine. */
 function Words({ item, paper, fresh, register }: Props) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const at = React.useRef(fresh ? 0 : 1);
@@ -44,7 +44,7 @@ function Words({ item, paper, fresh, register }: Props) {
     const made = sceneOf(item, paper);
     const words = { ...made, text: made.text.trim() || " " };
     const engine = new OrigamiEngine(words);
-    const draw = renderer(el, engine.glyphs, words);
+    const draw = renderer(el, engine.glyphs, words, 0.45);
     engine.onFrame = (values, progress, fade) => {
       at.current = Math.min(1, Math.max(0, progress));
       draw(values, progress, fade);
@@ -77,7 +77,7 @@ function Words({ item, paper, fresh, register }: Props) {
   return <canvas ref={ref} aria-hidden="true" />;
 }
 
-/** A shape or a chain, folded by the SDK. */
+/** A shape, a chain or words that fold like pictures, by the SDK. */
 function Shapes({ item, paper, fresh, register }: Props) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const fold = React.useRef<OrigamiController | null>(null);
@@ -133,5 +133,5 @@ function Shapes({ item, paper, fresh, register }: Props) {
 }
 
 export const Paper = React.memo(function Paper(props: Props) {
-  return props.item.kind === "text" ? <Words {...props} /> : <Shapes {...props} />;
+  return isWords(props.item) ? <Words {...props} /> : <Shapes {...props} />;
 });
