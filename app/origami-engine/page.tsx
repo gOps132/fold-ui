@@ -85,9 +85,9 @@ export default function Demo() {
               <button
                 key={mode}
                 aria-pressed={scene.mode === mode}
-                onClick={() => update({ mode, overlay: mode === "sheet" })}
+                onClick={() => update({ mode })}
               >
-                {mode === "strip" ? "Strip" : "Crease map"}
+                {mode === "strip" ? "Strips" : "Sheet"}
               </button>
             ))}
           </div>
