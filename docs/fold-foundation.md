@@ -1131,3 +1131,36 @@ export default function Demo() {
 | `align` | `"start" \| "center" \| "end"` | Logical column alignment that respects RTL (`FoldTableHead`, `FoldTableCell`). |
 | `containerClassName` | `string` | Classes on the scroll wrapper (`FoldTable`). |
 | `className` | `string` | Classes on the underlying table element. |
+
+### Scroll Area (`fold-scroll-area`)
+
+A scrollable paper viewport with custom crease scrollbars and folded edge lips that flatten at the boundaries.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-scroll-area.json
+```
+
+```tsx
+"use client";
+
+import { FoldScrollArea, FoldScrollBar } from "@/components/ui/fold-scroll-area";
+
+export default function Demo() {
+  return (
+    <FoldScrollArea label="Fold notes" className="h-56 w-full max-w-sm">
+      <div className="p-4">Long list of crease notes...</div>
+      <FoldScrollBar orientation="vertical" />
+    </FoldScrollArea>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Names the scrollable region for assistive technology. |
+| `orientation` | `"vertical" \| "horizontal" \| "both"` | Scroll axes enabled. `"vertical"` by default. |
+| `speed` | `number` | Edge-lip fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Locks scrolling and disables scrollbar interaction. |
+| `viewportClassName` | `string` | Classes on the inner scrollable viewport. |
+| `onScrollPositionChange` | `function` | Called with `{ top, left, progressY, progressX }` on scroll. |
+| `className` | `string` | Classes on the outer container. |
