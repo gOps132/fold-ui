@@ -1,0 +1,53 @@
+"use client";
+
+import * as React from "react";
+
+import {
+  FoldResizable,
+  FoldResizableHandle,
+  FoldResizablePanel,
+} from "@/registry/fold-ui/fold-resizable/fold-resizable";
+
+export function ResizableDemo() {
+  const [layout, setLayout] = React.useState<number[]>([44, 56]);
+
+  return (
+    <div className="grid w-full max-w-lg gap-2.5">
+      <FoldResizable
+        layout={layout}
+        onLayoutChange={setLayout}
+        className="h-44 w-full"
+      >
+        <FoldResizablePanel minSize={24} maxSize={76} className="px-5 py-4 text-start">
+          <p className="m-0 text-xs font-semibold uppercase tracking-wider text-[var(--fold-ink-muted)]">
+            Front face
+          </p>
+          <p className="mt-1.5 text-sm font-medium text-[var(--fold-ink)]">
+            {Math.round(layout[0])}%
+          </p>
+          <p className="mt-1 text-xs text-[var(--fold-ink-muted)]">
+            Drag the crease or use arrow keys.
+          </p>
+        </FoldResizablePanel>
+
+        <FoldResizableHandle label="Resize front and reverse panels" />
+
+        <FoldResizablePanel
+          minSize={24}
+          maxSize={76}
+          className="bg-[var(--fold-stage)] px-5 py-4 text-start"
+        >
+          <p className="m-0 text-xs font-semibold uppercase tracking-wider text-[var(--fold-ink-muted)]">
+            Reverse face
+          </p>
+          <p className="mt-1.5 text-sm font-medium text-[var(--fold-ink)]">
+            {Math.round(layout[1])}%
+          </p>
+          <p className="mt-1 text-xs text-[var(--fold-ink-muted)]">
+            Press Enter on the crease to fold down.
+          </p>
+        </FoldResizablePanel>
+      </FoldResizable>
+    </div>
+  );
+}

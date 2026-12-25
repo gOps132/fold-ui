@@ -33833,6 +33833,1589 @@
       }
     },
     {
+      "name": "fold-direction",
+      "type": "registry:ui",
+      "title": "Fold Direction",
+      "description": "Sets left-to-right or right-to-left reading order for a subtree via HTML dir and React context.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-direction/fold-direction.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#a62c37",
+          "fold-back": "#a5c8d1",
+          "fold-on-back": "#111314"
+        },
+        "dark": {
+          "fold-face": "#d85a47",
+          "fold-back": "#86aba2",
+          "fold-on-back": "#111618"
+        }
+      },
+      "css": {
+        ":root": {
+          "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+          "--fold-nav": "var(--nav, var(--fold-surface))",
+          "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+          "--fold-ink": "var(--ink, var(--foreground, #111314))",
+          "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+          "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+          "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+          "--fold-block-ink": "var(--block-1, #16202a)",
+          "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+          "--fold-block-2": "var(--block-2, #1f463d)",
+          "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+          "--fold-block-3": "var(--block-3, #c99b49)",
+          "--fold-on-block-3": "var(--on-block-3, #111314)",
+          "--fold-crease": "17 19 20",
+          "--fold-lit": "var(--lit, 255 252 244)",
+          "--fold-shade": "var(--shade, 22 32 42)",
+          "--fold-grain": "1",
+          "--fold-speed": "1",
+          "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+          "--fold-seam": "var(--seam, 6px)",
+          "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+          "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+        },
+        ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+          "--fold-surface": "#1b2026",
+          "--fold-nav": "#171c22",
+          "--fold-stage": "#242b33",
+          "--fold-ink": "#efe7d8",
+          "--fold-ink-muted": "#b7afa0",
+          "--fold-rule": "#3e4752",
+          "--fold-rule-strong": "#efe7d8",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+          "--fold-block-ink": "#11151a",
+          "--fold-on-ink": "#efe7d8",
+          "--fold-block-2": "#244d43",
+          "--fold-on-block-2": "#efe7d8",
+          "--fold-block-3": "#cfa252",
+          "--fold-on-block-3": "#14171a",
+          "--fold-crease": "0 0 0",
+          "--fold-lit": "255 250 240",
+          "--fold-shade": "0 0 0"
+        },
+        "@layer components": {
+          ".fold-dir": {
+            "display": "block",
+            "min-width": "0",
+            "unicode-bidi": "isolate"
+          },
+          ".fold-dir[data-disabled=\"true\"]": {
+            "opacity": "0.72"
+          }
+        }
+      }
+    },
+    {
+      "name": "fold-separator",
+      "type": "registry:ui",
+      "title": "Fold Separator",
+      "description": "Static paper crease line dividing content horizontally or vertically.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-separator/fold-separator.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#a62c37",
+          "fold-back": "#a5c8d1",
+          "fold-on-back": "#111314"
+        },
+        "dark": {
+          "fold-face": "#d85a47",
+          "fold-back": "#86aba2",
+          "fold-on-back": "#111618"
+        }
+      },
+      "css": {
+        ":root": {
+          "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+          "--fold-nav": "var(--nav, var(--fold-surface))",
+          "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+          "--fold-ink": "var(--ink, var(--foreground, #111314))",
+          "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+          "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+          "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+          "--fold-block-ink": "var(--block-1, #16202a)",
+          "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+          "--fold-block-2": "var(--block-2, #1f463d)",
+          "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+          "--fold-block-3": "var(--block-3, #c99b49)",
+          "--fold-on-block-3": "var(--on-block-3, #111314)",
+          "--fold-crease": "17 19 20",
+          "--fold-lit": "var(--lit, 255 252 244)",
+          "--fold-shade": "var(--shade, 22 32 42)",
+          "--fold-grain": "1",
+          "--fold-speed": "1",
+          "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+          "--fold-seam": "var(--seam, 6px)",
+          "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+          "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+        },
+        ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+          "--fold-surface": "#1b2026",
+          "--fold-nav": "#171c22",
+          "--fold-stage": "#242b33",
+          "--fold-ink": "#efe7d8",
+          "--fold-ink-muted": "#b7afa0",
+          "--fold-rule": "#3e4752",
+          "--fold-rule-strong": "#efe7d8",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+          "--fold-block-ink": "#11151a",
+          "--fold-on-ink": "#efe7d8",
+          "--fold-block-2": "#244d43",
+          "--fold-on-block-2": "#efe7d8",
+          "--fold-block-3": "#cfa252",
+          "--fold-on-block-3": "#14171a",
+          "--fold-crease": "0 0 0",
+          "--fold-lit": "255 250 240",
+          "--fold-shade": "0 0 0"
+        },
+        "@layer components": {
+          ".fold-sep": {
+            "flex-shrink": "0",
+            "border-radius": "0"
+          },
+          ".fold-sep:not([data-labelled=\"true\"])[data-orientation=\"horizontal\"]": {
+            "width": "100%",
+            "height": "2px",
+            "border-top": "1px solid var(--fold-rule)",
+            "border-bottom": "1px solid rgb(var(--fold-lit) / 0.55)"
+          },
+          ".fold-sep:not([data-labelled=\"true\"])[data-orientation=\"horizontal\"][data-variant=\"mountain\"]": {
+            "border-top": "1px solid rgb(var(--fold-lit) / 0.75)",
+            "border-bottom": "1px solid var(--fold-rule-strong)"
+          },
+          ".fold-sep:not([data-labelled=\"true\"])[data-orientation=\"horizontal\"][data-variant=\"valley\"]": {
+            "border-top": "1px solid var(--fold-rule-strong)",
+            "border-bottom": "1px solid rgb(var(--fold-lit) / 0.45)"
+          },
+          ".fold-sep:not([data-labelled=\"true\"])[data-orientation=\"vertical\"]": {
+            "width": "2px",
+            "min-height": "1rem",
+            "align-self": "stretch",
+            "border-inline-start": "1px solid var(--fold-rule)",
+            "border-inline-end": "1px solid rgb(var(--fold-lit) / 0.55)"
+          },
+          ".fold-sep:not([data-labelled=\"true\"])[data-orientation=\"vertical\"][data-variant=\"mountain\"]": {
+            "border-inline-start": "1px solid rgb(var(--fold-lit) / 0.75)",
+            "border-inline-end": "1px solid var(--fold-rule-strong)"
+          },
+          ".fold-sep:not([data-labelled=\"true\"])[data-orientation=\"vertical\"][data-variant=\"valley\"]": {
+            "border-inline-start": "1px solid var(--fold-rule-strong)",
+            "border-inline-end": "1px solid rgb(var(--fold-lit) / 0.45)"
+          },
+          ".fold-sep[data-labelled=\"true\"]": {
+            "display": "flex",
+            "align-items": "center",
+            "gap": "0.75rem",
+            "width": "100%"
+          },
+          ".fold-sep[data-labelled=\"true\"][data-orientation=\"vertical\"]": {
+            "flex-direction": "column",
+            "width": "auto",
+            "height": "100%",
+            "min-height": "3rem"
+          },
+          ".fold-sep-line": {
+            "flex": "1 1 0%",
+            "min-width": "1rem",
+            "height": "2px",
+            "border-top": "1px solid var(--fold-rule)",
+            "border-bottom": "1px solid rgb(var(--fold-lit) / 0.55)"
+          },
+          ".fold-sep[data-orientation=\"vertical\"] > .fold-sep-line": {
+            "width": "2px",
+            "min-width": "2px",
+            "min-height": "1rem",
+            "height": "auto",
+            "border-top": "0",
+            "border-bottom": "0",
+            "border-inline-start": "1px solid var(--fold-rule)",
+            "border-inline-end": "1px solid rgb(var(--fold-lit) / 0.55)"
+          },
+          ".fold-sep-label": {
+            "flex": "none",
+            "font-size": "0.75rem",
+            "font-weight": "560",
+            "letter-spacing": "0.05em",
+            "color": "var(--fold-ink-muted)",
+            "white-space": "nowrap"
+          },
+          ".fold-sep[data-disabled=\"true\"]": {
+            "opacity": "0.45"
+          }
+        }
+      }
+    },
+    {
+      "name": "fold-aspect-ratio",
+      "type": "registry:ui",
+      "title": "Fold Aspect Ratio",
+      "description": "Cut-paper frame that holds media or artwork at a fixed width-to-height ratio.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-aspect-ratio/fold-aspect-ratio.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#a62c37",
+          "fold-back": "#a5c8d1",
+          "fold-on-back": "#111314"
+        },
+        "dark": {
+          "fold-face": "#d85a47",
+          "fold-back": "#86aba2",
+          "fold-on-back": "#111618"
+        }
+      },
+      "css": {
+        ":root": {
+          "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+          "--fold-nav": "var(--nav, var(--fold-surface))",
+          "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+          "--fold-ink": "var(--ink, var(--foreground, #111314))",
+          "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+          "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+          "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+          "--fold-block-ink": "var(--block-1, #16202a)",
+          "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+          "--fold-block-2": "var(--block-2, #1f463d)",
+          "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+          "--fold-block-3": "var(--block-3, #c99b49)",
+          "--fold-on-block-3": "var(--on-block-3, #111314)",
+          "--fold-crease": "17 19 20",
+          "--fold-lit": "var(--lit, 255 252 244)",
+          "--fold-shade": "var(--shade, 22 32 42)",
+          "--fold-grain": "1",
+          "--fold-speed": "1",
+          "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+          "--fold-seam": "var(--seam, 6px)",
+          "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+          "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+        },
+        ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+          "--fold-surface": "#1b2026",
+          "--fold-nav": "#171c22",
+          "--fold-stage": "#242b33",
+          "--fold-ink": "#efe7d8",
+          "--fold-ink-muted": "#b7afa0",
+          "--fold-rule": "#3e4752",
+          "--fold-rule-strong": "#efe7d8",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+          "--fold-block-ink": "#11151a",
+          "--fold-on-ink": "#efe7d8",
+          "--fold-block-2": "#244d43",
+          "--fold-on-block-2": "#efe7d8",
+          "--fold-block-3": "#cfa252",
+          "--fold-on-block-3": "#14171a",
+          "--fold-crease": "0 0 0",
+          "--fold-lit": "255 250 240",
+          "--fold-shade": "0 0 0"
+        },
+        "@layer components": {
+          ".fold-aspect": {
+            "position": "relative",
+            "width": "100%",
+            "aspect-ratio": "var(--fold-aspect-ratio, 1.777778)",
+            "overflow": "hidden",
+            "border-radius": "0"
+          },
+          ".fold-aspect[data-framed=\"true\"]": {
+            "background": "var(--fold-surface)",
+            "border": "1px solid var(--fold-rule)"
+          },
+          ".fold-aspect[data-disabled=\"true\"]": {
+            "opacity": "0.5"
+          },
+          ".fold-aspect-inner": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%"
+          },
+          ".fold-aspect-inner > img, .fold-aspect-inner > video, .fold-aspect-inner > picture": {
+            "width": "100%",
+            "height": "100%",
+            "object-fit": "cover",
+            "display": "block"
+          }
+        }
+      }
+    },
+    {
+      "name": "fold-skeleton",
+      "type": "registry:ui",
+      "title": "Fold Skeleton",
+      "description": "Still creased paper placeholder sheet that unfolds once into real content without looping.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-skeleton/fold-skeleton.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#a62c37",
+          "fold-back": "#a5c8d1",
+          "fold-on-back": "#111314"
+        },
+        "dark": {
+          "fold-face": "#d85a47",
+          "fold-back": "#86aba2",
+          "fold-on-back": "#111618"
+        }
+      },
+      "css": {
+        ":root": {
+          "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+          "--fold-nav": "var(--nav, var(--fold-surface))",
+          "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+          "--fold-ink": "var(--ink, var(--foreground, #111314))",
+          "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+          "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+          "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+          "--fold-block-ink": "var(--block-1, #16202a)",
+          "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+          "--fold-block-2": "var(--block-2, #1f463d)",
+          "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+          "--fold-block-3": "var(--block-3, #c99b49)",
+          "--fold-on-block-3": "var(--on-block-3, #111314)",
+          "--fold-crease": "17 19 20",
+          "--fold-lit": "var(--lit, 255 252 244)",
+          "--fold-shade": "var(--shade, 22 32 42)",
+          "--fold-grain": "1",
+          "--fold-speed": "1",
+          "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+          "--fold-seam": "var(--seam, 6px)",
+          "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+          "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+        },
+        ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+          "--fold-surface": "#1b2026",
+          "--fold-nav": "#171c22",
+          "--fold-stage": "#242b33",
+          "--fold-ink": "#efe7d8",
+          "--fold-ink-muted": "#b7afa0",
+          "--fold-rule": "#3e4752",
+          "--fold-rule-strong": "#efe7d8",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+          "--fold-block-ink": "#11151a",
+          "--fold-on-ink": "#efe7d8",
+          "--fold-block-2": "#244d43",
+          "--fold-on-block-2": "#efe7d8",
+          "--fold-block-3": "#cfa252",
+          "--fold-on-block-3": "#14171a",
+          "--fold-crease": "0 0 0",
+          "--fold-lit": "255 250 240",
+          "--fold-shade": "0 0 0"
+        },
+        "@layer components": {
+          ".fold-flap": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "overflow": "visible",
+            "visibility": "hidden",
+            "pointer-events": "none"
+          },
+          ".fold-flap polygon": {
+            "fill": "rgb(var(--fold-shade) / 0.18)"
+          },
+          ".fold-flap polygon + polygon": {
+            "fill": "var(--fold-flap, var(--fold-back))",
+            "stroke": "rgb(var(--fold-shade) / 0.55)",
+            "stroke-width": "1",
+            "stroke-linejoin": "round"
+          },
+          ".fold-flap polygon + polygon + polygon": {
+            "fill": "rgb(var(--fold-shade) / 0.06)",
+            "stroke": "none"
+          },
+          ".fold-leaf": {
+            "position": "absolute",
+            "left": "0",
+            "right": "0",
+            "top": "100%",
+            "height": "var(--fold-leaf, 4.5rem)",
+            "transform-origin": "top",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-leaf[data-dir=\"up\"]": {
+            "top": "auto",
+            "bottom": "100%",
+            "transform-origin": "bottom"
+          },
+          ".fold-leaf-face, .fold-leaf-back": {
+            "position": "absolute",
+            "inset": "0",
+            "backface-visibility": "hidden",
+            "border": "1px solid var(--fold-ink)"
+          },
+          ".fold-leaf-face": {
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-leaf-back": {
+            "background": "var(--fold-back)",
+            "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+            "border-top-width": "0"
+          },
+          ".fold-leaf[data-dir=\"up\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+            "border-bottom-width": "0"
+          },
+          ".fold-leaf-face::after, .fold-leaf-back::after, .fold-pleat-panel::after": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "background": "rgb(var(--fold-shade))",
+            "opacity": "var(--dim, 0)",
+            "pointer-events": "none"
+          },
+          ".fold-pleats": {
+            "position": "relative",
+            "perspective": "1100px"
+          },
+          ".fold-pleat-panel": {
+            "position": "absolute",
+            "inset-inline": "0",
+            "top": "0",
+            "height": "var(--fold-panel, 4rem)",
+            "display": "flex",
+            "align-items": "center",
+            "gap": "1.5rem",
+            "padding-inline": "1.5rem",
+            "transform-origin": "top",
+            "background": "var(--fold-surface)",
+            "border-inline": "1px solid var(--fold-ink)"
+          },
+          ".fold-skeleton": {
+            "position": "relative",
+            "border-radius": "0"
+          },
+          ".fold-skeleton[data-disabled=\"true\"]": {
+            "opacity": "0.55"
+          },
+          ".fold-skeleton-block": {
+            "min-height": "1rem",
+            "background": "var(--fold-stage)",
+            "border": "1px solid var(--fold-rule)",
+            "overflow": "hidden"
+          },
+          ".fold-skeleton-wrap": {
+            "perspective": "1100px"
+          },
+          ".fold-skeleton-content": {
+            "transform-origin": "top center",
+            "will-change": "transform, opacity"
+          },
+          ".fold-skeleton-cover": {
+            "position": "absolute",
+            "inset": "0",
+            "transform-origin": "top center",
+            "transform-style": "preserve-3d",
+            "pointer-events": "none",
+            "will-change": "transform, opacity"
+          },
+          ".fold-skeleton-front, .fold-skeleton-back": {
+            "position": "absolute",
+            "inset": "0",
+            "backface-visibility": "hidden",
+            "border": "1px solid var(--fold-rule)",
+            "border-radius": "0"
+          },
+          ".fold-skeleton-front": {
+            "background": "var(--fold-stage)",
+            "overflow": "hidden"
+          },
+          ".fold-skeleton-front::after, .fold-skeleton-back::after": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "background": "rgb(var(--fold-shade))",
+            "opacity": "var(--dim, 0)",
+            "pointer-events": "none"
+          },
+          ".fold-skeleton-back": {
+            "background": "var(--fold-back)",
+            "transform": "rotateX(180deg)"
+          },
+          ".fold-skeleton-creases": {
+            "position": "absolute",
+            "inset": "0.75rem 1rem",
+            "display": "flex",
+            "flex-direction": "column",
+            "justify-content": "center",
+            "gap": "0.625rem",
+            "pointer-events": "none"
+          },
+          ".fold-skeleton-block .fold-skeleton-creases": {
+            "inset": "0 0.5rem"
+          },
+          ".fold-skeleton-rib": {
+            "display": "block",
+            "height": "2px",
+            "width": "100%",
+            "border-top": "1px solid var(--fold-rule)",
+            "border-bottom": "1px solid rgb(var(--fold-lit) / 0.5)"
+          },
+          ".fold-skeleton-rib:first-child:not(:only-child)": {
+            "width": "42%"
+          },
+          ".fold-skeleton-rib:last-child:not(:only-child)": {
+            "width": "74%"
+          }
+        },
+        "@media (prefers-reduced-motion: reduce)": {
+          ".fold-skeleton-cover, .fold-skeleton-content": {
+            "transform": "none",
+            "transition": "opacity 180ms ease"
+          }
+        }
+      }
+    },
+    {
+      "name": "fold-spinner",
+      "type": "registry:ui",
+      "title": "Fold Spinner",
+      "description": "Non-looping four-flap paper indicator that advances folds only on real progress or status changes.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-spinner/fold-spinner.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#a62c37",
+          "fold-back": "#a5c8d1",
+          "fold-on-back": "#111314"
+        },
+        "dark": {
+          "fold-face": "#d85a47",
+          "fold-back": "#86aba2",
+          "fold-on-back": "#111618"
+        }
+      },
+      "css": {
+        ":root": {
+          "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+          "--fold-nav": "var(--nav, var(--fold-surface))",
+          "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+          "--fold-ink": "var(--ink, var(--foreground, #111314))",
+          "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+          "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+          "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+          "--fold-block-ink": "var(--block-1, #16202a)",
+          "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+          "--fold-block-2": "var(--block-2, #1f463d)",
+          "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+          "--fold-block-3": "var(--block-3, #c99b49)",
+          "--fold-on-block-3": "var(--on-block-3, #111314)",
+          "--fold-crease": "17 19 20",
+          "--fold-lit": "var(--lit, 255 252 244)",
+          "--fold-shade": "var(--shade, 22 32 42)",
+          "--fold-grain": "1",
+          "--fold-speed": "1",
+          "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+          "--fold-seam": "var(--seam, 6px)",
+          "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+          "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+        },
+        ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+          "--fold-surface": "#1b2026",
+          "--fold-nav": "#171c22",
+          "--fold-stage": "#242b33",
+          "--fold-ink": "#efe7d8",
+          "--fold-ink-muted": "#b7afa0",
+          "--fold-rule": "#3e4752",
+          "--fold-rule-strong": "#efe7d8",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+          "--fold-block-ink": "#11151a",
+          "--fold-on-ink": "#efe7d8",
+          "--fold-block-2": "#244d43",
+          "--fold-on-block-2": "#efe7d8",
+          "--fold-block-3": "#cfa252",
+          "--fold-on-block-3": "#14171a",
+          "--fold-crease": "0 0 0",
+          "--fold-lit": "255 250 240",
+          "--fold-shade": "0 0 0"
+        },
+        "@layer components": {
+          ".fold-flap": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "overflow": "visible",
+            "visibility": "hidden",
+            "pointer-events": "none"
+          },
+          ".fold-flap polygon": {
+            "fill": "rgb(var(--fold-shade) / 0.18)"
+          },
+          ".fold-flap polygon + polygon": {
+            "fill": "var(--fold-flap, var(--fold-back))",
+            "stroke": "rgb(var(--fold-shade) / 0.55)",
+            "stroke-width": "1",
+            "stroke-linejoin": "round"
+          },
+          ".fold-flap polygon + polygon + polygon": {
+            "fill": "rgb(var(--fold-shade) / 0.06)",
+            "stroke": "none"
+          },
+          ".fold-leaf": {
+            "position": "absolute",
+            "left": "0",
+            "right": "0",
+            "top": "100%",
+            "height": "var(--fold-leaf, 4.5rem)",
+            "transform-origin": "top",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-leaf[data-dir=\"up\"]": {
+            "top": "auto",
+            "bottom": "100%",
+            "transform-origin": "bottom"
+          },
+          ".fold-leaf-face, .fold-leaf-back": {
+            "position": "absolute",
+            "inset": "0",
+            "backface-visibility": "hidden",
+            "border": "1px solid var(--fold-ink)"
+          },
+          ".fold-leaf-face": {
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-leaf-back": {
+            "background": "var(--fold-back)",
+            "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+            "border-top-width": "0"
+          },
+          ".fold-leaf[data-dir=\"up\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+            "border-bottom-width": "0"
+          },
+          ".fold-leaf-face::after, .fold-leaf-back::after, .fold-pleat-panel::after": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "background": "rgb(var(--fold-shade))",
+            "opacity": "var(--dim, 0)",
+            "pointer-events": "none"
+          },
+          ".fold-pleats": {
+            "position": "relative",
+            "perspective": "1100px"
+          },
+          ".fold-pleat-panel": {
+            "position": "absolute",
+            "inset-inline": "0",
+            "top": "0",
+            "height": "var(--fold-panel, 4rem)",
+            "display": "flex",
+            "align-items": "center",
+            "gap": "1.5rem",
+            "padding-inline": "1.5rem",
+            "transform-origin": "top",
+            "background": "var(--fold-surface)",
+            "border-inline": "1px solid var(--fold-ink)"
+          },
+          ".fold-spinner": {
+            "display": "inline-flex",
+            "align-items": "center",
+            "gap": "0.75rem",
+            "color": "var(--fold-ink)",
+            "font-size": "0.875rem",
+            "line-height": "1.35"
+          },
+          ".fold-spinner[data-disabled=\"true\"]": {
+            "opacity": "0.5"
+          },
+          ".fold-spinner-sheet": {
+            "--fold-spin-size": "1.75rem",
+            "position": "relative",
+            "display": "grid",
+            "grid-template-columns": "1fr 1fr",
+            "grid-template-rows": "1fr 1fr",
+            "width": "var(--fold-spin-size)",
+            "height": "var(--fold-spin-size)",
+            "flex": "none",
+            "background": "var(--fold-surface)",
+            "border": "1px solid var(--fold-rule-strong)",
+            "border-radius": "0",
+            "direction": "ltr",
+            "perspective": "220px"
+          },
+          ".fold-spinner[data-size=\"sm\"] .fold-spinner-sheet": {
+            "--fold-spin-size": "1.25rem"
+          },
+          ".fold-spinner[data-size=\"lg\"] .fold-spinner-sheet": {
+            "--fold-spin-size": "2.25rem"
+          },
+          ".fold-spinner-cell": {
+            "position": "relative",
+            "display": "block",
+            "width": "100%",
+            "height": "100%",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-spinner-cell[data-quadrant=\"0\"]": {
+            "grid-column": "1",
+            "grid-row": "1"
+          },
+          ".fold-spinner-cell[data-quadrant=\"1\"]": {
+            "grid-column": "2",
+            "grid-row": "1"
+          },
+          ".fold-spinner-cell[data-quadrant=\"2\"]": {
+            "grid-column": "2",
+            "grid-row": "2"
+          },
+          ".fold-spinner-cell[data-quadrant=\"3\"]": {
+            "grid-column": "1",
+            "grid-row": "2"
+          },
+          ".fold-spinner-flap": {
+            "position": "absolute",
+            "inset": "0",
+            "display": "block",
+            "transform-origin": "center",
+            "transform-style": "preserve-3d",
+            "will-change": "transform"
+          },
+          ".fold-spinner-face, .fold-spinner-back": {
+            "position": "absolute",
+            "inset": "0",
+            "display": "block",
+            "backface-visibility": "hidden",
+            "border-radius": "0",
+            "border": "1px solid var(--fold-rule)"
+          },
+          ".fold-spinner-face": {
+            "background": "var(--fold-stage)"
+          },
+          ".fold-spinner-back": {
+            "background": "var(--fold-accent)",
+            "border-color": "var(--fold-rule-strong)"
+          },
+          ".fold-spinner-flap[data-quadrant=\"0\"] .fold-spinner-back, .fold-spinner-flap[data-quadrant=\"2\"] .fold-spinner-back": {
+            "transform": "rotateX(180deg)"
+          },
+          ".fold-spinner-flap[data-quadrant=\"1\"] .fold-spinner-back, .fold-spinner-flap[data-quadrant=\"3\"] .fold-spinner-back": {
+            "transform": "rotateY(180deg)"
+          },
+          ".fold-spinner-face::after, .fold-spinner-back::after": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "background": "rgb(var(--fold-shade))",
+            "opacity": "var(--dim, 0)",
+            "pointer-events": "none"
+          },
+          ".fold-spinner-label": {
+            "font-weight": "500",
+            "text-align": "start"
+          }
+        },
+        "@media (prefers-reduced-motion: reduce)": {
+          ".fold-spinner-flap": {
+            "transform": "none"
+          },
+          ".fold-spinner-flap .fold-spinner-back": {
+            "transform": "none",
+            "opacity": "var(--fold-flap-fade, 0)",
+            "transition": "opacity 180ms ease"
+          }
+        }
+      }
+    },
+    {
+      "name": "fold-table",
+      "type": "registry:ui",
+      "title": "Fold Table",
+      "description": "Ruled paper ledger table with semantic parts, RTL-safe alignment, and responsive horizontal scroll.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-table/fold-table.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#a62c37",
+          "fold-back": "#a5c8d1",
+          "fold-on-back": "#111314"
+        },
+        "dark": {
+          "fold-face": "#d85a47",
+          "fold-back": "#86aba2",
+          "fold-on-back": "#111618"
+        }
+      },
+      "css": {
+        ":root": {
+          "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+          "--fold-nav": "var(--nav, var(--fold-surface))",
+          "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+          "--fold-ink": "var(--ink, var(--foreground, #111314))",
+          "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+          "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+          "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+          "--fold-block-ink": "var(--block-1, #16202a)",
+          "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+          "--fold-block-2": "var(--block-2, #1f463d)",
+          "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+          "--fold-block-3": "var(--block-3, #c99b49)",
+          "--fold-on-block-3": "var(--on-block-3, #111314)",
+          "--fold-crease": "17 19 20",
+          "--fold-lit": "var(--lit, 255 252 244)",
+          "--fold-shade": "var(--shade, 22 32 42)",
+          "--fold-grain": "1",
+          "--fold-speed": "1",
+          "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+          "--fold-seam": "var(--seam, 6px)",
+          "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+          "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+        },
+        ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+          "--fold-surface": "#1b2026",
+          "--fold-nav": "#171c22",
+          "--fold-stage": "#242b33",
+          "--fold-ink": "#efe7d8",
+          "--fold-ink-muted": "#b7afa0",
+          "--fold-rule": "#3e4752",
+          "--fold-rule-strong": "#efe7d8",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+          "--fold-block-ink": "#11151a",
+          "--fold-on-ink": "#efe7d8",
+          "--fold-block-2": "#244d43",
+          "--fold-on-block-2": "#efe7d8",
+          "--fold-block-3": "#cfa252",
+          "--fold-on-block-3": "#14171a",
+          "--fold-crease": "0 0 0",
+          "--fold-lit": "255 250 240",
+          "--fold-shade": "0 0 0"
+        },
+        "@layer components": {
+          ".fold-table-wrap": {
+            "width": "100%",
+            "max-width": "100%",
+            "overflow-x": "auto",
+            "-webkit-overflow-scrolling": "touch",
+            "background": "var(--fold-surface)",
+            "border": "1px solid var(--fold-rule)",
+            "border-radius": "0"
+          },
+          ".fold-table-wrap:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "2px"
+          },
+          ".fold-table-wrap[data-disabled=\"true\"]": {
+            "opacity": "0.55"
+          },
+          ".fold-table": {
+            "width": "100%",
+            "border-collapse": "collapse",
+            "color": "var(--fold-ink)",
+            "font-size": "0.875rem",
+            "line-height": "1.45",
+            "font-variant-numeric": "tabular-nums"
+          },
+          ".fold-table-head": {
+            "background": "var(--fold-stage)",
+            "border-bottom": "1px solid var(--fold-rule-strong)"
+          },
+          ".fold-table-foot": {
+            "background": "var(--fold-stage)",
+            "border-top": "1px solid var(--fold-rule-strong)",
+            "font-weight": "600"
+          },
+          ".fold-table-body .fold-table-row": {
+            "border-bottom": "1px solid var(--fold-rule)"
+          },
+          ".fold-table-body .fold-table-row:last-child": {
+            "border-bottom": "0"
+          },
+          ".fold-table-row[data-state=\"selected\"]": {
+            "background": "color-mix(in srgb, var(--fold-back) 24%, var(--fold-surface))"
+          },
+          ".fold-table-row[data-disabled=\"true\"]": {
+            "opacity": "0.48"
+          },
+          ".fold-table-th, .fold-table-td": {
+            "padding-block": "0.6875rem",
+            "padding-inline": "0.875rem",
+            "vertical-align": "middle",
+            "text-align": "start",
+            "white-space": "nowrap"
+          },
+          ".fold-table-th": {
+            "font-size": "0.75rem",
+            "font-weight": "600",
+            "letter-spacing": "0.04em",
+            "text-transform": "uppercase",
+            "color": "var(--fold-ink-muted)"
+          },
+          ".fold-table-th[data-align=\"center\"], .fold-table-td[data-align=\"center\"]": {
+            "text-align": "center"
+          },
+          ".fold-table-th[data-align=\"end\"], .fold-table-td[data-align=\"end\"]": {
+            "text-align": "end"
+          },
+          ".fold-table-caption": {
+            "caption-side": "bottom",
+            "padding-block": "0.625rem",
+            "padding-inline": "0.875rem",
+            "border-top": "1px solid var(--fold-rule)",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink-muted)",
+            "font-size": "0.8125rem",
+            "text-align": "start"
+          }
+        },
+        "@media (hover: hover)": {
+          ".fold-table-body .fold-table-row:not([data-disabled=\"true\"], [data-state=\"selected\"]):hover": {
+            "background": "color-mix(in srgb, var(--fold-stage) 58%, transparent)"
+          }
+        }
+      }
+    },
+    {
+      "name": "fold-scroll-area",
+      "type": "registry:ui",
+      "title": "Fold Scroll Area",
+      "description": "Scrollable paper viewport with custom crease scrollbars and folded edge lips.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-scroll-area/fold-scroll-area.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#a62c37",
+          "fold-back": "#a5c8d1",
+          "fold-on-back": "#111314"
+        },
+        "dark": {
+          "fold-face": "#d85a47",
+          "fold-back": "#86aba2",
+          "fold-on-back": "#111618"
+        }
+      },
+      "css": {
+        ":root": {
+          "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+          "--fold-nav": "var(--nav, var(--fold-surface))",
+          "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+          "--fold-ink": "var(--ink, var(--foreground, #111314))",
+          "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+          "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+          "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+          "--fold-block-ink": "var(--block-1, #16202a)",
+          "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+          "--fold-block-2": "var(--block-2, #1f463d)",
+          "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+          "--fold-block-3": "var(--block-3, #c99b49)",
+          "--fold-on-block-3": "var(--on-block-3, #111314)",
+          "--fold-crease": "17 19 20",
+          "--fold-lit": "var(--lit, 255 252 244)",
+          "--fold-shade": "var(--shade, 22 32 42)",
+          "--fold-grain": "1",
+          "--fold-speed": "1",
+          "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+          "--fold-seam": "var(--seam, 6px)",
+          "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+          "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+        },
+        ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+          "--fold-surface": "#1b2026",
+          "--fold-nav": "#171c22",
+          "--fold-stage": "#242b33",
+          "--fold-ink": "#efe7d8",
+          "--fold-ink-muted": "#b7afa0",
+          "--fold-rule": "#3e4752",
+          "--fold-rule-strong": "#efe7d8",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+          "--fold-block-ink": "#11151a",
+          "--fold-on-ink": "#efe7d8",
+          "--fold-block-2": "#244d43",
+          "--fold-on-block-2": "#efe7d8",
+          "--fold-block-3": "#cfa252",
+          "--fold-on-block-3": "#14171a",
+          "--fold-crease": "0 0 0",
+          "--fold-lit": "255 250 240",
+          "--fold-shade": "0 0 0"
+        },
+        "@layer components": {
+          ".fold-flap": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "overflow": "visible",
+            "visibility": "hidden",
+            "pointer-events": "none"
+          },
+          ".fold-flap polygon": {
+            "fill": "rgb(var(--fold-shade) / 0.18)"
+          },
+          ".fold-flap polygon + polygon": {
+            "fill": "var(--fold-flap, var(--fold-back))",
+            "stroke": "rgb(var(--fold-shade) / 0.55)",
+            "stroke-width": "1",
+            "stroke-linejoin": "round"
+          },
+          ".fold-flap polygon + polygon + polygon": {
+            "fill": "rgb(var(--fold-shade) / 0.06)",
+            "stroke": "none"
+          },
+          ".fold-leaf": {
+            "position": "absolute",
+            "left": "0",
+            "right": "0",
+            "top": "100%",
+            "height": "var(--fold-leaf, 4.5rem)",
+            "transform-origin": "top",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-leaf[data-dir=\"up\"]": {
+            "top": "auto",
+            "bottom": "100%",
+            "transform-origin": "bottom"
+          },
+          ".fold-leaf-face, .fold-leaf-back": {
+            "position": "absolute",
+            "inset": "0",
+            "backface-visibility": "hidden",
+            "border": "1px solid var(--fold-ink)"
+          },
+          ".fold-leaf-face": {
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-leaf-back": {
+            "background": "var(--fold-back)",
+            "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+            "border-top-width": "0"
+          },
+          ".fold-leaf[data-dir=\"up\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+            "border-bottom-width": "0"
+          },
+          ".fold-leaf-face::after, .fold-leaf-back::after, .fold-pleat-panel::after": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "background": "rgb(var(--fold-shade))",
+            "opacity": "var(--dim, 0)",
+            "pointer-events": "none"
+          },
+          ".fold-pleats": {
+            "position": "relative",
+            "perspective": "1100px"
+          },
+          ".fold-pleat-panel": {
+            "position": "absolute",
+            "inset-inline": "0",
+            "top": "0",
+            "height": "var(--fold-panel, 4rem)",
+            "display": "flex",
+            "align-items": "center",
+            "gap": "1.5rem",
+            "padding-inline": "1.5rem",
+            "transform-origin": "top",
+            "background": "var(--fold-surface)",
+            "border-inline": "1px solid var(--fold-ink)"
+          },
+          ".fold-scroll": {
+            "position": "relative",
+            "overflow": "hidden",
+            "background": "var(--fold-surface)",
+            "border": "1px solid var(--fold-rule)",
+            "border-radius": "0",
+            "perspective": "900px"
+          },
+          ".fold-scroll[data-disabled=\"true\"]": {
+            "opacity": "0.55"
+          },
+          ".fold-scroll-viewport": {
+            "width": "100%",
+            "height": "100%",
+            "overflow": "auto",
+            "scrollbar-width": "none",
+            "-ms-overflow-style": "none"
+          },
+          ".fold-scroll-viewport::-webkit-scrollbar": {
+            "display": "none"
+          },
+          ".fold-scroll[data-orientation=\"vertical\"] > .fold-scroll-viewport": {
+            "overflow-x": "hidden",
+            "overflow-y": "auto"
+          },
+          ".fold-scroll[data-orientation=\"horizontal\"] > .fold-scroll-viewport": {
+            "overflow-x": "auto",
+            "overflow-y": "hidden"
+          },
+          ".fold-scroll[data-disabled=\"true\"] > .fold-scroll-viewport": {
+            "overflow": "hidden"
+          },
+          ".fold-scroll-viewport:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "-2px"
+          },
+          ".fold-scroll-lip": {
+            "position": "absolute",
+            "inset-inline": "0",
+            "height": "7px",
+            "background": "var(--fold-back)",
+            "pointer-events": "none",
+            "z-index": "2",
+            "opacity": "0",
+            "will-change": "transform, opacity"
+          },
+          ".fold-scroll-lip[data-edge=\"top\"]": {
+            "top": "0",
+            "transform-origin": "top center",
+            "border-bottom": "1px solid var(--fold-rule)"
+          },
+          ".fold-scroll-lip[data-edge=\"bottom\"]": {
+            "bottom": "0",
+            "transform-origin": "bottom center",
+            "border-top": "1px solid var(--fold-rule)"
+          },
+          ".fold-scroll-bar": {
+            "position": "absolute",
+            "z-index": "3",
+            "user-select": "none",
+            "touch-action": "none",
+            "background": "transparent"
+          },
+          ".fold-scroll-bar[data-scrollable=\"false\"]": {
+            "opacity": "0",
+            "pointer-events": "none"
+          },
+          ".fold-scroll-bar[data-fold-scrollbar=\"vertical\"]": {
+            "inset-block": "0",
+            "inset-inline-end": "0",
+            "width": "14px",
+            "padding": "4px",
+            "border-inline-start": "1px solid var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-scroll-bar[data-fold-scrollbar=\"horizontal\"]": {
+            "inset-inline": "0",
+            "bottom": "0",
+            "height": "14px",
+            "padding": "4px",
+            "border-top": "1px solid var(--fold-rule)",
+            "background": "var(--fold-surface)"
+          },
+          ".fold-scroll-thumb": {
+            "position": "relative",
+            "border-radius": "0",
+            "background": "var(--fold-rule-strong)",
+            "cursor": "grab",
+            "will-change": "transform"
+          },
+          ".fold-scroll-bar[data-dragging=\"true\"] .fold-scroll-thumb": {
+            "cursor": "grabbing",
+            "background": "var(--fold-accent)"
+          },
+          ".fold-scroll-bar[data-fold-scrollbar=\"vertical\"] > .fold-scroll-thumb": {
+            "width": "100%",
+            "min-height": "1.75rem"
+          },
+          ".fold-scroll-bar[data-fold-scrollbar=\"horizontal\"] > .fold-scroll-thumb": {
+            "height": "100%",
+            "min-width": "1.75rem"
+          },
+          ".fold-scroll-thumb::after": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "-14px"
+          }
+        },
+        "@media (hover: hover)": {
+          ".fold-scroll-thumb:hover": {
+            "background": "var(--fold-accent)"
+          }
+        },
+        "@media (prefers-reduced-motion: reduce)": {
+          ".fold-scroll-lip": {
+            "transform": "none",
+            "transition": "opacity 180ms ease"
+          }
+        }
+      }
+    },
+    {
+      "name": "fold-resizable",
+      "type": "registry:ui",
+      "title": "Fold Resizable",
+      "description": "Split panels separated by a draggable paper crease with a folding seam tab.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-resizable/fold-resizable.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#a62c37",
+          "fold-back": "#a5c8d1",
+          "fold-on-back": "#111314"
+        },
+        "dark": {
+          "fold-face": "#d85a47",
+          "fold-back": "#86aba2",
+          "fold-on-back": "#111618"
+        }
+      },
+      "css": {
+        ":root": {
+          "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+          "--fold-nav": "var(--nav, var(--fold-surface))",
+          "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+          "--fold-ink": "var(--ink, var(--foreground, #111314))",
+          "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+          "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+          "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+          "--fold-block-ink": "var(--block-1, #16202a)",
+          "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+          "--fold-block-2": "var(--block-2, #1f463d)",
+          "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+          "--fold-block-3": "var(--block-3, #c99b49)",
+          "--fold-on-block-3": "var(--on-block-3, #111314)",
+          "--fold-crease": "17 19 20",
+          "--fold-lit": "var(--lit, 255 252 244)",
+          "--fold-shade": "var(--shade, 22 32 42)",
+          "--fold-grain": "1",
+          "--fold-speed": "1",
+          "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+          "--fold-seam": "var(--seam, 6px)",
+          "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+          "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+        },
+        ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+          "--fold-surface": "#1b2026",
+          "--fold-nav": "#171c22",
+          "--fold-stage": "#242b33",
+          "--fold-ink": "#efe7d8",
+          "--fold-ink-muted": "#b7afa0",
+          "--fold-rule": "#3e4752",
+          "--fold-rule-strong": "#efe7d8",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+          "--fold-block-ink": "#11151a",
+          "--fold-on-ink": "#efe7d8",
+          "--fold-block-2": "#244d43",
+          "--fold-on-block-2": "#efe7d8",
+          "--fold-block-3": "#cfa252",
+          "--fold-on-block-3": "#14171a",
+          "--fold-crease": "0 0 0",
+          "--fold-lit": "255 250 240",
+          "--fold-shade": "0 0 0"
+        },
+        "@layer components": {
+          ".fold-flap": {
+            "position": "absolute",
+            "inset": "0",
+            "width": "100%",
+            "height": "100%",
+            "overflow": "visible",
+            "visibility": "hidden",
+            "pointer-events": "none"
+          },
+          ".fold-flap polygon": {
+            "fill": "rgb(var(--fold-shade) / 0.18)"
+          },
+          ".fold-flap polygon + polygon": {
+            "fill": "var(--fold-flap, var(--fold-back))",
+            "stroke": "rgb(var(--fold-shade) / 0.55)",
+            "stroke-width": "1",
+            "stroke-linejoin": "round"
+          },
+          ".fold-flap polygon + polygon + polygon": {
+            "fill": "rgb(var(--fold-shade) / 0.06)",
+            "stroke": "none"
+          },
+          ".fold-leaf": {
+            "position": "absolute",
+            "left": "0",
+            "right": "0",
+            "top": "100%",
+            "height": "var(--fold-leaf, 4.5rem)",
+            "transform-origin": "top",
+            "transform-style": "preserve-3d"
+          },
+          ".fold-leaf[data-dir=\"up\"]": {
+            "top": "auto",
+            "bottom": "100%",
+            "transform-origin": "bottom"
+          },
+          ".fold-leaf-face, .fold-leaf-back": {
+            "position": "absolute",
+            "inset": "0",
+            "backface-visibility": "hidden",
+            "border": "1px solid var(--fold-ink)"
+          },
+          ".fold-leaf-face": {
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-leaf-back": {
+            "background": "var(--fold-back)",
+            "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+            "border-top-width": "0"
+          },
+          ".fold-leaf[data-dir=\"up\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+            "border-bottom-width": "0"
+          },
+          ".fold-leaf-face::after, .fold-leaf-back::after, .fold-pleat-panel::after": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "background": "rgb(var(--fold-shade))",
+            "opacity": "var(--dim, 0)",
+            "pointer-events": "none"
+          },
+          ".fold-pleats": {
+            "position": "relative",
+            "perspective": "1100px"
+          },
+          ".fold-pleat-panel": {
+            "position": "absolute",
+            "inset-inline": "0",
+            "top": "0",
+            "height": "var(--fold-panel, 4rem)",
+            "display": "flex",
+            "align-items": "center",
+            "gap": "1.5rem",
+            "padding-inline": "1.5rem",
+            "transform-origin": "top",
+            "background": "var(--fold-surface)",
+            "border-inline": "1px solid var(--fold-ink)"
+          },
+          ".fold-resize": {
+            "display": "flex",
+            "width": "100%",
+            "min-width": "0",
+            "background": "var(--fold-surface)",
+            "border": "1px solid var(--fold-rule)",
+            "border-radius": "0",
+            "overflow": "hidden"
+          },
+          ".fold-resize[data-orientation=\"horizontal\"]": {
+            "flex-direction": "row"
+          },
+          ".fold-resize[data-orientation=\"vertical\"]": {
+            "flex-direction": "column"
+          },
+          ".fold-resize[data-disabled=\"true\"]": {
+            "opacity": "0.55"
+          },
+          ".fold-resize-panel": {
+            "min-width": "0",
+            "min-height": "0",
+            "overflow": "hidden",
+            "color": "var(--fold-ink)"
+          },
+          ".fold-resize-panel[data-collapsed=\"true\"]": {
+            "padding": "0",
+            "overflow": "hidden"
+          },
+          ".fold-resize-handle": {
+            "position": "relative",
+            "z-index": "3",
+            "flex": "none",
+            "display": "flex",
+            "align-items": "center",
+            "justify-content": "center",
+            "user-select": "none",
+            "touch-action": "none",
+            "background": "transparent",
+            "perspective": "420px"
+          },
+          ".fold-resize-handle[data-orientation=\"horizontal\"]": {
+            "width": "44px",
+            "margin-inline": "-21px",
+            "cursor": "col-resize"
+          },
+          ".fold-resize-handle[data-orientation=\"vertical\"]": {
+            "height": "44px",
+            "margin-block": "-21px",
+            "width": "100%",
+            "cursor": "row-resize"
+          },
+          ".fold-resize-handle[data-disabled=\"true\"]": {
+            "cursor": "not-allowed"
+          },
+          ".fold-resize-handle:focus-visible": {
+            "outline": "none !important"
+          },
+          ".fold-resize-handle:focus-visible > .fold-resize-line": {
+            "border-color": "var(--fold-accent)"
+          },
+          ".fold-resize-handle:focus-visible .fold-resize-seam": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "2px"
+          },
+          ".fold-resize-line": {
+            "position": "absolute",
+            "pointer-events": "none"
+          },
+          ".fold-resize-handle[data-orientation=\"horizontal\"] > .fold-resize-line": {
+            "inset-block": "0",
+            "width": "2px",
+            "border-inline-start": "1px solid var(--fold-rule)",
+            "border-inline-end": "1px solid rgb(var(--fold-lit) / 0.55)"
+          },
+          ".fold-resize-handle[data-orientation=\"vertical\"] > .fold-resize-line": {
+            "inset-inline": "0",
+            "height": "2px",
+            "border-top": "1px solid var(--fold-rule)",
+            "border-bottom": "1px solid rgb(var(--fold-lit) / 0.55)"
+          },
+          ".fold-resize-handle[data-active=\"true\"] > .fold-resize-line": {
+            "border-color": "var(--fold-accent)"
+          },
+          ".fold-resize-seam": {
+            "position": "relative",
+            "display": "inline-flex",
+            "align-items": "center",
+            "justify-content": "center",
+            "gap": "2px",
+            "background": "var(--fold-surface)",
+            "border": "1px solid var(--fold-rule-strong)",
+            "border-radius": "0",
+            "pointer-events": "none",
+            "transform-origin": "center",
+            "will-change": "transform"
+          },
+          ".fold-resize-seam::after": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "background": "rgb(var(--fold-shade))",
+            "opacity": "var(--dim, 0)",
+            "pointer-events": "none"
+          },
+          ".fold-resize-handle[data-orientation=\"horizontal\"] .fold-resize-seam": {
+            "width": "14px",
+            "height": "32px",
+            "flex-direction": "row"
+          },
+          ".fold-resize-handle[data-orientation=\"vertical\"] .fold-resize-seam": {
+            "width": "32px",
+            "height": "14px",
+            "flex-direction": "column"
+          },
+          ".fold-resize-handle[data-active=\"true\"] .fold-resize-seam": {
+            "background": "var(--fold-back)",
+            "border-color": "var(--fold-accent)"
+          },
+          ".fold-resize-grip": {
+            "display": "block",
+            "background": "var(--fold-ink-muted)"
+          },
+          ".fold-resize-handle[data-orientation=\"horizontal\"] .fold-resize-grip": {
+            "width": "1px",
+            "height": "12px"
+          },
+          ".fold-resize-handle[data-orientation=\"vertical\"] .fold-resize-grip": {
+            "width": "12px",
+            "height": "1px"
+          }
+        },
+        "@media (hover: hover)": {
+          ".fold-resize-handle:not([data-disabled=\"true\"]):hover .fold-resize-seam": {
+            "background": "var(--fold-stage)",
+            "border-color": "var(--fold-accent)"
+          }
+        },
+        "@media (prefers-reduced-motion: reduce)": {
+          ".fold-resize-seam": {
+            "transform": "none",
+            "transition": "opacity 180ms ease, background-color 180ms ease, border-color 180ms ease"
+          }
+        }
+      }
+    },
+    {
       "name": "origami-figure",
       "type": "registry:ui",
       "title": "Origami Figure",

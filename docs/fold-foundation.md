@@ -2400,3 +2400,285 @@ export default function Demo() {
 | `showLegend, formatValue, disabled` | `boolean, function, boolean` | Legend toggle bar, value formatter, and disabled state. |
 | `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
 | `className` | `string` | Classes on the `<figure>` root. |
+
+### Direction (`fold-direction`)
+
+Sets left-to-right or right-to-left reading order for a subtree via HTML `dir` and React context.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-direction.json
+```
+
+```tsx
+"use client";
+
+import { FoldDirection, useDirection } from "@/components/ui/fold-direction";
+
+function Readout() {
+  const dir = useDirection();
+  return <p>Active direction: {dir}</p>;
+}
+
+export default function Demo() {
+  return (
+    <FoldDirection dir="rtl">
+      <Readout />
+    </FoldDirection>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `dir, direction` | `"ltr" \| "rtl"` | Controlled reading direction. |
+| `defaultDir` | `"ltr" \| "rtl"` | Initial direction when uncontrolled. `"ltr"` by default. |
+| `onDirChange` | `(dir: "ltr" \| "rtl") => void` | Called when the direction changes. |
+| `disabled` | `boolean` | Blocks direction updates via context controls. |
+| `className` | `string` | Classes on the outer element. |
+
+### Separator (`fold-separator`)
+
+A still paper crease line dividing content horizontally or vertically.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-separator.json
+```
+
+```tsx
+"use client";
+
+import { FoldSeparator } from "@/components/ui/fold-separator";
+
+export default function Demo() {
+  return (
+    <div className="grid gap-3">
+      <p>Kozo 30 gsm</p>
+      <FoldSeparator decorative={false} label="Details" />
+      <p>Long-fibred mulberry sheet.</p>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation` | `"horizontal" \| "vertical"` | Axis of the crease. `"horizontal"` by default. |
+| `decorative` | `boolean` | Uses `role="none"` when true, `role="separator"` when false. True by default. |
+| `variant` | `"crease" \| "valley" \| "mountain"` | Crease ridge treatment. |
+| `label` | `ReactNode` | Optional centred label resting on the crease. |
+| `disabled` | `boolean` | Mutes the crease visually. |
+| `className` | `string` | Classes on the outer element. |
+
+### Aspect Ratio (`fold-aspect-ratio`)
+
+A cut-paper frame that holds media or artwork at a fixed width-to-height ratio.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-aspect-ratio.json
+```
+
+```tsx
+"use client";
+
+import { FoldAspectRatio } from "@/components/ui/fold-aspect-ratio";
+
+export default function Demo() {
+  return (
+    <FoldAspectRatio ratio={16 / 9} className="w-full max-w-md">
+      <img src="/sheet.jpg" alt="Folded kozo sheet" />
+    </FoldAspectRatio>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `ratio` | `number` | Width divided by height. `16 / 9` by default. |
+| `framed` | `boolean` | Draws the paper frame border and surface. True by default. |
+| `disabled` | `boolean` | Mutes the frame visually. |
+| `className` | `string` | Classes on the outer element. |
+
+### Skeleton (`fold-skeleton`)
+
+A still creased placeholder sheet with no looping motion. When wrapping content, it unfolds once along its top crease when loading finishes.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-skeleton.json
+```
+
+```tsx
+"use client";
+
+import { FoldSkeleton } from "@/components/ui/fold-skeleton";
+
+export default function Demo({ loading }: { loading: boolean }) {
+  return (
+    <FoldSkeleton loading={loading} label="Loading specimen">
+      <p>Unbleached Mitsumata, 35 gsm.</p>
+    </FoldSkeleton>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `loading` | `boolean` | Controlled loading state. Unfolds when false. |
+| `defaultLoading` | `boolean` | Initial loading state when uncontrolled. True by default. |
+| `label` | `string` | Status text read while loading. |
+| `lines` | `number` | Crease ribs shown on the folded sheet. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Mutes the placeholder visually. |
+| `className` | `string` | Classes on the outer element. |
+
+### Spinner (`fold-spinner`)
+
+A four-flap paper indicator that never loops. Each flap folds only when real progress or a new status arrives, next to a polite text status.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-spinner.json
+```
+
+```tsx
+"use client";
+
+import { FoldSpinner } from "@/components/ui/fold-spinner";
+
+export default function Demo() {
+  return <FoldSpinner step={2} steps={4} status="Scoring valley creases" />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `status` | `string` | Status text shown and announced via `role="status"`. |
+| `value, max` | `number, number` | Continuous progress from `0` to `max` (`100` by default). |
+| `step, steps` | `number, number` | Discrete step progress (`steps` is `4` by default). |
+| `hideLabel` | `boolean` | Visually hides `status` while keeping it for screen readers. |
+| `size` | `"sm" \| "md" \| "lg"` | Glyph size. `"md"` by default. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Mutes the indicator visually. |
+| `className` | `string` | Classes on the outer element. |
+
+### Table (`fold-table`)
+
+A ruled paper ledger table wrapped in a keyboard-scrollable container so wide tables stay inside narrow viewports.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-table.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldTable,
+  FoldTableBody,
+  FoldTableCaption,
+  FoldTableCell,
+  FoldTableHead,
+  FoldTableHeader,
+  FoldTableRow,
+} from "@/components/ui/fold-table";
+
+export default function Demo() {
+  return (
+    <FoldTable label="Paper stock">
+      <FoldTableCaption>Studio paper stock.</FoldTableCaption>
+      <FoldTableHeader>
+        <FoldTableRow>
+          <FoldTableHead>Sheet</FoldTableHead>
+          <FoldTableHead align="end">Weight</FoldTableHead>
+        </FoldTableRow>
+      </FoldTableHeader>
+      <FoldTableBody>
+        <FoldTableRow>
+          <FoldTableCell>Kozo</FoldTableCell>
+          <FoldTableCell align="end">30 gsm</FoldTableCell>
+        </FoldTableRow>
+      </FoldTableBody>
+    </FoldTable>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Names the scrollable table region and enables keyboard scrolling. |
+| `disabled` | `boolean` | Mutes the table visually (`FoldTable`, `FoldTableRow`). |
+| `selected` | `boolean` | Highlights a row (`FoldTableRow`). |
+| `align` | `"start" \| "center" \| "end"` | Logical column alignment that respects RTL (`FoldTableHead`, `FoldTableCell`). |
+| `containerClassName` | `string` | Classes on the scroll wrapper (`FoldTable`). |
+| `className` | `string` | Classes on the underlying table element. |
+
+### Scroll Area (`fold-scroll-area`)
+
+A scrollable paper viewport with custom crease scrollbars and folded edge lips that flatten at the boundaries.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-scroll-area.json
+```
+
+```tsx
+"use client";
+
+import { FoldScrollArea, FoldScrollBar } from "@/components/ui/fold-scroll-area";
+
+export default function Demo() {
+  return (
+    <FoldScrollArea label="Fold notes" className="h-56 w-full max-w-sm">
+      <div className="p-4">Long list of crease notes...</div>
+      <FoldScrollBar orientation="vertical" />
+    </FoldScrollArea>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Names the scrollable region for assistive technology. |
+| `orientation` | `"vertical" \| "horizontal" \| "both"` | Scroll axes enabled. `"vertical"` by default. |
+| `speed` | `number` | Edge-lip fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Locks scrolling and disables scrollbar interaction. |
+| `viewportClassName` | `string` | Classes on the inner scrollable viewport. |
+| `onScrollPositionChange` | `function` | Called with `{ top, left, progressY, progressX }` on scroll. |
+| `className` | `string` | Classes on the outer container. |
+
+### Resizable (`fold-resizable`)
+
+Split panels joined by a creased paper handle with 1:1 pointer dragging, WAI-ARIA window splitter keyboard controls, and RTL support.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-resizable.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldResizable,
+  FoldResizableHandle,
+  FoldResizablePanel,
+} from "@/components/ui/fold-resizable";
+
+export default function Demo() {
+  return (
+    <FoldResizable defaultLayout={[45, 55]} className="h-44 w-full max-w-lg">
+      <FoldResizablePanel minSize={20} className="p-4">Front face</FoldResizablePanel>
+      <FoldResizableHandle label="Resize panels" />
+      <FoldResizablePanel minSize={20} className="p-4">Reverse face</FoldResizablePanel>
+    </FoldResizable>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation, direction` | `"horizontal" \| "vertical"` | Axis along which panels sit. `"horizontal"` by default. |
+| `layout, defaultLayout, onLayoutChange` | `number[], number[], function` | Controlled or uncontrolled panel percentages. |
+| `minSize, maxSize, defaultSize` | `number` | Size bounds on each `FoldResizablePanel`. |
+| `collapsible, collapsedSize` | `boolean, number` | Lets a panel collapse when dragged or toggled with Enter. |
+| `withHandle, label` | `boolean, string` | Hinged seam tab and accessible label on `FoldResizableHandle`. |
+| `speed` | `number` | Seam fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Locks resizing on the group or a single handle. |
+| `className` | `string` | Classes on the outer element. |
