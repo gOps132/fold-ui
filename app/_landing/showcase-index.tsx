@@ -334,8 +334,6 @@ export function ShowcaseIndex({
                           aria-controls="stage"
                           tabIndex={entry.index === tabStopIndex ? 0 : -1}
                           className="d-item d-m"
-                          onPointerEnter={() => onPreload(entry)}
-                          onFocus={() => onPreload(entry)}
                           onPointerDown={() => onPreload(entry)}
                           onKeyDown={(event) => handleListKeyDown(event, entry.index)}
                           onClick={() => handleSelect(entry.index, { closeMobile: true })}
