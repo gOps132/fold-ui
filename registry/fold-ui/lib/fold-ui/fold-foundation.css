@@ -1481,5 +1481,95 @@
   .fold-ctx-item:is(:hover, :focus-visible):not(:disabled) .fold-ctx-shortcut {
     color: inherit;
   }
+
+  /* Hover card: two-sided paper flap hinged to its trigger edge. */
+  .fold-hovercard-trigger {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.25rem;
+    border-bottom: 1px solid var(--fold-rule-strong);
+    color: var(--fold-ink);
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    background: transparent;
+    border-radius: 0;
+  }
+
+  .fold-hovercard-trigger:hover {
+    border-bottom-color: var(--fold-accent);
+    color: var(--fold-accent);
+  }
+
+  .fold-hovercard-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 4px;
+  }
+
+  .fold-hovercard-trigger:disabled,
+  .fold-hovercard-trigger[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-hovercard {
+    position: fixed;
+    z-index: 60;
+    width: min(19rem, calc(100vw - 1.5rem));
+    perspective: 900px;
+  }
+
+  .fold-hovercard-flap {
+    position: relative;
+    transform-style: preserve-3d;
+    transform-origin: top center;
+  }
+
+  .fold-hovercard-flap[data-side="top"] {
+    transform-origin: bottom center;
+  }
+
+  .fold-hovercard-flap[data-side="right"] {
+    transform-origin: left center;
+  }
+
+  .fold-hovercard-flap[data-side="left"] {
+    transform-origin: right center;
+  }
+
+  .fold-hovercard-face {
+    position: relative;
+    border: 1px solid var(--fold-ink);
+    padding: 1rem 1.125rem;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow: 4px 4px 0 0 var(--fold-ink);
+  }
+
+  .fold-hovercard-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-hovercard-back {
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-back);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: rotateX(180deg);
+    pointer-events: none;
+  }
+
+  .fold-hovercard-back[data-side="left"],
+  .fold-hovercard-back[data-side="right"] {
+    transform: rotateY(180deg);
+  }
 }
 /* === /fold-ui batch: menus === */

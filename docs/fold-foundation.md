@@ -962,3 +962,42 @@ export default function Demo() {
 | `grain` | `number` | Paper fibre, 0 to 1. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `className` | `string` | Classes on the outer element. |
+
+
+### Hover Card (`fold-hover-card`)
+
+A two-sided paper card that hinges open from its trigger edge on hover, focus, or tap.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-hover-card.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldHoverCard,
+  FoldHoverCardContent,
+  FoldHoverCardTrigger,
+} from "@/components/ui/fold-hover-card";
+
+export default function Demo() {
+  return (
+    <FoldHoverCard>
+      <FoldHoverCardTrigger href="#kozo">Kozo 30 gsm</FoldHoverCardTrigger>
+      <FoldHoverCardContent>
+        <p>Long mulberry fibre, 50 x 70 cm, pack of 10.</p>
+      </FoldHoverCardContent>
+    </FoldHoverCard>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled state. |
+| `openDelay, closeDelay` | `number, number` | Hover delays in milliseconds. |
+| `side, align, sideOffset` | `string, string, number` | Placement props on FoldHoverCardContent. |
+| `disabled` | `boolean` | Stops the card from opening. |
+| `grain, speed` | `number, number` | Paper fibre and fold speed. |
+| `className` | `string` | Classes on the outer element. |
