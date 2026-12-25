@@ -1333,3 +1333,17 @@
     display: none;
   }
 }
+
+/* === fold-ui batch: content-b === */
+@layer components {
+  .fold-dir {
+    display: block;
+    min-width: 0;
+    unicode-bidi: isolate;
+  }
+
+  .fold-dir[data-disabled="true"] {
+    opacity: 0.72;
+  }
+}
+/* === /fold-ui batch: content-b === */

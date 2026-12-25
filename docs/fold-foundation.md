@@ -921,3 +921,38 @@ export default function Demo() {
 | `autoplay, scroll, progress` | `boolean, boolean, number` | What drives the fold. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `className` | `string` | Classes on the outer element. |
+
+### Direction (`fold-direction`)
+
+Sets left-to-right or right-to-left reading order for a subtree via HTML `dir` and React context.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-direction.json
+```
+
+```tsx
+"use client";
+
+import { FoldDirection, useDirection } from "@/components/ui/fold-direction";
+
+function Readout() {
+  const dir = useDirection();
+  return <p>Active direction: {dir}</p>;
+}
+
+export default function Demo() {
+  return (
+    <FoldDirection dir="rtl">
+      <Readout />
+    </FoldDirection>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `dir, direction` | `"ltr" \| "rtl"` | Controlled reading direction. |
+| `defaultDir` | `"ltr" \| "rtl"` | Initial direction when uncontrolled. `"ltr"` by default. |
+| `onDirChange` | `(dir: "ltr" \| "rtl") => void` | Called when the direction changes. |
+| `disabled` | `boolean` | Blocks direction updates via context controls. |
+| `className` | `string` | Classes on the outer element. |
