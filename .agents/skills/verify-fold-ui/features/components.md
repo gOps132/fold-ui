@@ -1,10 +1,10 @@
 # components
 
-The index and stage on `/`: 18 components in five groups, one on screen at a time, chosen by the URL hash.
+The index and stage on `/`: 69 entries in collapsible groups, one on screen at a time, chosen by the URL hash.
 
 ## Sub-features
 
-- The index lists 18 components.
+- The index lists 69 entries, none twice.
 - Arrow keys move through the index and each component appears on the stage.
 - A link such as `/#calendar` opens that component.
 - `/llms.txt` includes both the origami element and `fold-foundation`.
@@ -16,7 +16,8 @@ Choose **Components** in the header of the landing page, or go to `/#components`
 
 ## Driving it with Playwright
 
-- The index: `getByRole("tablist", { name: "Components" })`. Tab ids are `t-<id>`.
+- The index: one tablist per group; all tabs are `.d-item[role="tab"]`. Tab ids are `t-<id>`.
+- Closed groups hide their tabs: open the group's `.d-group-toggle` before clicking.
 - The stage: `#stage[aria-labelledby="t-<id>"] .d-face`.
 
 ## Gotchas

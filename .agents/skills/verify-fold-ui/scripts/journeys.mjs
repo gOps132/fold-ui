@@ -910,26 +910,29 @@ export const FEATURES = [
   },
   {
     slug: "components",
-    title: "The 18 components on /: index, stage, hash and llms.txt",
+    title: "Every component on /: index, stage, hash and llms.txt",
     async run(h) {
       const { page, errors } = await h.open("/", { width: 1440, height: 900 });
-      const tabs = page.getByRole("tablist", { name: "Components" }).getByRole("tab");
-      h.check("the index lists 18 components", (await tabs.count()) === 18);
+      // One tablist per group. Closed groups hide their tabs, so read the ids from the DOM rather than by role.
+      const ids = await page.locator('.d-item[role="tab"]').evaluateAll((all) => all.map((tab) => tab.id.slice(2)));
+      h.check("the index lists 69 components, none twice", ids.length === 69 && new Set(ids).size === 69, `${ids.length}`);
       const onStage = (id) => h.waitFor(() => page.locator(`#stage[aria-labelledby="t-${id}"] .d-face > *`).count(), { timeout: 8000 });
-      await tabs.first().focus();
+      await page.locator(`#t-${ids[0]}`).focus();
       let shown = 0;
-      for (let i = 0; i < 18; i++) {
-        const id = (await tabs.nth(i).getAttribute("id")).slice(2);
-        if (await await onStage(id)) shown++;
-        if (i < 17) await page.keyboard.press("ArrowDown");
+      for (let i = 0; i < ids.length; i++) {
+        if (await onStage(ids[i])) shown++;
+        if (i < ids.length - 1) await page.keyboard.press("ArrowDown");
       }
-      h.check("arrow keys show every component", shown === 18, `${shown} of 18`);
+      h.check("arrow keys show every component", shown === ids.length, `${shown} of ${ids.length}`);
       let clicked = 0;
-      for (let i = 0; i < 18; i++) {
-        await tabs.nth(i).click();
-        if ((await tabs.nth(i).getAttribute("aria-selected")) === "true" && (await onStage((await tabs.nth(i).getAttribute("id")).slice(2)))) clicked++;
+      for (const id of ids) {
+        const tab = page.locator(`#t-${id}`);
+        const group = page.locator(".d-group", { has: tab });
+        if ((await group.getAttribute("data-open")) !== "true") await group.locator(".d-group-toggle").click();
+        await tab.click();
+        if ((await tab.getAttribute("aria-selected")) === "true" && (await onStage(id))) clicked++;
       }
-      h.check("a click shows every component", clicked === 18, `${clicked} of 18`);
+      h.check("a click shows every component", clicked === ids.length, `${clicked} of ${ids.length}`);
       // Next syncs the last click into its router a moment later, and would undo a hash followed before then.
       await page.waitForTimeout(500);
       await page.goto(new URL("/#calendar", page.url()).href, { waitUntil: "networkidle" });
