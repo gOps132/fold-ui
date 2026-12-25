@@ -956,3 +956,36 @@ export default function Demo() {
 | `onDirChange` | `(dir: "ltr" \| "rtl") => void` | Called when the direction changes. |
 | `disabled` | `boolean` | Blocks direction updates via context controls. |
 | `className` | `string` | Classes on the outer element. |
+
+### Separator (`fold-separator`)
+
+A still paper crease line dividing content horizontally or vertically.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-separator.json
+```
+
+```tsx
+"use client";
+
+import { FoldSeparator } from "@/components/ui/fold-separator";
+
+export default function Demo() {
+  return (
+    <div className="grid gap-3">
+      <p>Kozo 30 gsm</p>
+      <FoldSeparator decorative={false} label="Details" />
+      <p>Long-fibred mulberry sheet.</p>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation` | `"horizontal" \| "vertical"` | Axis of the crease. `"horizontal"` by default. |
+| `decorative` | `boolean` | Uses `role="none"` when true, `role="separator"` when false. True by default. |
+| `variant` | `"crease" \| "valley" \| "mountain"` | Crease ridge treatment. |
+| `label` | `ReactNode` | Optional centred label resting on the crease. |
+| `disabled` | `boolean` | Mutes the crease visually. |
+| `className` | `string` | Classes on the outer element. |
