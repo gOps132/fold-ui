@@ -921,3 +921,53 @@ export default function Demo() {
 | `autoplay, scroll, progress` | `boolean, boolean, number` | What drives the fold. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `className` | `string` | Classes on the outer element. |
+
+### Attachment (`fold-attachment`)
+
+File and image attachments on cut paper. Upload progress folds along the bottom crease and errors hinge down on a separate slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-attachment.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldAttachment,
+  FoldAttachmentAction,
+  FoldAttachmentActions,
+  FoldAttachmentContent,
+  FoldAttachmentDescription,
+  FoldAttachmentMedia,
+  FoldAttachmentTitle,
+  FoldAttachmentTrigger,
+} from "@/components/ui/fold-attachment";
+
+export default function Demo() {
+  return (
+    <FoldAttachment status="error" error="Upload dropped.">
+      <FoldAttachmentTrigger aria-label="Open report.pdf" onClick={() => {}} />
+      <FoldAttachmentMedia variant="file">PDF</FoldAttachmentMedia>
+      <FoldAttachmentContent>
+        <FoldAttachmentTitle>report.pdf</FoldAttachmentTitle>
+        <FoldAttachmentDescription>420 KB</FoldAttachmentDescription>
+      </FoldAttachmentContent>
+      <FoldAttachmentActions>
+        <FoldAttachmentAction aria-label="Retry">Retry</FoldAttachmentAction>
+      </FoldAttachmentActions>
+    </FoldAttachment>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation` | `"horizontal" \| "vertical"` | Row or stacked card layout. |
+| `size` | `"sm" \| "md" \| "lg"` | Card padding and media size. |
+| `status` | `"idle" \| "uploading" \| "processing" \| "error" \| "done"` | Current file state. |
+| `progress` | `number` | Upload percentage (0 to 100) while uploading. |
+| `error` | `ReactNode` | Hinges an error slip open below the card. |
+| `disabled` | `boolean` | Disables the trigger and inline actions. |
+| `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Paper surface colour. |
+| `className` | `string` | Classes on the root element. |
