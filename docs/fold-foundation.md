@@ -1225,3 +1225,48 @@ export default function Demo() {
 | `placeholder, emptyText` | `string` | Input placeholder and empty-filter text. |
 | `name, disabled, clearable` | `string, boolean, boolean` | Hidden form input, disabled state, and clear button. |
 | `grain, speed` | `number` | Paper grain and fold speed. |
+
+### Command (`fold-command`)
+
+Searchable command menu with keyboard navigation and an unfolding two-leaf modal palette.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-command.json
+```
+
+```tsx
+import {
+  FoldCommand,
+  FoldCommandEmpty,
+  FoldCommandGroup,
+  FoldCommandInput,
+  FoldCommandItem,
+  FoldCommandList,
+  FoldCommandShortcut,
+} from "@/components/ui/fold-command";
+
+export default function Demo() {
+  return (
+    <FoldCommand>
+      <FoldCommandInput placeholder="Search commands..." />
+      <FoldCommandList>
+        <FoldCommandEmpty>No matches.</FoldCommandEmpty>
+        <FoldCommandGroup heading="Sheets">
+          <FoldCommandItem value="new" onSelect={() => {}}>
+            <span>New folio</span>
+            <FoldCommandShortcut>N</FoldCommandShortcut>
+          </FoldCommandItem>
+        </FoldCommandGroup>
+      </FoldCommandList>
+    </FoldCommand>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `search, defaultSearch, onSearchChange` | `string, string, (s: string) => void` | Controlled or uncontrolled search query. |
+| `filter` | `(value, search, keywords?) => boolean` | Custom item filter function. |
+| `onSelect, keywords, disabled` | `(value: string) => void, string[], boolean` | Props on `FoldCommandItem`. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, (open: boolean) => void` | Modal state on `FoldCommandDialog`. |
+| `grain, speed` | `number` | Paper grain and fold speed. |

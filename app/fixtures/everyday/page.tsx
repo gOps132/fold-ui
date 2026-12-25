@@ -8,6 +8,7 @@ import PaginationDemo from "@/app/_landing/demos/pagination";
 import PopoverDemo from "@/app/_landing/demos/popover";
 import AlertDialogDemo from "@/app/_landing/demos/alert-dialog";
 import ComboboxDemo from "@/app/_landing/demos/combobox";
+import CommandDemo from "@/app/_landing/demos/command";
 
 export const metadata: Metadata = {
   title: "Fold Everyday fixtures",
@@ -24,6 +25,7 @@ const DEMOS: { id: string; title: string; Component: React.ComponentType }[] = [
   { id: "popover", title: "Popover", Component: PopoverDemo },
   { id: "alert-dialog", title: "Alert Dialog", Component: AlertDialogDemo },
   { id: "combobox", title: "Combobox", Component: ComboboxDemo },
+  { id: "command", title: "Command", Component: CommandDemo },
 ];
 
 export default function Page() {
