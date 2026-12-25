@@ -130,7 +130,8 @@ export function FoldDatePicker({
 
       <FoldPopover open={disabled ? false : open} onOpenChange={(next) => !disabled && setOpen(next)} grain={grain} speed={speed}>
         <div className="fold-date-picker-field">
-          <FoldPopoverTrigger asChild>
+          {/* Spread, not a literal attribute: the shadcn CLI rewrites it to `render` in Base UI projects. */}
+          <FoldPopoverTrigger {...{ asChild: true }}>
             <button
               ref={(node) => {
                 triggerRef.current = node;
