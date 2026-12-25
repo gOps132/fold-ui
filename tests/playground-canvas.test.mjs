@@ -90,3 +90,16 @@ test("a fold added where others lie goes to clear paper nearby", () => {
       if (a !== b) assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
   assert.ok(board.items.every((i) => Math.hypot(i.x + i.w / 2, i.y + i.h / 2) < 800));
 });
+
+test("a new fold takes a free spot inside the room, and with none it still covers no other", () => {
+  const room = { left: -400, top: -300, right: 400, bottom: 300 };
+  const apart = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+  const first = addItem(emptyBoard(), "text", { x: 300, y: 250 }, room);
+  const [only] = first.items;
+  assert.ok(only.x >= room.left && only.x + only.w <= room.right);
+  assert.ok(only.y >= room.top && only.y + only.h <= room.bottom);
+  let board = first;
+  for (let i = 0; i < 8; i++) board = addItem(board, "shape", { x: 0, y: 0 }, room);
+  for (const [i, a] of board.items.entries())
+    for (const b of board.items.slice(i + 1)) assert.ok(apart(a, b), `${a.id} covers ${b.id}`);
+});

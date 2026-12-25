@@ -86,31 +86,53 @@ const fresh = (id: string, kind: Kind): Item => ({
   turn: 0,
 });
 
-/** A new fold with its middle at `at`. */
-/** The point nearest to `at`, ring by ring, where a sheet of this size covers no other. */
-function clearSpot(items: Item[], size: { w: number; h: number }, at: { x: number; y: number }) {
+type Point = { x: number; y: number };
+/** A part of the sheet, in pixels at 100%. */
+export type Room = { left: number; top: number; right: number; bottom: number };
+
+/**
+ * The middle for a new fold: the point nearest to `at`, ring by ring, where it covers no other. A point
+ * inside `room` wins over a nearer one outside it.
+ */
+function clearSpot(items: Item[], size: { w: number; h: number }, at: Point, room?: Room): Point {
   const gap = 24;
-  const free = (x: number, y: number) =>
+  const free = ({ x, y }: Point) =>
     items.every((o) =>
       x + size.w / 2 + gap <= o.x || o.x + o.w + gap <= x - size.w / 2 ||
       y + size.h / 2 + gap <= o.y || o.y + o.h + gap <= y - size.h / 2,
     );
-  for (let ring = 0; ring <= 8; ring++) {
-    const spots: { x: number; y: number }[] = [];
+  const inside = ({ x, y }: Point) =>
+    !room ||
+    (x - size.w / 2 >= room.left && x + size.w / 2 <= room.right &&
+      y - size.h / 2 >= room.top && y + size.h / 2 <= room.bottom);
+  // The point of the room nearest to `at` is where to look from, when `at` is too close to its edge.
+  const within = (v: number, from: number, to: number) =>
+    from > to ? (from + to) / 2 : Math.min(to, Math.max(from, v));
+  const from = room
+    ? {
+        x: within(at.x, room.left + size.w / 2, room.right - size.w / 2),
+        y: within(at.y, room.top + size.h / 2, room.bottom - size.h / 2),
+      }
+    : at;
+  let outside: Point | undefined;
+  for (let ring = 0; ring <= 12; ring++) {
+    const spots: Point[] = [];
     for (let i = -ring; i <= ring; i++)
       for (let j = -ring; j <= ring; j++)
         if (Math.max(Math.abs(i), Math.abs(j)) === ring)
-          spots.push({ x: at.x + (i * (size.w + gap)) / 2, y: at.y + (j * (size.h + gap)) / 2 });
-    spots.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y));
-    const spot = spots.find((p) => free(p.x, p.y));
+          spots.push({ x: from.x + (i * (size.w + gap)) / 2, y: from.y + (j * (size.h + gap)) / 2 });
+    spots.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
+    const open = spots.filter(free);
+    const spot = open.find(inside);
     if (spot) return spot;
+    outside ??= open[0];
   }
-  return at;
+  return outside ?? from;
 }
 
-export function addItem(board: Board, kind: Kind, at: { x: number; y: number }): Board {
+export function addItem(board: Board, kind: Kind, at: Point, room?: Room): Board {
   const item = fresh(nextId(board.items), kind);
-  const spot = clearSpot(board.items, item, at);
+  const spot = clearSpot(board.items, item, at, room);
   item.x = Math.round(spot.x - item.w / 2);
   item.y = Math.round(spot.y - item.h / 2);
   return { ...board, items: [...board.items, item] };

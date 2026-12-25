@@ -431,7 +431,11 @@ export const FEATURES = [
       h.check("a first visit shows three folds", (await folds.count()) === 3, `${await folds.count()}`);
       for (const name of ["Add text", "Add shape", "Add chain"]) await page.getByRole("button", { name }).click();
       h.check("the toolbar adds text, a shape and a chain", (await folds.count()) === 6, `${await folds.count()}`);
-      for (let i = 3; i < 6; i++) await settleCanvas(page, `.c-fold >> nth=${i} >> canvas`, { timeout: 15000 });
+      const sheet = await page.locator(".c-stage").boundingBox();
+      const panel = await page.getByRole("complementary", { name: "Settings" }).boundingBox();
+      const boxes = await folds.evaluateAll((els) => els.slice(3).map((el) => el.getBoundingClientRect().toJSON()));
+      h.check("added folds land in view", boxes.every((b) => b.left >= sheet.x - 1 && b.right <= panel.x + 1 && b.top >= sheet.y - 1 && b.bottom <= sheet.y + sheet.height + 1), JSON.stringify(boxes.map((b) => [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)])));
+      await settleCanvas(page, ".c-fold canvas", { timeout: 20000 });
       await h.shot(page, "added");
 
       const chain = await folds.nth(5).boundingBox();
@@ -473,6 +477,7 @@ export const FEATURES = [
       await phone.page.getByRole("button", { name: "Settings" }).click();
       h.check("390px: Settings opens a sheet", (await phone.page.getByRole("complementary", { name: "Settings" }).count()) === 1);
       h.check("390px: no sideways scroll", await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      h.check("390px: the toolbar shows every button", await phone.page.locator(".c-tools").evaluate((el) => el.scrollWidth <= el.clientWidth));
       await h.shot(phone.page, "phone");
       noErrors(h, "canvas phone", phone.errors);
     },

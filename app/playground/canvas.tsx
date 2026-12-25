@@ -188,8 +188,21 @@ function Sheet() {
 
   const add = (kind: Kind) => {
     const box = room();
-    const next = addItem(board, kind, { x: (box.width / 2 - view.x) / view.zoom, y: (box.height / 2 - view.y) / view.zoom });
-    const id = next.items.at(-1)!.id;
+    // Keep the new fold clear of the bars laid over the sheet.
+    const [top, bottom] = matchMedia(WIDE).matches ? [72, 68] : [128, 12];
+    const onSheet = (x: number, y: number) => ({ x: (x - view.x) / view.zoom, y: (y - view.y) / view.zoom });
+    const from = onSheet(12, top);
+    const to = onSheet(box.width - 12, box.height - bottom);
+    const next = addItem(
+      board, kind, onSheet(box.width / 2, box.height / 2),
+      { left: from.x, top: from.y, right: to.x, bottom: to.y },
+    );
+    const item = next.items.at(-1)!;
+    const id = item.id;
+    // No room left in view: the fold went further out, so step back far enough to show everything.
+    if (item.x < from.x || item.y < from.y || item.x + item.w > to.x || item.y + item.h > to.y) {
+      next.view = show(next, box.width, box.height);
+    }
     added.add(id);
     setBoard(next);
     setPicked(id);

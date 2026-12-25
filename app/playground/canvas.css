@@ -38,5 +38,9 @@
   .c-head-row { gap: 1rem; }
   .c-head-row nav { gap: 1rem; }
   .c-zoom { bottom: auto; top: 4.25rem; }
+  .c-tools { left: 0.5rem; }
+  .c-zoom { left: 0.5rem; }
+  .c-bar { max-width: calc(100% - 1rem); }
+  .c-tools .c-tool { padding-inline: 0.5rem; font-size: 0.8125rem; }
   .c-panel { top: auto; left: 0; width: auto; height: 46%; border-left: 0; border-top: 1px solid var(--rule-strong); }
 }
