@@ -1080,3 +1080,54 @@ export default function Demo() {
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `disabled` | `boolean` | Mutes the indicator visually. |
 | `className` | `string` | Classes on the outer element. |
+
+### Table (`fold-table`)
+
+A ruled paper ledger table wrapped in a keyboard-scrollable container so wide tables stay inside narrow viewports.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-table.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldTable,
+  FoldTableBody,
+  FoldTableCaption,
+  FoldTableCell,
+  FoldTableHead,
+  FoldTableHeader,
+  FoldTableRow,
+} from "@/components/ui/fold-table";
+
+export default function Demo() {
+  return (
+    <FoldTable label="Paper stock">
+      <FoldTableCaption>Studio paper stock.</FoldTableCaption>
+      <FoldTableHeader>
+        <FoldTableRow>
+          <FoldTableHead>Sheet</FoldTableHead>
+          <FoldTableHead align="end">Weight</FoldTableHead>
+        </FoldTableRow>
+      </FoldTableHeader>
+      <FoldTableBody>
+        <FoldTableRow>
+          <FoldTableCell>Kozo</FoldTableCell>
+          <FoldTableCell align="end">30 gsm</FoldTableCell>
+        </FoldTableRow>
+      </FoldTableBody>
+    </FoldTable>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Names the scrollable table region and enables keyboard scrolling. |
+| `disabled` | `boolean` | Mutes the table visually (`FoldTable`, `FoldTableRow`). |
+| `selected` | `boolean` | Highlights a row (`FoldTableRow`). |
+| `align` | `"start" \| "center" \| "end"` | Logical column alignment that respects RTL (`FoldTableHead`, `FoldTableCell`). |
+| `containerClassName` | `string` | Classes on the scroll wrapper (`FoldTable`). |
+| `className` | `string` | Classes on the underlying table element. |
