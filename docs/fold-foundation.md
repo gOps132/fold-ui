@@ -1225,3 +1225,48 @@ export default function Demo() {
 | `asChild` (`FoldItem`) | `boolean` | Merges item props onto a single child such as `<a>` or `<button>`. |
 | `variant` (`FoldItemMedia`) | `"default" \| "icon" \| "image"` | Square framing for icons or images. |
 | `…props` | `HTML attributes` | Native props, `className` and `ref` on every part. |
+
+
+### Form (`fold-form`)
+
+A native `<form>` that composes Field, runs field and form validation on submit, unfolds red paper error slips beneath invalid controls and moves focus to the first invalid input.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-form.json
+```
+
+```tsx
+"use client";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import { FoldForm, FoldFormField } from "@/components/ui/fold-form";
+
+export default function Demo() {
+  return (
+    <FoldForm
+      defaultValues={{ email: "" }}
+      onValidSubmit={(values) => console.log(values)}
+    >
+      <FoldFormField
+        name="email"
+        label="Email"
+        required="Enter an email."
+        validate={(v) => (/^\S+@\S+\.\S+$/.test(v) ? undefined : "Enter a valid email.")}
+      >
+        {(field) => <input {...field} type="email" placeholder="name@example.com" />}
+      </FoldFormField>
+      <FoldButton type="submit" variant="ink">Send</FoldButton>
+    </FoldForm>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `values, defaultValues, onValuesChange` | `Record<string, string>, Record<string, string>, function` | Controlled or uncontrolled form values. |
+| `errors` | `Record<string, string \| undefined>` | Optional externally controlled error map. |
+| `validate` | `(values) => errors` | Form-level validator run on submit. |
+| `onValidSubmit, onInvalidSubmit` | `function` | Submit callbacks for valid and invalid submissions. |
+| `name, label, required, validate, progress` (`FoldFormField`) | `string, ReactNode, boolean \| string, function, number \| function` | Field registration and FoldField composition. |
+| `disabled, speed` | `boolean, number` | Disables all fields and sets slip fold speed. |
+| `…props` | `form attributes` | Standard HTML form props, `className` and `ref`. |
