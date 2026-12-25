@@ -150,3 +150,50 @@ test("pleats too fine for the pixels share one tone, wide ones keep their own", 
   assert.ok(Math.abs(fine.average[0] - 147.6) < 0.1);
   assert.ok(pleatDetail(row(6)).detail.every((d) => d === 1));
 });
+
+test("only paper hidden under a single face is left out, and only when it may be", () => {
+  const square = (x, y, size, height, coverable) => ({
+    shape: [[x, y], [x + size, y], [x + size, y + size], [x, y + size]],
+    heights: [height, height, height, height],
+    layer: height,
+    coverable,
+  });
+  const top = square(0, 0, 100, 5, true);
+  const inside = square(10, 10, 20, 0, true);
+  const reachingOut = square(90, 90, 20, 0, true);
+  const kept = square(40, 40, 20, 0);
+  assert.deepEqual(paintOrder([inside, reachingOut, kept, top]).sort(), [1, 2, 3]);
+  // Two faces that hide it together do not count: their shared edge lets a hair of light through.
+  const halves = [square(0, 0, 50, 5, true), square(50, 0, 50, 5, true)];
+  assert.equal(paintOrder([square(40, 10, 20, 0, true), ...halves]).length, 3);
+});
+
+test("scattered faces of every shape and size: the nearest one is on top", () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let tried = 0;
+  for (let round = 0; round < 40; round++) {
+    const faces = Array.from({ length: 40 }, (_, i) => {
+      const [cx, cy, size] = [random() * 100, random() * 100, 0.5 + random() ** 3 * 60];
+      const [corners, start] = [3 + Math.floor(random() * 5), random() * 7];
+      const shape = Array.from({ length: corners }, (_, k) => {
+        const a = start + ((round % 2 ? k : -k) / corners) * Math.PI * 2;
+        return [cx + size * Math.cos(a), cy + size * Math.sin(a)];
+      });
+      // Every face leans a little but stays between its neighbours.
+      const lean = random() * 0.002;
+      return { shape, heights: shape.map(([x]) => i + lean * x), layer: 0, coverable: round % 4 > 1 };
+    });
+    const dealt = faces.map((face) => [random(), face]).sort((a, b) => a[0] - b[0]).map(([, face]) => face);
+    const order = paintOrder(dealt);
+    for (let g = 0; g < 900; g++) {
+      const at = [(g % 30) * 3.3 + 1.71, Math.floor(g / 30) * 3.3 + 1.37];
+      const nearest = Math.max(...dealt.map((f) => heightAt(f, at) ?? -Infinity));
+      if (nearest === -Infinity) continue;
+      tried++;
+      const painted = order.map((i) => heightAt(dealt[i], at)).filter((h) => h !== null);
+      assert.ok(Math.abs(painted.at(-1) - nearest) < 1e-6, `round ${round}: wrong face on top at ${at}`);
+    }
+  }
+  assert.ok(tried > 10000);
+});
