@@ -80,9 +80,12 @@ export function wordBoxes(target: Text, draw = drawText): Box[] {
   return boxes.map(([x0, y0, x1, y1]) => [x0 - cx, y0 - cy, x1 - cx, y1 - cy]);
 }
 
-/** The middle of each of `n` sheets of this size. Long strips lie below each other. */
+/** Long strips lie below each other, other sheets side by side. */
+const stacks = (width: number, height: number) => width > height * 2.5;
+
+/** The middle of each of `n` sheets of this size. */
 function rowOf(n: number, width: number, height: number): Point[] {
-  const stacked = width > height * 2.5;
+  const stacked = stacks(width, height);
   const step = stacked ? height * 2 : width * (1 + APART);
   return Array.from({ length: n }, (_, i) => {
     const at = (i - (n - 1) / 2) * step;
@@ -90,11 +93,6 @@ function rowOf(n: number, width: number, height: number): Point[] {
   });
 }
 
-const mix = (a: Place, b: Place, s: number): Place => ({
-  k: a.k + (b.k - a.k) * s,
-  from: [a.from[0] + (b.from[0] - a.from[0]) * s, a.from[1] + (b.from[1] - a.from[1]) * s],
-  to: [a.to[0] + (b.to[0] - a.to[0]) * s, a.to[1] + (b.to[1] - a.to[1]) * s],
-});
 const put = ({ k, from, to }: Place, [x0, y0, x1, y1]: Box): Box => [
   to[0] + k * (x0 - from[0]),
   to[1] + k * (y0 - from[1]),
@@ -168,24 +166,41 @@ export function compileLetters(
   const cells = places.map((stops, i) => stops.map((place, stop) => put(place, figures[i][stop])));
   const isStart = targets.map((t) => t.type === "standard" && getStandardShape(t.shape).id === def.id);
 
-  const placeAt = (lane: number, step: number, u: number, now: Box): { place: Place; box: Box; cell?: Box } => {
-    const [a, b] = [places[lane][step], places[lane][step + 1] ?? places[lane][step]];
-    const [from, to] = [figures[lane][step], figures[lane][step + 1] ?? figures[lane][step]];
-    if (morphMode === "cut") return { place: mix(a, b, smooth(u)), box: between(from, to, smooth(u)) };
-    // A fold goes back to the flat sheet on its way from one figure to the next. Its paper always
-    // fills the letter's own space, whatever shape it has just then, so letters never overlap.
+  const stacked = stacks(sheet[2] - sheet[0], sheet[3] - sheet[1]);
+  /**
+   * From the space of a flat sheet to that of a letter. Strips lie below each other and letters
+   * side by side, so strips first move apart sideways and only then up or down.
+   */
+  const spread = (flat: Box, letter: Box, s: number): Box => {
+    if (!stacked) return between(flat, letter, smooth(s));
+    const [x0, , x1] = between(flat, letter, smooth(s * 2));
+    const [, y0, , y1] = between(flat, letter, smooth(s * 2 - 1));
+    return [x0, y0, x1, y1];
+  };
+  /**
+   * The letter's own space on the page when the step is at `u`. All spaces move together, however
+   * late a letter folds, so they never cross. A fold goes back to the flat sheet on its way from
+   * one figure to the next; a cut goes straight there.
+   */
+  const spaceAt = (lane: number, step: number, u: number): Box => {
+    const [from, to] = [cells[lane][step], cells[lane][step + 1] ?? cells[lane][step]];
+    if (morphMode === "cut")
+      return isStart[step + 1] ? spread(to, from, 1 - u) : isStart[step] ? spread(from, to, u) : between(from, to, smooth(u));
     const [end, t] =
       isStart[step] || (!isStart[step + 1] && u > 0.5)
-        ? [step + 1, isStart[step] ? u : u * 2 - 1]
-        : [step, isStart[step + 1] ? 1 - u : 1 - u * 2];
-    const flat = put(flatPlaces[lane], sheet);
-    const cell = between(flat, cells[lane][end] ?? flat, smooth((t - 0.6) / 0.4));
-    const room = Math.min(
-      (cell[2] - cell[0]) / Math.max(now[2] - now[0], 1e-6),
-      (cell[3] - cell[1]) / Math.max(now[3] - now[1], 1e-6),
-    );
-    return { place: { k: room, from: middle(now), to: middle(cell) }, box: now, cell };
+        ? [to, isStart[step] ? u : u * 2 - 1]
+        : [from, isStart[step + 1] ? 1 - u : 1 - u * 2];
+    return spread(put(flatPlaces[lane], sheet), end, (t - 0.6) / 0.4);
   };
+  /** Paper that covers `now` fills its space, whatever shape it has just then. */
+  const fitted = (now: Box, space: Box): Place => ({
+    k: Math.min(
+      (space[2] - space[0]) / Math.max(now[2] - now[0], 1e-6),
+      (space[3] - space[1]) / Math.max(now[3] - now[1], 1e-6),
+    ),
+    from: middle(now),
+    to: middle(space),
+  });
 
   const evaluate = (
     progress: number,
@@ -216,11 +231,11 @@ export function compileLetters(
       const own = maxProgress ? lag(u, late[i], scene?.stagger ?? 0) : 1;
       const frame = chain.evaluate(maxProgress ? step + own : 0, scene, shownOnly);
       // Every sheet is seen from right above, so that paper standing up never leans over the next.
-      const look = morphMode === "cut" ? undefined : middle(seenBox(frame));
-      const { place, box, cell } = placeAt(i, step, own, look ? seenBox(frame, look) : sheet);
-      const { k, from, to } = place;
+      const look = middle(seenBox(frame));
+      const space = spaceAt(i, step, u);
+      const { k, from, to } = fitted(seenBox(frame, look), space);
       const at = ([x, y]: Point): Point => [to[0] + k * (x - from[0]), to[1] + k * (y - from[1])];
-      const eye = look && at(look);
+      const eye = at(look);
       const looks = new Map<SheetLook, SheetLook>();
       const lookOf = (own: SheetLook) => {
         let mine = looks.get(own);
@@ -230,7 +245,7 @@ export function compileLetters(
             prints: prints && { ...prints, scale: prints.scale * k },
             preserveColors,
             colorBlend,
-            perspective: (own.perspective ?? frame.perspective ?? 1) / (eye ? k : 1),
+            perspective: (own.perspective ?? frame.perspective ?? 1) / k,
             eye,
           };
           looks.set(own, mine);
@@ -259,7 +274,7 @@ export function compileLetters(
       merged.preserveColors ||= frame.preserveColors;
       merged.colorBlend = Math.max(merged.colorBlend, frame.colorBlend);
       merged.perspective = Math.max(merged.perspective!, frame.perspective ?? 1);
-      spaces.push(cell ?? put(place, box));
+      spaces.push(space);
     });
     merged.bounds = boxOf(spaces.flatMap(corners));
     merged.camera = merged.bounds;

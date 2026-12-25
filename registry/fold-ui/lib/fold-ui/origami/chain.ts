@@ -777,7 +777,6 @@ const longestEdge = (shape: Point[]) =>
 type Lens = (point: [number, number, number]) => Point;
 
 /** How much larger paper at height `z` looks than paper on the table. */
-/** How much larger paper at height `z` looks. */
 export const magnify = (z: number, perspective = 1, focal = FOCAL) =>
   focal / (focal - Math.min(z * perspective, focal * 0.8));
 
