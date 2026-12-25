@@ -29,12 +29,12 @@ export type FoldSpinnerProps = React.HTMLAttributes<HTMLDivElement> & {
 
 const RAD = Math.PI / 180;
 
-// Each quadrant hinges inward along its inner crease toward the centre of the square.
+// Each quadrant turns 180° in place clockwise (top-left, top-right, bottom-right, bottom-left).
 const FLAP_AXES: Array<{ axis: "X" | "Y"; sign: 1 | -1 }> = [
-  { axis: "X", sign: -1 }, // top-left folds down
-  { axis: "Y", sign: -1 }, // top-right folds left
-  { axis: "X", sign: 1 },  // bottom-right folds up
-  { axis: "Y", sign: 1 },  // bottom-left folds right
+  { axis: "X", sign: -1 }, // top-left turns vertically
+  { axis: "Y", sign: -1 }, // top-right turns horizontally
+  { axis: "X", sign: 1 },  // bottom-right turns vertically
+  { axis: "Y", sign: 1 },  // bottom-left turns horizontally
 ];
 
 /**
