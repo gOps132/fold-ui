@@ -54,6 +54,17 @@ test("words of different lengths, and text not asked for, stay one sheet", () =>
   assert.equal(lanesOf([standardTarget("square"), textTarget("AB")]), undefined);
 });
 
+test("a word next to a sheet the chain does not start from stays one sheet", () => {
+  const [square, letters] = word("AB");
+  const strip = standardTarget("strip");
+  assert.equal(lanesOf([square, letters, square])?.length, 2);
+  assert.equal(lanesOf([strip, letters, strip], "strip")?.length, 2);
+  assert.equal(lanesOf([square, letters, strip]), undefined);
+  assert.equal(lanesOf([strip, letters, square], "strip"), undefined);
+  const chain = compileChain([square, letters, strip], { startShape: "square", morphMode: "cut", drawText });
+  assert.ok(chain.evaluate(1.3).panels.every((panel) => !panel.sheet?.eye), "no letter has an eye of its own");
+});
+
 const compile = (text, morphMode) => compileChain(word(text), { startShape: "square", morphMode, drawText });
 
 for (const mode of ["fold", "cut"])

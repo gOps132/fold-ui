@@ -10,7 +10,7 @@ import type { Point, Pose } from "./geometry";
 import { map } from "./geometry";
 import { drawText } from "./glyph";
 import { EM, GAP } from "./layout";
-import { getStandardShape, standardTarget, type OrigamiTarget, type SheetLook } from "./morph";
+import { getStandardShape, standardTarget, type OrigamiTarget, type SheetLook, type StandardShapeId } from "./morph";
 import { designed } from "./strip";
 
 type Box = [number, number, number, number];
@@ -45,12 +45,21 @@ const middle = ([x0, y0, x1, y1]: Box): Point => [(x0 + x1) / 2, (y0 + y1) / 2];
 const span = ([x0, y0, x1, y1]: Box) => Math.max(x1 - x0, y1 - y0, 1e-6);
 const between = (a: Box, b: Box, s: number) => a.map((v, i) => v + (b[i] - v) * s) as Box;
 
-/** The targets of every letter's own chain. Undefined when the text folds from one sheet. */
-export function lanesOf(targets: readonly OrigamiTarget[]): OrigamiTarget[][] | undefined {
+/**
+ * The targets of every letter's own chain. Undefined when the text folds from one sheet, as it does
+ * when the chain has a figure or another sheet than the one it starts from: letters are only kept
+ * apart on their way between that sheet and a word, or between words.
+ */
+export function lanesOf(
+  targets: readonly OrigamiTarget[],
+  startShape: StandardShapeId = "square",
+): OrigamiTarget[][] | undefined {
+  const start = getStandardShape(startShape).id;
+  const isStart = (t: OrigamiTarget) => t.type === "standard" && getStandardShape(t.shape).id === start;
   const words = targets.map((t) => (isLetters(t) ? lettersOf(t.text).filter((c) => c.trim()) : undefined));
   const count = words.find((w) => w)?.length ?? 0;
   if (count < 1) return undefined;
-  if (words.some((w, i) => (w ? w.length !== count : targets[i].type !== "standard"))) return undefined;
+  if (words.some((w, i) => (w ? w.length !== count : !isStart(targets[i])))) return undefined;
   return Array.from({ length: count }, (_, i) =>
     targets.map((t, k) =>
       isLetters(t) ? { ...t, text: words[k]![i], label: words[k]![i], perLetter: undefined } : t,
@@ -132,7 +141,7 @@ export function compileLetters(
   options: ChainOptions,
   compile: (targets: readonly OrigamiTarget[], options: ChainOptions) => CompiledChain,
 ): CompiledChain | undefined {
-  const lanes = lanesOf(targets);
+  const lanes = lanesOf(targets, options.startShape);
   if (!lanes) return undefined;
   // A letter that comes twice is worked out once.
   const known = new Map<string, CompiledChain>();
@@ -319,7 +328,7 @@ export function flatSheets(
   options: ChainOptions,
   compile: (targets: readonly OrigamiTarget[], options: ChainOptions) => CompiledChain,
 ): CompiledChain {
-  const lanes = lanesOf(targets);
+  const lanes = lanesOf(targets, options.startShape);
   const sheets = targets.map(() => standardTarget(options.startShape ?? "square"));
   const one = compile(sheets, { startShape: options.startShape });
   if (!lanes || lanes.length < 2) return one;

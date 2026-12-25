@@ -86,7 +86,7 @@ function requestOf(targets: readonly OrigamiTarget[], { drawText, ...options }: 
     drawings.set(drawingKey(text, font), drawing);
     return drawing;
   };
-  const lanes = lanesOf(targets);
+  const lanes = lanesOf(targets, options.startShape);
   for (const target of lanes?.flat() ?? targets)
     if (target.type === "text") resolveTarget(target, { ...options, drawText: record });
   if (lanes) for (const target of targets) if (target.type === "text") wordBoxes(target, record);
