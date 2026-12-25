@@ -1262,3 +1262,48 @@ export default function Demo() {
 | `label` | `string` | Accessible name for the interactive ellipsis button. |
 | `grain, speed` | `number, number` | Paper fibre and fold speed for the ellipsis menu. |
 | `className` | `string` | Classes passed through to each part. |
+
+
+### Sonner (`fold-sonner`)
+
+A stack of paper notification slips driven by an imperative `toast()` call, built on FoldToast's dark slip, countdown squares, and hinged action flap with no external toast dependency.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-sonner.json
+```
+
+```tsx
+"use client";
+
+import { FoldSonner, toast } from "@/components/ui/fold-sonner";
+
+export default function Demo() {
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() =>
+          toast("Sheet saved", {
+            description: "Kozo 30 gsm added to binder.",
+            action: { label: "Undo", onClick: () => {} },
+          })
+        }
+      >
+        Show toast
+      </button>
+      <FoldSonner closeButton position="bottom-right" />
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `position` | `"top-left" \| "top-center" \| "top-right" \| "bottom-left" \| "bottom-center" \| "bottom-right"` | Corner or edge where the stack anchors. Default `"bottom-right"`. |
+| `visibleToasts` | `number` | Maximum slips shown at once. Default `3`. |
+| `duration` | `number` | Default milliseconds before auto-dismiss. Default `5000`. |
+| `closeButton` | `boolean` | Show a close button on each dismissible slip. |
+| `expand` | `boolean` | Keep the stack expanded instead of stepped. |
+| `disabled` | `boolean` | Suppresses rendering toasts in this region. |
+| `grain, speed` | `number, number` | Paper fibre and fold speed. |
+| `className` | `string` | Classes on the `<section>` container. |
