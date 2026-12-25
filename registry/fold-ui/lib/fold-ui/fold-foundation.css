@@ -1750,5 +1750,172 @@
   .fold-menubar-item:is(:hover, :focus-visible):not(:disabled) .fold-menubar-shortcut {
     color: inherit;
   }
+
+  /* Navigation menu: top-level bar with hinged two-sided paper sheets. */
+  .fold-navmenu {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    border-radius: 0;
+  }
+
+  .fold-navmenu[data-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .fold-navmenu-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-width: 100%;
+  }
+
+  .fold-navmenu-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .fold-navmenu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-decoration: none;
+    background: transparent;
+    color: var(--fold-ink);
+    border: 0;
+    border-right: 1px solid var(--fold-rule);
+    border-radius: 0;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .fold-navmenu-item:last-of-type > .fold-navmenu-trigger {
+    border-right: 0;
+  }
+
+  .fold-navmenu-trigger:is(:hover, [data-state="open"], [data-active="true"]):not(:disabled) {
+    background: var(--fold-ink);
+    color: var(--fold-surface);
+  }
+
+  .fold-navmenu-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-navmenu-trigger:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-navmenu-chevron {
+    transition: transform 200ms ease;
+  }
+
+  .fold-navmenu-panel {
+    position: fixed;
+    z-index: 60;
+    width: min(29rem, calc(100vw - 1.5rem));
+    perspective: 1100px;
+  }
+
+  .fold-navmenu-flap {
+    position: relative;
+    transform-style: preserve-3d;
+    transform-origin: top center;
+  }
+
+  .fold-navmenu-flap[data-side="top"] {
+    transform-origin: bottom center;
+  }
+
+  .fold-navmenu-face {
+    position: relative;
+    border: 1px solid var(--fold-ink);
+    border-top: 2px solid var(--fold-accent);
+    padding: 0.875rem;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow: 4px 4px 0 0 var(--fold-ink);
+    max-height: min(24rem, calc(100dvh - 4rem));
+    overflow-y: auto;
+  }
+
+  .fold-navmenu-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-navmenu-back {
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-back);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: rotateX(180deg);
+    pointer-events: none;
+  }
+
+  .fold-navmenu-link {
+    display: grid;
+    gap: 0.125rem;
+    min-height: 2.75rem;
+    align-content: center;
+    padding: 0.5rem 0.75rem;
+    color: var(--fold-ink);
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-radius: 0;
+  }
+
+  .fold-navmenu-link:not(.fold-navmenu-trigger):is(:hover, :focus-visible) {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    border-color: var(--fold-rule);
+    outline: none;
+  }
+
+  .fold-navmenu-link:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-navmenu-link[data-active="true"]:not(.fold-navmenu-trigger) {
+    border-left: 2px solid var(--fold-accent);
+    background: var(--fold-stage);
+  }
+
+  .fold-navmenu-indicator {
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--fold-accent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+
+  .fold-navmenu-indicator[data-state="visible"] {
+    opacity: 1;
+  }
 }
 /* === /fold-ui batch: menus === */

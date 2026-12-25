@@ -1048,3 +1048,52 @@ import {
 | grain | `number` | — | Paper fibre grain opacity (0 to 1) |
 | speed | `number` | — | Spring speed multiplier (0.25 to 4) |
 | className | `string` | — | Added to the menubar element |
+
+---
+
+## Navigation Menu
+
+Horizontal navigation bar whose panels swing down as a two-sided hinged paper sheet beneath the bar crease.
+
+```bash
+npx shadcn@latest add https://fold-ui.com/r/fold-navigation-menu.json
+```
+
+```tsx
+import {
+  FoldNavigationMenu,
+  FoldNavigationMenuList,
+  FoldNavigationMenuItem,
+  FoldNavigationMenuTrigger,
+  FoldNavigationMenuContent,
+  FoldNavigationMenuLink,
+  foldNavigationMenuTriggerStyle,
+} from "@/components/fold-ui/fold-navigation-menu";
+
+<FoldNavigationMenu>
+  <FoldNavigationMenuList>
+    <FoldNavigationMenuItem value="guides">
+      <FoldNavigationMenuTrigger>Guides</FoldNavigationMenuTrigger>
+      <FoldNavigationMenuContent>
+        <FoldNavigationMenuLink href="#paper">Paper weights</FoldNavigationMenuLink>
+      </FoldNavigationMenuContent>
+    </FoldNavigationMenuItem>
+    <FoldNavigationMenuItem value="docs">
+      <FoldNavigationMenuLink href="#docs" className={foldNavigationMenuTriggerStyle()}>
+        Docs
+      </FoldNavigationMenuLink>
+    </FoldNavigationMenuItem>
+  </FoldNavigationMenuList>
+</FoldNavigationMenu>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| value | `string` | - | Controlled active item value |
+| defaultValue | `string` | `""` | Initial active item value |
+| onValueChange | `(value: string) => void` | - | Called when the active panel changes |
+| delayDuration | `number` | `140` | Hover open delay in milliseconds |
+| disabled | `boolean` | `false` | Disable all triggers |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the `<nav>` element |
