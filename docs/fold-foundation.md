@@ -1049,3 +1049,28 @@ export default function Demo() {
 | `onValueChange` | `(value) => void` | Called when pressed state changes. |
 | `orientation, loop` | `"horizontal" \| "vertical", boolean` | Axis and arrow-key wrapping. |
 | `name, disabled` | `string, boolean` | Hidden form input submission and disabled state. |
+
+### Slider (`fold-slider`)
+
+Single or dual-thumb range control with a hinged paper readout tab above each thumb.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-slider.json
+```
+
+```tsx
+import { FoldSlider } from "@/components/ui/fold-slider";
+
+export default function Demo() {
+  return <FoldSlider label="Paper weight" defaultValue={[65]} min={20} max={160} step={5} />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `value, defaultValue` | `number[]` | Controlled or initial thumb values. |
+| `onValueChange, onValueCommit` | `(value: number[]) => void` | Fires while dragging and on commit. |
+| `min, max, step` | `number` | Bounds and step increment. |
+| `orientation` | `"horizontal" \| "vertical"` | Slider axis. |
+| `name, disabled` | `string, boolean` | Form submission values and disabled state. |
+| `formatValue` | `(value: number) => string` | Formats the readout tab and `aria-valuetext`. |

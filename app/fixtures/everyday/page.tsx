@@ -3,6 +3,7 @@ import AlertDemo from "@/app/_landing/demos/alert";
 import TextareaDemo from "@/app/_landing/demos/textarea";
 import RadioGroupDemo from "@/app/_landing/demos/radio-group";
 import ToggleGroupDemo from "@/app/_landing/demos/toggle-group";
+import SliderDemo from "@/app/_landing/demos/slider";
 
 export const metadata: Metadata = {
   title: "Fold Everyday fixtures",
@@ -14,6 +15,7 @@ const DEMOS: { id: string; title: string; Component: React.ComponentType }[] = [
   { id: "textarea", title: "Textarea", Component: TextareaDemo },
   { id: "radio-group", title: "Radio Group", Component: RadioGroupDemo },
   { id: "toggle-group", title: "Toggle Group", Component: ToggleGroupDemo },
+  { id: "slider", title: "Slider", Component: SliderDemo },
 ];
 
 export default function Page() {
