@@ -7294,3 +7294,183 @@
   }
 }
 /* === /fold-ui batch: content-b === */
+
+/* === batch: chat === */
+@layer components {
+  .fold-attachment-card {
+    border-radius: 0;
+  }
+
+  .fold-attachment-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background-color: var(--fold-stage);
+    overflow: hidden;
+  }
+
+  .fold-attachment-progress-fill {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background-color: var(--fold-accent);
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
+
+  .fold-attachment-trigger {
+    overflow: hidden;
+  }
+
+  .fold-attachment-trigger::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 14px;
+    height: 14px;
+    background-color: var(--fold-back);
+    clip-path: polygon(0 0, 0 100%, 100% 100%);
+    transform-origin: 100% 0;
+    transform: rotate(90deg);
+    transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+    pointer-events: none;
+  }
+
+  .fold-attachment-trigger:not(:disabled):focus-visible::after {
+    transform: rotate(0deg);
+  }
+
+  .fold-attachment-action {
+    border-radius: 0;
+  }
+
+  .fold-attachment-action:not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--sheet-fg, var(--fold-ink)) 8%, transparent);
+    border-color: var(--sheet-rule, var(--fold-rule));
+  }
+
+  .fold-bubble {
+    border-radius: 0;
+  }
+
+  .fold-bubble[data-variant="default"]::after,
+  .fold-bubble[data-variant="muted"]::after,
+  .fold-bubble[data-variant="secondary"]::after,
+  .fold-bubble[data-variant="primary"]::after,
+  .fold-bubble[data-variant="destructive"]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+    background-color: var(--sheet-rule, var(--fold-rule));
+  }
+
+  .fold-bubble[data-side="start"]::after {
+    left: 0;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+
+  .fold-bubble[data-side="end"]::after {
+    right: 0;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+
+  .fold-bubble-reactions {
+    border-radius: 0;
+  }
+
+  .fold-message,
+  .fold-message-avatar,
+  .fold-message-actions {
+    border-radius: 0;
+  }
+
+  .fold-message-scroller,
+  .fold-message-scroller-btn {
+    border-radius: 0;
+  }
+
+  .fold-message-scroller-dock {
+    perspective: 700px;
+    perspective-origin: 50% 100%;
+  }
+
+  .fold-message-scroller-btn {
+    transform-origin: 50% 100%;
+    backface-visibility: hidden;
+  }
+
+  .fold-questionnaire,
+  .fold-questionnaire-sheet,
+  .fold-questionnaire-choice,
+  .fold-questionnaire-input,
+  .fold-questionnaire-nav,
+  .fold-questionnaire-error {
+    border-radius: 0;
+  }
+
+  .fold-questionnaire-track-fill {
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
+
+  .fold-trace-icon,
+  .fold-trace-trigger {
+    border-radius: 0;
+  }
+
+  .fold-trace-chevron {
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .fold-trace-chevron[data-open="true"] {
+    transform: rotate(90deg);
+  }
+}
+
+@media (hover: hover) {
+  .fold-attachment-trigger:not(:disabled):hover::after {
+    transform: rotate(0deg);
+  }
+
+  .fold-questionnaire-choice[data-checked="false"]:not(:disabled):hover {
+    background-color: var(--fold-stage);
+    border-color: var(--fold-rule-strong);
+  }
+
+  .fold-questionnaire-nav:not(:disabled):hover {
+    opacity: 0.9;
+  }
+
+  .fold-trace-trigger:not(:disabled):hover {
+    background-color: color-mix(in srgb, var(--fold-ink) 5%, transparent);
+    border-color: var(--fold-rule);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold-attachment-trigger::after {
+    transform: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
+
+  .fold-attachment-trigger:not(:disabled):is(:hover, :focus-visible)::after {
+    opacity: 1;
+  }
+
+  .fold-message-scroller-btn {
+    transform: none;
+    transition: opacity 180ms ease;
+  }
+
+  .fold-trace-chevron {
+    transition: none;
+  }
+}
+/* === /batch: chat === */

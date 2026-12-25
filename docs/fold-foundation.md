@@ -2682,3 +2682,285 @@ export default function Demo() {
 | `speed` | `number` | Seam fold speed, 0.25 to 4. |
 | `disabled` | `boolean` | Locks resizing on the group or a single handle. |
 | `className` | `string` | Classes on the outer element. |
+
+### Attachment (`fold-attachment`)
+
+File and image attachments on cut paper. Upload progress folds along the bottom crease and errors hinge down on a separate slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-attachment.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldAttachment,
+  FoldAttachmentAction,
+  FoldAttachmentActions,
+  FoldAttachmentContent,
+  FoldAttachmentDescription,
+  FoldAttachmentMedia,
+  FoldAttachmentTitle,
+  FoldAttachmentTrigger,
+} from "@/components/ui/fold-attachment";
+
+export default function Demo() {
+  return (
+    <FoldAttachment status="error" error="Upload dropped.">
+      <FoldAttachmentTrigger aria-label="Open report.pdf" onClick={() => {}} />
+      <FoldAttachmentMedia variant="file">PDF</FoldAttachmentMedia>
+      <FoldAttachmentContent>
+        <FoldAttachmentTitle>report.pdf</FoldAttachmentTitle>
+        <FoldAttachmentDescription>420 KB</FoldAttachmentDescription>
+      </FoldAttachmentContent>
+      <FoldAttachmentActions>
+        <FoldAttachmentAction aria-label="Retry">Retry</FoldAttachmentAction>
+      </FoldAttachmentActions>
+    </FoldAttachment>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation` | `"horizontal" \| "vertical"` | Row or stacked card layout. |
+| `size` | `"sm" \| "md" \| "lg"` | Card padding and media size. |
+| `status` | `"idle" \| "uploading" \| "processing" \| "error" \| "done"` | Current file state. |
+| `progress` | `number` | Upload percentage (0 to 100) while uploading. |
+| `error` | `ReactNode` | Hinges an error slip open below the card. |
+| `disabled` | `boolean` | Disables the trigger and inline actions. |
+| `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Paper surface colour. |
+| `className` | `string` | Classes on the root element. |
+
+### Bubble (`fold-bubble`)
+
+Framed conversational surface on square cut paper with a sender-oriented corner mark. Static look with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-bubble.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldBubble,
+  FoldBubbleContent,
+  FoldBubbleGroup,
+  FoldBubbleReactions,
+} from "@/components/ui/fold-bubble";
+
+export default function Demo() {
+  return (
+    <FoldBubbleGroup side="end">
+      <FoldBubble variant="primary">
+        <FoldBubbleContent>Lock the trim size and send to press.</FoldBubbleContent>
+        <FoldBubbleReactions>
+          <span>Approved · 1</span>
+        </FoldBubbleReactions>
+      </FoldBubble>
+    </FoldBubbleGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` | `"default" \| "primary" \| "secondary" \| "muted" \| "outline" \| "destructive" \| "ghost"` | Paper surface role. |
+| `side` | `"start" \| "end"` | Sender side and corner mark orientation. |
+| `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Explicit paper tone override. |
+| `disabled` | `boolean` | Mutes the bubble and sets `aria-disabled`. |
+| `className` | `string` | Classes on the bubble element. |
+
+### Message (`fold-message`)
+
+Single turn row in a conversation with a square avatar stamp, header, body, footer, and action toolbar. Static paper layout with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-message.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldMessage,
+  FoldMessageAvatar,
+  FoldMessageContent,
+  FoldMessageFooter,
+  FoldMessageHeader,
+} from "@/components/ui/fold-message";
+
+export default function Demo() {
+  return (
+    <FoldMessage align="start">
+      <FoldMessageAvatar fallback="ED" alt="Editor" />
+      <FoldMessageContent>
+        <FoldMessageHeader>
+          <span>Editor</span>
+          <time>14:05</time>
+        </FoldMessageHeader>
+        <p>3 mm outer bleed is set.</p>
+        <FoldMessageFooter>Read</FoldMessageFooter>
+      </FoldMessageContent>
+    </FoldMessage>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `align` | `"start" \| "end"` | Side of the conversation row. |
+| `disabled` | `boolean` | Mutes the row and sets `aria-disabled`. |
+| `className` | `string` | Classes on the root `<article>` element. |
+
+### Message Scroller (`fold-message-scroller`)
+
+Chat scroll container that stays at the newest message as messages arrive or grow while streaming, stops auto-scrolling the moment the reader scrolls up, and hinges a jump-to-latest slip upright from the bottom crease.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-message-scroller.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldMessageScroller,
+  FoldMessageScrollerButton,
+  FoldMessageScrollerContent,
+  FoldMessageScrollerItem,
+  FoldMessageScrollerViewport,
+} from "@/components/ui/fold-message-scroller";
+
+export default function Demo() {
+  return (
+    <FoldMessageScroller className="h-72">
+      <FoldMessageScrollerViewport aria-label="Conversation">
+        <FoldMessageScrollerContent>
+          <FoldMessageScrollerItem messageId="m1">First turn</FoldMessageScrollerItem>
+          <FoldMessageScrollerItem messageId="m2">Streaming reply</FoldMessageScrollerItem>
+        </FoldMessageScrollerContent>
+      </FoldMessageScrollerViewport>
+      <FoldMessageScrollerButton>Latest</FoldMessageScrollerButton>
+    </FoldMessageScroller>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `pinned` | `boolean` | Controlled stick-to-bottom state. |
+| `defaultPinned` | `boolean` | Initial stickiness when uncontrolled. Defaults to `true`. |
+| `onPinnedChange` | `(pinned: boolean) => void` | Called when the reader unpins or returns to the bottom. |
+| `threshold` | `number` | Distance in pixels from the bottom treated as pinned. Defaults to `32`. |
+| `disabled` | `boolean` | Disables the jump button and keyboard focus on the viewport. |
+| `speed` | `number` | Fold speed for the jump button, 0.25 to 4. |
+| `className` | `string` | Classes on the scroller root. |
+
+### Questionnaire (`fold-questionnaire`)
+
+Multi-step form on cut paper presenting one question at a time. Advancing or going back folds the active page over, and required-field errors hinge down on a paper slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-questionnaire.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldQuestionnaire,
+  FoldQuestionnaireChoice,
+  FoldQuestionnaireChoices,
+  FoldQuestionnaireError,
+  FoldQuestionnaireItem,
+  FoldQuestionnaireNext,
+  FoldQuestionnairePrevious,
+  FoldQuestionnaireProgress,
+  FoldQuestionnaireSubmit,
+  FoldQuestionnaireTitle,
+} from "@/components/ui/fold-questionnaire";
+
+export default function Demo() {
+  return (
+    <FoldQuestionnaire onComplete={(values) => console.log(values)}>
+      <FoldQuestionnaireProgress />
+      <FoldQuestionnaireItem name="stock" type="single" required>
+        <FoldQuestionnaireTitle>Paper stock</FoldQuestionnaireTitle>
+        <FoldQuestionnaireChoices>
+          <FoldQuestionnaireChoice value="laid" shortcut="A">Cream laid</FoldQuestionnaireChoice>
+          <FoldQuestionnaireChoice value="cotton" shortcut="B">Cotton wove</FoldQuestionnaireChoice>
+        </FoldQuestionnaireChoices>
+      </FoldQuestionnaireItem>
+      <FoldQuestionnaireError />
+      <div className="flex justify-between gap-2">
+        <FoldQuestionnairePrevious />
+        <FoldQuestionnaireNext />
+        <FoldQuestionnaireSubmit />
+      </div>
+    </FoldQuestionnaire>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `step, defaultStep, onStepChange` | `number, number, (step: number) => void` | Controlled or uncontrolled zero-based step index. |
+| `values, defaultValues, onValuesChange` | `Record<string, string \| string[]>` | Controlled or uncontrolled answers keyed by item `name`. |
+| `onComplete` | `(values) => void` | Called with all answers when the last valid step is submitted. |
+| `disabled` | `boolean` | Disables all choices, inputs, and navigation buttons. |
+| `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Paper surface colour. |
+| `speed` | `number` | Fold speed multiplier, 0.25 to 4. |
+| `className` | `string` | Classes on the `<form>` element. |
+
+### Trace (`fold-trace`)
+
+Sequential record of steps, tool calls, and reasoning along a vertical crease rail. Collapsible entries hinge open on cut paper.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-trace.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldTrace,
+  FoldTraceCollapsible,
+  FoldTraceCollapsibleContent,
+  FoldTraceCollapsibleTrigger,
+  FoldTraceIcon,
+  FoldTraceLine,
+  FoldTraceTitle,
+} from "@/components/ui/fold-trace";
+
+export default function Demo() {
+  return (
+    <FoldTrace aria-label="Run trace">
+      <FoldTraceLine status="done">
+        <FoldTraceIcon />
+        <FoldTraceTitle>Read manifest</FoldTraceTitle>
+      </FoldTraceLine>
+      <FoldTraceCollapsible defaultOpen status="running">
+        <FoldTraceCollapsibleTrigger>
+          <FoldTraceIcon />
+          <FoldTraceTitle>Inspect tool output</FoldTraceTitle>
+        </FoldTraceCollapsibleTrigger>
+        <FoldTraceCollapsibleContent>
+          <p>Checked 32 pages with 3 mm outer bleed.</p>
+        </FoldTraceCollapsibleContent>
+      </FoldTraceCollapsible>
+    </FoldTrace>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `status` | `"default" \| "running" \| "done" \| "error"` | Static paper node mark on a line or collapsible. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, (open: boolean) => void` | Controlled or uncontrolled collapsible state. |
+| `disabled` | `boolean` | Disables collapsible triggers inside the trace or entry. |
+| `speed` | `number` | Hinge fold speed multiplier, 0.25 to 4. |
+| `className` | `string` | Classes on the element. |
