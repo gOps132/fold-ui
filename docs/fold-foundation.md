@@ -1112,3 +1112,37 @@ export default function Demo() {
 | `href` | `string` | Renders an anchor when set, or a button when omitted. |
 | `disabled` | `boolean` | Disables the button or blocks anchor activation. |
 | `grain, speed` | `number` | Paper grain and turn speed on `FoldPagination`. |
+
+### Popover (`fold-popover`)
+
+A floating paper sheet that hinges open from its trigger and clamps inside the viewport.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-popover.json
+```
+
+```tsx
+import {
+  FoldPopover,
+  FoldPopoverContent,
+  FoldPopoverTrigger,
+} from "@/components/ui/fold-popover";
+
+export default function Demo() {
+  return (
+    <FoldPopover>
+      <FoldPopoverTrigger>Dimensions</FoldPopoverTrigger>
+      <FoldPopoverContent aria-label="Sheet dimensions">
+        35 × 50 cm
+      </FoldPopoverContent>
+    </FoldPopover>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen` | `boolean` | Controlled or initial open state. |
+| `onOpenChange` | `(open: boolean) => void` | Called when the popover opens or closes. |
+| `side, align, sideOffset` | `"bottom" \| "top", "start" \| "center" \| "end", number` | Placement on `FoldPopoverContent`. |
+| `asChild` | `boolean` | Merges trigger or close props onto a single child element. |

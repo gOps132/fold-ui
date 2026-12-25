@@ -2009,6 +2009,51 @@
     min-height: 44px;
     color: var(--fold-ink-muted);
   }
+
+  .fold-popover-trigger,
+  .fold-popover-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background-color: var(--fold-surface);
+    color: var(--fold-ink);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .fold-popover-trigger:focus-visible,
+  .fold-popover-close:focus-visible {
+    outline: 2px solid var(--fold-rule-strong);
+    outline-offset: 2px;
+  }
+
+  .fold-popover-trigger:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-popover-panel {
+    position: fixed;
+    z-index: 60;
+    max-width: calc(100vw - 16px);
+    perspective: 900px;
+  }
+
+  .fold-popover-content {
+    padding: 1rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background-color: var(--fold-surface);
+    color: var(--fold-ink);
+    outline: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2076,6 +2121,11 @@
 
   .fold-pagination-flap[data-active="true"] .fold-pagination-back {
     opacity: 1;
+  }
+
+  .fold-popover-panel .fold-leaf {
+    transform: none;
+    transition: opacity 180ms;
   }
 }
 /* === /batch: everyday === */
