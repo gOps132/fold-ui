@@ -441,6 +441,22 @@ async function letter(width, height, { reduced = false } = {}) {
     check(await home(), `${at} ${how} puts it back`);
   }
 
+  // Chrome ignores preventDefault on a second Escape and closes the dialog itself.
+  await read();
+  const scrolled = await page.evaluate(() => scrollY);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  const back = await home();
+  await wait(page, reduced ? 600 : 2000);
+  const left = await page.evaluate(() => ({ y: scrollY, moved: document.querySelector(".l-stage").style.transform, dim: Number(document.querySelector(".l-dim").style.opacity) }));
+  check(back && left.moved === "" && left.dim === 0 && left.y === scrolled, `${at} Esc twice puts it back in the page ${JSON.stringify({ ...left, scrolled })}`);
+  check((await focused(page)).name === "Open the letter" && (await page.getByText("Press the letter to open it.").isVisible()), `${at} Esc twice returns focus and the hint`);
+  await read();
+  now = await letterNow(page);
+  check(now.modal && !now.sealed && Math.abs(now.off[0]) <= 2 && Math.abs(now.off[1]) <= 2, `${at} and it opens again after Esc twice ${JSON.stringify(now)}`);
+  await page.keyboard.press("Escape");
+  await home();
+
   await seal.click();
   await wait(page, 120);
   await page.keyboard.press("Escape");
@@ -643,7 +659,33 @@ for (const width of [1440, 390]) {
   await still.context.close();
 }
 
+// The widths where the two columns are narrowest.
+for (const width of [840, 900]) {
+  const { page, context } = await open(width);
+  const side = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  check(side <= 0, `${width}: no sideways overflow (${side})`);
+  await context.close();
+}
+
+// The parked logo stays clear of the links, loaded narrow or narrowed to it.
+for (const from of [340, 390]) {
+  const { page, context } = await open(from);
+  await wait(page, 3000);
+  await page.mouse.wheel(0, 1400);
+  await wait(page, 2500);
+  await page.setViewportSize({ width: 340, height: 844 });
+  await wait(page, 2500);
+  const name = await page.locator(".d-brand span").boundingBox();
+  const next = await page.getByRole("link", { name: "Components" }).boundingBox();
+  const gap = next.x - name.x - name.width;
+  check(gap >= 8, `${from} to 340: the docked logo stays clear of Components (${gap.toFixed(1)}px)`);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/docked-${from}-to-340.png` });
+  await context.close();
+}
+
 for (const [width, height] of [[1440, 900], [1024, 600], [390, 844], [320, 568]]) await letter(width, height);
+// The narrowest column the letter opens from.
+await letter(840, 900);
 await letter(1440, 900, { reduced: true });
 await or(1440, { reduced: true });
 

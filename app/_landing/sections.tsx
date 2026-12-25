@@ -293,7 +293,7 @@ export function AgentLetter() {
   const ease = (t: number) => t * t * (3 - 2 * t);
 
   // The same sheet flies between its place in the page and the middle of the screen, so it is never drawn twice.
-  useSpring(away ? 1 : 0, (p) => {
+  const flight = useSpring(away ? 1 : 0, (p) => {
     const d = dialog.current!, el = stage.current!;
     if (!d.open) return;
     if (!away && p < 0.003) {
@@ -340,6 +340,24 @@ export function AgentLetter() {
   }
   const shut = () => { setWanted(false); setOpen(false); };
 
+  // Chrome closes the dialog itself on a second Escape, whatever onCancel says, so every close puts the letter home.
+  function closed() {
+    // The event is queued: the letter may already have been opened again.
+    if (dialog.current!.open) return;
+    setWanted(false);
+    setOpen(false);
+    setAway(false);
+    setSealed(true);
+    setHome(true);
+    paper.set(0);
+    flight.set(0);
+    stage.current!.style.transform = "";
+    dim.current!.style.opacity = "0";
+    // The seal is still inert until the next render, and focus has to land on it now.
+    sealRef.current!.inert = false;
+    sealRef.current!.focus({ preventScroll: true });
+  }
+
   // Out of the page, seal off, then unfold. On the way back: fold, seal, then home.
   React.useEffect(() => {
     if (wanted) {
@@ -380,7 +398,7 @@ export function AgentLetter() {
       </div>
       <div ref={slot} className="s-letter" data-sealed={sealed || undefined}>
         {/* In the page this is only the sealed letter. It becomes a dialog while it is being read. */}
-        <dialog ref={dialog} role={home ? "group" : undefined} aria-labelledby="s-letter-to" className="l-dialog" onCancel={(e) => { e.preventDefault(); shut(); }} onClick={(e) => { if (e.target === e.currentTarget || e.target === dim.current) shut(); }}>
+        <dialog ref={dialog} role={home ? "group" : undefined} aria-labelledby="s-letter-to" className="l-dialog" onCancel={(e) => { e.preventDefault(); shut(); }} onClose={closed} onClick={(e) => { if (e.target === e.currentTarget || e.target === dim.current) shut(); }}>
           <div ref={dim} className="l-dim" />
           <div ref={stage} className="l-stage">
             <div className="l-sheet">
