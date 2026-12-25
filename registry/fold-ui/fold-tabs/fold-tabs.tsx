@@ -165,10 +165,10 @@ export function FoldTabs({
                         : "bg-[var(--fold-stage)] text-[var(--fold-ink)] hover:bg-[var(--fold-surface)]",
                     )
                   : cn(
-                      // A folder tab with its corner turned down.
+                      // A folder tab with its corner turned down. The clip cuts the border there, so a line closes it.
                       isCompact
-                        ? "min-h-11 shrink-0 cursor-pointer items-center justify-center border border-b-0 border-[var(--fold-ink)] px-4 [clip-path:polygon(0_0,calc(100%-0.65rem)_0,100%_0.65rem,100%_100%,0_100%)] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--fold-accent)]"
-                        : "min-h-13 flex-1 cursor-pointer items-center justify-center border border-b-0 border-[var(--fold-ink)] px-3 [clip-path:polygon(0_0,calc(100%-0.9rem)_0,100%_0.9rem,100%_100%,0_100%)] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--fold-accent)]",
+                        ? "min-h-11 shrink-0 cursor-pointer items-center justify-center border border-b-0 border-[var(--fold-ink)] px-4 [clip-path:polygon(0_0,calc(100%-0.65rem)_0,100%_0.65rem,100%_100%,0_100%)] after:pointer-events-none after:absolute after:-top-px after:left-[calc(100%+1px-0.65rem)] after:h-px after:w-[calc(0.65rem*1.4142)] after:origin-top-left after:rotate-45 after:bg-[var(--fold-ink)] after:content-[''] focus-visible:after:h-0.5 focus-visible:after:bg-[var(--fold-accent)] focus-visible:outline-2 focus-visible:-outline-offset-4! focus-visible:outline-[var(--fold-accent)]"
+                        : "min-h-13 flex-1 cursor-pointer items-center justify-center border border-b-0 border-[var(--fold-ink)] px-3 [clip-path:polygon(0_0,calc(100%-0.9rem)_0,100%_0.9rem,100%_100%,0_100%)] after:pointer-events-none after:absolute after:-top-px after:left-[calc(100%+1px-0.9rem)] after:h-px after:w-[calc(0.9rem*1.4142)] after:origin-top-left after:rotate-45 after:bg-[var(--fold-ink)] after:content-[''] focus-visible:after:h-0.5 focus-visible:after:bg-[var(--fold-accent)] focus-visible:outline-2 focus-visible:-outline-offset-4! focus-visible:outline-[var(--fold-accent)]",
                       selected ? "bg-[var(--fold-ink)] text-[var(--fold-surface)]" : "bg-[rgb(var(--fold-shade)/0.08)] text-[var(--fold-ink)]",
                     ),
               )}

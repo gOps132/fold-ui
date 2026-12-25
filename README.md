@@ -179,8 +179,8 @@ Every item in [`registry.json`](registry.json) is copied directly into your proj
 | `fold-tabs` | Paper index tabs with roving keyboard navigation and optional turning panel leaf. | [Docs](docs/fold-foundation.md#tabs-fold-tabs) |
 | `fold-accordion` | Pleated disclosure stack with `ResizeObserver` height tracking and controlled or uncontrolled state. | [Docs](docs/fold-foundation.md#accordion-fold-accordion) |
 | `fold-progress` | Progress bar built from pleated segments that flatten as progress increases. | [Docs](docs/fold-foundation.md#progress-fold-progress) |
-| `fold-nav` | Masthead navigation bar with a hinged desktop index drawer and mobile menu flap. | [Docs](docs/fold-foundation.md#3-the-plain-components) |
-| `fold-section` | Scroll-driven section arrival that settles from an entry tilt to flat `0 deg`. | [Docs](docs/fold-foundation.md#3-the-plain-components) |
+| `fold-nav` | Masthead navigation bar with a hinged desktop index drawer and mobile menu flap. | [Docs](docs/fold-foundation.md#nav-fold-nav) |
+| `fold-section` | Scroll-driven section arrival that settles from an entry tilt to flat `0 deg`. | [Docs](docs/fold-foundation.md#section-fold-section) |
 
 ### Scroll folds
 

@@ -924,6 +924,78 @@ export default function Demo() {
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `className` | `string` | Classes on the outer element. |
 
+### Nav (`fold-nav`)
+
+A masthead whose index drawer and mobile menu fold down from under the bar. Do not use it for a few links that always fit. Use plain links.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-nav.json
+```
+
+```tsx
+"use client";
+
+import { FoldNav } from "@/components/ui/fold-nav";
+
+export default function Demo() {
+  return (
+    <FoldNav
+      brand="Paper Co."
+      sticky={false}
+      items={[
+        { href: "#papers", label: "Papers" },
+        { href: "#samples", label: "Samples" },
+      ]}
+      drawerContent={<p className="p-6">Everything else lives under the bar.</p>}
+    />
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `brand` | `ReactNode` | Required. The name at the left of the bar. |
+| `items` | `{ href, label, code? }[]` | Required. The links. |
+| `brandHref, subtitle` | `string, string` | Where the brand goes (default "#top") and a line beside it. |
+| `action, utility` | `ReactNode, ReactNode` | A main action, and a control that stays visible beside the menu button. |
+| `drawerContent, drawerLabel` | `ReactNode, string` | The desktop drawer and its button label. |
+| `drawerOpen, defaultDrawerOpen, onDrawerOpenChange` | `boolean, boolean, (open) => void` | Controlled or uncontrolled desktop drawer. |
+| `mobileOpen, defaultMobileOpen, onMobileOpenChange` | `boolean, boolean, (open) => void` | Controlled or uncontrolled mobile menu. |
+| `sticky, speed` | `boolean, number` | Stick to the top (default true) and spring speed. |
+| `drawerTone, mobileTone` | `SheetTone, SheetTone` | Paper stock of each flap. |
+| `containerClassName, drawerClassName, className` | `string` | Classes on the inner wrapper, the drawer and the bar. |
+
+### Section (`fold-section`)
+
+A page section that settles from a slight tilt to flat as it scrolls into view. Do not use it on a form or a long table. Leave those flat.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-section.json
+```
+
+```tsx
+"use client";
+
+import { FoldSection } from "@/components/ui/fold-section";
+
+export default function Demo() {
+  return (
+    <FoldSection ariaLabelledBy="papers" className="mt-[100vh]">
+      <h2 id="papers">Papers</h2>
+      <p>This part arrives tilted and lies flat as you read.</p>
+    </FoldSection>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `children` | `ReactNode` | Required. The section's content. |
+| `maxAngle` | `number` | Tilt on arrival in degrees (default 8). |
+| `onAngleChange` | `(angle: number) => void` | Fires with the angle, from `maxAngle` down to 0. |
+| `speed` | `number` | Spring speed. |
+| `id, ariaLabelledBy, className` | `string` | Passed to the `section`. |
+
 ### Scroll Fold Stack (`scroll-fold-stack`)
 
 Sticky flaps (`ScrollFoldStack` and `ScrollFoldFlap`) that fold flat one after another as the page or a scroll container scrolls, 1:1 with the scroll distance.

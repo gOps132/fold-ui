@@ -325,7 +325,10 @@ export function Playground({ active = true }: { active?: boolean }) {
   const scrub = React.useRef<HTMLInputElement>(null);
   const percent = React.useRef<HTMLOutputElement>(null);
   const introduced = React.useRef(false);
-  const lastProgress = React.useRef<number | undefined>(undefined);
+  // Set while another tab is up: the paper that comes back is the paper that was left.
+  const away = React.useRef(false);
+  // Where the fold on the paper was heading when its engine was last let go.
+  const heading = React.useRef<number | undefined>(undefined);
 
   const isChainMode = source === "chain";
   const isSvgMode = source === "svg";
@@ -335,11 +338,14 @@ export function Playground({ active = true }: { active?: boolean }) {
 
   React.useEffect(() => {
     if (!active) {
+      away.current = true;
       chainEngine.current?.pause();
       textEngine.current?.pause();
       return;
     }
     const el = canvas.current!;
+    const resumed = away.current;
+    away.current = false;
 
     if (compiledChain) {
       textEngine.current = null;
@@ -352,7 +358,6 @@ export function Playground({ active = true }: { active?: boolean }) {
       e.onFrame = (progress, fade) => {
         draw(progress, fade, look.home(), look.dragged());
         const clamped = Math.min(compiledChain.maxProgress, Math.max(0, progress));
-        lastProgress.current = clamped;
         if (clamped >= 1 && !blank) introduced.current = true;
         if (scrub.current) scrub.current.value = String(clamped);
         if (percent.current) {
@@ -383,10 +388,14 @@ export function Playground({ active = true }: { active?: boolean }) {
       if (introduced.current && before) e.take(before);
       else {
         before?.pause();
-        e.seek(lastProgress.current ?? (introduced.current && !isChainMode ? 1 : 0));
+        // Progress never passes to another source or chain, only back to itself after a tab switch.
+        e.seek(resumed && before ? before.progress : introduced.current && !isChainMode ? 1 : 0);
         if (!introduced.current && !blank) e.play();
       }
+      // Paper left mid-fold goes on to where it was going.
+      if (resumed && heading.current !== undefined) e.animateTo(heading.current);
       return () => {
+        heading.current = e.goal;
         el.removeEventListener("pointerdown", touch);
         resize.disconnect();
       };
@@ -395,13 +404,12 @@ export function Playground({ active = true }: { active?: boolean }) {
     // Classic text mode (unchanged OrigamiEngine).
     chainEngine.current?.pause();
     chainEngine.current = null;
-    const previous = textEngine.current?.progress ?? lastProgress.current;
+    const previous = textEngine.current?.progress;
     const e = new OrigamiEngine(scene);
     const draw = renderer(el, e.glyphs, scene);
     e.onFrame = (values, progress, fade) => {
       draw(values, progress, fade);
       const shown = Math.min(1, Math.max(0, progress));
-      lastProgress.current = shown;
       if (shown === 1) introduced.current = true;
       if (scrub.current) scrub.current.value = String(shown);
       if (percent.current) percent.current.value = `${Math.round(shown * 100)}%`;
@@ -428,11 +436,12 @@ export function Playground({ active = true }: { active?: boolean }) {
       e.seek(previous ?? 0);
       e.play();
     }
+    if (resumed && heading.current !== undefined) e.animateTo(heading.current);
     return () => {
+      heading.current = e.goal;
       el.removeEventListener("pointerdown", touch);
       unbind();
       resize.disconnect();
-      lastProgress.current = e.progress;
       e.pause();
     };
   }, [active, scene, compiledChain, blank, steps, look, isChainMode, fonts]);

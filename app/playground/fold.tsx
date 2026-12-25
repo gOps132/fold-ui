@@ -93,6 +93,8 @@ function Shapes({ item, paper, fresh, active, register }: Props) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const fold = React.useRef<OrigamiController | null>(null);
   const rest = React.useRef<number | undefined>(undefined);
+  // The end a fold under way is heading for, true when folded: the SDK does not tell.
+  const goal = React.useRef<boolean | undefined>(undefined);
   const style: Partial<ReturnType<typeof sceneOf>> = sceneOf(item, paper);
   delete style.text;
   delete style.mode;
@@ -120,17 +122,29 @@ function Shapes({ item, paper, fresh, active, register }: Props) {
     const el = ref.current!;
     const made = createOrigami(el, { ...latest.current, start: rest.current ?? (fresh ? 0 : ends.current) });
     fold.current = made;
-    if (rest.current === undefined && fresh) made.play();
+    const head = (folded: boolean) => {
+      goal.current = folded;
+      if (folded) made.play();
+      else made.reverse();
+    };
+    // Paper left mid-fold goes on to where it was going.
+    if (goal.current !== undefined) head(goal.current);
+    else if (rest.current === undefined && fresh) head(true);
     register(item.id, {
       canvas: el,
-      fold: () => made.play(),
-      flatten: () => made.reverse(),
-      toggle: () => made.toggle(),
-      jump: (folded) => made.seek(folded ? made.maxProgress : 0),
+      fold: () => head(true),
+      flatten: () => head(false),
+      toggle: () => head(made.animating && goal.current !== undefined ? !goal.current : Math.round(made.progress) < made.maxProgress),
+      jump: (folded) => {
+        goal.current = undefined;
+        made.seek(folded ? made.maxProgress : 0);
+      },
       repaint: () => made.seek(made.progress),
     });
     return () => {
       rest.current = made.progress;
+      // Arrived: nothing left to head for.
+      if (made.ready && !made.animating) goal.current = undefined;
       made.destroy();
       fold.current = null;
       register(item.id, null);

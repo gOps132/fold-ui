@@ -1,8 +1,8 @@
 /* What the landing page and the playground share: the 221 inks and the header. */
 :root { --shade: 22 32 42; }
 /* The landing page is printed in 221 whatever palette the playground saved. A page left behind stays in the document, hidden. */
-:root[data-theme="221"]:not(.dark):not([data-color-mode="dark"]),
-html:root:has(.d-landing:not([style*="display: none"])):not(.dark):not([data-color-mode="dark"]) {
+:root[data-theme="221"],
+html:root:has(.d-landing:not([style*="display: none"])) {
   --paper: #eef0ef; --nav: #eef0ef; --sheet: #fbfbf9; --stage: #e2e6e5;
   --ink: #16202a; --ink-2: #4d5861; --rule: #c6cdcd; --rule-strong: #16202a;
   --accent: #a62c37; --accent-ink: #fbfbf9;
