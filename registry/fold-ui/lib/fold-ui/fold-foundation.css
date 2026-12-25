@@ -1571,5 +1571,184 @@
   .fold-hovercard-back[data-side="right"] {
     transform: rotateY(180deg);
   }
+
+  /* Menubar: horizontal crease strip with cascading paper leaf menus. */
+  .fold-menubar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    max-width: 100%;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    border-radius: 0;
+  }
+
+  .fold-menubar[data-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .fold-menubar-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    background: transparent;
+    color: var(--fold-ink);
+    border: 0;
+    border-right: 1px solid var(--fold-rule);
+    border-radius: 0;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .fold-menubar > :last-child > .fold-menubar-trigger {
+    border-right: 0;
+  }
+
+  .fold-menubar-trigger:is(:hover, [data-state="open"]):not(:disabled) {
+    background: var(--fold-ink);
+    color: var(--fold-surface);
+  }
+
+  .fold-menubar-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-menubar-trigger:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-menubar-list {
+    position: fixed;
+    z-index: 60;
+    width: min(15.5rem, calc(100vw - 1.5rem));
+    --fold-leaf: 3rem;
+    height: calc(var(--fold-leaf) * var(--fold-leaves));
+    perspective: 900px;
+    color: var(--fold-ink);
+  }
+
+  .fold-menubar-list[data-dir="down"] > .fold-leaf {
+    top: 0;
+  }
+
+  .fold-menubar-list[data-dir="down"] > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-top-width: 1px;
+  }
+
+  .fold-menubar-list[data-dir="up"] > .fold-leaf {
+    top: auto;
+    bottom: 0;
+  }
+
+  .fold-menubar-list[data-dir="up"] > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-bottom-width: 1px;
+  }
+
+  .fold-menubar-list[data-open="true"] .fold-leaf {
+    visibility: visible !important;
+  }
+
+  .fold-menubar-row {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  .fold-menubar-sep {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    background: var(--fold-ink);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .fold-menubar-label {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    padding-inline: 0.875rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fold-ink-muted);
+    background: var(--fold-stage);
+    user-select: none;
+  }
+
+  .fold-menubar-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    width: 100%;
+    height: 100%;
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.9375rem;
+    line-height: 1.25;
+    text-align: left;
+    background: transparent;
+    color: var(--fold-ink);
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .fold-menubar-item[data-variant="destructive"] {
+    color: var(--fold-accent);
+  }
+
+  .fold-menubar-item:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    outline: none;
+  }
+
+  .fold-menubar-item:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--fold-accent);
+  }
+
+  .fold-menubar-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-menubar-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: none;
+    border: 1px solid currentColor;
+  }
+
+  .fold-menubar-dot {
+    display: block;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: currentColor;
+  }
+
+  .fold-menubar-shortcut {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--fold-ink-muted);
+    letter-spacing: 0.04em;
+  }
+
+  .fold-menubar-item:is(:hover, :focus-visible):not(:disabled) .fold-menubar-shortcut {
+    color: inherit;
+  }
 }
 /* === /fold-ui batch: menus === */

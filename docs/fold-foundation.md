@@ -1001,3 +1001,50 @@ export default function Demo() {
 | `disabled` | `boolean` | Stops the card from opening. |
 | `grain, speed` | `number, number` | Paper fibre and fold speed. |
 | `className` | `string` | Classes on the outer element. |
+
+---
+
+## Menubar
+
+Horizontal application menubar whose menus unfold beneath each trigger as cascading paper leaves.
+
+```bash
+npx shadcn@latest add https://fold-ui.com/r/fold-menubar.json
+```
+
+```tsx
+import {
+  FoldMenubar,
+  FoldMenubarMenu,
+  FoldMenubarTrigger,
+  FoldMenubarContent,
+  FoldMenubarItem,
+  FoldMenubarSeparator,
+  FoldMenubarShortcut,
+} from "@/components/fold-ui/fold-menubar";
+
+<FoldMenubar>
+  <FoldMenubarMenu value="file">
+    <FoldMenubarTrigger>File</FoldMenubarTrigger>
+    <FoldMenubarContent>
+      <FoldMenubarItem onSelect={() => {}}>
+        <span>New sheet</span>
+        <FoldMenubarShortcut>⌘N</FoldMenubarShortcut>
+      </FoldMenubarItem>
+      <FoldMenubarSeparator />
+      <FoldMenubarItem onSelect={() => {}}>Print</FoldMenubarItem>
+    </FoldMenubarContent>
+  </FoldMenubarMenu>
+</FoldMenubar>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| value | `string` | — | Controlled active menu value |
+| defaultValue | `string` | `""` | Initial active menu value |
+| onValueChange | `(value: string) => void` | — | Called when the active menu changes |
+| loop | `boolean` | `true` | Wrap keyboard focus across bar triggers |
+| disabled | `boolean` | `false` | Disable all triggers in the bar |
+| grain | `number` | — | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | — | Spring speed multiplier (0.25 to 4) |
+| className | `string` | — | Added to the menubar element |
