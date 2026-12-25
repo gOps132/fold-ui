@@ -830,6 +830,8 @@ export const FEATURES = [
         if ((await tabs.nth(i).getAttribute("aria-selected")) === "true" && (await onStage((await tabs.nth(i).getAttribute("id")).slice(2)))) clicked++;
       }
       h.check("a click shows every component", clicked === 18, `${clicked} of 18`);
+      // Next syncs the last click into its router a moment later, and would undo a hash followed before then.
+      await page.waitForTimeout(500);
       await page.goto(new URL("/#calendar", page.url()).href, { waitUntil: "networkidle" });
       h.check("a link with a hash opens that component", Boolean(await h.waitFor(() => page.locator('#stage[aria-labelledby="t-fold-calendar"]').count(), { timeout: 5000 })));
       h.check("no sideways scrolling", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
