@@ -1097,3 +1097,51 @@ import {
 | grain | `number` | - | Paper fibre grain opacity (0 to 1) |
 | speed | `number` | - | Spring speed multiplier (0.25 to 4) |
 | className | `string` | - | Added to the `<nav>` element |
+
+---
+
+## Sheet
+
+Modal side panel hinged to any viewport edge as a two-sided paper leaf.
+
+```bash
+npx shadcn@latest add https://fold-ui.com/r/fold-sheet.json
+```
+
+```tsx
+import {
+  FoldSheet,
+  FoldSheetTrigger,
+  FoldSheetContent,
+  FoldSheetHeader,
+  FoldSheetTitle,
+  FoldSheetDescription,
+  FoldSheetFooter,
+  FoldSheetClose,
+} from "@/components/fold-ui/fold-sheet";
+
+<FoldSheet>
+  <FoldSheetTrigger>Open sheet</FoldSheetTrigger>
+  <FoldSheetContent side="right">
+    <FoldSheetHeader>
+      <FoldSheetTitle>Sheet settings</FoldSheetTitle>
+      <FoldSheetDescription>Choose paper stock for this batch.</FoldSheetDescription>
+    </FoldSheetHeader>
+    <FoldSheetFooter>
+      <FoldSheetClose>Save</FoldSheetClose>
+    </FoldSheetFooter>
+  </FoldSheetContent>
+</FoldSheet>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| open | `boolean` | - | Controlled open state |
+| defaultOpen | `boolean` | `false` | Initial open state |
+| onOpenChange | `(open: boolean) => void` | - | Called when open state changes |
+| side | `"top" \| "right" \| "bottom" \| "left"` | `"right"` | Viewport edge the leaf hinges from (`FoldSheetContent`) |
+| showCloseButton | `boolean` | `true` | Render the corner close button (`FoldSheetContent`) |
+| disabled | `boolean` | `false` | Disable opening the sheet |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the dialog container (`FoldSheetContent`) |
