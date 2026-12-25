@@ -263,8 +263,8 @@ export function FoldPopoverContent({
     const vw = window.innerWidth || 1024;
     const vh = window.innerHeight || 768;
     const pad = 8;
-    const pWidth = Math.min(panel.offsetWidth || 280, vw - pad * 2);
-    const pHeight = panel.offsetHeight || 160;
+    const pWidth = Math.min(panel.offsetWidth || contentRef.current?.offsetWidth || 280, vw - pad * 2);
+    const pHeight = Math.min(panel.offsetHeight || contentRef.current?.offsetHeight || 160, vh - pad * 2);
 
     const spaceBelow = vh - aRect.bottom - sideOffset - pad;
     const spaceAbove = aRect.top - sideOffset - pad;
@@ -279,6 +279,9 @@ export function FoldPopoverContent({
 
     dirRef.current = resolvedSide === "top" ? "up" : "down";
     panel.dataset.side = resolvedSide;
+    if (leavesRef.current[0]) {
+      leavesRef.current[0].dataset.dir = dirRef.current;
+    }
 
     let left =
       align === "start"
@@ -325,7 +328,13 @@ export function FoldPopoverContent({
     const onReflow = () => place();
     window.addEventListener("resize", onReflow);
     window.addEventListener("scroll", onReflow, true);
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined" && panelRef.current) {
+      ro = new ResizeObserver(onReflow);
+      ro.observe(panelRef.current);
+    }
     return () => {
+      ro?.disconnect();
       window.removeEventListener("resize", onReflow);
       window.removeEventListener("scroll", onReflow, true);
     };

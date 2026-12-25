@@ -25,7 +25,7 @@ export default function Demo() {
                 type="number"
                 value={width}
                 onChange={(e) => setWidth(e.target.value)}
-                className="min-h-11 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2 text-sm text-[var(--fold-ink)]"
+                className="min-h-11 w-full min-w-0 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2 text-sm text-[var(--fold-ink)]"
               />
             </label>
             <label className="grid grid-cols-[4rem_1fr] items-center gap-2 text-xs">
@@ -34,7 +34,7 @@ export default function Demo() {
                 type="number"
                 value={height}
                 onChange={(e) => setHeight(e.target.value)}
-                className="min-h-11 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2 text-sm text-[var(--fold-ink)]"
+                className="min-h-11 w-full min-w-0 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2 text-sm text-[var(--fold-ink)]"
               />
             </label>
             <div className="flex justify-end">
