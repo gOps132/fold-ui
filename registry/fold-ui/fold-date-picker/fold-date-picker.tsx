@@ -164,7 +164,7 @@ export function FoldDatePicker({
         </div>
 
         <FoldPopoverContent
-          align="start"
+          align="center"
           side="bottom"
           aria-label={`${label} calendar`}
           className="fold-date-picker-content"

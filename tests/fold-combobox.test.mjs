@@ -1,6 +1,6 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { assertFocus, cleanup, click, flush, key, pointer, render, setReducedMotion, wait, React } from "./helpers/dom.mjs";
+import { assertFocus, cleanup, click, flush, focus, key, pointer, render, setReducedMotion, wait, React } from "./helpers/dom.mjs";
 
 const { FoldCombobox } = await import("@/registry/fold-ui/fold-combobox/fold-combobox");
 
@@ -42,7 +42,7 @@ test("combobox exposes WAI-ARIA combobox/listbox attributes, filters options, an
   assert.equal(input.getAttribute("aria-expanded"), "false");
 
   // Open via ArrowDown
-  input.focus();
+  await focus(input);
   await key(input, "ArrowDown");
   assert.equal(input.getAttribute("aria-expanded"), "true");
 
@@ -82,7 +82,7 @@ test("combobox live-filters options, shows empty text, and Escape reverts unsave
   const input = box.querySelector('input[role="combobox"]');
   assert.equal(input.value, "Kozo");
 
-  input.focus();
+  await focus(input);
   await setInputValue(input, "gam");
 
   assert.equal(input.getAttribute("aria-expanded"), "true");
@@ -124,6 +124,13 @@ test("combobox supports controlled mode, disabled state, clearable, outside clic
   assert.ok(inputRef.current instanceof window.HTMLInputElement);
   assert.ok(box.querySelector(".custom-combo"));
 
+  // Open via clicking the combobox input, then close via outside click
+  await click(inputRef.current);
+  assert.equal(inputRef.current.getAttribute("aria-expanded"), "true");
+  await pointer(document.getElementById("outside-btn"), "pointerdown", { pointerId: 1, button: 0 });
+  assert.equal(inputRef.current.getAttribute("aria-expanded"), "false");
+
+  // Open via toggle button
   const toggle = box.querySelector('[data-slot="combobox-toggle"]');
   await click(toggle);
   assert.equal(inputRef.current.getAttribute("aria-expanded"), "true");

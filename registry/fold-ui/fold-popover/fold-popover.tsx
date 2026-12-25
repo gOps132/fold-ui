@@ -317,13 +317,20 @@ export function FoldPopoverContent({
       }
       if (leaf) leaf.style.opacity = "";
       unfold(leavesRef.current, 1, clamp(p), dirRef.current);
-      if (panel) panel.style.visibility = p < 0.004 ? "hidden" : "visible";
+      if (open && leaf) leaf.style.visibility = "visible";
+      if (panel) panel.style.visibility = p < 0.004 && !open ? "hidden" : "visible";
     },
     { k: 200, c: 24 },
   );
 
   React.useLayoutEffect(() => {
     if (!open) return;
+    if (panelRef.current) {
+      panelRef.current.style.visibility = "visible";
+      panelRef.current.querySelectorAll<HTMLElement>(".fold-leaf").forEach((leaf) => {
+        leaf.style.visibility = "visible";
+      });
+    }
     place();
     const onReflow = () => place();
     window.addEventListener("resize", onReflow);

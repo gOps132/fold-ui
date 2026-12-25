@@ -415,6 +415,11 @@ export function FoldAlertDialogContent({
         if (leaf) leaf.style.opacity = "";
       }
       unfold(leavesRef.current, leafItems.length, clamped, "down");
+      if (open) {
+        for (const leaf of leavesRef.current) {
+          if (leaf) leaf.style.visibility = "visible";
+        }
+      }
       if (overlay) {
         overlay.style.visibility = clamped < 0.004 && !open ? "hidden" : "visible";
         overlay.style.backgroundColor = `rgb(var(--fold-shade, 22 32 42) / ${(0.45 * clamped).toFixed(3)})`;
@@ -423,10 +428,13 @@ export function FoldAlertDialogContent({
     { k: 130 * fast * fast, c: 20 * fast },
   );
 
-  // Make overlay visible immediately on open so focus succeeds on the same tick.
+  // Make overlay and leaves visible immediately on open so focus succeeds on the same tick.
   React.useLayoutEffect(() => {
     if (open && overlayRef.current) {
       overlayRef.current.style.visibility = "visible";
+      overlayRef.current.querySelectorAll<HTMLElement>(".fold-leaf").forEach((leaf) => {
+        leaf.style.visibility = "visible";
+      });
     }
   }, [open, isClient]);
 

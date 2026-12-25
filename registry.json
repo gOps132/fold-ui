@@ -22778,7 +22778,7 @@
             "display": "block",
             "width": "100%",
             "min-height": "5.5rem",
-            "padding": "0.625rem 0.75rem",
+            "padding": "0.625rem 1.25rem 0.625rem 0.75rem",
             "border": "1px solid var(--fold-rule)",
             "border-radius": "0",
             "background-color": "var(--fold-surface)",
@@ -22841,13 +22841,26 @@
             "color": "var(--fold-ink-muted)"
           },
           ".fold-textarea-slip": {
+            "position": "relative",
             "perspective": "700px"
+          },
+          ".fold-textarea-slip > .fold-leaf": {
+            "position": "absolute",
+            "top": "0",
+            "left": "0",
+            "right": "0",
+            "height": "auto"
+          },
+          ".fold-textarea-slip > .fold-leaf > .fold-leaf-face": {
+            "position": "relative",
+            "inset": "auto",
+            "border": "0",
+            "background": "transparent"
           },
           ".fold-textarea-slip-text": {
             "display": "block",
             "padding": "0.375rem 0.625rem",
             "border": "1px solid var(--fold-accent)",
-            "border-top": "0",
             "background-color": "var(--fold-accent)",
             "color": "var(--fold-accent-ink)",
             "font-size": "0.75rem",
@@ -23087,6 +23100,8 @@
           ".fold-radio-input": {
             "position": "absolute",
             "inset": "-10px",
+            "appearance": "none",
+            "border-radius": "0",
             "opacity": "0",
             "margin": "0",
             "cursor": "pointer"
@@ -25097,8 +25112,8 @@
             "outline": "none"
           },
           ".fold-combobox-input:focus-visible": {
-            "outline": "2px solid var(--fold-accent)",
-            "outline-offset": "-2px"
+            "outline": "2px solid var(--fold-accent) !important",
+            "outline-offset": "-2px !important"
           },
           ".fold-combobox-input::placeholder": {
             "color": "var(--fold-ink-muted)"
@@ -25133,10 +25148,10 @@
             "--fold-leaf": "44px",
             "perspective": "900px"
           },
-          ".fold-combobox-panel > .fold-leaf": {
+          ".fold-combobox-list > .fold-leaf": {
             "top": "0"
           },
-          ".fold-combobox-panel > .fold-leaf[data-dir=\"up\"]": {
+          ".fold-combobox-list > .fold-leaf[data-dir=\"up\"]": {
             "top": "auto",
             "bottom": "0"
           },
@@ -25154,7 +25169,11 @@
             "transition": "opacity 180ms"
           },
           ".fold-combobox-list": {
+            "position": "relative",
             "max-height": "inherit"
+          },
+          ".fold-combobox-panel:not(.fold-combobox-flat) .fold-combobox-list": {
+            "height": "calc(var(--fold-leaf, 44px) * var(--fold-leaves, 1))"
           },
           ".fold-combobox-option, .fold-combobox-empty": {
             "display": "flex",
@@ -25171,7 +25190,7 @@
             "font-size": "0.875rem",
             "cursor": "pointer"
           },
-          ".fold-combobox-panel .fold-leaf:first-child > .fold-combobox-option, .fold-combobox-panel .fold-leaf:first-child > .fold-combobox-empty": {
+          ".fold-combobox-list > .fold-leaf > .fold-leaf-face > .fold-combobox-option, .fold-combobox-list > .fold-leaf > .fold-leaf-face > .fold-combobox-empty": {
             "border-top": "1px solid var(--fold-rule-strong)"
           },
           ".fold-combobox-flat .fold-combobox-option, .fold-combobox-flat .fold-combobox-empty": {
@@ -25541,7 +25560,7 @@
             "outline": "none"
           },
           ".fold-command-input:focus-visible": {
-            "outline": "none"
+            "outline": "none !important"
           },
           ".fold-command-input::placeholder": {
             "color": "var(--fold-ink-muted)"
@@ -26594,8 +26613,8 @@
             "flex-shrink": "0"
           },
           ".fold-date-picker-content": {
-            "width": "min(22rem, calc(100vw - 16px))",
-            "padding": "0.75rem"
+            "width": "min(22.5rem, calc(100vw - 16px))",
+            "padding": "0.875rem 1.375rem 1.375rem 0.875rem"
           },
           ".fold-date-picker-content .fold-calendar-days button[data-on]:hover": {
             "background": "var(--fold-accent)",

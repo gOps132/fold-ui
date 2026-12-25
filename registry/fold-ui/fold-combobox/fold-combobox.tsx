@@ -166,13 +166,16 @@ export function FoldCombobox({
     const pad = 8;
     const offset = 4;
     const width = Math.min(rect.width || 240, vw - pad * 2);
-    const estHeight = Math.min(Math.max(filtered.length, 1) * 46 + 4, 300);
+    const estHeight = Math.min(Math.max(filtered.length, 1) * 44, 300);
 
     const spaceBelow = vh - rect.bottom - offset - pad;
     const spaceAbove = rect.top - offset - pad;
     const side = spaceBelow < estHeight && spaceAbove > spaceBelow ? "top" : "bottom";
     dirRef.current = side === "top" ? "up" : "down";
     panel.dataset.side = side;
+    panel.querySelectorAll<HTMLElement>(".fold-leaf").forEach((el) => {
+      el.dataset.dir = dirRef.current;
+    });
 
     const left = Math.max(pad, Math.min(vw - width - pad, rect.left));
     const top =
@@ -328,7 +331,10 @@ export function FoldCombobox({
           data-state={open ? "open" : "closed"}
           data-side="bottom"
           inert={!open}
-          style={foldVars(grain, fast, { visibility: open ? "visible" : "hidden" })}
+          style={foldVars(grain, fast, {
+            visibility: open ? "visible" : "hidden",
+            "--fold-leaves": String(leafCount),
+          } as React.CSSProperties)}
           className={cn("fold-combobox-panel", flat && "fold-combobox-flat")}
         >
           <div
@@ -388,6 +394,13 @@ export function FoldCombobox({
           aria-activedescendant={activeId}
           aria-labelledby={labelId}
           className="fold-combobox-input"
+          onClick={() => {
+            if (disabled || open) return;
+            setIsTyping(false);
+            setDraft("");
+            setActiveValue(selectedOption?.value ?? null);
+            setOpen(true);
+          }}
           onChange={(e) => {
             setIsTyping(true);
             setDraft(e.target.value);

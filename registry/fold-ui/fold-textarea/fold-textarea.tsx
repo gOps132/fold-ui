@@ -60,23 +60,39 @@ export function FoldTextarea({
     { k: 220, c: 26 },
   );
 
+  const slipRef = React.useRef<HTMLDivElement>(null);
   const slipLeaves = React.useRef<(HTMLElement | null)[]>([]);
-  useSpring(
-    error ? 1 : 0,
-    (p) => {
+  const drawSlip = React.useCallback(
+    (p: number) => {
+      const leaf = slipLeaves.current[0];
+      const slip = slipRef.current;
+      const h = leaf?.offsetHeight ?? 0;
       if (still()) {
-        const leaf = slipLeaves.current[0];
         if (leaf) {
           leaf.style.transform = "";
           leaf.style.visibility = error ? "visible" : "hidden";
           leaf.style.opacity = error ? "1" : "0";
         }
+        if (slip) slip.style.height = error ? `${h}px` : "0px";
         return;
       }
-      unfold(slipLeaves.current, 1, clamp(p), "down");
+      if (leaf) leaf.style.opacity = "";
+      const clamped = clamp(p);
+      unfold(slipLeaves.current, 1, clamped, "down");
+      if (slip) slip.style.height = `${(clamped * h).toFixed(1)}px`;
     },
-    { k: 190, c: 24 },
+    [error],
   );
+  const slipSpring = useSpring(error ? 1 : 0, drawSlip, { k: 190, c: 24 });
+
+  React.useLayoutEffect(() => {
+    drawSlip(slipSpring.get());
+    const leaf = slipLeaves.current[0];
+    if (!leaf || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => drawSlip(slipSpring.get()));
+    ro.observe(leaf);
+    return () => ro.disconnect();
+  }, [drawSlip, slipSpring, shownError]);
 
   const describedBy =
     [rest["aria-describedby"], hint ? hintId : null, error ? errId : null]
@@ -145,7 +161,7 @@ export function FoldTextarea({
       </p>
 
       {shownError ? (
-        <div className="fold-textarea-slip" aria-hidden="true">
+        <div ref={slipRef} className="fold-textarea-slip" aria-hidden="true">
           <Leaves
             at={slipLeaves}
             dir="down"
