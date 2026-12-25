@@ -1,0 +1,409 @@
+/**
+ * The playground canvas as data: the folds on it, where they sit and how the window looks at them.
+ * Everything here is pure, so it can be saved, copied out and tested without a page.
+ */
+import { presets, schema, type MorphMode, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
+import {
+  listStandardShapes, standardTarget, svgTarget, textTarget, type OrigamiTarget, type StandardShapeId,
+} from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import { DEFAULT_FIDELITY } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
+import { configJSON, customFidelity, reactSnippet, type Printed } from "./playground-export";
+
+export type Kind = "text" | "shape" | "chain";
+/** How words fold: from strips, from one sheet a line, or every letter like a picture. */
+export type Method = "strip" | "sheet" | "morph";
+export type Colours = { face: string; back: string };
+export type Ground = "washi" | "sheet" | "stage";
+export type View = { x: number; y: number; zoom: number };
+
+export type Item = {
+  id: string;
+  kind: Kind;
+  /** Place and size on the sheet, in pixels at 100%. */
+  x: number; y: number; w: number; h: number;
+  /** The words of a text fold. */
+  text: string;
+  font?: FontSpec;
+  method: Method;
+  /** What a shape folds into: SVG markup, or a character such as an emoji. */
+  shape: string;
+  /** The stops of a chain: SVG markup, "@" and a sheet shape, or words. */
+  chain: string[];
+  startShape: StandardShapeId;
+  morphMode: MorphMode;
+  table: boolean;
+  preserveColors: boolean;
+  tolerance: number;
+  maxPanels: number;
+  /** Style settings that differ from the start. */
+  style: Partial<Scene>;
+  /** Its own two faces, instead of the palette's. */
+  colours?: Colours;
+  tilt: number;
+  turn: number;
+};
+
+export type Board = { version: 1; ground: Ground; view: View; items: Item[] };
+
+export const ZOOM = { min: 0.25, max: 4 } as const;
+export const SIZE = { min: 80, max: 1600 } as const;
+export const GROUNDS: readonly Ground[] = ["washi", "sheet", "stage"];
+export const MARK = `<svg viewBox="0 0 20 20"><path d="M2 2h16v9l-7 7H2z"/></svg>`;
+export const HEART = `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 88 C22 68 8 52 8 34 C8 20 19 10 32 10 C40 10 46 14 50 21 C54 14 60 10 68 10 C81 10 92 20 92 34 C92 52 78 68 50 88 Z"/></svg>`;
+
+const SIZES: Record<Kind, { w: number; h: number }> = {
+  text: { w: 360, h: 160 },
+  shape: { w: 240, h: 240 },
+  chain: { w: 240, h: 240 },
+};
+
+const BASE: Scene = { ...presets.crisp, stagger: 0.22 };
+
+export const emptyBoard = (): Board => ({ version: 1, ground: "washi", view: { x: 0, y: 0, zoom: 1 }, items: [] });
+
+const between = (value: unknown, min: number, max: number, or: number) =>
+  typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : or;
+
+/** Ids only have to differ within one board. */
+const nextId = (items: readonly Item[]) =>
+  `fold-${items.reduce((top, item) => Math.max(top, Number(item.id.slice(5)) || 0), 0) + 1}`;
+
+const fresh = (id: string, kind: Kind): Item => ({
+  id,
+  kind,
+  x: 0,
+  y: 0,
+  ...SIZES[kind],
+  text: "Fold",
+  method: "strip",
+  shape: MARK,
+  chain: ["@square", HEART, "A"],
+  startShape: "square",
+  morphMode: "fold",
+  table: false,
+  preserveColors: false,
+  tolerance: DEFAULT_FIDELITY.tolerance,
+  maxPanels: DEFAULT_FIDELITY.maxPanels,
+  style: {},
+  tilt: 0,
+  turn: 0,
+});
+
+type Point = { x: number; y: number };
+/** A part of the sheet, in pixels at 100%. */
+export type Room = { left: number; top: number; right: number; bottom: number };
+
+/**
+ * The middle for a new fold: the point nearest to `at`, ring by ring, where it covers no other. A point
+ * inside `room` wins over a nearer one outside it.
+ */
+function clearSpot(items: Item[], size: { w: number; h: number }, at: Point, room?: Room): Point {
+  const gap = 24;
+  const free = ({ x, y }: Point) =>
+    items.every((o) =>
+      x + size.w / 2 + gap <= o.x || o.x + o.w + gap <= x - size.w / 2 ||
+      y + size.h / 2 + gap <= o.y || o.y + o.h + gap <= y - size.h / 2,
+    );
+  const inside = ({ x, y }: Point) =>
+    !room ||
+    (x - size.w / 2 >= room.left && x + size.w / 2 <= room.right &&
+      y - size.h / 2 >= room.top && y + size.h / 2 <= room.bottom);
+  // The point of the room nearest to `at` is where to look from, when `at` is too close to its edge.
+  const within = (v: number, from: number, to: number) =>
+    from > to ? (from + to) / 2 : Math.min(to, Math.max(from, v));
+  const from = room
+    ? {
+        x: within(at.x, room.left + size.w / 2, room.right - size.w / 2),
+        y: within(at.y, room.top + size.h / 2, room.bottom - size.h / 2),
+      }
+    : at;
+  let outside: Point | undefined;
+  for (let ring = 0; ring <= 12; ring++) {
+    const spots: Point[] = [];
+    for (let i = -ring; i <= ring; i++)
+      for (let j = -ring; j <= ring; j++)
+        if (Math.max(Math.abs(i), Math.abs(j)) === ring)
+          spots.push({ x: from.x + (i * (size.w + gap)) / 2, y: from.y + (j * (size.h + gap)) / 2 });
+    spots.sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y));
+    const open = spots.filter(free);
+    const spot = open.find(inside);
+    if (spot) return spot;
+    outside ??= open[0];
+  }
+  return outside ?? from;
+}
+
+export function addItem(board: Board, kind: Kind, at: Point, room?: Room): Board {
+  const item = fresh(nextId(board.items), kind);
+  const spot = clearSpot(board.items, item, at, room);
+  item.x = Math.round(spot.x - item.w / 2);
+  item.y = Math.round(spot.y - item.h / 2);
+  return { ...board, items: [...board.items, item] };
+}
+
+/** Strips and the letter sheet only suit the letters fold-ui draws itself. A typeface crumples there, so it folds letter by letter. */
+const foldable = (item: Item): Item =>
+  item.kind === "text" && item.font && item.method !== "morph" ? { ...item, method: "morph", morphMode: "fold" } : item;
+
+export function updateItem(board: Board, id: string, change: Partial<Omit<Item, "id" | "kind">>): Board {
+  return {
+    ...board,
+    items: board.items.map((item) => {
+      if (item.id !== id) return item;
+      const next = { ...item, ...change };
+      next.x = between(next.x, -1e5, 1e5, item.x);
+      next.y = between(next.y, -1e5, 1e5, item.y);
+      next.w = between(next.w, SIZE.min, SIZE.max, item.w);
+      next.h = between(next.h, SIZE.min, SIZE.max, item.h);
+      return foldable(next);
+    }),
+  };
+}
+
+export function duplicateItem(board: Board, id: string): Board {
+  const item = board.items.find((one) => one.id === id);
+  if (!item) return board;
+  const copy = { ...structuredClone(item), id: nextId(board.items), x: item.x + 24, y: item.y + 24 };
+  return { ...board, items: [...board.items, copy] };
+}
+
+export const removeItem = (board: Board, id: string): Board => ({ ...board, items: board.items.filter((i) => i.id !== id) });
+
+/** Zooms by `factor` while the point `at`, in window pixels, stays where it is. */
+export function zoomAt(view: View, at: { x: number; y: number }, factor: number): View {
+  const zoom = between(view.zoom * factor, ZOOM.min, ZOOM.max, view.zoom);
+  const by = zoom / view.zoom;
+  return { x: at.x - (at.x - view.x) * by, y: at.y - (at.y - view.y) * by, zoom };
+}
+
+/** The view that shows every fold, never closer than 100%. */
+export function fitView({ items }: Board, window: { width: number; height: number }, margin = 48): View {
+  if (!items.length) return { x: window.width / 2, y: window.height / 2, zoom: 1 };
+  const left = Math.min(...items.map((i) => i.x));
+  const top = Math.min(...items.map((i) => i.y));
+  const width = Math.max(...items.map((i) => i.x + i.w)) - left;
+  const height = Math.max(...items.map((i) => i.y + i.h)) - top;
+  const zoom = between(
+    Math.min(1, (window.width - 2 * margin) / width, (window.height - 2 * margin) / height), ZOOM.min, 1, 1,
+  );
+  return {
+    x: window.width / 2 - (left + width / 2) * zoom,
+    y: window.height / 2 - (top + height / 2) * zoom,
+    zoom,
+  };
+}
+
+type Rule = { type: string; minimum?: number; maximum?: number; enum?: readonly string[] };
+/** The style settings a fold can carry. Text, colours and the folding method are set elsewhere. */
+export const STYLE_PARAMS = Object.entries(schema.properties as Record<string, Rule & { description?: string }>).filter(
+  ([key, rule]) =>
+    !["text", "paper", "back", "mode", "morphMode", "font"].includes(key) && rule.type !== "array",
+);
+
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+function readStyle(value: unknown): Partial<Scene> {
+  const given = record(value);
+  return Object.fromEntries(
+    STYLE_PARAMS.flatMap(([key, rule]) => {
+      const v = given[key];
+      const fits =
+        rule.type === "boolean"
+          ? typeof v === "boolean"
+          : rule.enum
+            ? typeof v === "string" && rule.enum.includes(v)
+            : typeof v === "number" && v >= (rule.minimum ?? -Infinity) && v <= (rule.maximum ?? Infinity) &&
+              (rule.type !== "integer" || Number.isInteger(v));
+      return fits ? [[key, v]] : [];
+    }),
+  ) as Partial<Scene>;
+}
+
+const hex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+
+function readItem(value: unknown, taken: Item[]): Item | undefined {
+  const given = record(value);
+  const kind = given.kind;
+  if (kind !== "text" && kind !== "shape" && kind !== "chain") return;
+  const id = typeof given.id === "string" && /^fold-\d+$/.test(given.id) && !taken.some((i) => i.id === given.id)
+    ? given.id
+    : nextId(taken);
+  const item = fresh(id, kind);
+  const string = (v: unknown, or: string) => (typeof v === "string" ? v : or);
+  item.x = between(given.x, -1e5, 1e5, 0);
+  item.y = between(given.y, -1e5, 1e5, 0);
+  item.w = between(given.w, SIZE.min, SIZE.max, item.w);
+  item.h = between(given.h, SIZE.min, SIZE.max, item.h);
+  item.text = string(given.text, item.text).slice(0, 24);
+  item.method = given.method === "sheet" || given.method === "morph" ? given.method : "strip";
+  item.shape = string(given.shape, item.shape);
+  if (Array.isArray(given.chain)) {
+    const chain = given.chain.filter((v): v is string => typeof v === "string" && v !== "");
+    if (chain.length >= 2) item.chain = chain;
+  }
+  item.startShape = listStandardShapes().find((s) => s.id === given.startShape)?.id ?? "square";
+  item.morphMode = given.morphMode === "cut" ? "cut" : "fold";
+  item.table = given.table === true;
+  item.preserveColors = given.preserveColors === true;
+  item.tolerance = between(given.tolerance, 0.0005, 0.02, item.tolerance);
+  item.maxPanels = Math.round(between(given.maxPanels, 8, 600, item.maxPanels));
+  item.style = readStyle(given.style);
+  const font = record(given.font);
+  if (typeof font.family === "string" && font.family.trim()) {
+    item.font = {
+      family: font.family,
+      ...(typeof font.weight === "number" || typeof font.weight === "string" ? { weight: font.weight } : {}),
+    };
+  }
+  const colours = record(given.colours);
+  if (hex(colours.face) && hex(colours.back)) item.colours = { face: colours.face, back: colours.back };
+  item.tilt = between(given.tilt, -180, 180, 0);
+  item.turn = between(given.turn, -180, 180, 0);
+  return foldable(item);
+}
+
+/** Reads a saved board. Anything that cannot be used is left out; null when there is nothing to read. */
+export function parseBoard(saved: string | null): Board | null {
+  let data: Record<string, unknown>;
+  try {
+    data = record(JSON.parse(saved ?? ""));
+  } catch {
+    return null;
+  }
+  if (data.version !== 1 || !Array.isArray(data.items)) return null;
+  const items: Item[] = [];
+  for (const value of data.items) {
+    const item = readItem(value, items);
+    if (item) items.push(item);
+  }
+  const view = record(data.view);
+  return {
+    version: 1,
+    ground: GROUNDS.find((g) => g === data.ground) ?? "washi",
+    view: {
+      x: between(view.x, -1e6, 1e6, 0),
+      y: between(view.y, -1e6, 1e6, 0),
+      zoom: between(view.zoom, ZOOM.min, ZOOM.max, 1),
+    },
+    items,
+  };
+}
+
+/** The scene of a fold. `paper` is the palette's, unless the fold has its own two faces. */
+export function sceneOf(item: Item, paper?: Colours): Scene {
+  const faces = item.colours ?? paper;
+  return {
+    ...BASE,
+    ...item.style,
+    ...(faces ? { paper: faces.face, back: faces.back } : {}),
+    text: item.text,
+    mode: item.method === "sheet" ? "sheet" : "strip",
+    morphMode: item.morphMode,
+    ...(item.font ? { font: item.font } : {}),
+  };
+}
+
+const stop = (value: string): OrigamiTarget => {
+  if (value.trimStart().startsWith("<")) return svgTarget(value);
+  const sheet = listStandardShapes().find((s) => `@${s.id}` === value);
+  return sheet ? standardTarget(sheet.id, sheet.label) : textTarget(value, undefined, { perLetter: true });
+};
+
+const drawing = (value: string) => value.trimStart().startsWith("<");
+
+/** Whether the text engine folds it. Everything else goes through the SDK. */
+export const isWords = (item: Item) => item.kind === "text" && item.method !== "morph";
+
+/** What a fold of the SDK goes through, in order. */
+export function targetsOf(item: Item): OrigamiTarget[] {
+  if (item.kind === "chain") return item.chain.map(stop);
+  if (item.kind === "text") {
+    return [
+      standardTarget(item.startShape),
+      textTarget(item.text.trim() || " ", undefined, { font: item.font, perLetter: true }),
+    ];
+  }
+  return [
+    standardTarget(item.startShape),
+    drawing(item.shape) ? svgTarget(item.shape, { tolerance: item.tolerance, maxPanels: item.maxPanels, preserveColors: item.preserveColors }) : textTarget(item.shape.trim() || " ", undefined, { perLetter: true }),
+  ];
+}
+
+function source(item: Item, theme: Printed & Partial<Colours>) {
+  const palette = theme.face && theme.back ? { face: theme.face, back: theme.back } : undefined;
+  const scene = sceneOf(item, palette);
+  const view = { tilt: item.tilt, turn: item.turn };
+  if (isWords(item)) return { scene, theme, view };
+  const svg = item.kind === "shape" && drawing(item.shape) ? item.shape : undefined;
+  return {
+    scene,
+    theme,
+    view,
+    ...(svg ? { svg } : { chain: targetsOf(item) }),
+    svgOptions: { tolerance: item.tolerance, maxPanels: item.maxPanels, preserveColors: item.preserveColors },
+    startShape: item.startShape,
+    morphMode: item.morphMode,
+    surface: item.table ? ("table" as const) : ("none" as const),
+  };
+}
+
+/** One fold as JSON and as a component. */
+export function itemConfig(item: Item, theme: Printed & Partial<Colours>) {
+  return { json: configJSON(source(item, theme)), react: reactSnippet(source(item, theme)) };
+}
+
+/** A component with every fold where it sits on the sheet. */
+export function sceneSnippet({ items }: Board, theme: Printed & Colours): string {
+  const left = items.length ? Math.min(...items.map((i) => i.x)) : 0;
+  const top = items.length ? Math.min(...items.map((i) => i.y)) : 0;
+  const used = new Map<string, string>();
+  const folds = items.map((item) => {
+    const scene = sceneOf(item, theme);
+    const { text, ...style } = scene;
+    if (!isWords(item)) {
+      delete (style as Partial<Scene>).mode;
+      delete style.font;
+    }
+    const canvas = ` canvasClassName="block h-[${Math.round(item.h)}px] w-full"`;
+    const props = [` scene={${JSON.stringify(style)}}`, " themed={false}", canvas, " caption={null}"];
+    let element: string;
+    if (isWords(item)) {
+      used.set("OrigamiText", "origami-text");
+      element = `<OrigamiText text={${JSON.stringify(text)}}${props.join("")} />`;
+    } else {
+      if (item.morphMode !== "fold") props.push(` morphMode="${item.morphMode}"`);
+      if (item.table) props.push(` surface="table"`);
+      if (item.preserveColors) props.push(" preserveColors");
+      if (item.startShape !== "square") props.push(` startShape="${item.startShape}"`);
+      const fidelity = customFidelity({ tolerance: item.tolerance, maxPanels: item.maxPanels });
+      if (fidelity) props.push(` fidelity={${JSON.stringify(fidelity)}}`);
+      if (item.tilt || item.turn) props.push(` view={${JSON.stringify({ tilt: item.tilt, turn: item.turn })}}`);
+      if (item.kind === "shape" && drawing(item.shape)) {
+        used.set("OrigamiSvg", "origami-svg");
+        element = `<OrigamiSvg svg={${JSON.stringify(item.shape)}} label="Folded drawing"${props.join("")} />`;
+      } else {
+        used.set("OrigamiChain", "origami-chain");
+        element = `<OrigamiChain targets={${JSON.stringify(targetsOf(item))}} label={${JSON.stringify(item.kind === "text" ? text : "Folded chain")}}${props.join("")} />`;
+      }
+    }
+    const place = `position: "absolute", left: ${Math.round(item.x - left)}, top: ${Math.round(item.y - top)}, width: ${Math.round(item.w)}`;
+    return `      <div style={{ ${place} }}>\n        ${element}\n      </div>`;
+  });
+  const height = items.length ? Math.round(Math.max(...items.map((i) => i.y + i.h)) - top) : 0;
+  const imports = [...used].map(([name, file]) => `import { ${name} } from "@/components/ui/${file}";`);
+  return `"use client";
+
+${imports.join("\n")}
+
+// Wada No. ${theme.id}, ${theme.name}.
+export function Scene() {
+  return (
+    <div style={{ position: "relative", height: ${height} }}>
+${folds.join("\n")}
+    </div>
+  );
+}
+`;
+}

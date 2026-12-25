@@ -1,6 +1,6 @@
 # playground
 
-The playground at `/playground`: a live preview with Play, Reverse and Progress; the Fold switch (Text, SVG or Chain); Shapes in SVG mode; and generated Config and React output.
+The playground at `/playground/editor` (the single fold editor): a live preview with Play, Reverse and Progress; the Fold switch (Text, SVG or Chain); Shapes in SVG mode; and generated Config and React output.
 
 ## Sub-features
 
@@ -23,7 +23,7 @@ The playground at `/playground`: a live preview with Play, Reverse and Progress;
 
 ## How to get to it (user POV)
 
-Open `/playground` from the header of the front page, or from "Open the playground for every control" under its editor. Press Play to watch the preview fold; drag Progress to scrub it. Choose Text or SVG under Fold. Save a picture or a video of the fold under Save. Read the generated Config and React code below.
+Open `/playground`, then "Single fold editor" in its header. Press Play to watch the preview fold; drag Progress to scrub it. Choose Text or SVG under Fold. Save a picture or a video of the fold under Save. Read the generated Config and React code below.
 
 ## Driving it with Playwright
 
@@ -35,4 +35,4 @@ Open `/playground` from the header of the front page, or from "Open the playgrou
 
 - Shapes only renders in SVG source mode. The journey switches first.
 - Progress is the first range input on the page, inside a `<label>`; its `<output>` follows. The journey finds the input directly.
-- The palette control is only checked for presence here; the full palette menu is covered by `theme-switch`, also on `/playground`.
+- The palette control is only checked for presence here; the full palette menu is covered by `theme-switch`, also on `/playground/editor`.

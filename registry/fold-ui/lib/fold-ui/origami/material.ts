@@ -78,7 +78,7 @@ function washi(s: Scene): HTMLCanvasElement | null {
 }
 
 /** 1 for a roomy face, falling to 0 for a pleat too thin to carry a shadow or a rim of its own. */
-function room(shape: Point[], unit: number): number {
+export function room(shape: Point[], unit: number): number {
   let [twice, longest] = [0, 0];
   for (let i = 0; i < shape.length; i++) {
     const [a, b] = [shape[i], shape[(i + 1) % shape.length]];
@@ -106,30 +106,28 @@ export function materialsFor(ctx: Context, base: Scene, grain = base.grain) {
 
 function material(ctx: Context, s: Scene, pattern: CanvasPattern | null, fibre: number) {
   const [lx, ly] = lightFrom(s);
+  let matrix: DOMMatrix | undefined;
 
-  const trace = (shape: Point[]) => {
+  const trace = (shape: Point[], dx = 0, dy = 0) => {
     ctx.beginPath();
-    shape.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+    ctx.moveTo(shape[0][0] + dx, shape[0][1] + dy);
+    for (let i = 1; i < shape.length; i++) ctx.lineTo(shape[i][0] + dx, shape[i][1] + dy);
     ctx.closePath();
   };
 
   return {
     /** Before a face is painted: the shadow it drops on whatever lies below. `lift` is 0 to 1. */
-    shadow(shape: Point[], unit: number, lift: number) {
-      const size = room(shape, unit);
+    shadow(shape: Point[], unit: number, lift: number, size = room(shape, unit)) {
       const strength = s.shadow * lift * Math.min(1, size * 2);
       if (strength < 0.01) return;
       const spread = unit * (0.35 + 0.65 * size);
-      ctx.save();
-      ctx.translate(-lx * spread * 1.6, -ly * spread * 1.6);
-      trace(shape);
+      trace(shape, -lx * spread * 1.6, -ly * spread * 1.6);
       ctx.lineJoin = "round";
       for (const [width, alpha] of [[7, 0.22], [3, 0.4]]) {
         ctx.lineWidth = width * spread;
         ctx.strokeStyle = `rgba(12,8,4,${(alpha * strength).toFixed(3)})`;
         ctx.stroke();
       }
-      ctx.restore();
     },
 
     /** How far across the table the shadow of paper at height `z` falls. Pressed paper has some thickness. */
@@ -177,13 +175,18 @@ function material(ctx: Context, s: Scene, pattern: CanvasPattern | null, fibre: 
       const base = Math.floor(octave);
       const blend = octave - base;
       const alpha = ctx.globalAlpha;
+      const turned = (matrix ??= new DOMMatrix());
       trace(shape);
       for (const [level, share] of [[base, 1 - blend], [base + 1, blend]]) {
         if (share < 0.04) continue;
         const k = 2 ** level;
-        pattern.setTransform(
-          new DOMMatrix([to[0] * k, to[1] * k, to[2] * k, to[3] * k, to[4], to[5]]),
-        );
+        turned.a = to[0] * k;
+        turned.b = to[1] * k;
+        turned.c = to[2] * k;
+        turned.d = to[3] * k;
+        turned.e = to[4];
+        turned.f = to[5];
+        pattern.setTransform(turned);
         ctx.globalAlpha = alpha * share * fibre;
         ctx.fillStyle = pattern;
         ctx.fill();
@@ -213,8 +216,8 @@ function material(ctx: Context, s: Scene, pattern: CanvasPattern | null, fibre: 
     },
 
     /** The rims of a face: edges towards the light catch it, the others fall into shade. */
-    rims(shape: Point[], unit: number, strength: number) {
-      const amount = Math.min(1, s.thickness * 3) * strength * Math.min(1, 0.15 + room(shape, unit) * 2);
+    rims(shape: Point[], unit: number, strength: number, size = room(shape, unit)) {
+      const amount = Math.min(1, s.thickness * 3) * strength * Math.min(1, 0.15 + size * 2);
       if (amount < 0.02) return;
       let turn = 0;
       for (let i = 0; i < shape.length; i++) {

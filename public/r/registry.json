@@ -1258,6 +1258,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/sheet.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/rows.ts",
           "type": "registry:lib"
         },
@@ -1410,6 +1414,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/canvas.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/sheet.ts",
           "type": "registry:lib"
         },
         {
@@ -1568,6 +1576,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/sheet.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/geometry.ts",
           "type": "registry:lib"
         },
@@ -1716,6 +1728,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/canvas.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/sheet.ts",
           "type": "registry:lib"
         },
         {
@@ -25024,6 +25040,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/canvas.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/sheet.ts",
           "type": "registry:lib"
         },
         {

@@ -41,7 +41,8 @@ function customView(view?: View) {
   return tilt || turn ? { tilt, turn } : undefined;
 }
 
-function customFidelity(opts?: SvgOptions) {
+/** The fidelity settings that differ from the defaults, or nothing. */
+export function customFidelity(opts?: SvgOptions) {
   if (!opts) return undefined;
   const out: Omit<SvgOptions, "preserveColors"> = {};
   if (opts.tolerance !== undefined && opts.tolerance !== DEFAULT_TOLERANCE) {
@@ -126,7 +127,7 @@ export function Folded() {
   const file = svg ? "origami-svg" : "origami-text";
   const use = svg
     ? `<OrigamiSvg svg={svg} label="Folded drawing" scene={scene} themed={false}${extraProps} />`
-    : `<OrigamiText text=${JSON.stringify(text)} scene={scene} themed={false} />`;
+    : `<OrigamiText text={${JSON.stringify(text)}} scene={scene} themed={false} />`;
   return `"use client";
 
 import { ${name} } from "@/components/ui/${file}";

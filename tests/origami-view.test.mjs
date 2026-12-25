@@ -55,6 +55,20 @@ function drawn(chain, progress, view) {
   return { calls, points };
 }
 
+test("creases stay drawn on thick paper, and the crease map all the way through", () => {
+  const chain = compiled("heart");
+  const white = (scene, progress) => {
+    const { calls, canvas } = recorder();
+    chainRenderer(canvas, chain, scene)(progress);
+    return calls.filter(([name, value]) => name === "strokeStyle" && String(value).startsWith("rgba(255,255,255")).length;
+  };
+  for (const at of [0.25, 0.5, 0.75]) {
+    const lined = white({ ...presets.crisp, lines: true }, at);
+    assert.ok(lined > white({ ...presets.crisp, lines: false }, at), `crease lines at ${at}`);
+    assert.ok(white(presets["crease-map"], at) > lined, `crease map at ${at}`);
+  }
+});
+
 test("a view is always usable: broken angles are 0, tilt is limited, turns wrap", () => {
   assert.deepEqual(viewOf(), OVERHEAD);
   assert.deepEqual(viewOf({ tilt: NaN, turn: Infinity }), OVERHEAD);

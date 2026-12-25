@@ -1,6 +1,6 @@
-import { random, route, type Fade, type Scene } from "./engine";
-import { flat, hinge, map, type Pose, type Joint, type Point } from "./geometry";
-import { cssFont, drawText, fontReady, type FontSpec } from "./glyph";
+import { type Fade, type Scene } from "./engine";
+import { map, type Pose, type Joint, type Point } from "./geometry";
+import { drawText, fontReady, type FontSpec } from "./glyph";
 import {
   EM,
   GAP,
@@ -14,10 +14,11 @@ import {
   traceMask,
   type Layout,
 } from "./layout";
-import { buildMesh, NORM_SIZE, resolveLayers } from "./mesh";
+import { buildMesh, NORM_SIZE, resolveLayers, type PaintLayer } from "./mesh";
 import { rowStrips } from "./rows";
 import { createMaterial, faceLight, turnedToViewer, type Affine, type Material } from "./material";
 import { paintOrder, screenHeight } from "./paint-order";
+import { creaseSheet, poseSheet, type SheetCell } from "./sheet";
 import { designed, type StripGlyph } from "./strip";
 type Context = CanvasRenderingContext2D;
 type Glyph = {
@@ -39,21 +40,6 @@ const lens =
     const k = magnify(z, focal);
     return [cx + (x - cx) * k, cy + (y - cy) * k];
   };
-/**
- * Set the canvas transform so the cell at (x, y, w, h) on a posed panel lands
- * where perspective puts three of its corners. Exact at those corners and
- * close everywhere on a cell this small.
- */
-function apply(ctx: Context, pose: Pose, view: Lens, x = 0, y = 0, w = 1, h = 1) {
-  const [ox, oy] = view(map(pose, [x, y]));
-  const [ux, uy] = view(map(pose, [x + w, y]));
-  const [vx, vy] = view(map(pose, [x, y + h]));
-  const a = (ux - ox) / w,
-    b = (uy - oy) / w,
-    c = (vx - ox) / h,
-    d = (vy - oy) / h;
-  ctx.transform(a, b, c, d, ox - a * x - c * y, oy - b * x - d * y);
-}
 function line(ctx: Context, [a, b]: Joint, w: number, color: string) {
   if (!w) return;
   ctx.strokeStyle = color;
@@ -94,6 +80,18 @@ const PICTURE = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
 /** Panels a letter or an emoji may take before its outline is simplified. */
 const GLYPH_PANELS = 280;
 
+/**
+ * Meshes and regions are normalized to their longest side. This puts them back where they were
+ * drawn, so letters keep their sizes, baselines and descenders.
+ */
+function unscale(layers: PaintLayer[]) {
+  const points = layers.flatMap((layer) => layer.rings.flat());
+  const [left, top] = [0, 1].map((i) => points.reduce((m, p) => Math.min(m, p[i]), Infinity));
+  const [right, bottom] = [0, 1].map((i) => points.reduce((m, p) => Math.max(m, p[i]), -Infinity));
+  const k = Math.max(right - left, bottom - top) / NORM_SIZE;
+  return ([x, y]: Point): Point => [left + x * k, top + y * k];
+}
+
 /** A character as the browser draws it, in the font's own colours if it has any. */
 function drawn(char: string, font?: FontSpec): StripGlyph | undefined {
   const drawing = drawText(char, font);
@@ -101,13 +99,7 @@ function drawn(char: string, font?: FontSpec): StripGlyph | undefined {
   const rows = drawing.coloured && rowStrips(resolveLayers(drawing.layers).regions);
   const strips = rows ? rows.strips : buildMesh(drawing.layers, { maxPanels: GLYPH_PANELS }).strips;
   if (!strips.length) return undefined;
-  // The mesh is normalized to its longest side; put it back where it was drawn,
-  // so letters keep their sizes, baselines and descenders.
-  const points = drawing.layers.flatMap((layer) => layer.rings.flat());
-  const [left, top] = [0, 1].map((i) => points.reduce((m, p) => Math.min(m, p[i]), Infinity));
-  const [right, bottom] = [0, 1].map((i) => points.reduce((m, p) => Math.max(m, p[i]), -Infinity));
-  const k = Math.max(right - left, bottom - top) / NORM_SIZE;
-  const back = ([x, y]: Point): Point => [left + x * k, top + y * k];
+  const back = unscale(drawing.layers);
   return {
     strips: strips.map((strip) => ({
       ...strip,
@@ -290,156 +282,107 @@ function surface(width: number, height: number) {
   el.height = height;
   return el.getContext("2d", { willReadFrequently: true })!;
 }
-function sheet(letter: string, s: Scene): Glyph {
-  const source = surface(620, 480);
-  source.font = s.font ? cssFont(source, s.font, 300) : "900 300px Arial, sans-serif";
-  source.fillStyle = s.paper;
-  const metrics = source.measureText(letter);
-  source.fillText(letter, 50, 350, 510);
-  const pixels = source.getImageData(0, 0, 620, 480).data;
-  const alpha = new Uint8Array(pixels.length / 4);
-  for (let i = 0; i < alpha.length; i++) alpha[i] = pixels[i * 4 + 3];
-  const bands = route(alpha, 620, 480, s.stripWidth * 2.2);
-  if (!bands.length)
-    return { width: () => metrics.width / 2.2, top: 0, bottom: EM, draw() {} };
-  const x0 = Math.min(...bands.map((b) => b.x)),
-    x1 = Math.max(...bands.map((b) => b.x + b.w));
-  const y0 = bands[0].y,
-    y1 = bands.at(-1)!.y + bands.at(-1)!.h;
-  const width = x1 - x0,
-    height = y1 - y0;
-  const scale = Math.min(1 / 2.2, 120 / height);
-  const front = surface(width, height),
-    back = surface(width, height);
-  front.drawImage(source.canvas, -x0, -y0);
-  back.drawImage(front.canvas, 0, 0);
-  back.globalCompositeOperation = "source-in";
-  back.fillStyle = s.back;
-  back.fillRect(0, 0, width, height);
-  // Even a single-band glyph (period, dash) needs a hinge at progress zero.
-  const columns = s.mode === "sheet" || bands.length === 1 ? 3 : 1;
-  const seed = random(s.seed);
-  front.globalCompositeOperation = "source-atop";
-  front.fillStyle = `rgba(255,255,255,${s.grain})`;
-  if (s.grain)
-    for (let i = 0; i < width * height * 0.15; i++)
-      front.fillRect(seed() * width, seed() * height, 1, 1);
-  const rows = bands.map((b, i) => {
-    const y = b.y - y0,
-      h = (bands[i + 1]?.y ?? y1) - b.y;
-    const cells = Array.from({ length: columns }, (_, j) => {
-      const x = Math.round((width * j) / columns),
-        w = Math.round((width * (j + 1)) / columns) - x;
-      if (s.overlay) {
-        const a: Point = [x, y],
-          b: Point = [x + w, y + h];
-        line(front, [a, b], s.lineWidth * 2.2, "#ffffff99");
-        front.beginPath();
-        front.moveTo(...a);
-        front.lineTo(x + w, y);
-        front.lineTo(...b);
-        front.fillStyle = `rgba(255,255,255,${s.shading * 0.22})`;
-        front.fill();
+/** The outline of a character, and its colours if the font has any. */
+function outlined(char: string, font?: FontSpec) {
+  const plain = font || PICTURE.test(char) ? undefined : designed(char, EM);
+  const drawing = plain ? undefined : drawText(char, font);
+  if (drawing) {
+    const back = unscale(drawing.layers);
+    const regions = resolveLayers(drawing.layers).regions.map(({ outer, holes, color }) => ({
+      outer: outer.map(back),
+      holes: holes.map((ring) => ring.map(back)),
+      color,
+    }));
+    return { regions, width: drawing.width, printed: drawing.coloured };
+  }
+  const glyph = plain ?? traced(char);
+  const regions = glyph.strips.flatMap((strip) => strip.panels.map((outer) => ({ outer, holes: [] })));
+  return { regions, width: glyph.width, printed: false };
+}
+
+function sheet(letter: string, s: Scene, material: Material): Glyph {
+  const { regions, width, printed } = outlined(letter, s.font);
+  const paper = creaseSheet(regions, s.stripWidth, printed);
+  const { x0, x1, y0, y1 } = paper.box;
+  function paint(ctx: Context, cell: SheetCell, pose: Pose, view: Lens, unit: number) {
+    const at = (p: Point) => view(map(pose, p));
+    const trace = (rings: Point[][]) => {
+      ctx.beginPath();
+      for (const ring of rings) {
+        ring.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+        ctx.closePath();
       }
-      if (s.lines) {
-        line(
-          front,
-          [
-            [x, y],
-            [x + w, y],
-          ],
-          s.lineWidth * 2.2,
-          "#ffffff88",
-        );
-        line(
-          front,
-          [
-            [x, y],
-            [x, y + h],
-          ],
-          s.lineWidth * 2.2,
-          "#ffffff88",
-        );
+    };
+    const facing = turnedToViewer(pose);
+    if (facing <= 0) return;
+    const back = pose[2][2] < 0;
+    const amount = faceLight(s, pose);
+    const tint = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16);
+      return `rgb(${[16, 8, 0].map((shift) => ((n >> shift) & 255) + amount * 135).join(",")})`;
+    };
+    const rings = cell.rings.map((ring) => ring.map(at));
+    const frame = cell.frame.map(at);
+    for (const ring of rings) material.shadow(ring, unit, facing);
+    trace(rings);
+    ctx.fillStyle = ctx.strokeStyle = tint(back ? s.back : s.paper);
+    // Cells that lie side by side leave no hairline between them.
+    ctx.lineWidth = unit * 0.5;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+    ctx.fill("evenodd");
+    ctx.save();
+    ctx.clip("evenodd");
+    if (!back)
+      for (const { color, rings } of cell.print) {
+        trace(rings.map((ring) => ring.map(at)));
+        ctx.fillStyle = tint(color);
+        ctx.fill("evenodd");
       }
-      line(
-        front,
-        [
-          [x, y + h],
-          [x + w, y + h],
-        ],
-        s.thickness * 2.2,
-        "#ffffff88",
-      );
-      return { x, w };
-    });
-    return { y, h, cells };
-  });
-  const mid = Math.floor(rows.length / 2),
-    steps = Math.max(1, mid + (columns > 1 ? 1 : 0));
-  const shade = surface(width, height);
-  shade.drawImage(back.canvas, 0, 0);
-  shade.globalCompositeOperation = "source-in";
-  shade.fillStyle = "black";
-  shade.fillRect(0, 0, width, height);
-  const amount = (p: Pose) => Math.min(0.8, Math.max(0, 0.12 - faceLight(s, p)));
+    if (!back)
+      for (const hem of cell.hems) {
+        const shape = hem.map(at);
+        material.shadow(shape, unit, facing);
+        trace([shape]);
+        ctx.fillStyle = tint(s.back);
+        ctx.fill();
+        material.rims(shape, unit, facing);
+      }
+    const [o, u, , v] = cell.frame;
+    const [a, b, c] = [frame[0], frame[1], frame[3]];
+    const [w, h] = [u[0] - o[0], v[1] - o[1]];
+    const to = [(b[0] - a[0]) / w, (b[1] - a[1]) / w, (c[0] - a[0]) / h, (c[1] - a[1]) / h];
+    material.fibres(
+      frame,
+      [to[0], to[1], to[2], to[3], a[0] - to[0] * o[0] - to[2] * o[1], a[1] - to[1] * o[0] - to[3] * o[1]],
+      unit,
+    );
+    material.relief(frame, 0.8 * facing);
+    if (s.lines)
+      frame.forEach((p, i) => line(ctx, [p, frame[(i + 1) % 4]], s.lineWidth * 2, "#ffffff70"));
+    if (s.overlay) line(ctx, [frame[0], frame[2]], s.lineWidth, "#ffffff80");
+    ctx.restore();
+    for (const ring of rings) material.rims(ring, unit, facing);
+  }
   return {
-    width: () => width * scale,
-    top: Math.min(0, (y0 - 350) * scale + 99),
-    bottom: Math.max(EM, (y1 - 350) * scale + 99),
+    width: () => width,
+    top: Math.min(0, y0),
+    bottom: Math.max(EM, y1),
     draw(ctx, value) {
-      const t = Array.isArray(value) ? value[0] : value;
-      ctx.translate(0, (y0 - 350) * scale + 99);
-      ctx.scale(scale, scale);
-      const view = lens(width / 2, height / 2, FOCAL / scale);
-      if (t === 1) {
-        ctx.drawImage(front.canvas, 0, 0);
-        ctx.globalAlpha *= amount(flat);
-        ctx.drawImage(shade.canvas, 0, 0);
-        return;
-      }
-      for (const dir of [1, -1]) {
-        let p = flat;
-        for (let i = mid; i >= 0 && i < rows.length; i += dir) {
-          if (dir < 0 && i === mid) continue;
-          const { y, h, cells } = rows[i];
-          const axis = dir > 0 ? y : y + h;
-          const k = Math.abs(i - mid);
-          if (k)
-            p = hinge(
-              p,
-              [
-                [0, axis],
-                [width, axis],
-              ],
-              t * steps - k + 1,
-              k,
-              s,
-            );
-          cells.forEach(({ x, w }, j) => {
-            const side = j - Math.floor(columns / 2),
-              u = side < 0 ? x + w : x;
-            const pose = side
-              ? hinge(
-                  p,
-                  [
-                    [u, 0],
-                    [u, height],
-                  ],
-                  t * steps - mid,
-                  side < 0 ? 0 : 1,
-                  s,
-                )
-              : p;
-            ctx.save();
-            apply(ctx, pose, view, x, y, w, h);
-            const img = pose[2][2] < 0 ? back : front;
-            ctx.drawImage(img.canvas, x, y, w, h, x, y, w, h);
-            ctx.globalAlpha *= amount(pose);
-            ctx.drawImage(shade.canvas, x, y, w, h, x, y, w, h);
-            ctx.restore();
-          });
-        }
-      }
+      const placed = poseSheet(paper, [value].flat()[0], s);
+      const view = lens((x0 + x1) / 2, (y0 + y1) / 2);
+      const transform = ctx.getTransform();
+      const pxScale = Math.hypot(transform.a, transform.b) || 1;
+      const unit = Math.max(ctx.canvas.width, ctx.canvas.height) / 760 / pxScale;
+      const faces = placed.map(({ pose, layer }, i) => {
+        const points = paper.cells[i].frame.map((p) => map(pose, p));
+        return {
+          shape: points.map(view),
+          heights: points.map(([, , z]) => screenHeight(z, magnify(z))),
+          layer,
+        };
+      });
+      for (const i of paintOrder(faces)) paint(ctx, paper.cells[i], placed[i].pose, view, unit);
     },
   };
 }
@@ -453,6 +396,8 @@ export function renderer(
   canvas: HTMLCanvasElement,
   glyphs: string[],
   s: Scene,
+  /** How far the camera may pull back to fit the flat strips: 0.7 keeps 70% of the word's size. */
+  least = 0.7,
 ) {
   const ctx = canvas.getContext("2d")!;
   const material = createMaterial(ctx, s);
@@ -480,7 +425,7 @@ export function renderer(
       item =
         s.mode === "strip" || shapes.has(letters[0])
           ? folded(letters, s, material)
-          : sheet(letters[0], s);
+          : sheet(letters[0], s, material);
       cache.set(key, item);
     }
     return { glyph: item, from, count: letters.length, isShape: shapes.has(letters[0]) };
@@ -490,7 +435,7 @@ export function renderer(
   const span = (t: number) =>
     items.reduce((sum, g) => sum + g.glyph.width(t) + GAP, -GAP);
   const formed = span(1);
-  // The camera fits the line as it grows flat, but pulls back at most 30%;
+  // The camera fits the line as it grows flat, but pulls back only to `least`;
   // past that a long flat strip runs off the edges rather than the word
   // shrinking to nothing.
   function paint(values: number[], stretch: number) {
@@ -500,7 +445,7 @@ export function renderer(
     const total = widths.reduce((sum, w) => sum + w + GAP, -GAP);
     const fit = (w: number) =>
       Math.min(canvas.width / (w + 48), canvas.height / (bottom - top + 75));
-    const scale = Math.max(fit(total), fit(formed) * 0.7);
+    const scale = Math.max(fit(total), fit(formed) * least);
     ctx.resetTransform();
     ctx.translate(canvas.width / 2, canvas.height / 2);
     ctx.scale(scale * stretch, scale);

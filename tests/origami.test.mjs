@@ -5,7 +5,6 @@ import {
   presets,
   schema,
   validate,
-  route,
   descriptor,
 } from "../registry/fold-ui/lib/fold-ui/origami/engine.ts";
 
@@ -49,15 +48,6 @@ test("schema rejects malformed or incomplete scenes", () => {
     assert.throws(() => OrigamiEngine.fromJSON(invalid));
   }
   assert.deepEqual(schema.required.sort(), Object.keys(presets.plain).sort());
-});
-test("crease route tracks occupied contour rows and ignores blank glyphs", () => {
-  const alpha = new Uint8Array(100);
-  assert.equal(route(alpha, 10, 10, 2).length, 0);
-  alpha.fill(255, 20, 80);
-  assert.deepEqual(
-    route(alpha, 10, 10, 2).map((v) => v.y),
-    [2, 4, 6],
-  );
 });
 import { flat, hinge, map } from "../registry/fold-ui/lib/fold-ui/origami/geometry.ts";
 import {

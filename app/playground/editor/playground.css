@@ -41,16 +41,16 @@ fieldset:disabled .p-slip[aria-pressed="true"] > span { transform: rotateX(180de
 
 .p-range { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) 3.5rem; align-items: center; gap: 0.75rem; min-height: 1.75rem; font-size: 0.9375rem; }
 .p-range output { text-align: right; font-variant-numeric: tabular-nums; }
-.p-main input[type="range"] { appearance: none; width: 100%; min-width: 0; height: 1.75rem; background: linear-gradient(var(--ink-2), var(--ink-2)) center / 100% 1px no-repeat; cursor: pointer; }
-.p-main input[type="range"]::-webkit-slider-thumb { appearance: none; width: 0.75rem; height: 1.375rem; border: 0; border-radius: 0; background: var(--ink); }
-.p-main input[type="range"]::-moz-range-thumb { width: 0.75rem; height: 1.375rem; border: 0; border-radius: 0; background: var(--ink); }
-.p-main input[type="range"]:hover::-webkit-slider-thumb, .p-main input[type="range"]:active::-webkit-slider-thumb { background: var(--accent); }
-.p-main input[type="range"]:hover::-moz-range-thumb { background: var(--accent); }
+:is(.p-main, .c-panel) input[type="range"] { appearance: none; width: 100%; min-width: 0; height: 1.75rem; background: linear-gradient(var(--ink-2), var(--ink-2)) center / 100% 1px no-repeat; cursor: pointer; }
+:is(.p-main, .c-panel) input[type="range"]::-webkit-slider-thumb { appearance: none; width: 0.75rem; height: 1.375rem; border: 0; border-radius: 0; background: var(--ink); }
+:is(.p-main, .c-panel) input[type="range"]::-moz-range-thumb { width: 0.75rem; height: 1.375rem; border: 0; border-radius: 0; background: var(--ink); }
+:is(.p-main, .c-panel) input[type="range"]:hover::-webkit-slider-thumb, :is(.p-main, .c-panel) input[type="range"]:active::-webkit-slider-thumb { background: var(--accent); }
+:is(.p-main, .c-panel) input[type="range"]:hover::-moz-range-thumb { background: var(--accent); }
 
 .p-line, .p-area { width: 100%; min-width: 0; border: 0; border-radius: 0; background: var(--sheet); box-shadow: inset 0 -1px 0 var(--rule-strong); padding-inline: 0.875rem; color: var(--ink); }
 .p-line { min-height: 2.75rem; }
 .p-area { display: block; resize: vertical; padding-block: 0.75rem; font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.7; }
-.p-main :is(.p-line, .p-area)::placeholder { color: var(--ink-2); }
+:is(.p-main, .c-panel) :is(.p-line, .p-area)::placeholder { color: var(--ink-2); }
 
 .p-stop { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; border-bottom: 1px solid var(--rule); }
 .p-stop .p-act { min-width: 2.25rem; padding-inline: 0; background: none; }

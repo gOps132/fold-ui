@@ -488,7 +488,8 @@ async function or(width, { reduced = false } = {}) {
   const paper = rule.locator("fold-origami");
   await paper.waitFor({ timeout: 5000 }).catch(() => {});
   const canvas = () => paper.evaluate((n) => n.shadowRoot.querySelector("canvas").toDataURL(), null, { timeout: 2000 }).catch(() => "");
-  await wait(page, reduced ? 600 : 250);
+  // The paper starts about half a second after it comes into view, then cross-fades in 180 ms.
+  await wait(page, reduced ? 1200 : 250);
   const early = await canvas();
   await wait(page, 4000);
   const late = await canvas();

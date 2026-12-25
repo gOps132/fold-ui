@@ -216,7 +216,9 @@ export function Playground() {
   const [startShape, setStartShape] = React.useState<StandardShapeId>("square");
   const [morphMode, setMorphMode] = React.useState<MorphMode>("fold");
   // Text is made of strips of paper, until its letters are asked to fold or cut like a picture.
-  const [strips, setStrips] = React.useState(true);
+  const [plain, setPlain] = React.useState(true);
+  // Strips and the letter sheet only suit the letters fold-ui draws itself, so a typeface folds letter by letter.
+  const strips = plain && !settings.font;
   const [stretch, setStretch] = React.useState<boolean>(false);
   const [table, setTable] = React.useState<boolean>(false);
   const [chainTargets, setChainTargets] = React.useState<OrigamiTarget[]>(DEFAULT_CHAIN);
@@ -374,7 +376,7 @@ export function Playground() {
       if (introduced.current && before) e.take(before);
       else {
         before?.pause();
-        e.seek(introduced.current && isSvgMode ? 1 : 0);
+        e.seek(introduced.current && !isChainMode ? 1 : 0);
         if (!introduced.current && !blank) e.play();
       }
       return () => {
@@ -423,7 +425,7 @@ export function Playground() {
       resize.disconnect();
       e.pause();
     };
-  }, [scene, compiledChain, blank, steps, look, isSvgMode, fonts]);
+  }, [scene, compiledChain, blank, steps, look, isChainMode, fonts]);
   // An engine runs on until the next one takes over, or until the page is left.
   React.useEffect(() => () => chainEngine.current?.pause(), []);
 
@@ -637,13 +639,15 @@ export function Playground() {
             {source === "text" ? (
               <div className="p-sub">
                 <Choice
-                  label="Morph mode"
-                  options={["strips", "fold", "cut"] as const}
-                  names={{ strips: "Strips", fold: "Fold", cut: "Cut" }}
-                  value={strips ? "strips" : morphMode}
-                  onChange={(mode) => {
-                    setStrips(mode === "strips");
-                    if (mode !== "strips") setMorphMode(mode);
+                  label="Folds from"
+                  options={settings.font ? (["fold", "cut"] as const) : (["strip", "sheet", "fold", "cut"] as const)}
+                  names={{ strip: "Strips", sheet: "Sheet", fold: "Fold", cut: "Cut" }}
+                  value={strips ? settings.mode : morphMode}
+                  onChange={(way) => {
+                    const morph = way === "fold" || way === "cut";
+                    setPlain(!morph);
+                    if (morph) setMorphMode(way);
+                    else set({ mode: way });
                   }}
                 />
               </div>
@@ -982,15 +986,6 @@ export function Playground() {
           </Group>
 
           <Group title="Paper">
-            {usesMorphEngine ? null : (
-              <Choice
-                label="Method"
-                options={descriptor.params.mode.enum}
-                names={{ strip: "Strips", sheet: "Sheet" }}
-                value={settings.mode}
-                onChange={(mode) => set({ mode, overlay: mode === "sheet" })}
-              />
-            )}
             <div className="grid gap-1">
               <Toggle label="Crease lines" checked={settings.lines} onChange={(lines) => set({ lines })} />
               <Toggle label="Crease map" checked={settings.overlay} onChange={(overlay) => set({ overlay })} />

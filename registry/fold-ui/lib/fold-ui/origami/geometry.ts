@@ -19,8 +19,14 @@ const add = (a: Vector, b: Vector, k: number): Vector => [
   a[1] + k * b[1],
   a[2] + k * b[2],
 ];
-export const map = ([u, v, , o]: Pose, [x, y]: Point) =>
-  add(add(o, u, x), v, y);
+export function map(pose: Pose, point: Point): Vector {
+  const u = pose[0];
+  const v = pose[1];
+  const o = pose[3];
+  const x = point[0];
+  const y = point[1];
+  return [o[0] + x * u[0] + y * v[0], o[1] + x * u[1] + y * v[1], o[2] + x * u[2] + y * v[2]];
+}
 
 /**
  * Rigid 3D rotation of `p` by `theta` radians around the transformed line

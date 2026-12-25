@@ -32,7 +32,7 @@ import {
 import { compileLetters } from "./letters";
 import { flat, map, type Point, type Pose } from "./geometry";
 import { EM } from "./layout";
-import { faceLight, materialsFor, turnedToViewer } from "./material";
+import { faceLight, materialsFor, room, turnedToViewer } from "./material";
 import {
   AREA_NORMALIZATION_RULE,
   STANDARD_AREA,
@@ -55,7 +55,7 @@ import {
 } from "./morph";
 import { manyColours, outlineOf, placed as movedTo, placement, printed, printsOn, swell, type Print } from "./print";
 import type { PolygonRegion } from "./mesh";
-import { paintOrder, screenHeight, signedArea } from "./paint-order";
+import { paintOrder, screenHeight, signedArea, type PaintFace } from "./paint-order";
 import { momentsOf, stepScene, stepView, type FoldStep, type TimedMoment } from "./steps";
 import { DEFAULT_FIDELITY } from "./svg";
 import { faceDown, holdOnTable, type Surface } from "./table";
@@ -774,18 +774,51 @@ const longestEdge = (shape: Point[]) =>
     return Math.hypot(q[0] - p[0], q[1] - p[1]);
   }));
 
-type Lens = (point: [number, number, number]) => Point;
+/** Pleats narrower than this many pixels show no steps, however far the sheet is tilted. */
+const NARROW = 3;
+
+/** Below this `room` the shadow of a face is so faint that it only counts where the face shows. */
+const TIGHT = 0.1;
+
+/** A face seen edge on that covers less than this share of a pixel is not worth painting. */
+const TRACE = 0.02;
+
+/** The corners of a convex outline around `points`, by index. */
+function around(points: Point[]): number[] {
+  const order = points.map((_, i) => i).sort((i, j) => points[i][0] - points[j][0] || points[i][1] - points[j][1]);
+  const side = (list: number[]) => {
+    const kept: number[] = [];
+    for (const i of list) {
+      while (kept.length > 1) {
+        const [a, b, c] = [points[kept[kept.length - 2]], points[kept[kept.length - 1]], points[i]];
+        if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 1e-9) break;
+        kept.pop();
+      }
+      kept.push(i);
+    }
+    return kept.slice(0, -1);
+  };
+  return [...side(order), ...side(order.reverse())];
+}
+
+/** Seen from straight above `x`, `y`. */
+type Lens = { (point: [number, number, number]): Point; x: number; y: number; perspective: number };
+
+/** One side of a panel as the viewer sees it. */
+type Face = PaintFace & { panel: EvaluatedPanel; pose: Pose; up: boolean };
 
 /** How much larger paper at height `z` looks than paper on the table. */
 export const magnify = (z: number, perspective = 1, focal = FOCAL) =>
   focal / (focal - Math.min(z * perspective, focal * 0.8));
 
-const makeLens =
-  (cx: number, cy: number, perspective = 1, focal = FOCAL): Lens =>
-  ([x, y, z]) => {
-    const k = magnify(z, perspective, focal);
-    return [cx + (x - cx) * k, cy + (y - cy) * k];
-  };
+const makeLens = (cx: number, cy: number, perspective = 1): Lens =>
+  Object.assign(
+    ([x, y, z]: [number, number, number]): Point => {
+      const k = magnify(z, perspective);
+      return [cx + (x - cx) * k, cy + (y - cy) * k];
+    },
+    { x: cx, y: cy, perspective },
+  );
 
 function mixHex(aHex: string, bHex: string, ratio: number): number {
   const a = parseInt(aHex.slice(1), 16);
@@ -821,6 +854,7 @@ export function chainRenderer(
   const style = stepScene(compiled, base, steps);
   const viewAt = stepView(compiled, steps);
   const materialOf = materialsFor(ctx, base, style.grain);
+  let corners = new Float64Array(0);
 
   function paintFrame(progress: number, stretch: number, alpha: number, from: View) {
     const scene = style.at(progress);
@@ -836,31 +870,44 @@ export function chainRenderer(
     const [bx0, by0, bx1, by1] = frame.camera ?? frame.bounds;
     const sheet: Point[] =
       compiled.startShape === "strip" ? [] : [[bx0, by0], [bx1, by0], [bx1, by1], [bx0, by1]];
-    const placed = (seen: (pose: Pose) => Pose, grounds: Pose[]) => {
-      const posed = active.map((panel) => {
-        const pose = seen(panel.pose);
-        return { panel, pose, pts3d: panel.poly.map((p) => map(pose, p)) };
-      });
+    let count = 0;
+    for (const { poly } of active) count += poly.length;
+    if (corners.length < count * 3) corners = new Float64Array(count * 4);
+    /** Fills `corners` with x, y and height of every corner, and returns the box around them. */
+    const place = (poses: Pose[], grounds: Pose[]) => {
       const box = [Infinity, Infinity, -Infinity, -Infinity];
-      for (const [x, y] of [...posed.flatMap((p) => p.pts3d), ...grounds.flatMap((ground) => sheet.map((p) => map(ground, p)))]) {
+      const reach = (x: number, y: number) => {
         if (x < box[0]) box[0] = x;
         if (y < box[1]) box[1] = y;
         if (x > box[2]) box[2] = x;
         if (y > box[3]) box[3] = y;
+      };
+      let c = 0;
+      for (let i = 0; i < active.length; i++) {
+        const [u, v, , o] = poses[i];
+        for (const p of active[i].poly) {
+          const x = (corners[c++] = o[0] + p[0] * u[0] + p[1] * v[0]);
+          const y = (corners[c++] = o[1] + p[0] * u[1] + p[1] * v[1]);
+          corners[c++] = o[2] + p[0] * u[2] + p[1] * v[2];
+          reach(x, y);
+        }
       }
-      return { posed, box };
+      for (const ground of grounds) for (const p of sheet) {
+        const [x, y] = map(ground, p);
+        reach(x, y);
+      }
+      return box;
     };
-    let { posed, box } = placed((pose) => pose, [flat]);
+    let poses = active.map((panel) => panel.pose);
+    let box = place(poses, [flat]);
     const pivot: Point = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
     const { lamp, eye } = lookFrom(from, pivot);
     if (from.tilt || from.turn) {
       // Room for every turn on the way here: fitting each turn by itself would zoom the paper in
       // and out with every quarter turn.
       const turns = from.turn ? Array.from({ length: SWEEP + 1 }, (_, k) => k / SWEEP) : [1];
-      ({ posed, box } = placed(
-        eye,
-        turns.map((k) => lookFrom({ ...from, turn: from.turn * k }, pivot).eye(flat)),
-      ));
+      poses = poses.map(eye);
+      box = place(poses, turns.map((k) => lookFrom({ ...from, turn: from.turn * k }, pivot).eye(flat)));
     }
     const [x0, y0, x1, y1] = box;
 
@@ -885,12 +932,40 @@ export function chainRenderer(
       }
       return lens;
     };
-    const outlines = posed.map(({ panel, pts3d }) => pts3d.map(lensOf(panel)));
+    // Which side of a panel shows is decided on screen: perspective can reveal the lower side of a
+    // panel that still leans towards the viewer.
+    const faces: Face[] = [];
     // Paper reaching far up to the eye looks larger than its own size, so make room for that too.
-    let [wide, high] = [0, 0];
-    for (const [x, y] of outlines.flat()) {
-      wide = Math.max(wide, Math.abs(x - cx));
-      high = Math.max(high, Math.abs(y - cy));
+    let wide = 0;
+    let high = 0;
+    for (let i = 0, c = 0; i < active.length; i++) {
+      const panel = active[i];
+      const pose = poses[i];
+      const { x: ex, y: ey, perspective } = lensOf(panel);
+      const m = panel.poly.length;
+      const start = c;
+      let twice = 0;
+      for (let k = 0; k < m; k++, c += 3) {
+        const larger = magnify(corners[c + 2], perspective);
+        const x = (corners[c] = ex + (corners[c] - ex) * larger);
+        const y = (corners[c + 1] = ey + (corners[c + 1] - ey) * larger);
+        corners[c + 2] = screenHeight(corners[c + 2], larger);
+        wide = Math.max(wide, Math.abs(x - cx));
+        high = Math.max(high, Math.abs(y - cy));
+        if (k) twice += corners[c - 3] * y - x * corners[c - 2];
+      }
+      twice += corners[c - 3] * corners[start + 1] - corners[start] * corners[c - 2];
+      const up = twice * signedArea(panel.poly) >= 0;
+      if (panel.outward && panel.outward > 0 !== up) continue;
+      const shape: Point[] = new Array(m);
+      const heights: number[] = new Array(m);
+      for (let k = 0; k < m; k++) {
+        shape[k] = [corners[start + k * 3], corners[start + k * 3 + 1]];
+        heights[k] = corners[start + k * 3 + 2];
+      }
+      // Layers count upwards from the table; seen from the other side, the stack is the other way up.
+      const layer = panel.pose[2][2] < 0 === pose[2][2] < 0 ? panel.layer : -panel.layer;
+      faces.push({ panel, pose, shape, heights, layer, up });
     }
     const scale = Math.min(
       canvas.width / (bw + padX * 2),
@@ -901,18 +976,6 @@ export function chainRenderer(
     const seamWidth = 1.15 / (scale || 1);
     // About one screen pixel, whatever the canvas resolution.
     const unit = Math.max(canvas.width, canvas.height) / 760 / (scale || 1);
-
-    // Which side of a panel shows is decided on screen: perspective can reveal the lower side of a
-    // panel that still leans towards the viewer.
-    const faces = posed.flatMap(({ panel, pose, pts3d }, i) => {
-      const shape = outlines[i];
-      const up = signedArea(shape) * signedArea(panel.poly) >= 0;
-      if (panel.outward && panel.outward > 0 !== up) return [];
-      const heights = pts3d.map((p) => screenHeight(p[2], magnify(p[2], (panel.sheet ?? frame).perspective)));
-      // Layers count upwards from the table; seen from the other side, the stack is the other way up.
-      const layer = panel.pose[2][2] < 0 === pose[2][2] < 0 ? panel.layer : -panel.layer;
-      return [{ panel, pose, shape, heights, layer, up }];
-    });
 
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -932,7 +995,7 @@ export function chainRenderer(
       return rgbOf(base).map((v) => Math.min(255, Math.max(0, v + light))) as Rgb;
     };
     // The pleats of one sheet blur together, so every sheet has its own detail.
-    const runs = new Map<SheetLook, { faces: typeof faces; pleats: ReturnType<typeof pleatDetail>; next: number }>();
+    const runs = new Map<SheetLook, { faces: Face[]; pleats: ReturnType<typeof pleatDetail>; next: number }>();
     for (const face of faces) {
       if (!face.panel.pleat) continue;
       const look = face.panel.sheet ?? frame;
@@ -947,25 +1010,62 @@ export function chainRenderer(
         color: colorOf(panel, !up !== panel.odd),
       })),
     );
-    const details = faces.map(({ panel }) => {
-      const run = panel.pleat && runs.get(panel.sheet ?? frame);
-      return run ? { detail: run.pleats.detail[run.next++], average: run.pleats.average } : { detail: 1 };
-    });
+    // A sheet whose pleats have all blurred is one plain face. A letter can have hundreds of them.
+    const merged = new Map<SheetLook, Face>();
+    for (const [look, run] of runs) {
+      const plies = run.faces;
+      if (scene.overlay || plies.length < 4 || run.pleats.detail.some((d) => d > 0)) continue;
+      if (look.prints && look.colorBlend > 0) continue;
+      const wide = plies.some(({ panel: { poly } }) =>
+        Math.hypot(poly[2][0] - poly[1][0], poly[2][1] - poly[1][1]) * scale > NARROW);
+      if (wide) continue;
+      // All pleats open by one angle, so the first and the last two reach as far as any.
+      const ends = [...plies.slice(0, 2), ...plies.slice(-2)];
+      const points = ends.flatMap((face) => face.shape);
+      const heights = ends.flatMap((face) => face.heights);
+      const ring = around(points);
+      if (ring.length < 3) continue;
+      const net = plies.reduce((sum, { shape, up }) => sum + Math.abs(signedArea(shape)) * (up ? 1 : -1), 0);
+      const front = plies.slice(0, 2).find(({ up }) => up === net >= 0) ?? plies[0];
+      merged.set(look, { ...front, shape: ring.map((i) => points[i]), heights: ring.map((i) => heights[i]) });
+    }
+    const shown: Face[] = [];
+    const details: { detail: number; average?: Rgb }[] = [];
+    for (const face of faces) {
+      const look = face.panel.sheet ?? frame;
+      const run = face.panel.pleat && runs.get(look);
+      if (!run) {
+        if (turnedToViewer(face.pose) <= 0 && Math.abs(signedArea(face.shape)) * scale * scale < TRACE) continue;
+        shown.push(face);
+        details.push({ detail: 1 });
+        continue;
+      }
+      const { average, detail } = run.pleats;
+      const whole = merged.get(look);
+      const at = run.next++;
+      if (whole && at) continue;
+      shown.push(whole ?? face);
+      details.push({ detail: detail[at], average });
+    }
+
+    // Paper that shows through while it fades must be complete.
+    if (alpha >= 1) for (const face of shown) face.coverable = room(face.shape, unit) < TIGHT;
 
     const trace = (ring: Point[]) => {
       ring.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath();
     };
 
-    for (const i of paintOrder(faces)) {
-      const { panel, pose, shape, up } = faces[i];
+    for (const i of paintOrder(shown)) {
+      const { panel, pose, shape, up } = shown[i];
       const lens = lensOf(panel);
       const { prints, colorBlend } = panel.sheet ?? frame;
       const facing = turnedToViewer(pose);
       const edgeOn = facing <= 0;
       const { detail, average } = details[i];
       const pressed = Math.min(1, panel.foldAmount * 4) * facing * detail;
-      if (!edgeOn) material.shadow(shape, unit, pressed);
+      const size = edgeOn ? 0 : room(shape, unit);
+      if (!edgeOn) material.shadow(shape, unit, pressed, size);
       ctx.beginPath();
       trace(shape);
 
@@ -1020,16 +1120,20 @@ export function chainRenderer(
         const [a, b, c, d] = [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1]];
         material.fibres(shape, [a, b, c, d, o[0] - a * px - c * py, o[1] - b * px - d * py], unit);
         material.relief(shape, pressed);
-        material.rims(shape, unit, pressed);
+        material.rims(shape, unit, pressed, size);
       }
 
       // Crease lines fade as a panel turns edge-on, instead of vanishing behind its neighbour.
       const drawn = facing * detail;
-      const showCrease = panel.isCrease && (scene.overlay || panel.foldAmount > 0.02);
+      const showCrease =
+        (scene.lines || scene.thickness || scene.overlay) &&
+        panel.parent >= 0 &&
+        panel.isCrease &&
+        (scene.overlay || (panel.foldAmount > 0.02 && drawn >= 0.005));
       if (showCrease) {
         ctx.save();
         ctx.clip();
-        if (showCrease && scene.lines && panel.parent >= 0) {
+        if (scene.lines) {
           const ca = lens(map(pose, panel.crease[0]));
           const cb = lens(map(pose, panel.crease[1]));
           const creaseAlpha =
@@ -1045,7 +1149,7 @@ export function chainRenderer(
             `rgba(255,255,255,${creaseAlpha.toFixed(2)})`,
           );
         }
-        if (showCrease && scene.thickness && panel.parent >= 0) {
+        if (scene.thickness) {
           const ca = lens(map(pose, panel.crease[0]));
           const cb = lens(map(pose, panel.crease[1]));
           const edgeAlpha = drawn * Math.min(0.5, Math.sin(panel.foldAmount * Math.PI) * 0.55);
@@ -1059,7 +1163,7 @@ export function chainRenderer(
             );
           }
         }
-        if (scene.overlay && panel.isCrease && panel.parent >= 0) {
+        if (scene.overlay) {
           const ca = lens(map(pose, panel.crease[0]));
           const cb = lens(map(pose, panel.crease[1]));
           strokeLine(ctx, ca, cb, scene.lineWidth * 1.2 * zoom, "rgba(255,255,255,0.5)");

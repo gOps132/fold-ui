@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
-import { Playground } from "./playground";
+import { Canvas } from "./canvas";
 import "../paper.css";
-import "./playground.css";
+import "./editor/playground.css";
+import "./canvas.css";
 
 export const metadata: Metadata = {
   title: "Playground: fold-ui",
-  description:
-    "Shape folded paper text live: start shape, order, envelope, creases, shading and spring. Copy the config as JSON or React.",
+  description: "A sheet to fill with folded paper: add words, shapes and chains, set each one and copy the code.",
 };
 
 export default function Page() {
-  return <Playground />;
+  return <Canvas />;
 }
