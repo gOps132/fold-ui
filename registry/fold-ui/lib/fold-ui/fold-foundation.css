@@ -1386,6 +1386,38 @@
     background-color: color-mix(in srgb, var(--sheet-fg, var(--fold-ink)) 8%, transparent);
     border-color: var(--sheet-rule, var(--fold-rule));
   }
+
+  .fold-bubble {
+    border-radius: 0;
+  }
+
+  .fold-bubble[data-variant="default"]::after,
+  .fold-bubble[data-variant="muted"]::after,
+  .fold-bubble[data-variant="secondary"]::after,
+  .fold-bubble[data-variant="primary"]::after,
+  .fold-bubble[data-variant="destructive"]::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+    background-color: var(--sheet-rule, var(--fold-rule));
+  }
+
+  .fold-bubble[data-side="start"]::after {
+    left: 0;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+
+  .fold-bubble[data-side="end"]::after {
+    right: 0;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+
+  .fold-bubble-reactions {
+    border-radius: 0;
+  }
 }
 
 @media (hover: hover) {

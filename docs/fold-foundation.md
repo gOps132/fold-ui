@@ -971,3 +971,43 @@ export default function Demo() {
 | `disabled` | `boolean` | Disables the trigger and inline actions. |
 | `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Paper surface colour. |
 | `className` | `string` | Classes on the root element. |
+
+### Bubble (`fold-bubble`)
+
+Framed conversational surface on square cut paper with a sender-oriented corner mark. Static look with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-bubble.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldBubble,
+  FoldBubbleContent,
+  FoldBubbleGroup,
+  FoldBubbleReactions,
+} from "@/components/ui/fold-bubble";
+
+export default function Demo() {
+  return (
+    <FoldBubbleGroup side="end">
+      <FoldBubble variant="primary">
+        <FoldBubbleContent>Lock the trim size and send to press.</FoldBubbleContent>
+        <FoldBubbleReactions>
+          <span>Approved · 1</span>
+        </FoldBubbleReactions>
+      </FoldBubble>
+    </FoldBubbleGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` | `"default" \| "primary" \| "secondary" \| "muted" \| "outline" \| "destructive" \| "ghost"` | Paper surface role. |
+| `side` | `"start" \| "end"` | Sender side and corner mark orientation. |
+| `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Explicit paper tone override. |
+| `disabled` | `boolean` | Mutes the bubble and sets `aria-disabled`. |
+| `className` | `string` | Classes on the bubble element. |
