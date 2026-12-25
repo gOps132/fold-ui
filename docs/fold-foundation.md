@@ -1194,3 +1194,34 @@ export default function Demo() {
 | `variant` | `"default" \| "destructive"` | Styles `FoldAlertDialogAction` in ink or accent. |
 | `asChild` | `boolean` | Merges trigger, action, or cancel props onto a child element. |
 | `grain, speed` | `number` | Paper grain and fold speed. |
+
+### Combobox (`fold-combobox`)
+
+An autocomplete text input whose filtered option list unfolds leaf by leaf from the field.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-combobox.json
+```
+
+```tsx
+import { FoldCombobox } from "@/components/ui/fold-combobox";
+
+const stocks = [
+  { value: "kozo", label: "Kozo Natural", detail: "35 gsm" },
+  { value: "gampi", label: "Gampi Torinoko", detail: "42 gsm" },
+];
+
+export default function Demo() {
+  return <FoldCombobox label="Paper stock" options={stocks} clearable />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label, hideLabel` | `string, boolean` | Accessible label for the combobox input. |
+| `options` | `FoldComboboxOption[]` | Items with `value`, `label`, optional `detail` and `disabled`. |
+| `value, defaultValue` | `string` | Controlled or initial selected value. |
+| `onValueChange` | `(value: string) => void` | Called when an option is chosen or cleared. |
+| `placeholder, emptyText` | `string` | Input placeholder and empty-filter text. |
+| `name, disabled, clearable` | `string, boolean, boolean` | Hidden form input, disabled state, and clear button. |
+| `grain, speed` | `number` | Paper grain and fold speed. |
