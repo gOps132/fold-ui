@@ -923,3 +923,71 @@ export default function Demo() {
 | `autoplay, scroll, progress` | `boolean, boolean, number` | What drives the fold. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `className` | `string` | Classes on the outer element. |
+
+### Scroll Fold Stack (`scroll-fold-stack`)
+
+Sticky flaps (`ScrollFoldStack` and `ScrollFoldFlap`) that fold flat one after another as the page or a scroll container scrolls, 1:1 with the scroll distance.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/scroll-fold-stack.json
+```
+
+```tsx
+"use client";
+
+import { ScrollFoldStack, ScrollFoldFlap } from "@/components/ui/scroll-fold-stack";
+
+export default function Demo() {
+  return (
+    <ScrollFoldStack reserveHeight className="top-0">
+      <ScrollFoldFlap flapClassName="bg-[var(--fold-surface)] border-b border-[var(--fold-rule)] p-4">
+        Header band
+      </ScrollFoldFlap>
+      <ScrollFoldFlap flapClassName="bg-[var(--fold-stage)] border-b border-[var(--fold-rule)] p-4">
+        Sub-bar that folds away first
+      </ScrollFoldFlap>
+    </ScrollFoldStack>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `order` | `"bottom-up" \| "top-down"` | Which flap folds first as you scroll down. |
+| `reserveHeight` | `boolean` | Makes the stack sticky and keeps its unfolded height reserved below it. |
+| `perspective, angle` | `number, number` | Perspective distance and maximum fold angle in degrees. |
+| `creaseOpacity, creaseColor` | `number, string` | Crease shading darkness and `"r g b"` colour triplet. |
+| `scrollContainerRef` | `RefObject<HTMLElement \| null>` | Scroll container; defaults to `window`. |
+| `onProgressChange` | `(progress: number) => void` | Fires with overall scroll progress from 0 (open) to 1 (folded). |
+
+### Viewport Unfold (`viewport-unfold`)
+
+A sheet hinged at one edge that unfolds flat in 3D as it scrolls into view, and folds again as it leaves.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/viewport-unfold.json
+```
+
+```tsx
+"use client";
+
+import { ViewportUnfold } from "@/components/ui/viewport-unfold";
+
+export default function Demo() {
+  return (
+    <ViewportUnfold sheetClassName="bg-[var(--fold-surface)] border border-[var(--fold-rule)] p-6">
+      Content that opens out flat as it enters the viewport.
+    </ViewportUnfold>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `origin` | `"top" \| "bottom"` | Hinge edge around which the panel unfolds. |
+| `angle, perspective` | `number, number` | Resting tilt angle in degrees (default 76) and perspective distance. |
+| `spanRatio` | `number` | Fraction of the element height over which the unfold completes. |
+| `creaseOpacity, creaseColor` | `number, string` | Crease shading darkness and `"r g b"` colour triplet. |
+| `scrollContainerRef` | `RefObject<HTMLElement \| null>` | Scroll container; defaults to `window`. |
+| `sheetClassName` | `string` | Classes on the 3D hinged sheet. |
+| `onFoldChange` | `(fold: number) => void` | Fires with fold progress from 1 (folded) to 0 (flat). |
