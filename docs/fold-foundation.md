@@ -1146,3 +1146,51 @@ export default function Demo() {
 | `onOpenChange` | `(open: boolean) => void` | Called when the popover opens or closes. |
 | `side, align, sideOffset` | `"bottom" \| "top", "start" \| "center" \| "end", number` | Placement on `FoldPopoverContent`. |
 | `asChild` | `boolean` | Merges trigger or close props onto a single child element. |
+
+### Alert Dialog (`fold-alert-dialog`)
+
+A two-leaf confirmation notice that unfolds without allowing outside dismissal.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-alert-dialog.json
+```
+
+```tsx
+import {
+  FoldAlertDialog,
+  FoldAlertDialogAction,
+  FoldAlertDialogCancel,
+  FoldAlertDialogContent,
+  FoldAlertDialogDescription,
+  FoldAlertDialogFooter,
+  FoldAlertDialogHeader,
+  FoldAlertDialogTitle,
+  FoldAlertDialogTrigger,
+} from "@/components/ui/fold-alert-dialog";
+
+export default function Demo() {
+  return (
+    <FoldAlertDialog>
+      <FoldAlertDialogTrigger>Discard batch</FoldAlertDialogTrigger>
+      <FoldAlertDialogContent>
+        <FoldAlertDialogHeader>
+          <FoldAlertDialogTitle>Discard batch?</FoldAlertDialogTitle>
+          <FoldAlertDialogDescription>This cannot be undone.</FoldAlertDialogDescription>
+        </FoldAlertDialogHeader>
+        <FoldAlertDialogFooter>
+          <FoldAlertDialogCancel>Cancel</FoldAlertDialogCancel>
+          <FoldAlertDialogAction variant="destructive">Discard</FoldAlertDialogAction>
+        </FoldAlertDialogFooter>
+      </FoldAlertDialogContent>
+    </FoldAlertDialog>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen` | `boolean` | Controlled or initial open state. |
+| `onOpenChange` | `(open: boolean) => void` | Called when opened or closed. |
+| `variant` | `"default" \| "destructive"` | Styles `FoldAlertDialogAction` in ink or accent. |
+| `asChild` | `boolean` | Merges trigger, action, or cancel props onto a child element. |
+| `grain, speed` | `number` | Paper grain and fold speed. |

@@ -6,6 +6,7 @@ import ToggleGroupDemo from "@/app/_landing/demos/toggle-group";
 import SliderDemo from "@/app/_landing/demos/slider";
 import PaginationDemo from "@/app/_landing/demos/pagination";
 import PopoverDemo from "@/app/_landing/demos/popover";
+import AlertDialogDemo from "@/app/_landing/demos/alert-dialog";
 
 export const metadata: Metadata = {
   title: "Fold Everyday fixtures",
@@ -20,6 +21,7 @@ const DEMOS: { id: string; title: string; Component: React.ComponentType }[] = [
   { id: "slider", title: "Slider", Component: SliderDemo },
   { id: "pagination", title: "Pagination", Component: PaginationDemo },
   { id: "popover", title: "Popover", Component: PopoverDemo },
+  { id: "alert-dialog", title: "Alert Dialog", Component: AlertDialogDemo },
 ];
 
 export default function Page() {
