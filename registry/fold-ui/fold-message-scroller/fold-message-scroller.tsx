@@ -593,7 +593,7 @@ export const FoldMessageScrollerButton = React.forwardRef<
         data-fold-scroller-button=""
         data-visible={visible ? "true" : "false"}
         className={cn(
-          "fold-message-scroller-btn inline-flex min-h-11 items-center gap-2 border border-[var(--fold-rule-strong)] bg-[var(--fold-block-ink)] px-3.5 py-2 text-xs font-medium text-[var(--fold-on-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)] disabled:opacity-50",
+          "fold-message-scroller-btn inline-flex min-h-11 items-center gap-2 border border-[var(--fold-rule-strong)] bg-[var(--fold-block-ink)] px-3.5 py-2 text-xs font-medium text-[var(--fold-on-ink)] shadow-[0_0_0_2px_var(--fold-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)] disabled:opacity-50",
           visible ? "pointer-events-auto cursor-pointer" : "pointer-events-none",
           className,
         )}

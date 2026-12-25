@@ -80,7 +80,7 @@ export const FoldTraceLine = React.forwardRef<HTMLLIElement, FoldTraceLineProps>
           data-fold-trace-line=""
           data-status={status}
           className={cn(
-            "fold-trace-line relative flex min-w-0 items-center gap-2.5 py-1 text-sm text-[var(--fold-ink)]",
+            "fold-trace-line relative flex min-w-0 items-center gap-2.5 border border-transparent px-1 py-1 text-sm text-[var(--fold-ink)]",
             className,
           )}
           {...rest}
@@ -304,7 +304,7 @@ export const FoldTraceCollapsibleContent = React.forwardRef<
         role="region"
         aria-labelledby={ctx?.triggerId}
         data-fold-trace-content=""
-        className={cn("fold-trace-content ml-3 border-l border-[var(--fold-rule)] pl-4 pt-1 pb-2", className)}
+        className={cn("fold-trace-content ml-4 border-l border-[var(--fold-rule)] pl-[22px] pt-1 pb-2", className)}
         {...rest}
       >
         <Sheet

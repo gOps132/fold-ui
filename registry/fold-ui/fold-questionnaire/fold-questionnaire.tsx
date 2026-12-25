@@ -157,7 +157,7 @@ export const FoldQuestionnaire = React.forwardRef<HTMLFormElement, FoldQuestionn
       onKeyDown,
       disabled = false,
       tone = "surface",
-      grain,
+      grain = 0,
       speed = 1,
       className,
       children,
@@ -418,7 +418,7 @@ export const FoldQuestionnaire = React.forwardRef<HTMLFormElement, FoldQuestionn
             tone={tone}
             grain={grain}
             speed={speed}
-            className="fold-questionnaire-sheet flex min-w-0 flex-col gap-4 border border-[var(--fold-rule)] p-5"
+            className="fold-questionnaire-sheet flex min-w-0 flex-col gap-4 border border-[var(--fold-rule)] bg-none p-5"
           >
             {before}
             {total > 0 && <FoldPages page={step} render={renderPage} className="min-w-0" />}

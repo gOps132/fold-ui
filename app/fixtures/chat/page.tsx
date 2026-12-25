@@ -13,12 +13,12 @@ export const metadata: Metadata = {
 };
 
 const DEMOS = [
-  { id: "attachment", title: "Attachment", Component: AttachmentDemo },
-  { id: "bubble", title: "Bubble", Component: BubbleDemo },
-  { id: "message", title: "Message", Component: MessageDemo },
-  { id: "message-scroller", title: "Message Scroller", Component: MessageScrollerDemo },
-  { id: "questionnaire", title: "Questionnaire", Component: QuestionnaireDemo },
-  { id: "trace", title: "Trace", Component: TraceDemo },
+  { id: "attachment", title: "Attachment", maxWidth: "max-w-md", Component: AttachmentDemo },
+  { id: "bubble", title: "Bubble", maxWidth: "max-w-md", Component: BubbleDemo },
+  { id: "message", title: "Message", maxWidth: "max-w-lg", Component: MessageDemo },
+  { id: "message-scroller", title: "Message Scroller", maxWidth: "max-w-lg", Component: MessageScrollerDemo },
+  { id: "questionnaire", title: "Questionnaire", maxWidth: "max-w-md", Component: QuestionnaireDemo },
+  { id: "trace", title: "Trace", maxWidth: "max-w-md", Component: TraceDemo },
 ] as const;
 
 export default function ChatFixturesPage() {
@@ -30,7 +30,7 @@ export default function ChatFixturesPage() {
       </header>
 
       <div className="flex flex-col gap-10">
-        {DEMOS.map(({ id, title, Component }) => (
+        {DEMOS.map(({ id, title, maxWidth, Component }) => (
           <section
             key={id}
             data-fixture={id}
@@ -39,7 +39,7 @@ export default function ChatFixturesPage() {
           >
             <h2
               id={`fixture-${id}`}
-              className="w-full max-w-md text-xs font-medium tracking-wide text-[var(--fold-ink-muted)] uppercase"
+              className={`w-full ${maxWidth} text-xs font-medium tracking-wide text-[var(--fold-ink-muted)] uppercase`}
             >
               {title}
             </h2>

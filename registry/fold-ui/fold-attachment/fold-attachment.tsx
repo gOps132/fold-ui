@@ -344,7 +344,7 @@ export const FoldAttachmentTrigger = React.forwardRef<
       disabled={isDisabled}
       data-fold-attachment-trigger=""
       className={cn(
-        "fold-attachment-trigger absolute inset-0 z-0 min-h-11 min-w-11 cursor-pointer bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--fold-accent)] disabled:cursor-not-allowed",
+        "fold-attachment-trigger absolute inset-0 z-0 min-h-11 min-w-11 cursor-pointer overflow-hidden bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--fold-accent)] disabled:cursor-not-allowed",
         className,
       )}
       {...rest}
