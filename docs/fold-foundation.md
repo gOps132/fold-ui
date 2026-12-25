@@ -1011,3 +1011,45 @@ export default function Demo() {
 | `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Explicit paper tone override. |
 | `disabled` | `boolean` | Mutes the bubble and sets `aria-disabled`. |
 | `className` | `string` | Classes on the bubble element. |
+
+### Message (`fold-message`)
+
+Single turn row in a conversation with a square avatar stamp, header, body, footer, and action toolbar. Static paper layout with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-message.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldMessage,
+  FoldMessageAvatar,
+  FoldMessageContent,
+  FoldMessageFooter,
+  FoldMessageHeader,
+} from "@/components/ui/fold-message";
+
+export default function Demo() {
+  return (
+    <FoldMessage align="start">
+      <FoldMessageAvatar fallback="ED" alt="Editor" />
+      <FoldMessageContent>
+        <FoldMessageHeader>
+          <span>Editor</span>
+          <time>14:05</time>
+        </FoldMessageHeader>
+        <p>3 mm outer bleed is set.</p>
+        <FoldMessageFooter>Read</FoldMessageFooter>
+      </FoldMessageContent>
+    </FoldMessage>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `align` | `"start" \| "end"` | Side of the conversation row. |
+| `disabled` | `boolean` | Mutes the row and sets `aria-disabled`. |
+| `className` | `string` | Classes on the root `<article>` element. |
