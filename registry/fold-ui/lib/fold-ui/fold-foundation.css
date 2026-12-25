@@ -1595,6 +1595,46 @@
   button.fold-badge-link:focus-visible {
     text-decoration: underline;
   }
+
+  /* Kbd: pressed paper keycap with crisp 2px base thickness, zero blur. */
+  .fold-kbd {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding-inline: 0.375rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    box-shadow: 0 2px 0 0 var(--fold-rule-strong);
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    vertical-align: middle;
+    user-select: none;
+  }
+
+  .fold-kbd::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-kbd-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-family: inherit;
+  }
 }
 
 @media (hover: hover) {

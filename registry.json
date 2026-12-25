@@ -22730,6 +22730,116 @@
       }
     },
     {
+      "name": "fold-kbd",
+      "type": "registry:ui",
+      "title": "Fold Kbd",
+      "description": "Pressed cut-paper keyboard shortcut keycaps using semantic kbd elements and zero-blur base edges.",
+      "files": [
+        {
+          "path": "registry/fold-ui/fold-kbd/fold-kbd.tsx",
+          "type": "registry:ui"
+        }
+      ],
+      "cssVars": {
+        "light": {
+          "fold-face": "#a62c37",
+          "fold-back": "#a5c8d1",
+          "fold-on-back": "#111314"
+        },
+        "dark": {
+          "fold-face": "#d85a47",
+          "fold-back": "#86aba2",
+          "fold-on-back": "#111618"
+        }
+      },
+      "css": {
+        ":root": {
+          "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+          "--fold-nav": "var(--nav, var(--fold-surface))",
+          "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+          "--fold-ink": "var(--ink, var(--foreground, #111314))",
+          "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+          "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+          "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+          "--fold-accent": "var(--primary, #a62c37)",
+          "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+          "--fold-block-ink": "var(--block-1, #16202a)",
+          "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+          "--fold-block-2": "var(--block-2, #1f463d)",
+          "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+          "--fold-block-3": "var(--block-3, #c99b49)",
+          "--fold-on-block-3": "var(--on-block-3, #111314)",
+          "--fold-crease": "17 19 20",
+          "--fold-lit": "var(--lit, 255 252 244)",
+          "--fold-shade": "var(--shade, 22 32 42)",
+          "--fold-grain": "1",
+          "--fold-speed": "1",
+          "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+          "--fold-seam": "var(--seam, 6px)",
+          "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+          "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
+        },
+        ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+          "--fold-surface": "#1b2026",
+          "--fold-nav": "#171c22",
+          "--fold-stage": "#242b33",
+          "--fold-ink": "#efe7d8",
+          "--fold-ink-muted": "#b7afa0",
+          "--fold-rule": "#3e4752",
+          "--fold-rule-strong": "#efe7d8",
+          "--fold-accent": "var(--primary, #e8735f)",
+          "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+          "--fold-block-ink": "#11151a",
+          "--fold-on-ink": "#efe7d8",
+          "--fold-block-2": "#244d43",
+          "--fold-on-block-2": "#efe7d8",
+          "--fold-block-3": "#cfa252",
+          "--fold-on-block-3": "#14171a",
+          "--fold-crease": "0 0 0",
+          "--fold-lit": "255 250 240",
+          "--fold-shade": "0 0 0"
+        },
+        "@layer components": {
+          ".fold-kbd": {
+            "position": "relative",
+            "display": "inline-flex",
+            "align-items": "center",
+            "justify-content": "center",
+            "gap": "0.25rem",
+            "min-width": "1.5rem",
+            "height": "1.5rem",
+            "padding-inline": "0.375rem",
+            "border": "1px solid var(--fold-rule-strong)",
+            "border-radius": "0",
+            "background": "var(--fold-surface)",
+            "color": "var(--fold-ink)",
+            "box-shadow": "0 2px 0 0 var(--fold-rule-strong)",
+            "font-family": "var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace)",
+            "font-size": "0.75rem",
+            "font-weight": "500",
+            "line-height": "1",
+            "font-variant-numeric": "tabular-nums",
+            "vertical-align": "middle",
+            "user-select": "none"
+          },
+          ".fold-kbd::before": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "background-image": "var(--fold-washi)",
+            "opacity": "var(--fold-grain, 1)"
+          },
+          ".fold-kbd-group": {
+            "display": "inline-flex",
+            "align-items": "center",
+            "gap": "0.25rem",
+            "font-family": "inherit"
+          }
+        }
+      }
+    },
+    {
       "name": "origami-figure",
       "type": "registry:ui",
       "title": "Origami Figure",

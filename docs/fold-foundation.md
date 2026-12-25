@@ -1002,3 +1002,32 @@ export default function Demo() {
 | `asChild` | `boolean` | Merges props, class, and ref onto the child element. |
 | `grain` | `number` | Paper fibre, 0 to 1. |
 | `className` | `string` | Classes on the badge element. |
+
+### Kbd (`fold-kbd`)
+
+A cut-paper keycap rendered with semantic `<kbd>` and a crisp offset base edge. Static paper with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-kbd.json
+```
+
+```tsx
+"use client";
+
+import { FoldKbd, FoldKbdGroup } from "@/components/ui/fold-kbd";
+
+export default function Demo() {
+  return (
+    <FoldKbdGroup>
+      <FoldKbd>⌘</FoldKbd>
+      <span aria-hidden="true">+</span>
+      <FoldKbd>K</FoldKbd>
+    </FoldKbdGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `grain` | `number` | Paper fibre on `FoldKbd`, 0 to 1. |
+| `className` | `string` | Classes on `FoldKbd` or `FoldKbdGroup`. |
