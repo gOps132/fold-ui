@@ -1031,3 +1031,47 @@ export default function Demo() {
 | :--- | :--- | :--- |
 | `grain` | `number` | Paper fibre on `FoldKbd`, 0 to 1. |
 | `className` | `string` | Classes on `FoldKbd` or `FoldKbdGroup`. |
+
+### Empty (`fold-empty`)
+
+A blank cut-paper sheet for empty states, framed by a dashed crease border and a static turned corner. Static paper with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-empty.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldEmpty,
+  FoldEmptyContent,
+  FoldEmptyDescription,
+  FoldEmptyHeader,
+  FoldEmptyMedia,
+  FoldEmptyTitle,
+} from "@/components/ui/fold-empty";
+
+export default function Demo() {
+  return (
+    <FoldEmpty className="max-w-md">
+      <FoldEmptyHeader>
+        <FoldEmptyMedia variant="icon">[]</FoldEmptyMedia>
+        <FoldEmptyTitle>No press proofs yet</FoldEmptyTitle>
+        <FoldEmptyDescription>
+          Start from a blank layout to compare stock weights.
+        </FoldEmptyDescription>
+      </FoldEmptyHeader>
+      <FoldEmptyContent>
+        <button type="button">New sheet</button>
+      </FoldEmptyContent>
+    </FoldEmpty>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `grain` | `number` | Paper fibre on `FoldEmpty`, 0 to 1. |
+| `variant` | `"default" \| "icon"` | Frame style on `FoldEmptyMedia`. |
+| `className` | `string` | Classes on any part. |
