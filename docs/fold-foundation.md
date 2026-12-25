@@ -1051,3 +1051,32 @@ export default function Demo({ loading }: { loading: boolean }) {
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `disabled` | `boolean` | Mutes the placeholder visually. |
 | `className` | `string` | Classes on the outer element. |
+
+### Spinner (`fold-spinner`)
+
+A four-flap paper indicator that never loops. Each flap folds only when real progress or a new status arrives, next to a polite text status.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-spinner.json
+```
+
+```tsx
+"use client";
+
+import { FoldSpinner } from "@/components/ui/fold-spinner";
+
+export default function Demo() {
+  return <FoldSpinner step={2} steps={4} status="Scoring valley creases" />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `status` | `string` | Status text shown and announced via `role="status"`. |
+| `value, max` | `number, number` | Continuous progress from `0` to `max` (`100` by default). |
+| `step, steps` | `number, number` | Discrete step progress (`steps` is `4` by default). |
+| `hideLabel` | `boolean` | Visually hides `status` while keeping it for screen readers. |
+| `size` | `"sm" \| "md" \| "lg"` | Glyph size. `"md"` by default. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Mutes the indicator visually. |
+| `className` | `string` | Classes on the outer element. |
