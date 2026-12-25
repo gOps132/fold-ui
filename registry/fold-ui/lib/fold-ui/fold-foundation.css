@@ -1890,6 +1890,157 @@
     position: absolute;
     inset: -14px;
   }
+
+  .fold-resize {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    background: var(--fold-surface);
+    border: 1px solid var(--fold-rule);
+    border-radius: 0;
+    overflow: hidden;
+  }
+
+  .fold-resize[data-orientation="horizontal"] {
+    flex-direction: row;
+  }
+
+  .fold-resize[data-orientation="vertical"] {
+    flex-direction: column;
+  }
+
+  .fold-resize[data-disabled="true"] {
+    opacity: 0.55;
+  }
+
+  .fold-resize-panel {
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    color: var(--fold-ink);
+  }
+
+  .fold-resize-panel[data-collapsed="true"] {
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .fold-resize-handle {
+    position: relative;
+    z-index: 3;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    touch-action: none;
+    background: transparent;
+    perspective: 420px;
+  }
+
+  .fold-resize-handle[data-orientation="horizontal"] {
+    width: 44px;
+    margin-inline: -21px;
+    cursor: col-resize;
+  }
+
+  .fold-resize-handle[data-orientation="vertical"] {
+    height: 44px;
+    margin-block: -21px;
+    width: 100%;
+    cursor: row-resize;
+  }
+
+  .fold-resize-handle[data-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  .fold-resize-handle:focus-visible {
+    outline: none;
+  }
+
+  .fold-resize-handle:focus-visible .fold-resize-seam {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  .fold-resize-line {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .fold-resize-handle[data-orientation="horizontal"] > .fold-resize-line {
+    inset-block: 0;
+    width: 2px;
+    border-inline-start: 1px solid var(--fold-rule);
+    border-inline-end: 1px solid rgb(var(--fold-lit) / 0.55);
+  }
+
+  .fold-resize-handle[data-orientation="vertical"] > .fold-resize-line {
+    inset-inline: 0;
+    height: 2px;
+    border-top: 1px solid var(--fold-rule);
+    border-bottom: 1px solid rgb(var(--fold-lit) / 0.55);
+  }
+
+  .fold-resize-handle[data-active="true"] > .fold-resize-line {
+    border-color: var(--fold-accent);
+  }
+
+  .fold-resize-seam {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    background: var(--fold-surface);
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    pointer-events: none;
+    transform-origin: center;
+    will-change: transform;
+  }
+
+  .fold-resize-seam::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-resize-handle[data-orientation="horizontal"] .fold-resize-seam {
+    width: 14px;
+    height: 32px;
+    flex-direction: row;
+  }
+
+  .fold-resize-handle[data-orientation="vertical"] .fold-resize-seam {
+    width: 32px;
+    height: 14px;
+    flex-direction: column;
+  }
+
+  .fold-resize-handle[data-active="true"] .fold-resize-seam {
+    background: var(--fold-back);
+    border-color: var(--fold-accent);
+  }
+
+  .fold-resize-grip {
+    display: block;
+    background: var(--fold-ink-muted);
+  }
+
+  .fold-resize-handle[data-orientation="horizontal"] .fold-resize-grip {
+    width: 1px;
+    height: 12px;
+  }
+
+  .fold-resize-handle[data-orientation="vertical"] .fold-resize-grip {
+    width: 12px;
+    height: 1px;
+  }
 }
 
 @media (hover: hover) {
@@ -1899,6 +2050,11 @@
 
   .fold-scroll-thumb:hover {
     background: var(--fold-accent);
+  }
+
+  .fold-resize-handle:not([data-disabled="true"]):hover .fold-resize-seam {
+    background: var(--fold-stage);
+    border-color: var(--fold-accent);
   }
 }
 
@@ -1922,6 +2078,11 @@
   .fold-scroll-lip {
     transform: none;
     transition: opacity 180ms ease;
+  }
+
+  .fold-resize-seam {
+    transform: none;
+    transition: opacity 180ms ease, background-color 180ms ease, border-color 180ms ease;
   }
 }
 /* === /fold-ui batch: content-b === */

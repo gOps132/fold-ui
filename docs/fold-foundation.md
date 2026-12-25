@@ -1164,3 +1164,42 @@ export default function Demo() {
 | `viewportClassName` | `string` | Classes on the inner scrollable viewport. |
 | `onScrollPositionChange` | `function` | Called with `{ top, left, progressY, progressX }` on scroll. |
 | `className` | `string` | Classes on the outer container. |
+
+### Resizable (`fold-resizable`)
+
+Split panels joined by a creased paper handle with 1:1 pointer dragging, WAI-ARIA window splitter keyboard controls, and RTL support.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-resizable.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldResizable,
+  FoldResizableHandle,
+  FoldResizablePanel,
+} from "@/components/ui/fold-resizable";
+
+export default function Demo() {
+  return (
+    <FoldResizable defaultLayout={[45, 55]} className="h-44 w-full max-w-lg">
+      <FoldResizablePanel minSize={20} className="p-4">Front face</FoldResizablePanel>
+      <FoldResizableHandle label="Resize panels" />
+      <FoldResizablePanel minSize={20} className="p-4">Reverse face</FoldResizablePanel>
+    </FoldResizable>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation, direction` | `"horizontal" \| "vertical"` | Axis along which panels sit. `"horizontal"` by default. |
+| `layout, defaultLayout, onLayoutChange` | `number[], number[], function` | Controlled or uncontrolled panel percentages. |
+| `minSize, maxSize, defaultSize` | `number` | Size bounds on each `FoldResizablePanel`. |
+| `collapsible, collapsedSize` | `boolean, number` | Lets a panel collapse when dragged or toggled with Enter. |
+| `withHandle, label` | `boolean, string` | Hinged seam tab and accessible label on `FoldResizableHandle`. |
+| `speed` | `number` | Seam fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Locks resizing on the group or a single handle. |
+| `className` | `string` | Classes on the outer element. |
