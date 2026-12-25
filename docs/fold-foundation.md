@@ -1075,3 +1075,45 @@ export default function Demo() {
 | `grain` | `number` | Paper fibre on `FoldEmpty`, 0 to 1. |
 | `variant` | `"default" \| "icon"` | Frame style on `FoldEmptyMedia`. |
 | `className` | `string` | Classes on any part. |
+
+### Marker (`fold-marker`)
+
+An inline log note, bordered status slip, or ruled separator line for transcripts and activity streams. Static paper with no looping animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-marker.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldMarker,
+  FoldMarkerContent,
+  FoldMarkerIcon,
+} from "@/components/ui/fold-marker";
+
+export default function Demo() {
+  return (
+    <div className="grid gap-3">
+      <FoldMarker>
+        <FoldMarkerIcon>*</FoldMarkerIcon>
+        <FoldMarkerContent>Switched branch</FoldMarkerContent>
+      </FoldMarker>
+      <FoldMarker variant="border">
+        <FoldMarkerContent>Ink density checked</FoldMarkerContent>
+      </FoldMarker>
+      <FoldMarker variant="separator">
+        <FoldMarkerContent>Second press run</FoldMarkerContent>
+      </FoldMarker>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` | `"default" \| "border" \| "separator"` | Inline note, bordered paper slip, or centered ruled line. |
+| `asChild` | `boolean` | Merges props, class, and ref onto the child element. |
+| `grain` | `number` | Paper fibre on `variant="border"`, 0 to 1. |
+| `className` | `string` | Classes on any part. |

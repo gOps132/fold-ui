@@ -1743,6 +1743,78 @@
     gap: 0.75rem;
     font-size: 0.875rem;
   }
+
+  /* Marker: inline note, bordered row, or crease-ruled separator. Static paper, no looping motion. */
+  .fold-marker {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+    border-radius: 0;
+    color: var(--fold-ink-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+
+  .fold-marker[data-variant="default"] {
+    padding: 0.25rem 0;
+  }
+
+  .fold-marker[data-variant="border"] {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--fold-rule);
+    border-left: 2px solid var(--fold-rule-strong);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-marker[data-variant="border"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-marker[data-variant="separator"] {
+    gap: 0.75rem;
+    justify-content: center;
+    padding-block: 0.25rem;
+    text-align: center;
+  }
+
+  .fold-marker[data-variant="separator"]::before,
+  .fold-marker[data-variant="separator"]::after {
+    content: "";
+    flex: 1 1 0%;
+    height: 1px;
+    background: var(--fold-rule);
+  }
+
+  .fold-marker-icon {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    color: var(--fold-ink);
+  }
+
+  .fold-marker-icon > svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .fold-marker-content {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (hover: hover) {
