@@ -51,3 +51,5 @@ export function DirectionDemo() {
     </div>
   );
 }
+
+export default DirectionDemo;

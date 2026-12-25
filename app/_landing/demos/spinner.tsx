@@ -37,3 +37,5 @@ export function SpinnerDemo() {
     </div>
   );
 }
+
+export default SpinnerDemo;

@@ -702,11 +702,42 @@ async function showcaseIndex(width) {
     `${at} Home returns to the first component`,
   );
 
+  // ArrowDown and ArrowUp step to adjacent entries cleanly.
+  await page.locator("#t-fold-button").focus();
+  await page.keyboard.press("ArrowDown");
+  await settled(page);
+  const afterDown = await page.locator('.d-item[aria-selected="true"]').getAttribute("id");
+  check(afterDown !== "t-fold-button" && Boolean(afterDown), `${at} ArrowDown moves to the next component (${afterDown})`);
+  await page.locator(`#${afterDown}`).focus();
+  await page.keyboard.press("ArrowUp");
+  await settled(page);
+  check(
+    (await page.locator("#t-fold-button").getAttribute("aria-selected")) === "true",
+    `${at} ArrowUp returns to Button`,
+  );
+
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
   check(overflow <= 0 && errors.length === 0, `${at} no overflow (${overflow}) or console errors ${errors.join(" | ")}`);
   await context.close();
+}
+
+/** Open the owning group by keyboard and select a component tab by keyboard. */
+async function pickByKeyboard(page, id) {
+  await ensureIndexOpen(page);
+  const tab = page.locator(`#t-${tabId(id)}`);
+  const group = page.locator(".d-group", { has: tab });
+  const toggle = group.locator(".d-group-toggle");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await waitCreaseFlat(group.locator(".d-group-drawer"));
+  } else {
+    await waitCreaseFlat(group.locator(".d-group-drawer"));
+  }
+  await tab.focus();
+  await page.keyboard.press("Enter");
 }
 
 for (const width of [1440, 390]) {
@@ -719,9 +750,7 @@ for (const width of [1440, 390]) {
 
   for (const [i, id] of IDS.entries()) {
     if (i) {
-      await ensureIndexOpen(page);
-      await page.locator(`#t-${tabId(IDS[i - 1])}`).focus();
-      await page.keyboard.press("ArrowDown");
+      await pickByKeyboard(page, id);
     }
     const done = await settled(page);
     await wait(page, 400);

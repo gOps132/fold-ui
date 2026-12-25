@@ -28,3 +28,5 @@ export function SkeletonDemo() {
     </div>
   );
 }
+
+export default SkeletonDemo;

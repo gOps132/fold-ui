@@ -39,3 +39,5 @@ export function ScrollAreaDemo() {
     </div>
   );
 }
+
+export default ScrollAreaDemo;

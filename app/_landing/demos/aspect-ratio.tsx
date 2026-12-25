@@ -64,3 +64,5 @@ export function AspectRatioDemo() {
     </div>
   );
 }
+
+export default AspectRatioDemo;

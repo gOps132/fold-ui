@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -12,33 +12,55 @@ import {
   nextIndexForKey,
 } from "@/app/_landing/entries/index";
 
-test("showcase entries: split into one file per group and preserve the 18 real components in order", () => {
-  const expectedGroups = [
-    ["actions", "Actions", ["Button", "Menu", "Tooltip"]],
-    ["forms", "Forms", ["Field", "Select", "Checkbox", "Switch", "Number", "Calendar"]],
-    ["surfaces", "Surfaces", ["Card", "Dialog", "Drawer", "Toast"]],
-    ["content", "Content", ["Tabs", "Accordion", "Progress"]],
-    ["origami", "Origami", ["Text", "Figure"]],
+test("showcase entries: split into one file per group and cover every demo once without duplicates", () => {
+  const expectedGroupMeta = [
+    ["actions", "Actions"],
+    ["forms", "Forms"],
+    ["surfaces", "Surfaces"],
+    ["content", "Content"],
+    ["chat", "Chat"],
+    ["origami", "Origami"],
   ];
 
-  assert.equal(SHOWCASE_GROUPS.length, expectedGroups.length);
-  for (const [i, [id, name, names]] of expectedGroups.entries()) {
+  assert.equal(SHOWCASE_GROUPS.length, expectedGroupMeta.length);
+  for (const [i, [id, name]] of expectedGroupMeta.entries()) {
     assert.ok(
       existsSync(new URL(`../app/_landing/entries/${id}.ts`, import.meta.url)),
       `missing group file app/_landing/entries/${id}.ts`,
     );
     assert.equal(SHOWCASE_GROUPS[i].id, id);
     assert.equal(SHOWCASE_GROUPS[i].name, name);
-    assert.deepEqual(
-      SHOWCASE_GROUPS[i].entries.map((e) => e.name),
-      names,
-    );
+    assert.ok(SHOWCASE_GROUPS[i].entries.length > 0, `${id} group should not be empty`);
   }
 
+  const demoFiles = readdirSync(new URL("../app/_landing/demos/", import.meta.url))
+    .filter((f) => f.endsWith(".tsx"))
+    .sort();
+  const registry = JSON.parse(readFileSync(new URL("../registry.json", import.meta.url), "utf8"));
+  const registryIds = new Set(registry.items.map((item) => item.name));
+
   const flat = flattenGroups(SHOWCASE_GROUPS);
-  assert.equal(flat.length, 18);
-  assert.equal(new Set(flat.map((e) => e.id)).size, 18);
-  // Only the default first demo is eager; the remaining 17 load lazily on demand.
+  assert.equal(flat.length, demoFiles.length);
+  assert.equal(new Set(flat.map((e) => e.id)).size, flat.length, "duplicate entry id");
+  assert.equal(new Set(flat.map((e) => e.name)).size, flat.length, "duplicate entry name");
+  assert.equal(new Set(flat.map((e) => hashOf(e))).size, flat.length, "duplicate hash");
+  assert.equal(flat[0].id, "fold-button", "Button should stay first for Home navigation");
+  assert.equal(flat[flat.length - 1].id, "origami-figure", "Figure should stay last for End navigation");
+
+  for (const entry of flat) {
+    assert.ok(registryIds.has(entry.id), `${entry.id} is not in registry.json`);
+  }
+
+  // Every demo file on disk must be imported by one of the group entry files.
+  const entrySources = expectedGroupMeta
+    .map(([id]) => readFileSync(new URL(`../app/_landing/entries/${id}.ts`, import.meta.url), "utf8"))
+    .join("\n");
+  for (const file of demoFiles) {
+    const slug = file.replace(/\.tsx$/, "");
+    assert.ok(entrySources.includes(`../demos/${slug}`), `demo ${file} is not wired into entries/`);
+  }
+
+  // Only the default first demo is eager; the remaining demos load lazily on demand.
   assert.equal(typeof flat[0].initial, "function");
   for (const entry of flat.slice(1)) {
     assert.equal(entry.initial, undefined, `${entry.id} should not be eagerly loaded`);
@@ -58,6 +80,7 @@ test("showcase hash resolution: supports short names, multi-word names, and regi
   assert.equal(findIndexByHash(flat, "#origami-figure"), flat.findIndex((e) => e.id === "origami-figure"));
   assert.equal(findIndexByHash(flat, "#text"), flat.findIndex((e) => e.id === "origami-text"));
   assert.equal(findIndexByHash(flat, "#CALENDAR"), flat.findIndex((e) => e.id === "fold-calendar"));
+  assert.equal(findIndexByHash(flat, "#date-picker"), flat.findIndex((e) => e.id === "fold-date-picker"));
   assert.equal(findIndexByHash(flat, "#install"), -1);
   assert.equal(findIndexByHash(flat, ""), -1);
 
@@ -77,28 +100,29 @@ test("showcase hash resolution: supports short names, multi-word names, and regi
 });
 
 test("showcase filtering: matches by component name across groups and reports plain counts", () => {
+  const total = flattenGroups(SHOWCASE_GROUPS).length;
   const emptyQuery = filterGroups(SHOWCASE_GROUPS, "   ");
-  assert.equal(emptyQuery.matchedCount, 18);
-  assert.equal(emptyQuery.groups.length, 5);
-  assert.equal(formatResultCount(emptyQuery.matchedCount, 18, "   "), "");
+  assert.equal(emptyQuery.matchedCount, total);
+  assert.equal(emptyQuery.groups.length, SHOWCASE_GROUPS.length);
+  assert.equal(formatResultCount(emptyQuery.matchedCount, total, "   "), "");
 
   const cal = filterGroups(SHOWCASE_GROUPS, "cal");
   assert.equal(cal.matchedCount, 1);
   assert.equal(cal.groups.length, 1);
   assert.equal(cal.groups[0].name, "Forms");
   assert.deepEqual(cal.groups[0].entries.map((e) => e.name), ["Calendar"]);
-  assert.equal(formatResultCount(cal.matchedCount, 18, "cal"), "1 component matches.");
+  assert.equal(formatResultCount(cal.matchedCount, total, "cal"), "1 component matches.");
 
   const multi = filterGroups(SHOWCASE_GROUPS, "t");
   assert.ok(multi.matchedCount > 1);
   assert.ok(multi.groups.every((g) => g.entries.length > 0));
-  assert.equal(formatResultCount(multi.matchedCount, 18, "t"), `${multi.matchedCount} components match.`);
+  assert.equal(formatResultCount(multi.matchedCount, total, "t"), `${multi.matchedCount} components match.`);
 
   // Filtering is strictly by name, not by the `fold-` registry prefix.
   const prefixOnly = filterGroups(SHOWCASE_GROUPS, "fold-");
   assert.equal(prefixOnly.matchedCount, 0);
   assert.equal(prefixOnly.groups.length, 0);
-  assert.equal(formatResultCount(0, 18, "fold-"), "No components match.");
+  assert.equal(formatResultCount(0, total, "fold-"), "No components match.");
 });
 
 test("showcase keyboard navigation: Arrow keys, Home, and End traverse visible entries cleanly", () => {

@@ -53,3 +53,5 @@ export function TableDemo() {
     </div>
   );
 }
+
+export default TableDemo;

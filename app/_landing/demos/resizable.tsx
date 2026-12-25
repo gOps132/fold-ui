@@ -51,3 +51,5 @@ export function ResizableDemo() {
     </div>
   );
 }
+
+export default ResizableDemo;

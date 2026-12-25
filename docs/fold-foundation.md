@@ -1415,9 +1415,7 @@ export default function Demo() {
 | `grain, speed` | `number, number` | Paper fibre and fold speed. |
 | `className` | `string` | Classes on the outer element. |
 
----
-
-## Menubar
+### Menubar (`fold-menubar`)
 
 Horizontal application menubar whose menus unfold beneath each trigger as cascading paper leaves.
 
@@ -1462,9 +1460,7 @@ import {
 | speed | `number` | - | Spring speed multiplier (0.25 to 4) |
 | className | `string` | - | Added to the menubar element |
 
----
-
-## Navigation Menu
+### Navigation Menu (`fold-navigation-menu`)
 
 Horizontal navigation bar whose panels swing down as a two-sided hinged paper sheet beneath the bar crease.
 
@@ -1511,9 +1507,7 @@ import {
 | speed | `number` | - | Spring speed multiplier (0.25 to 4) |
 | className | `string` | - | Added to the `<nav>` element |
 
----
-
-## Sheet
+### Sheet (`fold-sheet`)
 
 Modal side panel hinged to any viewport edge as a two-sided paper leaf.
 
@@ -1559,9 +1553,7 @@ import {
 | speed | `number` | - | Spring speed multiplier (0.25 to 4) |
 | className | `string` | - | Added to the dialog container (`FoldSheetContent`) |
 
----
-
-## Sidebar
+### Sidebar (`fold-sidebar`)
 
 Collapsible workspace rail that folds along a single vertical crease on desktop and opens as a hinged modal sheet on mobile.
 

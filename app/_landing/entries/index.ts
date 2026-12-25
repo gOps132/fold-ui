@@ -1,4 +1,5 @@
 import { actionsGroup } from "./actions";
+import { chatGroup } from "./chat";
 import { contentGroup } from "./content";
 import { formsGroup } from "./forms";
 import { origamiGroup } from "./origami";
@@ -31,6 +32,7 @@ export const SHOWCASE_GROUPS: ShowcaseGroup[] = [
   formsGroup,
   surfacesGroup,
   contentGroup,
+  chatGroup,
   origamiGroup,
 ];
 
