@@ -1179,3 +1179,49 @@ export default function Demo() {
 | `index` (`FoldInputOTPSlot`) | `number` | Zero-based slot position. |
 | `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
 | `…props` | `input attributes` | `name`, `disabled`, `autoComplete`, `aria-label`, `className` and `ref`. |
+
+
+### Item (`fold-item`)
+
+A static square paper slip for structured list rows, settings, or linked entries, with media, title, description, actions, header and footer slots.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-item.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldItem,
+  FoldItemActions,
+  FoldItemContent,
+  FoldItemDescription,
+  FoldItemGroup,
+  FoldItemTitle,
+} from "@/components/ui/fold-item";
+
+export default function Demo() {
+  return (
+    <FoldItemGroup>
+      <FoldItem variant="outline">
+        <FoldItemContent>
+          <FoldItemTitle>Kozo 30 gsm</FoldItemTitle>
+          <FoldItemDescription>Undyed mulberry, 50 by 70 cm.</FoldItemDescription>
+        </FoldItemContent>
+        <FoldItemActions>
+          <span>In stock</span>
+        </FoldItemActions>
+      </FoldItem>
+    </FoldItemGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` (`FoldItem`) | `"default" \| "outline" \| "muted"` | Paper backing and border style. |
+| `size` (`FoldItem`) | `"default" \| "sm" \| "xs"` | Row padding density. |
+| `asChild` (`FoldItem`) | `boolean` | Merges item props onto a single child such as `<a>` or `<button>`. |
+| `variant` (`FoldItemMedia`) | `"default" \| "icon" \| "image"` | Square framing for icons or images. |
+| `…props` | `HTML attributes` | Native props, `className` and `ref` on every part. |
