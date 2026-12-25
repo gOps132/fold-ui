@@ -11,7 +11,7 @@ function Strip({ count, raised }: { count: number; raised: boolean }) {
   const row = React.useRef<HTMLDivElement>(null);
   const panels = React.useRef<(HTMLElement | null)[]>([]);
   const [angle, setAngle] = React.useState(48);
-  useSpring(
+  const motion = useSpring(
     angle,
     (a) => {
       const full = box.current!.offsetWidth;
@@ -20,6 +20,12 @@ function Strip({ count, raised }: { count: number; raised: boolean }) {
     },
     { k: 120, c: 15, eps: 0.05 },
   );
+  React.useEffect(() => {
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => motion.redraw());
+    watch.observe(box.current!);
+    return () => watch.disconnect();
+  }, [motion]);
   return (
     <div
       className="k-stripzone"

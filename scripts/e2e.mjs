@@ -329,6 +329,21 @@ for (const width of [320, 375, 768, 1280]) {
 }
 
 {
+  // FoldNav's phone menu.
+  const { page, context } = await open(375, { url: new URL("/fixtures/foundation", BASE).href });
+  const menu = page.getByRole("button", { name: /navigation menu$/ });
+  await menu.click();
+  await page.waitForTimeout(700);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/menu-open-375.png`, clip: { x: 0, y: 0, width: 375, height: 460 } });
+  check((await menu.getAttribute("aria-expanded")) === "true", "mobile menu opens");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(700);
+  check((await menu.getAttribute("aria-expanded")) === "false", "Escape closes the mobile menu");
+  check(await menu.evaluate((el) => el === document.activeElement), "focus returns to the menu button");
+  await context.close();
+}
+
+{
   const { page, errors, context } = await open(1280, { reduced: true, url: FIXTURES });
   await page.locator("#fold-drawer").scrollIntoViewIfNeeded();
   await page.locator("#fold-drawer button[aria-expanded]").click();

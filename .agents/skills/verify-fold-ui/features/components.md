@@ -12,7 +12,7 @@ The index and stage on `/`: 18 components in five groups, one on screen at a tim
 
 ## How to get to it (user POV)
 
-Choose **SDK** in the header of the landing page, then **Components**, or go to `/sdk`.
+Choose **Components** in the header of the landing page, or go to `/#components`. `/sdk` redirects to `/`.
 
 ## Driving it with Playwright
 

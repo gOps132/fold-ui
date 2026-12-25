@@ -59,7 +59,16 @@ export function FoldField({
   if (error && error !== words) setWords(error);
   const [height, setHeight] = React.useState(SLIP);
   const text = React.useRef<HTMLSpanElement>(null);
-  React.useLayoutEffect(() => setHeight(Math.max(SLIP, (text.current?.offsetHeight ?? 0) + 16)), [words]);
+  const room = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const measure = () => setHeight(Math.max(SLIP, (text.current?.offsetHeight ?? 0) + 16));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    // The spacer under the strip is as wide as the field, so it tells when the words rewrap.
+    const watch = new ResizeObserver(measure);
+    watch.observe(room.current!);
+    return () => watch.disconnect();
+  }, [words]);
 
   const tail = React.useRef<HTMLElement>(null);
   const turn = useSpring(
@@ -70,7 +79,6 @@ export function FoldField({
     { k: 120 * fast * fast, c: 17 * fast, eps: 0.05 },
   );
   const slip = React.useRef<(HTMLElement | null)[]>([]);
-  const room = React.useRef<HTMLDivElement>(null);
   const drawSlip = (p: number) => {
     unfold(slip.current, 1, p);
     if (room.current) room.current.style.height = `${Math.max(0, p) * height}px`;

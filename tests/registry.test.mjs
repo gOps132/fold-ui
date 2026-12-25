@@ -72,3 +72,47 @@ test("every item installs the component rules that fold-foundation.css has", asy
     assert.deepEqual(item.css, want.items.find((i) => i.name === item.name).css, `${item.name}: run node scripts/registry-css.mjs`);
   }
 });
+
+// What an installer gets must cover what the installed files name. A rule is needed when
+// every class in one of its selectors is named by a file the item (or a registry
+// dependency) installs; a --fold-* property is needed when a file or a needed rule
+// reads it with no fallback.
+const installs = (name, seen = new Set()) => {
+  const item = items.find((i) => i.name === name);
+  if (!item || seen.has(item)) return seen;
+  seen.add(item);
+  for (const dep of item.registryDependencies ?? []) installs(dep.replace(/^.*\/|\.json$/g, ""), seen);
+  return seen;
+};
+const reads = (text) => [...text.matchAll(/var\(\s*(--fold-[a-z0-9-]+)\s*\)/g)].map((m) => m[1]);
+
+for (const item of items) {
+  test(`${item.name} installs the styles its files use`, async () => {
+    const { parse } = await import("../scripts/registry-css.mjs");
+    const sheet = parse(readFileSync(`${LIB}fold-foundation.css`, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""));
+    const all = [...installs(item.name)];
+    const code = all.flatMap((i) => i.files.filter(({ path }) => /\.tsx?$/.test(path)).map(({ path }) => readFileSync(path, "utf8"))).join("\n");
+    const named = new Set(code.match(/(?<![\w./-])fold-[a-z0-9-]+/g));
+    const needed = (selector) => selector.split(/,(?![^(]*\))/).some((part) => {
+      const classes = [...part.matchAll(/\.(fold-[a-z0-9-]+)/g)].map((m) => m[1]);
+      return classes.length > 0 && classes.every((c) => named.has(c));
+    });
+    const missing = [];
+    const read = new Set(reads(code));
+    for (const [at, block] of Object.entries(sheet).filter(([key]) => key.startsWith("@"))) {
+      for (const [selector, rule] of Object.entries(block)) {
+        if (!needed(selector)) continue;
+        reads(JSON.stringify(rule)).forEach((p) => read.add(p));
+        if (!all.some((i) => i.css?.[at]?.[selector])) missing.push(`${at} ${selector}`);
+      }
+    }
+    const declared = new Set(all.flatMap((i) => [
+      ...Object.values(i.cssVars ?? {}).flatMap((vars) => Object.keys(vars).map((k) => `--${k}`)),
+      ...(JSON.stringify(i.css ?? {}).match(/"--fold-[a-z0-9-]+(?=":)/g) ?? []).map((k) => k.slice(1)),
+    ]));
+    // A component may also set one itself, inline.
+    for (const [, p] of code.matchAll(/["'](--fold-[a-z0-9-]+)["']/g)) declared.add(p);
+    missing.push(...[...read].filter((p) => !declared.has(p)));
+    assert.deepEqual(missing, []);
+  });
+}

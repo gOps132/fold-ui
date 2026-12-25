@@ -22,7 +22,7 @@ function split(text, sep) {
   return out;
 }
 
-function parse(css) {
+export function parse(css) {
   const out = {};
   let i = 0;
   while (i < css.length) {
@@ -49,12 +49,18 @@ function parse(css) {
 export function synced(registry = JSON.parse(readFileSync(REGISTRY, "utf8"))) {
   const sheet = parse(readFileSync(SHEET, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""));
   const rules = Object.entries(sheet).filter(([key]) => key === "@layer components" || (key.startsWith("@media") && !key.includes("color-scheme")));
-  // The button alone installs only its own rules.
-  const only = (block, match) => Object.fromEntries(Object.entries(block).filter(([selector]) => selector.includes(match)));
+  // The button alone installs only the rules for classes its files name.
+  const only = (block, files) => {
+    const named = new Set(files.flatMap(({ path }) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []));
+    return Object.fromEntries(Object.entries(block).filter(([selector]) => split(selector, ",").some((part) => {
+      const classes = part.match(/\.fold-[a-z0-9-]+/g);
+      return classes?.every((c) => named.has(c.slice(1)));
+    })));
+  };
   for (const item of registry.items) {
     if (!item.css) continue;
     for (const [key, block] of rules) {
-      const mine = item.name === "fold-button" ? only(block, ".fold-btn") : block;
+      const mine = item.name === "fold-button" ? only(block, item.files) : block;
       if (Object.keys(mine).length) item.css[key] = mine;
     }
   }

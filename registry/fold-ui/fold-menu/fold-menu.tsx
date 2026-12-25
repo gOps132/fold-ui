@@ -102,11 +102,16 @@ export function FoldMenu({
   React.useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!open || !panel) return;
-    panel.style.transform = "";
-    const { left, right } = panel.getBoundingClientRect();
-    const width = document.documentElement.clientWidth;
-    const dx = Math.max(8 - left, Math.min(0, width - 8 - right));
-    if (dx) panel.style.transform = `translateX(${dx}px)`;
+    const place = () => {
+      panel.style.transform = "";
+      const { left, right } = panel.getBoundingClientRect();
+      const width = document.documentElement.clientWidth;
+      const dx = Math.max(8 - left, Math.min(0, width - 8 - right));
+      if (dx) panel.style.transform = `translateX(${dx}px)`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
   }, [open]);
 
   React.useEffect(() => {

@@ -23,6 +23,8 @@ export function spring(from: number, draw: (x: number) => void, { k = 190, c = 2
     get: () => x,
     stop,
     paint(next: typeof draw) { draw = next; },
+    /** Draws the current frame again, for new measurements; a running spring carries on. */
+    redraw() { draw(x); },
     set(to: number) { stop(); goal = x = to; v = 0; draw(x); },
     to(next: number) {
       goal = next;
@@ -169,8 +171,7 @@ export function pleat(panels: (HTMLElement | null)[], sizes: number[], angles: n
 export function PleatBox({ open, children, className = "", ...rest }: { open: boolean; children: React.ReactNode[] } & Omit<React.ComponentProps<"div">, "children">) {
   const box = React.useRef<HTMLDivElement>(null);
   const panels = React.useRef<(HTMLElement | null)[]>([]);
-  const [, reflow] = React.useState(0);
-  useSpring(open ? 1 : 0, (p) => {
+  const motion = useSpring(open ? 1 : 0, (p) => {
     const el = box.current, a = Math.acos(clamp(p)) / rad;
     if (!el) return;
     el.style.height = `${pleat(panels.current, children.map((_, i) => panels.current[i]?.offsetHeight ?? 0), children.map(() => a), "y")}px`;
@@ -179,10 +180,10 @@ export function PleatBox({ open, children, className = "", ...rest }: { open: bo
   // A narrower page wraps the words and makes a panel taller, so the pleats are laid out again.
   React.useEffect(() => {
     if (typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(() => reflow((n) => n + 1));
+    const watch = new ResizeObserver(() => motion.redraw());
     panels.current.forEach((panel) => panel && watch.observe(panel));
     return () => watch.disconnect();
-  }, [children.length]);
+  }, [motion, children.length]);
   return (
     <div {...rest} ref={box} inert={!open} className={`fold-pleats ${className}`}>
       {children.map((c, i) => <div key={i} ref={(el) => { panels.current[i] = el; }} className="fold-pleat-panel">{c}</div>)}

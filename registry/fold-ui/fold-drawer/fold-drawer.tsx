@@ -274,7 +274,7 @@ const PleatDrawer = React.forwardRef<HTMLDivElement, FoldDrawerProps>(function P
   // Panels can rewrap when the width changes, so lay them out again.
   React.useLayoutEffect(() => {
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => motion.set(motion.get()));
+    const observer = new ResizeObserver(() => motion.redraw());
     panels.current.forEach((el) => el && observer.observe(el));
     return () => observer.disconnect();
   }, [motion, rows.length]);

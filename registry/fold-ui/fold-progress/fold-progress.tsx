@@ -35,13 +35,22 @@ export function FoldProgress({ label, value, max = 100, parts = 16, showValue, g
   const panels = React.useRef<(HTMLElement | null)[]>([]);
   const pace = Math.min(4, Math.max(0.25, speed ?? 1));
 
-  useSpring(share * count, (x) => {
+  const motion = useSpring(share * count, (x) => {
     const el = strip.current;
     if (!el || reduced) return;
     const all = panels.current.slice(0, count);
     const width = el.offsetWidth / count;
     pleat(all, all.map(() => width), all.map((_, i) => 84 * (1 - clamp((x - i + 1.5) / 2.5))), "x");
   }, { k: 90 * pace * pace, c: 18 * pace });
+
+  // The panels are placed in pixels: lay them out again for a new width or number of parts.
+  React.useLayoutEffect(() => {
+    motion.redraw();
+    if (reduced || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(() => motion.redraw());
+    watch.observe(strip.current!);
+    return () => watch.disconnect();
+  }, [motion, count, reduced]);
 
   return (
     <div data-fold-component="progress" className={cn("grid w-full gap-6", className)} style={foldVars(grain, speed)}>

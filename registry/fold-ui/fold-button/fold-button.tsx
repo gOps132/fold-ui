@@ -13,7 +13,7 @@ export type FoldButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: FoldButtonVariant;
   /** `"sm"`, default `"md"`, or large `"lg"` tactile press scale. */
   size?: FoldButtonSize;
-  /** What is on the other side. It shows as the corner lifts, and a press turns the sheet over before `onClick` runs. */
+  /** What is on the other side. It shows as the corner lifts, and a press turns the sheet over before `onClick`, and any submit or reset, happens. */
   turned?: React.ReactNode;
   /** Colour of the other side. */
   turnedVariant?: FoldButtonVariant;
@@ -32,6 +32,8 @@ export const FoldButton = React.forwardRef<HTMLButtonElement, FoldButtonProps>(
     const under = React.useRef<HTMLSpanElement>(null);
     const flap = React.useRef<SVGSVGElement>(null);
     const peel = React.useRef<ReturnType<typeof peeler> | null>(null);
+    /** Set while the press is replayed, once the sheet has turned. */
+    const turnedOver = React.useRef(false);
     React.useImperativeHandle(ref, () => box.current!, []);
     React.useEffect(() => {
       const next = peeler(box.current!, under.current!, flap.current!);
@@ -69,10 +71,19 @@ export const FoldButton = React.forwardRef<HTMLButtonElement, FoldButtonProps>(
           if (!rest.disabled && e.currentTarget.matches(":focus-visible")) peel.current?.pull([1, 0], [-28, 20]);
         }}
         onClick={(e) => {
-          // Without another side, or without motion or layout, the press lands at once.
-          if (turned === undefined || still() || !e.currentTarget.getClientRects().length) return rest.onClick?.(e);
+          const button = e.currentTarget;
+          // Without another side, or without motion or layout, the press lands at once. So does
+          // a submit the browser is going to refuse: the sheet should not turn over to "Sent".
+          const refused = type === "submit" && !button.formNoValidate && !button.form?.noValidate && Array.from((button.form?.elements ?? []) as ArrayLike<HTMLInputElement>).some((f) => f.willValidate && !f.validity.valid);
+          if (turnedOver.current || turned === undefined || still() || refused || !button.getClientRects().length) return rest.onClick?.(e);
+          // Hold this press back, then click for real, so submit, reset and `preventDefault` work as usual.
           e.preventDefault();
-          peel.current?.sweep(() => flushSync(() => rest.onClick?.(e)));
+          e.stopPropagation();
+          peel.current?.sweep(() => {
+            turnedOver.current = true;
+            flushSync(() => button.click());
+            turnedOver.current = false;
+          });
         }}
       >
         {children}

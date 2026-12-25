@@ -78,6 +78,15 @@ export function FoldTooltip({ content, art, children, grain, speed, className }:
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open]);
 
+  // A tag that is up is measured again when the page changes width.
+  const [resized, setResized] = React.useState(0);
+  React.useEffect(() => {
+    if (!open) return;
+    const again = () => setResized((n) => n + 1);
+    window.addEventListener("resize", again);
+    return () => window.removeEventListener("resize", again);
+  }, [open]);
+
   React.useLayoutEffect(() => {
     const el = layer.current;
     if (!open || !root.current || !el || !words.current) return;
@@ -95,7 +104,7 @@ export function FoldTooltip({ content, art, children, grain, speed, className }:
     const dx = Math.max(min - left, Math.min(0, max - width - left));
     setPlace({ dx, below: anchor.top < leaf * count + EDGE });
     if (reduced) el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 180 / readCssSpeed(el) });
-  }, [open, content, count, reduced]);
+  }, [open, content, count, reduced, resized]);
 
   const own = children.props;
   const child = React.cloneElement(children, {

@@ -135,10 +135,10 @@ Use **CSS 3D `<Crease>`** for everyday UI with live text, inputs, links, and res
 ## 7. Developer API
 
 ```tsx
-import { Sheet, Crease, Face } from "@/components/fold-ui/lib/fold-ui/fold-primitives";
-import { FoldCard } from "@/components/fold-ui/fold-card/fold-card";
-import { FoldDialog } from "@/components/fold-ui/fold-dialog/fold-dialog";
-import { OrigamiFigure } from "@/components/fold-ui/origami-figure/origami-figure";
+import { Sheet, Crease, Face } from "@/lib/fold-ui/fold-primitives";
+import { FoldCard } from "@/components/ui/fold-card";
+import { FoldDialog } from "@/components/ui/fold-dialog";
+import { OrigamiFigure } from "@/components/ui/origami-figure";
 
 export function SpecimenBlock({ flipped, onFlip, compassSvg }: Props) {
   return (
@@ -367,8 +367,8 @@ export default function Demo() {
 | Prop | Type | What it does |
 | :--- | :--- | :--- |
 | `label` | `string` | Visible label. |
-| `hint` | `ReactNode` | Help shown under the control. |
-| `error` | `ReactNode` | Shown on a folded slip. Marks the control invalid. |
+| `hint` | `string` | Help shown beside the label. |
+| `error` | `string` | Shown on a folded slip. Marks the control invalid. |
 | `required` | `boolean` | Passed to the control. |
 | `children` | `(props) => ReactNode` | Spread the props on your input. |
 | `progress` | `number` | How complete the answer is, 0 to 1. The end of the strip folds over as it rises. |
