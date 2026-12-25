@@ -1333,3 +1333,62 @@
     display: none;
   }
 }
+
+/* === batch: everyday === */
+@layer components {
+  .fold-alert {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: 0.75rem;
+    row-gap: 0.25rem;
+    padding: 0.875rem 1rem;
+    border: 1px solid var(--fold-rule);
+    border-left: 3px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background-color: var(--fold-surface);
+    color: var(--fold-ink);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  .fold-alert > svg {
+    grid-column: 1;
+    grid-row: 1;
+    margin-top: 0.15rem;
+    color: var(--fold-ink);
+  }
+
+  .fold-alert[data-variant="destructive"] {
+    border-left-color: var(--fold-accent);
+  }
+
+  .fold-alert[data-variant="destructive"] > svg,
+  .fold-alert[data-variant="destructive"] .fold-alert-title {
+    color: var(--fold-accent);
+  }
+
+  .fold-alert-title {
+    grid-column: 2;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    color: var(--fold-ink);
+  }
+
+  .fold-alert-desc {
+    grid-column: 2;
+    color: var(--fold-ink-muted);
+  }
+
+  .fold-alert-action {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .fold-alert:not(:has(> svg)) .fold-alert-title,
+  .fold-alert:not(:has(> svg)) .fold-alert-desc {
+    grid-column: 1 / span 2;
+  }
+}
+/* === /batch: everyday === */

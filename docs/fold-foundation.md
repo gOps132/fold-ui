@@ -921,3 +921,37 @@ export default function Demo() {
 | `autoplay, scroll, progress` | `boolean, boolean, number` | What drives the fold. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `className` | `string` | Classes on the outer element. |
+
+### Alert (`fold-alert`)
+
+A flat paper notice with a thick left rule. No motion.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-alert.json
+```
+
+```tsx
+import {
+  FoldAlert,
+  FoldAlertTitle,
+  FoldAlertDescription,
+} from "@/components/ui/fold-alert";
+
+export default function Demo() {
+  return (
+    <FoldAlert>
+      <FoldAlertTitle>Flat packing</FoldAlertTitle>
+      <FoldAlertDescription>
+        Orders over ten sheets ship between boards.
+      </FoldAlertDescription>
+    </FoldAlert>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` | `"default" \| "destructive"` | Marks the left edge in ink or accent. |
+| `role` | `AriaRole` | Defaults to `"alert"`. |
+| `grain` | `number` | Paper grain strength. |
+| `className` | `string` | Classes on the sheet. |
