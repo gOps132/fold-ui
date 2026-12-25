@@ -71,14 +71,13 @@ export function FoldToggleGroup(props: FoldToggleGroupProps) {
     type === "multiple" ? (props.defaultValue ?? []) : [],
   );
 
-  const activeList: string[] =
-    type === "single"
-      ? (isControlled ? (props.value as string) : innerSingle)
-        ? [isControlled ? (props.value as string) : innerSingle]
-        : []
-      : isControlled
-        ? (props.value as string[])
-        : innerMultiple;
+  const activeList = React.useMemo<string[]>(() => {
+    if (type === "single") {
+      const val = isControlled ? (props.value as string) : innerSingle;
+      return val ? [val] : [];
+    }
+    return isControlled ? (props.value as string[]) : innerMultiple;
+  }, [type, isControlled, props.value, innerSingle, innerMultiple]);
 
   const [tabStop, setTabStop] = React.useState<string | null>(activeList[0] ?? null);
   const groupRef = React.useRef<HTMLDivElement>(null);
