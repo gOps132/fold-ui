@@ -1153,3 +1153,53 @@ export default function Demo() {
 | `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Paper surface colour. |
 | `speed` | `number` | Fold speed multiplier, 0.25 to 4. |
 | `className` | `string` | Classes on the `<form>` element. |
+
+### Trace (`fold-trace`)
+
+Sequential record of steps, tool calls, and reasoning along a vertical crease rail. Collapsible entries hinge open on cut paper.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-trace.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldTrace,
+  FoldTraceCollapsible,
+  FoldTraceCollapsibleContent,
+  FoldTraceCollapsibleTrigger,
+  FoldTraceIcon,
+  FoldTraceLine,
+  FoldTraceTitle,
+} from "@/components/ui/fold-trace";
+
+export default function Demo() {
+  return (
+    <FoldTrace aria-label="Run trace">
+      <FoldTraceLine status="done">
+        <FoldTraceIcon />
+        <FoldTraceTitle>Read manifest</FoldTraceTitle>
+      </FoldTraceLine>
+      <FoldTraceCollapsible defaultOpen status="running">
+        <FoldTraceCollapsibleTrigger>
+          <FoldTraceIcon />
+          <FoldTraceTitle>Inspect tool output</FoldTraceTitle>
+        </FoldTraceCollapsibleTrigger>
+        <FoldTraceCollapsibleContent>
+          <p>Checked 32 pages with 3 mm outer bleed.</p>
+        </FoldTraceCollapsibleContent>
+      </FoldTraceCollapsible>
+    </FoldTrace>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `status` | `"default" \| "running" \| "done" \| "error"` | Static paper node mark on a line or collapsible. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, (open: boolean) => void` | Controlled or uncontrolled collapsible state. |
+| `disabled` | `boolean` | Disables collapsible triggers inside the trace or entry. |
+| `speed` | `number` | Hinge fold speed multiplier, 0.25 to 4. |
+| `className` | `string` | Classes on the element. |
