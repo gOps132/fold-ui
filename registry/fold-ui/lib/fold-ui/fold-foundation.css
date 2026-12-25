@@ -2937,3 +2937,1668 @@
   }
 }
 /* === /batch: everyday === */
+
+/* === fold-ui batch: menus === */
+@layer components {
+  /* Context menu: cascading paper leaves anchored to pointer or trigger. */
+  .fold-ctx-trigger {
+    position: relative;
+    border: 1px dashed var(--fold-rule-strong);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    border-radius: 0;
+  }
+
+  .fold-ctx-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 4px;
+  }
+
+  .fold-ctx-trigger[data-disabled="true"] {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .fold-ctx-list {
+    position: fixed;
+    z-index: 60;
+    width: min(15.5rem, calc(100vw - 1.5rem));
+    --fold-leaf: 3rem;
+    height: calc(var(--fold-leaf) * var(--fold-leaves));
+    perspective: 900px;
+    color: var(--fold-ink);
+  }
+
+  .fold-ctx-list[data-dir="down"] > .fold-leaf {
+    top: 0;
+  }
+
+  .fold-ctx-list[data-dir="down"] > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-top-width: 1px;
+  }
+
+  .fold-ctx-list[data-dir="up"] > .fold-leaf {
+    top: auto;
+    bottom: 0;
+  }
+
+  .fold-ctx-list[data-dir="up"] > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-bottom-width: 1px;
+  }
+
+  .fold-ctx-list[data-open="true"] .fold-leaf {
+    visibility: visible !important;
+  }
+
+  .fold-ctx-row {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  .fold-ctx-sep {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    background: var(--fold-ink);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .fold-ctx-label {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    padding-inline: 0.875rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fold-ink-muted);
+    background: var(--fold-stage);
+    user-select: none;
+  }
+
+  .fold-ctx-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    width: 100%;
+    height: 100%;
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.9375rem;
+    line-height: 1.25;
+    text-align: left;
+    background: transparent;
+    color: var(--fold-ink);
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .fold-ctx-item[data-variant="destructive"] {
+    color: var(--fold-accent);
+  }
+
+  .fold-ctx-item:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    outline: none;
+  }
+
+  .fold-ctx-item:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--fold-accent);
+  }
+
+  .fold-ctx-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-ctx-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: none;
+    border: 1px solid currentColor;
+  }
+
+  .fold-ctx-dot {
+    display: block;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: currentColor;
+  }
+
+  .fold-ctx-shortcut {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--fold-ink-muted);
+    letter-spacing: 0.04em;
+  }
+
+  .fold-ctx-item:is(:hover, :focus-visible):not(:disabled) .fold-ctx-shortcut {
+    color: inherit;
+  }
+
+  /* Hover card: two-sided paper flap hinged to its trigger edge. */
+  .fold-hovercard-trigger {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.25rem;
+    border-bottom: 1px solid var(--fold-rule-strong);
+    color: var(--fold-ink);
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+    background: transparent;
+    border-radius: 0;
+  }
+
+  .fold-hovercard-trigger:hover {
+    border-bottom-color: var(--fold-accent);
+    color: var(--fold-accent);
+  }
+
+  .fold-hovercard-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 4px;
+  }
+
+  .fold-hovercard-trigger:disabled,
+  .fold-hovercard-trigger[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-hovercard {
+    position: fixed;
+    z-index: 60;
+    width: min(19rem, calc(100vw - 1.5rem));
+    perspective: 900px;
+  }
+
+  .fold-hovercard-flap {
+    position: relative;
+    transform-style: preserve-3d;
+    transform-origin: top center;
+  }
+
+  .fold-hovercard-flap[data-side="top"] {
+    transform-origin: bottom center;
+  }
+
+  .fold-hovercard-flap[data-side="right"] {
+    transform-origin: left center;
+  }
+
+  .fold-hovercard-flap[data-side="left"] {
+    transform-origin: right center;
+  }
+
+  .fold-hovercard-face {
+    position: relative;
+    border: 1px solid var(--fold-ink);
+    padding: 1rem 1.125rem;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow: 4px 4px 0 0 var(--fold-ink);
+  }
+
+  .fold-hovercard-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-hovercard-back {
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-back);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: rotateX(180deg);
+    pointer-events: none;
+  }
+
+  .fold-hovercard-back[data-side="left"],
+  .fold-hovercard-back[data-side="right"] {
+    transform: rotateY(180deg);
+  }
+
+  /* Menubar: horizontal crease strip with cascading paper leaf menus. */
+  .fold-menubar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    max-width: 100%;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    border-radius: 0;
+  }
+
+  .fold-menubar[data-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .fold-menubar-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    background: transparent;
+    color: var(--fold-ink);
+    border: 0;
+    border-right: 1px solid var(--fold-rule);
+    border-radius: 0;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .fold-menubar > :last-child > .fold-menubar-trigger {
+    border-right: 0;
+  }
+
+  .fold-menubar-trigger:is(:hover, [data-state="open"]):not(:disabled) {
+    background: var(--fold-ink);
+    color: var(--fold-surface);
+  }
+
+  .fold-menubar-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-menubar-trigger:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-menubar-list {
+    position: fixed;
+    z-index: 60;
+    width: min(15.5rem, calc(100vw - 1.5rem));
+    --fold-leaf: 3rem;
+    height: calc(var(--fold-leaf) * var(--fold-leaves));
+    perspective: 900px;
+    color: var(--fold-ink);
+  }
+
+  .fold-menubar-list[data-dir="down"] > .fold-leaf {
+    top: 0;
+  }
+
+  .fold-menubar-list[data-dir="down"] > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-top-width: 1px;
+  }
+
+  .fold-menubar-list[data-dir="up"] > .fold-leaf {
+    top: auto;
+    bottom: 0;
+  }
+
+  .fold-menubar-list[data-dir="up"] > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-bottom-width: 1px;
+  }
+
+  .fold-menubar-list[data-open="true"] .fold-leaf {
+    visibility: visible !important;
+  }
+
+  .fold-menubar-row {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  .fold-menubar-sep {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    background: var(--fold-ink);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .fold-menubar-label {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    padding-inline: 0.875rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fold-ink-muted);
+    background: var(--fold-stage);
+    user-select: none;
+  }
+
+  .fold-menubar-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    width: 100%;
+    height: 100%;
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.9375rem;
+    line-height: 1.25;
+    text-align: left;
+    background: transparent;
+    color: var(--fold-ink);
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .fold-menubar-item[data-variant="destructive"] {
+    color: var(--fold-accent);
+  }
+
+  .fold-menubar-item:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    outline: none;
+  }
+
+  .fold-menubar-item:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--fold-accent);
+  }
+
+  .fold-menubar-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-menubar-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    flex: none;
+    border: 1px solid currentColor;
+  }
+
+  .fold-menubar-dot {
+    display: block;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: currentColor;
+  }
+
+  .fold-menubar-shortcut {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--fold-ink-muted);
+    letter-spacing: 0.04em;
+  }
+
+  .fold-menubar-item:is(:hover, :focus-visible):not(:disabled) .fold-menubar-shortcut {
+    color: inherit;
+  }
+
+  /* Navigation menu: top-level bar with hinged two-sided paper sheets. */
+  .fold-navmenu {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    border-radius: 0;
+  }
+
+  .fold-navmenu[data-disabled="true"] {
+    opacity: 0.5;
+  }
+
+  .fold-navmenu-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-width: 100%;
+  }
+
+  .fold-navmenu-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .fold-navmenu-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    text-decoration: none;
+    background: transparent;
+    color: var(--fold-ink);
+    border: 0;
+    border-right: 1px solid var(--fold-rule);
+    border-radius: 0;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .fold-navmenu-item:last-of-type > .fold-navmenu-trigger {
+    border-right: 0;
+  }
+
+  .fold-navmenu-trigger:is(:hover, [data-state="open"], [data-active="true"]):not(:disabled) {
+    background: var(--fold-ink);
+    color: var(--fold-surface);
+  }
+
+  .fold-navmenu-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-navmenu-trigger:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-navmenu-chevron {
+    transition: transform 200ms ease;
+  }
+
+  .fold-navmenu-panel {
+    position: fixed;
+    z-index: 60;
+    width: min(29rem, calc(100vw - 1.5rem));
+    perspective: 1100px;
+  }
+
+  .fold-navmenu-flap {
+    position: relative;
+    transform-style: preserve-3d;
+    transform-origin: top center;
+  }
+
+  .fold-navmenu-flap[data-side="top"] {
+    transform-origin: bottom center;
+  }
+
+  .fold-navmenu-face {
+    position: relative;
+    border: 1px solid var(--fold-ink);
+    border-top: 2px solid var(--fold-accent);
+    padding: 0.875rem;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow: 4px 4px 0 0 var(--fold-ink);
+    max-height: min(24rem, calc(100dvh - 4rem));
+    overflow-y: auto;
+  }
+
+  .fold-navmenu-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-navmenu-back {
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-back);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: rotateX(180deg);
+    pointer-events: none;
+  }
+
+  .fold-navmenu-link {
+    display: grid;
+    gap: 0.125rem;
+    min-height: 2.75rem;
+    align-content: center;
+    padding: 0.5rem 0.75rem;
+    color: var(--fold-ink);
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-radius: 0;
+  }
+
+  .fold-navmenu-link:not(.fold-navmenu-trigger):is(:hover, :focus-visible) {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    border-color: var(--fold-rule);
+    outline: none;
+  }
+
+  .fold-navmenu-link:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-navmenu-link[data-active="true"]:not(.fold-navmenu-trigger) {
+    border-left: 2px solid var(--fold-accent);
+    background: var(--fold-stage);
+  }
+
+  .fold-navmenu-indicator {
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    height: 2px;
+    background: var(--fold-accent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+
+  .fold-navmenu-indicator[data-state="visible"] {
+    opacity: 1;
+  }
+
+  /* Sheet: edge-hinged modal paper panel (uses .fold-sidesheet* to keep .fold-sheet untouched). */
+  .fold-sidesheet-trigger,
+  .fold-sidesheet-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding-inline: 1rem;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .fold-sidesheet-trigger:hover:not(:disabled),
+  .fold-sidesheet-action:hover:not(:disabled) {
+    background: var(--fold-ink);
+    color: var(--fold-surface);
+  }
+
+  .fold-sidesheet-trigger:focus-visible,
+  .fold-sidesheet-action:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 4px;
+  }
+
+  .fold-sidesheet-trigger:disabled,
+  .fold-sidesheet-action:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-sidesheet-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    visibility: hidden;
+  }
+
+  .fold-sidesheet-overlay[data-side="right"] {
+    justify-content: flex-end;
+    align-items: stretch;
+  }
+
+  .fold-sidesheet-overlay[data-side="left"] {
+    justify-content: flex-start;
+    align-items: stretch;
+  }
+
+  .fold-sidesheet-overlay[data-side="top"] {
+    align-items: flex-start;
+    justify-content: stretch;
+  }
+
+  .fold-sidesheet-overlay[data-side="bottom"] {
+    align-items: flex-end;
+    justify-content: stretch;
+  }
+
+  .fold-sidesheet {
+    position: relative;
+    perspective: 1400px;
+    outline: none;
+    color: var(--fold-ink);
+  }
+
+  .fold-sidesheet[data-side="right"],
+  .fold-sidesheet[data-side="left"] {
+    width: min(25rem, 100vw);
+    height: 100%;
+  }
+
+  .fold-sidesheet[data-side="top"],
+  .fold-sidesheet[data-side="bottom"] {
+    width: 100%;
+    max-height: min(32rem, 85dvh);
+  }
+
+  .fold-sidesheet-flap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transform-origin: right center;
+  }
+
+  .fold-sidesheet-flap[data-side="left"] {
+    transform-origin: left center;
+  }
+
+  .fold-sidesheet-flap[data-side="top"] {
+    transform-origin: top center;
+  }
+
+  .fold-sidesheet-flap[data-side="bottom"] {
+    transform-origin: bottom center;
+  }
+
+  .fold-sidesheet-face {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    max-height: 100dvh;
+    overflow-y: auto;
+    border: 1px solid var(--fold-ink);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .fold-sidesheet-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-sidesheet-back {
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-back);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: rotateY(180deg);
+    pointer-events: none;
+  }
+
+  .fold-sidesheet-back[data-side="top"],
+  .fold-sidesheet-back[data-side="bottom"] {
+    transform: rotateX(180deg);
+  }
+
+  .fold-sidesheet-x {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--fold-rule-strong);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .fold-sidesheet-x:hover {
+    background: var(--fold-accent);
+    color: var(--fold-accent-ink);
+    border-color: var(--fold-accent);
+  }
+
+  .fold-sidesheet-x:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  .fold-sidesheet-inner {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 1.25rem;
+    padding: 1.5rem;
+    min-height: 0;
+  }
+
+  .fold-sidesheet-header {
+    display: grid;
+    gap: 0.375rem;
+    padding-right: 3rem;
+    padding-bottom: 0.875rem;
+    border-bottom: 1px solid var(--fold-rule);
+  }
+
+  .fold-sidesheet-title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    line-height: 1.25;
+    margin: 0;
+  }
+
+  .fold-sidesheet-desc {
+    font-size: 0.9375rem;
+    color: var(--fold-ink-muted);
+    margin: 0;
+  }
+
+  .fold-sidesheet-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.625rem;
+    margin-top: auto;
+    padding-top: 1rem;
+    border-top: 1px solid var(--fold-rule);
+  }
+
+  /* Sidebar: horizontal crease-folding navigation rail with mobile modal sheet. */
+  .fold-sidebar-wrapper {
+    display: flex;
+    width: 100%;
+    min-height: 20rem;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-stage);
+    color: var(--fold-ink);
+    border-radius: 0;
+  }
+
+  .fold-sidebar {
+    position: relative;
+    flex: none;
+    width: 15rem;
+    min-height: 100%;
+    overflow: visible;
+    z-index: 2;
+  }
+
+  .fold-sidebar[data-side="right"] {
+    order: 2;
+  }
+
+  .fold-sidebar[data-variant="floating"] {
+    padding: 0.5rem;
+  }
+
+  .fold-sidebar-flap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+  }
+
+  .fold-sidebar[data-mode="offcanvas"] .fold-sidebar-flap {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 15rem;
+  }
+
+  .fold-sidebar[data-mode="offcanvas"][data-side="right"] .fold-sidebar-flap {
+    left: auto;
+    right: 0;
+  }
+
+  .fold-sidebar-face {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    border-right: 1px solid var(--fold-ink);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .fold-sidebar[data-side="right"] .fold-sidebar-face {
+    border-right: 0;
+    border-left: 1px solid var(--fold-ink);
+  }
+
+  .fold-sidebar[data-variant="floating"] .fold-sidebar-face {
+    border: 1px solid var(--fold-ink);
+    box-shadow: 4px 4px 0 0 var(--fold-ink);
+  }
+
+  .fold-sidebar-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-sidebar-back {
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-back);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: rotateY(180deg);
+    pointer-events: none;
+  }
+
+  .fold-sidebar-inner {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .fold-sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 3rem;
+    padding: 0.75rem 0.875rem;
+    border-bottom: 1px solid var(--fold-rule);
+  }
+
+  .fold-sidebar-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: 0.75rem;
+    padding: 0.75rem 0.5rem;
+    min-width: 0;
+  }
+
+  .fold-sidebar-footer {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.625rem 0.875rem;
+    border-top: 1px solid var(--fold-rule);
+    font-size: 0.8125rem;
+    color: var(--fold-ink-muted);
+  }
+
+  .fold-sidebar-sep {
+    border: 0;
+    border-top: 1px solid var(--fold-rule);
+    margin: 0.25rem 0.375rem;
+  }
+
+  .fold-sidebar-group {
+    position: relative;
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  .fold-sidebar-group-label {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fold-ink-muted);
+  }
+
+  .fold-sidebar-group-action {
+    position: absolute;
+    top: 0;
+    right: 0.25rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--fold-ink);
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .fold-sidebar-group-action:hover {
+    border-color: var(--fold-ink);
+    background: var(--fold-back);
+  }
+
+  .fold-sidebar-group-action:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-sidebar-menu {
+    display: grid;
+    gap: 0.125rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .fold-sidebar-menu-item {
+    position: relative;
+    display: grid;
+  }
+
+  .fold-sidebar-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding-inline: 0.625rem;
+    font-size: 0.9375rem;
+    text-align: left;
+    background: transparent;
+    color: var(--fold-ink);
+    border: 1px solid transparent;
+    border-radius: 0;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .fold-sidebar-btn[data-size="sm"] {
+    font-size: 0.875rem;
+  }
+
+  .fold-sidebar-btn[data-size="lg"] {
+    min-height: 3.25rem;
+  }
+
+  .fold-sidebar-btn:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    outline: none;
+  }
+
+  .fold-sidebar-btn:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-sidebar-btn[data-active="true"] {
+    background: var(--fold-ink);
+    color: var(--fold-surface);
+  }
+
+  .fold-sidebar-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-sidebar-badge {
+    position: absolute;
+    right: 2.25rem;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 0.125rem 0.375rem;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    border: 1px solid var(--fold-rule-strong);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    pointer-events: none;
+  }
+
+  .fold-sidebar-menu-action {
+    position: absolute;
+    right: 0.125rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    background: transparent;
+    color: var(--fold-ink-muted);
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .fold-sidebar-menu-action:hover {
+    color: var(--fold-ink);
+    background: var(--fold-back);
+  }
+
+  .fold-sidebar-menu-action:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-sidebar-sub {
+    display: grid;
+    gap: 0.125rem;
+    list-style: none;
+    margin: 0.125rem 0 0.25rem 1rem;
+    padding: 0 0 0 0.625rem;
+    border-left: 1px solid var(--fold-rule-strong);
+  }
+
+  .fold-sidebar-sub-btn {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    font-size: 0.875rem;
+    color: var(--fold-ink-muted);
+    text-decoration: none;
+    border-radius: 0;
+  }
+
+  .fold-sidebar-sub-btn:is(:hover, :focus-visible) {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    outline: none;
+  }
+
+  .fold-sidebar-sub-btn:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-sidebar-sub-btn[data-active="true"] {
+    color: var(--fold-ink);
+    font-weight: 600;
+    border-left: 2px solid var(--fold-accent);
+  }
+
+  .fold-sidebar[data-collapsible="icon"] .fold-sidebar-group-label,
+  .fold-sidebar[data-collapsible="icon"] .fold-sidebar-group-action,
+  .fold-sidebar[data-collapsible="icon"] .fold-sidebar-badge,
+  .fold-sidebar[data-collapsible="icon"] .fold-sidebar-menu-action,
+  .fold-sidebar[data-collapsible="icon"] .fold-sidebar-sub,
+  .fold-sidebar[data-collapsible="icon"] .fold-sidebar-btn > span:not([aria-hidden="true"]) {
+    display: none;
+  }
+
+  .fold-sidebar[data-collapsible="icon"] .fold-sidebar-btn {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .fold-sidebar-rail {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: -0.375rem;
+    width: 0.75rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: ew-resize;
+    z-index: 4;
+  }
+
+  .fold-sidebar[data-side="right"] .fold-sidebar-rail {
+    right: auto;
+    left: -0.375rem;
+  }
+
+  .fold-sidebar-rail:hover::after,
+  .fold-sidebar-rail:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    width: 2px;
+    background: var(--fold-accent);
+    transform: translateX(-50%);
+  }
+
+  .fold-sidebar-rail:focus-visible {
+    outline: none;
+  }
+
+  .fold-sidebar-inset {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--fold-surface);
+  }
+
+  .fold-sidebar-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--fold-ink);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .fold-sidebar-trigger:hover:not(:disabled) {
+    background: var(--fold-ink);
+    color: var(--fold-surface);
+  }
+
+  .fold-sidebar-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  .fold-sidebar-trigger:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-sidebar-mobile-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: flex;
+    visibility: hidden;
+  }
+
+  .fold-sidebar-mobile-overlay[data-side="right"] {
+    justify-content: flex-end;
+  }
+
+  .fold-sidebar-mobile {
+    position: relative;
+    width: min(18rem, 86vw);
+    height: 100%;
+    perspective: 1200px;
+    outline: none;
+  }
+
+  .fold-sidebar-mobile-flap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transform-origin: left center;
+  }
+
+  .fold-sidebar-mobile-flap[data-side="right"] {
+    transform-origin: right center;
+  }
+
+  .fold-sidebar-mobile-x {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--fold-rule-strong);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .fold-sidebar-mobile-x:hover {
+    background: var(--fold-accent);
+    color: var(--fold-accent-ink);
+  }
+
+  .fold-sidebar-mobile-x:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  /* Breadcrumb: paper trail with hairline creases and cascading ellipsis leaves. */
+  .fold-crumb {
+    display: block;
+    max-width: 100%;
+    color: var(--fold-ink);
+  }
+
+  .fold-crumb-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+
+  .fold-crumb-item {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .fold-crumb-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    color: var(--fold-ink-muted);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    border-radius: 0;
+  }
+
+  .fold-crumb-link:hover:not([aria-disabled="true"]) {
+    color: var(--fold-ink);
+    border-bottom-color: var(--fold-ink);
+  }
+
+  .fold-crumb-link:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+    color: var(--fold-ink);
+  }
+
+  .fold-crumb-link[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-crumb-page {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    font-weight: 600;
+    color: var(--fold-ink);
+    border-bottom: 2px solid var(--fold-accent);
+  }
+
+  .fold-crumb-sep {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fold-rule-strong);
+    padding-inline: 0.125rem;
+    user-select: none;
+  }
+
+  .fold-crumb-ellipsis {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    color: var(--fold-ink-muted);
+    border-radius: 0;
+  }
+
+  .fold-crumb-ellipsis-btn {
+    border: 1px solid var(--fold-rule-strong);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    cursor: pointer;
+  }
+
+  .fold-crumb-ellipsis-btn:is(:hover, [data-state="open"]):not(:disabled) {
+    background: var(--fold-ink);
+    color: var(--fold-surface);
+    border-color: var(--fold-ink);
+  }
+
+  .fold-crumb-ellipsis-btn:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  .fold-crumb-ellipsis-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-crumb-menu {
+    position: fixed;
+    z-index: 60;
+    width: min(14.5rem, calc(100vw - 1.5rem));
+    --fold-leaf: 3rem;
+    height: calc(var(--fold-leaf) * var(--fold-leaves));
+    perspective: 900px;
+    color: var(--fold-ink);
+  }
+
+  .fold-crumb-menu[data-dir="down"] > .fold-leaf {
+    top: 0;
+  }
+
+  .fold-crumb-menu[data-dir="down"] > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-top-width: 1px;
+  }
+
+  .fold-crumb-menu[data-dir="up"] > .fold-leaf {
+    top: auto;
+    bottom: 0;
+  }
+
+  .fold-crumb-menu[data-dir="up"] > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-bottom-width: 1px;
+  }
+
+  .fold-crumb-menu[data-open="true"] .fold-leaf {
+    visibility: visible !important;
+  }
+
+  .fold-crumb-menu-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.9375rem;
+    text-align: left;
+    text-decoration: none;
+    background: transparent;
+    color: var(--fold-ink);
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  .fold-crumb-menu-item:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    outline: none;
+  }
+
+  .fold-crumb-menu-item:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--fold-accent);
+  }
+
+  .fold-crumb-menu-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* Sonner: stacked paper toast slips with hinged action flaps. */
+  .fold-sonner {
+    position: fixed;
+    z-index: 70;
+    pointer-events: none;
+    width: min(24rem, calc(100vw - 1.5rem));
+  }
+
+  .fold-sonner[data-position="bottom-right"] {
+    right: 0.75rem;
+    bottom: 0.75rem;
+  }
+
+  .fold-sonner[data-position="bottom-left"] {
+    left: 0.75rem;
+    bottom: 0.75rem;
+  }
+
+  .fold-sonner[data-position="bottom-center"] {
+    left: 50%;
+    bottom: 0.75rem;
+    transform: translateX(-50%);
+  }
+
+  .fold-sonner[data-position="top-right"] {
+    right: 0.75rem;
+    top: 0.75rem;
+  }
+
+  .fold-sonner[data-position="top-left"] {
+    left: 0.75rem;
+    top: 0.75rem;
+  }
+
+  .fold-sonner[data-position="top-center"] {
+    left: 50%;
+    top: 0.75rem;
+    transform: translateX(-50%);
+  }
+
+  .fold-sonner-list {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.5rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+  }
+
+  .fold-sonner-list[data-position^="top-"] {
+    flex-direction: column;
+  }
+
+  .fold-sonner-item {
+    position: relative;
+    pointer-events: auto;
+    width: 100%;
+    transition: transform 200ms ease, opacity 180ms ease;
+  }
+
+  .fold-sonner-item[data-state="closed"] {
+    pointer-events: none;
+  }
+
+  .fold-sonner-slip {
+    display: flex;
+    min-height: 4.25rem;
+    width: 100%;
+    transform-origin: bottom center;
+    transform-style: preserve-3d;
+  }
+
+  .fold-sonner-slip[data-origin="top"] {
+    transform-origin: top center;
+  }
+
+  .fold-sonner-body {
+    position: relative;
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    background: var(--fold-ink);
+    color: var(--fold-surface);
+    border: 1px solid var(--fold-rule-strong);
+    border-left: 3px solid var(--fold-back);
+    border-radius: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .fold-sonner-body[data-variant="error"],
+  .fold-sonner-body[data-variant="warning"] {
+    border-left-color: var(--fold-accent);
+  }
+
+  .fold-sonner-body[data-variant="loading"] {
+    border-left-color: var(--fold-rule-strong);
+  }
+
+  .fold-sonner-row {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+
+  .fold-sonner-copy {
+    display: grid;
+    gap: 0.1875rem;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .fold-sonner-title {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.3;
+    word-break: break-word;
+  }
+
+  .fold-sonner-desc {
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    opacity: 0.84;
+    word-break: break-word;
+  }
+
+  .fold-sonner-close {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.375rem -0.5rem -0.375rem 0;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--fold-surface);
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .fold-sonner-close:hover {
+    border-color: var(--fold-surface);
+    background: var(--fold-accent);
+    color: var(--fold-accent-ink);
+  }
+
+  .fold-sonner-close:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+  }
+
+  .fold-sonner-controls {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .fold-sonner-cancel {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    background: transparent;
+    color: var(--fold-surface);
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  .fold-sonner-cancel:hover {
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-sonner-cancel:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  .fold-sonner-time {
+    position: relative;
+    display: flex;
+    gap: 0.3rem;
+  }
+
+  .fold-sonner-tick {
+    display: block;
+    width: 0.5rem;
+    height: 0.5rem;
+    background: var(--fold-back);
+    transition: transform 240ms ease, opacity 180ms ease;
+  }
+
+  .fold-sonner-tick-off {
+    transform: rotateX(90deg);
+  }
+
+  .fold-sonner-turn {
+    position: relative;
+    width: 6.25rem;
+    flex: none;
+    transform-origin: left center;
+    transform-style: preserve-3d;
+  }
+
+  .fold-sonner-action {
+    position: absolute;
+    inset: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    background: var(--fold-accent);
+    color: var(--fold-accent-ink);
+    border: 1px solid var(--fold-rule-strong);
+    border-left: 0;
+    border-radius: 0;
+    cursor: pointer;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .fold-sonner-action:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+  }
+
+  .fold-sonner-turn-back {
+    position: absolute;
+    inset: 0;
+    background: var(--fold-back);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    transform: rotateY(180deg);
+    pointer-events: none;
+  }
+}
+/* === /fold-ui batch: menus === */

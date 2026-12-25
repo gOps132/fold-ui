@@ -1334,3 +1334,389 @@ export default function Demo() {
 | `placeholder, formatDate` | `string, (date: Date) => string` | Empty placeholder and display formatter. |
 | `name, hint, error, disabled, clearable` | `string, string, string, boolean, boolean` | Hidden ISO form field, helper text, and states. |
 | `grain, speed` | `number` | Paper grain and fold speed. |
+
+### Context Menu (`fold-context-menu`)
+
+Cascading paper leaves that unfold from a right click, long press, or Shift+F10. Supports checkboxes, radio groups, and submenus.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-context-menu.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldContextMenu,
+  FoldContextMenuContent,
+  FoldContextMenuItem,
+  FoldContextMenuTrigger,
+} from "@/components/ui/fold-context-menu";
+
+export default function Demo() {
+  return (
+    <FoldContextMenu>
+      <FoldContextMenuTrigger className="px-6 py-8">
+        Right click sheet
+      </FoldContextMenuTrigger>
+      <FoldContextMenuContent>
+        <FoldContextMenuItem onSelect={() => {}}>Duplicate</FoldContextMenuItem>
+        <FoldContextMenuItem onSelect={() => {}}>Archive</FoldContextMenuItem>
+      </FoldContextMenuContent>
+    </FoldContextMenu>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled state. |
+| `disabled` | `boolean` | Stops the menu from opening. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+
+### Hover Card (`fold-hover-card`)
+
+A two-sided paper card that hinges open from its trigger edge on hover, focus, or tap.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-hover-card.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldHoverCard,
+  FoldHoverCardContent,
+  FoldHoverCardTrigger,
+} from "@/components/ui/fold-hover-card";
+
+export default function Demo() {
+  return (
+    <FoldHoverCard>
+      <FoldHoverCardTrigger href="#kozo">Kozo 30 gsm</FoldHoverCardTrigger>
+      <FoldHoverCardContent>
+        <p>Long mulberry fibre, 50 x 70 cm, pack of 10.</p>
+      </FoldHoverCardContent>
+    </FoldHoverCard>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled state. |
+| `openDelay, closeDelay` | `number, number` | Hover delays in milliseconds. |
+| `side, align, sideOffset` | `string, string, number` | Placement props on FoldHoverCardContent. |
+| `disabled` | `boolean` | Stops the card from opening. |
+| `grain, speed` | `number, number` | Paper fibre and fold speed. |
+| `className` | `string` | Classes on the outer element. |
+
+---
+
+## Menubar
+
+Horizontal application menubar whose menus unfold beneath each trigger as cascading paper leaves.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-menubar.json
+```
+
+```tsx
+import {
+  FoldMenubar,
+  FoldMenubarMenu,
+  FoldMenubarTrigger,
+  FoldMenubarContent,
+  FoldMenubarItem,
+  FoldMenubarSeparator,
+  FoldMenubarShortcut,
+} from "@/components/ui/fold-menubar";
+
+<FoldMenubar>
+  <FoldMenubarMenu value="file">
+    <FoldMenubarTrigger>File</FoldMenubarTrigger>
+    <FoldMenubarContent>
+      <FoldMenubarItem onSelect={() => {}}>
+        <span>New sheet</span>
+        <FoldMenubarShortcut>⌘N</FoldMenubarShortcut>
+      </FoldMenubarItem>
+      <FoldMenubarSeparator />
+      <FoldMenubarItem onSelect={() => {}}>Print</FoldMenubarItem>
+    </FoldMenubarContent>
+  </FoldMenubarMenu>
+</FoldMenubar>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| value | `string` | - | Controlled active menu value |
+| defaultValue | `string` | `""` | Initial active menu value |
+| onValueChange | `(value: string) => void` | - | Called when the active menu changes |
+| loop | `boolean` | `true` | Wrap keyboard focus across bar triggers |
+| disabled | `boolean` | `false` | Disable all triggers in the bar |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the menubar element |
+
+---
+
+## Navigation Menu
+
+Horizontal navigation bar whose panels swing down as a two-sided hinged paper sheet beneath the bar crease.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-navigation-menu.json
+```
+
+```tsx
+import {
+  FoldNavigationMenu,
+  FoldNavigationMenuList,
+  FoldNavigationMenuItem,
+  FoldNavigationMenuTrigger,
+  FoldNavigationMenuContent,
+  FoldNavigationMenuLink,
+  foldNavigationMenuTriggerStyle,
+} from "@/components/ui/fold-navigation-menu";
+
+<FoldNavigationMenu>
+  <FoldNavigationMenuList>
+    <FoldNavigationMenuItem value="guides">
+      <FoldNavigationMenuTrigger>Guides</FoldNavigationMenuTrigger>
+      <FoldNavigationMenuContent>
+        <FoldNavigationMenuLink href="#paper">Paper weights</FoldNavigationMenuLink>
+      </FoldNavigationMenuContent>
+    </FoldNavigationMenuItem>
+    <FoldNavigationMenuItem value="docs">
+      <FoldNavigationMenuLink href="#docs" className={foldNavigationMenuTriggerStyle()}>
+        Docs
+      </FoldNavigationMenuLink>
+    </FoldNavigationMenuItem>
+  </FoldNavigationMenuList>
+</FoldNavigationMenu>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| value | `string` | - | Controlled active item value |
+| defaultValue | `string` | `""` | Initial active item value |
+| onValueChange | `(value: string) => void` | - | Called when the active panel changes |
+| delayDuration | `number` | `140` | Hover open delay in milliseconds |
+| disabled | `boolean` | `false` | Disable all triggers |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the `<nav>` element |
+
+---
+
+## Sheet
+
+Modal side panel hinged to any viewport edge as a two-sided paper leaf.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-sheet.json
+```
+
+```tsx
+import {
+  FoldSheet,
+  FoldSheetTrigger,
+  FoldSheetContent,
+  FoldSheetHeader,
+  FoldSheetTitle,
+  FoldSheetDescription,
+  FoldSheetFooter,
+  FoldSheetClose,
+} from "@/components/ui/fold-sheet";
+
+<FoldSheet>
+  <FoldSheetTrigger>Open sheet</FoldSheetTrigger>
+  <FoldSheetContent side="right">
+    <FoldSheetHeader>
+      <FoldSheetTitle>Sheet settings</FoldSheetTitle>
+      <FoldSheetDescription>Choose paper stock for this batch.</FoldSheetDescription>
+    </FoldSheetHeader>
+    <FoldSheetFooter>
+      <FoldSheetClose>Save</FoldSheetClose>
+    </FoldSheetFooter>
+  </FoldSheetContent>
+</FoldSheet>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| open | `boolean` | - | Controlled open state |
+| defaultOpen | `boolean` | `false` | Initial open state |
+| onOpenChange | `(open: boolean) => void` | - | Called when open state changes |
+| side | `"top" \| "right" \| "bottom" \| "left"` | `"right"` | Viewport edge the leaf hinges from (`FoldSheetContent`) |
+| showCloseButton | `boolean` | `true` | Render the corner close button (`FoldSheetContent`) |
+| disabled | `boolean` | `false` | Disable opening the sheet |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the dialog container (`FoldSheetContent`) |
+
+---
+
+## Sidebar
+
+Collapsible workspace rail that folds along a single vertical crease on desktop and opens as a hinged modal sheet on mobile.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-sidebar.json
+```
+
+```tsx
+import {
+  FoldSidebarProvider,
+  FoldSidebar,
+  FoldSidebarHeader,
+  FoldSidebarContent,
+  FoldSidebarGroup,
+  FoldSidebarGroupLabel,
+  FoldSidebarMenu,
+  FoldSidebarMenuItem,
+  FoldSidebarMenuButton,
+  FoldSidebarInset,
+  FoldSidebarTrigger,
+  FoldSidebarRail,
+} from "@/components/ui/fold-sidebar";
+
+<FoldSidebarProvider>
+  <FoldSidebar>
+    <FoldSidebarHeader>Binder</FoldSidebarHeader>
+    <FoldSidebarContent>
+      <FoldSidebarGroup>
+        <FoldSidebarGroupLabel>Index</FoldSidebarGroupLabel>
+        <FoldSidebarMenu>
+          <FoldSidebarMenuItem>
+            <FoldSidebarMenuButton isActive>Sheets</FoldSidebarMenuButton>
+          </FoldSidebarMenuItem>
+        </FoldSidebarMenu>
+      </FoldSidebarGroup>
+    </FoldSidebarContent>
+    <FoldSidebarRail />
+  </FoldSidebar>
+  <FoldSidebarInset>
+    <FoldSidebarTrigger />
+  </FoldSidebarInset>
+</FoldSidebarProvider>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| open | `boolean` | - | Controlled desktop open state (`FoldSidebarProvider`) |
+| defaultOpen | `boolean` | `true` | Initial desktop open state (`FoldSidebarProvider`) |
+| onOpenChange | `(open: boolean) => void` | - | Called when open state changes |
+| side | `"left" \| "right"` | `"left"` | Which edge the sidebar sits on (`FoldSidebar`) |
+| variant | `"sidebar" \| "floating" \| "inset"` | `"sidebar"` | Visual framing (`FoldSidebar`) |
+| collapsible | `"offcanvas" \| "icon" \| "none"` | `"offcanvas"` | Collapse behavior (`FoldSidebar`) |
+| disabled | `boolean` | `false` | Disable toggling and shortcut |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the provider or sidebar element |
+
+
+### Breadcrumb (`fold-breadcrumb`)
+
+A paper trail showing the current page path. Passing `items` to `FoldBreadcrumbEllipsis` unfolds collapsed ancestors as cascading paper leaves; omitting `items` keeps the trail static.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-breadcrumb.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldBreadcrumb,
+  FoldBreadcrumbEllipsis,
+  FoldBreadcrumbItem,
+  FoldBreadcrumbLink,
+  FoldBreadcrumbList,
+  FoldBreadcrumbPage,
+  FoldBreadcrumbSeparator,
+} from "@/components/ui/fold-breadcrumb";
+
+export default function Demo() {
+  return (
+    <FoldBreadcrumb>
+      <FoldBreadcrumbList>
+        <FoldBreadcrumbItem>
+          <FoldBreadcrumbLink href="#home">Home</FoldBreadcrumbLink>
+        </FoldBreadcrumbItem>
+        <FoldBreadcrumbSeparator />
+        <FoldBreadcrumbItem>
+          <FoldBreadcrumbEllipsis
+            items={[
+              { label: "Documentation", href: "#docs" },
+              { label: "Components", href: "#components" },
+            ]}
+          />
+        </FoldBreadcrumbItem>
+        <FoldBreadcrumbSeparator />
+        <FoldBreadcrumbItem>
+          <FoldBreadcrumbPage>Breadcrumb</FoldBreadcrumbPage>
+        </FoldBreadcrumbItem>
+      </FoldBreadcrumbList>
+    </FoldBreadcrumb>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `items` | `{ label, href?, disabled?, onSelect? }[]` | Collapsed ancestor links on `FoldBreadcrumbEllipsis`. Omit for a static marker. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled ellipsis menu state. |
+| `disabled` | `boolean` | Disables `FoldBreadcrumbLink` or `FoldBreadcrumbEllipsis`. |
+| `label` | `string` | Accessible name for the interactive ellipsis button. |
+| `grain, speed` | `number, number` | Paper fibre and fold speed for the ellipsis menu. |
+| `className` | `string` | Classes passed through to each part. |
+
+
+### Sonner (`fold-sonner`)
+
+A stack of paper notification slips driven by an imperative `toast()` call, built on FoldToast's dark slip, countdown squares, and hinged action flap with no external toast dependency.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-sonner.json
+```
+
+```tsx
+"use client";
+
+import { FoldSonner, toast } from "@/components/ui/fold-sonner";
+
+export default function Demo() {
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() =>
+          toast("Sheet saved", {
+            description: "Kozo 30 gsm added to binder.",
+            action: { label: "Undo", onClick: () => {} },
+          })
+        }
+      >
+        Show toast
+      </button>
+      <FoldSonner closeButton position="bottom-right" />
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `position` | `"top-left" \| "top-center" \| "top-right" \| "bottom-left" \| "bottom-center" \| "bottom-right"` | Corner or edge where the stack anchors. Default `"bottom-right"`. |
+| `visibleToasts` | `number` | Maximum slips shown at once. Default `3`. |
+| `duration` | `number` | Default milliseconds before auto-dismiss. Default `5000`. |
+| `closeButton` | `boolean` | Show a close button on each dismissible slip. |
+| `expand` | `boolean` | Keep the stack expanded instead of stepped. |
+| `disabled` | `boolean` | Suppresses rendering toasts in this region. |
+| `grain, speed` | `number, number` | Paper fibre and fold speed. |
+| `className` | `string` | Classes on the `<section>` container. |
