@@ -921,3 +921,44 @@ export default function Demo() {
 | `autoplay, scroll, progress` | `boolean, boolean, number` | What drives the fold. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `className` | `string` | Classes on the outer element. |
+
+### Context Menu (`fold-context-menu`)
+
+Cascading paper leaves that unfold from a right click, long press, or Shift+F10. Supports checkboxes, radio groups, and submenus.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-context-menu.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldContextMenu,
+  FoldContextMenuContent,
+  FoldContextMenuItem,
+  FoldContextMenuTrigger,
+} from "@/components/ui/fold-context-menu";
+
+export default function Demo() {
+  return (
+    <FoldContextMenu>
+      <FoldContextMenuTrigger className="px-6 py-8">
+        Right click sheet
+      </FoldContextMenuTrigger>
+      <FoldContextMenuContent>
+        <FoldContextMenuItem onSelect={() => {}}>Duplicate</FoldContextMenuItem>
+        <FoldContextMenuItem onSelect={() => {}}>Archive</FoldContextMenuItem>
+      </FoldContextMenuContent>
+    </FoldContextMenu>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled state. |
+| `disabled` | `boolean` | Stops the menu from opening. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
