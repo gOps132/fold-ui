@@ -1,5 +1,6 @@
 import type { Scene } from "./engine";
 import type { Joint, Pose, Point } from "./geometry";
+import type { Print } from "./strip";
 
 /**
  * Where each panel starts, when it moves and how far it may stray.
@@ -24,6 +25,7 @@ export type Seed = {
   /** Where the panel sits when the strip is laid flat on the baseline. */
   strip: Start;
   color?: string;
+  print?: Print[];
   crease?: Joint;
   tree?: boolean;
 };
@@ -40,6 +42,7 @@ type Panel = {
   endRight: number;
   solid: boolean;
   color?: string;
+  print?: Print[];
   crease?: Joint;
   tree?: boolean;
 };
@@ -58,6 +61,7 @@ export type Placed = {
   odd: boolean;
   matrix: [number, number, number, number, number, number];
   color?: string;
+  print?: Print[];
   crease?: Joint;
   tree?: boolean;
 };
@@ -337,6 +341,7 @@ export function arrange(seeds: Seed[], width: number, c: Config): Arrangement {
       endRight: Math.max(...p.poly.map((q) => q[0])),
       solid: p.solid,
       color: p.color,
+      print: p.print,
       crease: p.crease,
       tree: p.tree,
     };
@@ -463,6 +468,7 @@ export function frame(
       odd: p.odd,
       matrix,
       color: p.color,
+      print: p.print,
       crease: p.crease,
       tree: p.tree,
     };

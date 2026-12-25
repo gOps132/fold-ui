@@ -215,6 +215,8 @@ export function Playground() {
   const [preserveColors, setPreserveColors] = React.useState<boolean>(false);
   const [startShape, setStartShape] = React.useState<StandardShapeId>("square");
   const [morphMode, setMorphMode] = React.useState<MorphMode>("fold");
+  // Text is made of strips of paper, until its letters are asked to fold or cut like a picture.
+  const [strips, setStrips] = React.useState(true);
   const [stretch, setStretch] = React.useState<boolean>(false);
   const [table, setTable] = React.useState<boolean>(false);
   const [chainTargets, setChainTargets] = React.useState<OrigamiTarget[]>(DEFAULT_CHAIN);
@@ -248,7 +250,11 @@ export function Playground() {
 
   // Both SVG mode and Chain mode run on the unified standard-shape chain engine!
   const effectiveTargets = React.useMemo<OrigamiTarget[] | null>(() => {
-    if (source === "text") return null;
+    if (source === "text") {
+      if (strips || !settings.text.trim()) return null;
+      const { text, font } = settings;
+      return [standardTarget(startShape), textTarget(text, undefined, { font, perLetter: true })];
+    }
     if (source === "svg") {
       return [
         standardTarget(startShape),
@@ -256,7 +262,7 @@ export function Playground() {
       ];
     }
     return chainTargets;
-  }, [source, startShape, svg, svgOptions, chainTargets]);
+  }, [source, strips, settings.text, settings.font, startShape, svg, svgOptions, chainTargets]);
 
   // Counts up when a web font arrives, so text drawn in its fallback is folded again.
   const fonts = useFonts(
@@ -294,9 +300,9 @@ export function Playground() {
       morphMode,
       paper: printed.face,
       back: printed.back,
-      ...(source !== "text" ? { mode: "strip" as const } : {}),
+      ...(source !== "text" || !strips ? { mode: "strip" as const } : {}),
     }),
-    [settings, morphMode, printed, source],
+    [settings, morphMode, printed, source, strips],
   );
 
   const timed = compiledChain?.moments;
@@ -321,7 +327,7 @@ export function Playground() {
 
   const isChainMode = source === "chain";
   const isSvgMode = source === "svg";
-  const usesMorphEngine = source !== "text";
+  const usesMorphEngine = effectiveTargets !== null;
   const maxProgress = usesMorphEngine ? Math.max(1, compiledChain?.maxProgress ?? 1) : 1;
   const sheet = scene.mode === "sheet";
 
@@ -628,6 +634,21 @@ export function Playground() {
               onChange={setSource}
             />
 
+            {source === "text" ? (
+              <div className="p-sub">
+                <Choice
+                  label="Morph mode"
+                  options={["strips", "fold", "cut"] as const}
+                  names={{ strips: "Strips", fold: "Fold", cut: "Cut" }}
+                  value={strips ? "strips" : morphMode}
+                  onChange={(mode) => {
+                    setStrips(mode === "strips");
+                    if (mode !== "strips") setMorphMode(mode);
+                  }}
+                />
+              </div>
+            ) : null}
+
             {usesMorphEngine ? (
               <div className="grid gap-4 p-sub">
                 <Choice
@@ -637,13 +658,15 @@ export function Playground() {
                   value={startShape}
                   onChange={setStartShape}
                 />
-                <Choice
-                  label="Morph mode"
-                  options={["fold", "cut"] as const}
-                  names={{ fold: "Fold", cut: "Cut" }}
-                  value={morphMode}
-                  onChange={setMorphMode}
-                />
+                {source === "text" ? null : (
+                  <Choice
+                    label="Morph mode"
+                    options={["fold", "cut"] as const}
+                    names={{ fold: "Fold", cut: "Cut" }}
+                    value={morphMode}
+                    onChange={setMorphMode}
+                  />
+                )}
                 <p className="t-small text-ink-2">
                   {morphMode === "fold"
                     ? "Fold mode conserves paper area (10,000 sq units) using only 3D crease rotations; extra layers tuck behind visible panels."
@@ -945,7 +968,7 @@ export function Playground() {
               step={0.01}
               onChange={(panelStagger) => set({ panelStagger })}
             />
-            {!usesMorphEngine ? (
+            {source === "text" ? (
               <>
                 <Choice
                   label="Letter order"
@@ -1075,7 +1098,7 @@ export function Playground() {
               startShape: usesMorphEngine ? startShape : undefined,
               morphMode: usesMorphEngine ? morphMode : undefined,
               surface: usesMorphEngine && morphMode === "fold" && table ? "table" : undefined,
-              chain: isChainMode ? chainTargets : undefined,
+              chain: isChainMode || source === "text" ? (effectiveTargets ?? undefined) : undefined,
               view: usesMorphEngine ? view : undefined,
               orbit: usesMorphEngine && orbit,
               steps: usesMorphEngine ? steps : undefined,
@@ -1092,7 +1115,7 @@ export function Playground() {
               startShape: usesMorphEngine ? startShape : undefined,
               morphMode: usesMorphEngine ? morphMode : undefined,
               surface: usesMorphEngine && morphMode === "fold" && table ? "table" : undefined,
-              chain: isChainMode ? chainTargets : undefined,
+              chain: isChainMode || source === "text" ? (effectiveTargets ?? undefined) : undefined,
               view: usesMorphEngine ? view : undefined,
               orbit: usesMorphEngine && orbit,
               steps: usesMorphEngine ? steps : undefined,

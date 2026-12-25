@@ -29,6 +29,7 @@ import {
   type Scene,
   type Spring,
 } from "./engine";
+import { compileLetters } from "./letters";
 import { flat, map, type Point, type Pose } from "./geometry";
 import { EM } from "./layout";
 import { faceLight, materialsFor, turnedToViewer } from "./material";
@@ -49,9 +50,10 @@ import {
   type FoldProgram,
   type OrigamiTarget,
   type ResolveOptions,
+  type SheetLook,
   type StandardShapeId,
 } from "./morph";
-import { printsOn, swell } from "./print";
+import { manyColours, outlineOf, placed as movedTo, placement, printed, printsOn, swell, type Print } from "./print";
 import type { PolygonRegion } from "./mesh";
 import { paintOrder, screenHeight, signedArea } from "./paint-order";
 import { momentsOf, stepScene, stepView, type FoldStep, type TimedMoment } from "./steps";
@@ -110,6 +112,8 @@ type CompiledFoldStep = {
 type CompiledCutStep = {
   kind: "cut";
   sheet: CreaseSheet;
+  /** Colours printed on the figures at both ends. */
+  prints: [Print[] | undefined, Print[] | undefined];
   bounds: [number, number, number, number];
 };
 
@@ -131,7 +135,8 @@ export type CompiledChain = {
   /** Evaluate the exact 3D panel state at `progress ∈ [0, maxProgress]`. */
   evaluate: (
     progress: number,
-    scene?: Pick<Scene, "angle" | "panelStagger">,
+    /** Letters that fold one by one also follow its order and stagger. */
+    scene?: Pick<Scene, "angle" | "panelStagger"> & Partial<Scene>,
     /** Leave out paper nobody can see. For painting only. */
     shownOnly?: boolean,
   ) => ChainFrame;
@@ -203,6 +208,8 @@ export function compileChain(
   inputTargets: readonly OrigamiTarget[],
   options: ChainOptions = {},
 ): CompiledChain {
+  const letters = compileLetters(inputTargets, options, compileChain);
+  if (letters) return letters;
   const startShape = options.startShape ?? "square";
   const morphMode: MorphMode = options.morphMode ?? "fold";
   const def = getStandardShape(startShape);
@@ -331,14 +338,20 @@ export function compileChain(
   const resolvedList = targets.map((t) => resolveTarget(t, options));
   const normRegions: PolygonRegion[][] = [];
   const visAreas: number[] = [];
+  const prints: (Print[] | undefined)[] = [];
 
   for (const res of resolvedList) {
     for (const w of res.warnings) allWarnings.add(w);
     if (res.kind === "standard") {
       normRegions.push(res.regions);
       visAreas.push(STANDARD_AREA);
+      prints.push(undefined);
     } else {
-      const norm = normalizeRegionsToBox(res.regions, targetBox, maxVerts);
+      // With several colours the outline alone is cut, and the colours are printed on the pieces.
+      const inked = res.preserveColors && manyColours(res.regions);
+      const shape = inked ? outlineOf(res.regions) : res.regions;
+      const norm = normalizeRegionsToBox(shape, targetBox, maxVerts);
+      prints.push(inked ? printed(movedTo(res.regions, placement(shape, norm.regions))) : undefined);
       if (norm.simplified) {
         allWarnings.add("Simplified complex target outline to stay smooth at 60fps");
       }
@@ -353,7 +366,7 @@ export function compileChain(
     });
     const b = unionBox(sheet.startBounds, sheet.endBounds);
     globalBounds = unionBox(globalBounds, b);
-    steps.push({ kind: "cut", sheet, bounds: b });
+    steps.push({ kind: "cut", sheet, prints: [prints[k], prints[k + 1]], bounds: b });
     stepReports.push({
       fromLabel: resolvedList[k].label,
       toLabel: resolvedList[k + 1].label,
@@ -377,13 +390,13 @@ export function compileChain(
   ): ChainFrame => {
     const p = Math.min(maxProgress, Math.max(0, Number.isFinite(progress) ? progress : 0));
     if (!steps.length) {
-      const frame = evaluateSheet(singleCutSheet!, 1, scene);
+      const frame = inkCut(evaluateSheet(singleCutSheet!, 1, scene), [prints[0], prints[0]], 1);
       return { ...frame, step: 0, stepProgress: 1, progress: 0 };
     }
     const stepIdx = p >= maxProgress ? steps.length - 1 : Math.floor(p);
     const u = p >= maxProgress ? 1 : p - stepIdx;
     const st = steps[stepIdx] as CompiledCutStep;
-    const frame = evaluateSheet(st.sheet, u, scene);
+    const frame = inkCut(evaluateSheet(st.sheet, u, scene), st.prints, u, st.sheet);
     return { ...frame, step: stepIdx, stepProgress: u, progress: p };
   };
 
@@ -405,6 +418,29 @@ export function compileChain(
       warnings: [...allWarnings],
     },
     evaluate,
+  };
+}
+
+/** Prints the colours of both ends on cut paper: one fades out before the other fades in. */
+function inkCut(
+  frame: EvaluatedFrame,
+  [before, after]: CompiledCutStep["prints"],
+  t: number,
+  sheet?: CreaseSheet,
+): EvaluatedFrame {
+  if (!before && !after) return frame;
+  const look = (patches: Print[] | undefined, blend: number): SheetLook => ({
+    ...frame,
+    prints: patches && { patches, scale: 1 },
+    colorBlend: patches ? Math.min(1, Math.max(0, blend)) : frame.colorBlend,
+  });
+  const leaving = look(before, 1);
+  const coming = look(after, 1);
+  const staying = t < 0.5 && before ? look(before, 1 - t * 2) : look(after, before ? t * 2 - 1 : t * 1.25);
+  const roles = { exit: leaving, enter: coming, stay: staying };
+  return {
+    ...frame,
+    panels: frame.panels.map((panel, i) => ({ ...panel, sheet: roles[sheet?.panels[i]?.cutRole ?? "stay"] })),
   };
 }
 
@@ -741,7 +777,7 @@ const longestEdge = (shape: Point[]) =>
 type Lens = (point: [number, number, number]) => Point;
 
 /** How much larger paper at height `z` looks than paper on the table. */
-const magnify = (z: number, perspective = 1, focal = FOCAL) =>
+export const magnify = (z: number, perspective = 1, focal = FOCAL) =>
   focal / (focal - Math.min(z * perspective, focal * 0.8));
 
 const makeLens =
@@ -838,8 +874,18 @@ export function chainRenderer(
 
     const padX = Math.max(32 * zoom, bw * 0.14);
     const padY = Math.max(40 * zoom, bh * 0.2);
-    const lens = makeLens(cx, cy, frame.perspective);
-    const outlines = posed.map(({ pts3d }) => pts3d.map(lens));
+    const table = eye(flat);
+    const lenses = new Map<SheetLook, Lens>();
+    const lensOf = ({ sheet: look = frame }: EvaluatedPanel) => {
+      let lens = lenses.get(look);
+      if (!lens) {
+        const [ex, ey] = look.eye ? map(table, look.eye) : [cx, cy];
+        lens = makeLens(ex, ey, look.perspective);
+        lenses.set(look, lens);
+      }
+      return lens;
+    };
+    const outlines = posed.map(({ panel, pts3d }) => pts3d.map(lensOf(panel)));
     // Paper reaching far up to the eye looks larger than its own size, so make room for that too.
     let [wide, high] = [0, 0];
     for (const [x, y] of outlines.flat()) {
@@ -862,7 +908,7 @@ export function chainRenderer(
       const shape = outlines[i];
       const up = signedArea(shape) * signedArea(panel.poly) >= 0;
       if (panel.outward && panel.outward > 0 !== up) return [];
-      const heights = pts3d.map((p) => screenHeight(p[2], magnify(p[2], frame.perspective)));
+      const heights = pts3d.map((p) => screenHeight(p[2], magnify(p[2], (panel.sheet ?? frame).perspective)));
       // Layers count upwards from the table; seen from the other side, the stack is the other way up.
       const layer = panel.pose[2][2] < 0 === pose[2][2] < 0 ? panel.layer : -panel.layer;
       return [{ panel, pose, shape, heights, layer, up }];
@@ -877,22 +923,34 @@ export function chainRenderer(
 
     const colorOf = (panel: EvaluatedPanel, back: boolean, own = panel.color): Rgb => {
       const paperBase = parseInt((back ? scene.back : scene.paper).slice(1), 16);
-      const blend = frame.preserveColors && own ? frame.colorBlend : 0;
+      const look = panel.sheet ?? frame;
+      const blend = look.preserveColors && own ? look.colorBlend : 0;
       const base = blend && own
         ? mixRgb(paperBase, back ? mixHex(own, "#e6ddd0", 0.55) : parseInt(own.slice(1), 16), blend)
         : paperBase;
       const light = faceLight(scene, lamp(panel.pose)) * 135;
       return rgbOf(base).map((v) => Math.min(255, Math.max(0, v + light))) as Rgb;
     };
-    const pleats = pleatDetail(
-      faces.filter(({ panel }) => panel.pleat).map(({ shape, panel, up }) => ({
+    // The pleats of one sheet blur together, so every sheet has its own detail.
+    const runs = new Map<SheetLook, { faces: typeof faces; pleats: ReturnType<typeof pleatDetail>; next: number }>();
+    for (const face of faces) {
+      if (!face.panel.pleat) continue;
+      const look = face.panel.sheet ?? frame;
+      const run = runs.get(look);
+      if (run) run.faces.push(face);
+      else runs.set(look, { faces: [face], pleats: { average: [0, 0, 0], detail: [] }, next: 0 });
+    }
+    for (const run of runs.values()) run.pleats = pleatDetail(
+      run.faces.map(({ shape, panel, up }) => ({
         size: Math.abs(signedArea(shape)) * scale * scale * (up ? 1 : -1),
         length: longestEdge(shape) * scale,
         color: colorOf(panel, !up !== panel.odd),
       })),
     );
-    let pleat = 0;
-    const details = faces.map(({ panel }) => (panel.pleat ? pleats.detail[pleat++] : 1));
+    const details = faces.map(({ panel }) => {
+      const run = panel.pleat && runs.get(panel.sheet ?? frame);
+      return run ? { detail: run.pleats.detail[run.next++], average: run.pleats.average } : { detail: 1 };
+    });
 
     const trace = (ring: Point[]) => {
       ring.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
@@ -901,9 +959,11 @@ export function chainRenderer(
 
     for (const i of paintOrder(faces)) {
       const { panel, pose, shape, up } = faces[i];
+      const lens = lensOf(panel);
+      const { prints, colorBlend } = panel.sheet ?? frame;
       const facing = turnedToViewer(pose);
       const edgeOn = facing <= 0;
-      const detail = details[i];
+      const { detail, average } = details[i];
       const pressed = Math.min(1, panel.foldAmount * 4) * facing * detail;
       if (!edgeOn) material.shadow(shape, unit, pressed);
       ctx.beginPath();
@@ -911,7 +971,7 @@ export function chainRenderer(
 
       const own = colorOf(panel, !up !== panel.odd);
       const fill = `rgb(${own.map((v, c) =>
-        Math.round(detail < 1 ? v * detail + pleats.average[c] * (1 - detail) : v),
+        Math.round(average ? v * detail + average[c] * (1 - detail) : v),
       )})`;
 
       ctx.fillStyle = fill;
@@ -930,8 +990,8 @@ export function chainRenderer(
         ctx.stroke();
       }
 
-      if (!edgeOn && frame.prints && frame.colorBlend > 0) {
-        const { patches, scale: size } = frame.prints;
+      if (!edgeOn && prints && colorBlend > 0) {
+        const { patches, scale: size } = prints;
         const flatPoly = panel.poly.map(([x, y]): Point => [x / size, y / size]);
         const patch = printsOn(patches, flatPoly, up ? 1 : -1);
         if (patch.length) {
@@ -1014,6 +1074,7 @@ export function chainRenderer(
       let height = 0;
       const shadow = active.map((panel) => {
         const lit = lamp(panel.pose);
+        const lens = lensOf(panel);
         return panel.poly.map((p) => {
           const [x, y, z] = map(lit, p);
           height = Math.max(height, z);

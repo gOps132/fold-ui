@@ -96,6 +96,7 @@ const target: Rule = {
         properties: { ...from.font.properties, weight: { anyOf: [{ type: "number" }, text("CSS font-weight")] } },
       },
       preserveColors: flag("Keep the colours of emoji and colour fonts (default true)"),
+      perLetter: flag("Fold every letter and emoji from a sheet of its own"),
       label,
     }, ["type", "text"], "Text"),
     object({

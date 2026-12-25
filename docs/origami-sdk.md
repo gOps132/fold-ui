@@ -105,11 +105,12 @@ A string that starts with `<` is SVG markup. Any other string is text, emoji inc
 | Shape | Fields |
 | :-- | :-- |
 | `{ "type": "svg" }` | `svg`, and optionally `label` and `options` with `tolerance`, `maxPanels`, `preserveColors` |
-| `{ "type": "text" }` | `text`, and optionally `label`, `preserveColors` and `font` with `family`, `weight`, `style` |
+| `{ "type": "text" }` | `text`, and optionally `label`, `preserveColors`, `perLetter` and `font` with `family`, `weight`, `style` |
 | `{ "type": "standard" }` | `shape`: a plain sheet, such as `"square"` |
 
 - A font must already be on the page, through `@font-face` or the system. The fold is redrawn when it arrives.
 - Text without a `font` uses the built-in letters where they exist.
+- `"perLetter": true` gives every letter and emoji a sheet of its own.
 - Emoji and colour fonts keep their colours unless the text target says `"preserveColors": false`.
 
 ### Progress

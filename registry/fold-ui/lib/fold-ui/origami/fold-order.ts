@@ -1,4 +1,11 @@
-import { map, rotateAboutEdge, type Joint, type Point, type Pose, type Vector } from "./geometry";
+import {
+  map,
+  rotateAboutEdge,
+  type Joint,
+  type Point,
+  type Pose,
+  type Vector,
+} from "./geometry";
 
 /**
  * An order for folding a flat figure up that keeps its paper from passing
@@ -119,9 +126,10 @@ function foldUp(panels: Point[][], links: Link[], prefer: Preference): Steps {
   const full = links.map(({ panel }) => Math.abs(signedArea(panels[panel])));
   const flat = links.map(({ panel }) => {
     const c = middle(panels[panel]);
-    return panels[panel].map(
-      (p): Point => [p[0] + INSET * (c[0] - p[0]), p[1] + INSET * (c[1] - p[1])],
-    );
+    return panels[panel].map((p): Point => [
+      p[0] + INSET * (c[0] - p[0]),
+      p[1] + INSET * (c[1] - p[1]),
+    ]);
   });
   const boxes = flat.map(bounds);
   const creases = links.map(({ crease }) => crease!);
@@ -132,7 +140,10 @@ function foldUp(panels: Point[][], links: Link[], prefer: Preference): Steps {
   /** For each pair, 1 when the first lies above the second, -1 below, 0 not stacked yet. */
   const above = new Int8Array(n * n);
 
-  type Swing = { outlines: Map<number, Point[]>; stacked: [number, number, number][] };
+  type Swing = {
+    outlines: Map<number, Point[]>;
+    stacked: [number, number, number][];
+  };
   const swing = (link: number, up: number): Swing | undefined => {
     const crease = creases[link];
     const side = sideOf(crease, middle(flat[link])) < 0 ? -1 : 1;
@@ -180,18 +191,26 @@ function foldUp(panels: Point[][], links: Link[], prefer: Preference): Steps {
       for (const way of [up, -up]) {
         const done = swing(link, way);
         if (!done) continue;
-        for (const i of moving[link]) for (const j of moving[link]) above[i * n + j] *= -1;
+        for (const i of moving[link])
+          for (const j of moving[link]) above[i * n + j] *= -1;
         for (const [i, j, order] of done.stacked) {
           above[i * n + j] = order;
           above[j * n + i] = -order;
         }
-        steps.push({ link, sign: way * facing[links[link].parent] * childSide[link] });
+        steps.push({
+          link,
+          sign: way * facing[links[link].parent] * childSide[link],
+        });
         const crease = creases[link];
         for (const i of moving[link]) {
           facing[i] *= -1;
           flat[i] = done.outlines.get(i)!;
           boxes[i] = bounds(flat[i]);
-          if (i !== link) creases[i] = [mirror(creases[i][0], crease), mirror(creases[i][1], crease)];
+          if (i !== link)
+            creases[i] = [
+              mirror(creases[i][0], crease),
+              mirror(creases[i][1], crease),
+            ];
         }
         waiting.delete(link);
         up = way;
@@ -204,7 +223,14 @@ function foldUp(panels: Point[][], links: Link[], prefer: Preference): Steps {
 }
 
 const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-type Sheet = { corners: Vector[]; normal: Vector; d: number; lo: Vector; hi: Vector; size: number };
+type Sheet = {
+  corners: Vector[];
+  normal: Vector;
+  d: number;
+  lo: Vector;
+  hi: Vector;
+  size: number;
+};
 
 /** A panel in space, shrunk a little, ready to be compared with others. */
 function sheetOf(poly: Point[], pose: Pose, size: number): Sheet {
@@ -226,11 +252,14 @@ function sheetOf(poly: Point[], pose: Pose, size: number): Sheet {
 
 /** Whether two flat convex panels pass through each other, rather than touch. */
 function pierces(a: Sheet, b: Sheet) {
-  for (let k = 0; k < 3; k++) if (a.lo[k] > b.hi[k] || b.lo[k] > a.hi[k]) return false;
+  for (let k = 0; k < 3; k++)
+    if (a.lo[k] > b.hi[k] || b.lo[k] > a.hi[k]) return false;
   const least = TOUCH * Math.min(a.size, b.size);
   const cut = (of: Sheet, by: Sheet) => {
     const off = of.corners.map((p) => dot(by.normal, p) - by.d);
-    return Math.min(Math.max(...off), -Math.min(...off)) < least ? undefined : off;
+    return Math.min(Math.max(...off), -Math.min(...off)) < least
+      ? undefined
+      : off;
   };
   const offA = cut(a, b);
   if (!offA) return false;
@@ -238,7 +267,11 @@ function pierces(a: Sheet, b: Sheet) {
   if (!offB) return false;
   // Both cross the other's plane; they meet if their cuts overlap along the shared line.
   const [p, q] = [a.normal, b.normal];
-  const line: Vector = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const line: Vector = [
+    p[1] * q[2] - p[2] * q[1],
+    p[2] * q[0] - p[0] * q[2],
+    p[0] * q[1] - p[1] * q[0],
+  ];
   const reach = ({ corners }: Sheet, off: number[]) => {
     let from = Infinity,
       to = -Infinity;
@@ -258,25 +291,39 @@ function pierces(a: Sheet, b: Sheet) {
 }
 
 // Early, middle and late frames first, so a bad motion is turned down quickly.
-const SAMPLES = Array.from({ length: FRAMES - 1 }, (_, i) => (((i + 1) * 17) % FRAMES) / FRAMES);
+const SAMPLES = Array.from(
+  { length: FRAMES - 1 },
+  (_, i) => (((i + 1) * 17) % FRAMES) / FRAMES,
+);
 
 /** Whether the paper stays clear of itself through a whole motion. */
-function clear(panels: Point[][], links: Link[], posesAt: (t: number) => Pose[]) {
+function clear(
+  panels: Point[][],
+  links: Link[],
+  posesAt: (t: number) => Pose[],
+) {
   const shown = links.flatMap(({ panel }, i) => {
     const size = Math.sqrt(2 * Math.abs(signedArea(panels[panel])));
     return size * size > 2 * SPECK ? [{ i, poly: panels[panel], size }] : [];
   });
   return SAMPLES.every((t) => {
     const poses = posesAt(t);
-    const sheets = shown.map(({ i, poly, size }) => sheetOf(poly, poses[i], size));
+    const sheets = shown.map(({ i, poly, size }) =>
+      sheetOf(poly, poses[i], size),
+    );
     for (let i = 1; i < sheets.length; i++)
-      for (let j = 0; j < i; j++) if (pierces(sheets[i], sheets[j])) return false;
+      for (let j = 0; j < i; j++)
+        if (pierces(sheets[i], sheets[j])) return false;
     return true;
   });
 }
 
 /** How far open a link is at progress `t`: 0 folded over, 1 flat with its parent. */
-export function openness({ rank, steps, span }: FoldOrder, link: number, t: number) {
+export function openness(
+  { rank, steps, span }: FoldOrder,
+  link: number,
+  t: number,
+) {
   if (rank[link] < 0) return 1;
   const start = steps > 1 ? (rank[link] / (steps - 1)) * (1 - span) : 0;
   return 1 - (1 - t - start) / (steps > 1 ? span : 1);
@@ -295,32 +342,94 @@ function orderedPoses(links: Link[], order: FoldOrder, t: number) {
           crease,
           (1 - ease(unit(openness(order, i, t)))) * Math.PI * order.sign[i],
         )
-      : ([[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]] as Pose);
+      : ([
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+          [0, 0, 0],
+        ] as Pose);
   });
   return poses;
 }
 
 /**
+ * Folds from the root outwards, every panel over the front or round the back. What is still
+ * open is one straight ribbon, and it only ever swings through the side where nothing lies.
+ */
+function rolledUp(
+  panels: Point[][],
+  links: Link[],
+  front: boolean[],
+): FoldOrder {
+  const steps = Math.max(1, ...links.map(({ depth }) => depth));
+  return {
+    rank: links.map(({ depth }) => depth - 1),
+    sign: links.map(({ panel, crease }, i) => {
+      if (!crease) return 1;
+      const half = rotateAboutEdge(
+        [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+          [0, 0, 0],
+        ],
+        crease,
+        Math.PI / 2,
+      );
+      return map(half, middle(panels[panel]))[2] > 0 === front[i] ? 1 : -1;
+    }),
+    steps,
+    span: 1 / steps,
+  };
+}
+
+/** The same order with as much overlap in time as the paper has room for. */
+function smoothest(
+  panels: Point[][],
+  links: Link[],
+  orders: FoldOrder[],
+): FoldOrder {
+  for (const span of SPANS) {
+    if (span * orders[0].steps <= 1) break;
+    for (const order of orders) {
+      const smooth = { ...order, span };
+      if (clear(panels, links, (t) => orderedPoses(links, smooth, t)))
+        return smooth;
+    }
+  }
+  return orders[0];
+}
+
+/**
  * The order to fold a figure in, or undefined when the usual one, given by
  * `usual`, already keeps the paper clear of itself. The same creases always
- * give the same order.
+ * give the same order. With `front`, the panels that show are laid on top and
+ * the others behind.
  */
 export function foldOrder(
   panels: Point[][],
   links: Link[],
   usual: (t: number) => Pose[],
+  front?: boolean[],
 ): FoldOrder | undefined {
+  if (front) return smoothest(panels, links, [rolledUp(panels, links, front)]);
   if (links.length < 3 || clear(panels, links, usual)) return undefined;
   const depth = (i: number) => links[i].depth;
   const above = (i: number) => (i < 0 ? -1 : links[i].parent);
   const preferences: Preference[] = [
     // From the middle out, following one branch at a time.
-    (a, b, last) => +(above(b) === last) - +(above(a) === last) || depth(a) - depth(b) || a - b,
+    (a, b, last) =>
+      +(above(b) === last) - +(above(a) === last) ||
+      depth(a) - depth(b) ||
+      a - b,
     // From the middle out, and from the tips in.
     (a, b) => depth(a) - depth(b) || a - b,
     (a, b) => depth(b) - depth(a) || a - b,
     // From the tips in, following one branch at a time.
-    (a, b, last) => +(above(last) === b) - +(above(last) === a) || depth(b) - depth(a) || a - b,
+    (a, b, last) =>
+      +(above(last) === b) - +(above(last) === a) ||
+      depth(b) - depth(a) ||
+      a - b,
   ];
   const found = preferences.map((prefer) => foldUp(panels, links, prefer));
   const most = Math.max(...found.map((steps) => steps.length));
@@ -336,12 +445,5 @@ export function foldOrder(
       });
       return { rank, sign, steps: most, span: 1 / most };
     });
-  for (const span of SPANS) {
-    if (span * most <= 1) break;
-    for (const order of orders) {
-      const smooth = { ...order, span };
-      if (clear(panels, links, (t) => orderedPoses(links, smooth, t))) return smooth;
-    }
-  }
-  return orders[0];
+  return smoothest(panels, links, orders);
 }

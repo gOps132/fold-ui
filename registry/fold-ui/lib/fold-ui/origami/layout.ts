@@ -9,9 +9,23 @@ import {
   type Seed,
 } from "./arrange";
 import { foldOrder, openness, type FoldOrder, type Link } from "./fold-order";
-import { flat, hinge, map, type Joint, type Point, type Pose } from "./geometry";
+import {
+  flat,
+  hinge,
+  map,
+  type Joint,
+  type Point,
+  type Pose,
+} from "./geometry";
 import { analyze } from "./skeleton";
-import { CAP, UNIT, stripFromRoute, type Strip, type StripGlyph } from "./strip";
+import {
+  CAP,
+  UNIT,
+  stripFromRoute,
+  type Print,
+  type Strip,
+  type StripGlyph,
+} from "./strip";
 
 /** Cap height in layout units; one strip is a fifth of it, as in the designed font. */
 export const EM = 100;
@@ -112,7 +126,7 @@ function rootOf(strip: Strip) {
     const idx = strip.parents.indexOf(-1);
     return idx >= 0 ? idx : 0;
   }
-  const { panels } = strip;
+  const { panels, front } = strip;
   const mid = (panels.length - 1) / 2;
   let best = Math.floor(mid),
     score = Infinity;
@@ -120,7 +134,7 @@ function rootOf(strip: Strip) {
     const [dx, dy] = heading(poly);
     const tilted = Math.abs(dx) > Math.abs(dy) * 2 ? 0 : 1;
     const cost = tilted * panels.length + Math.abs(i - mid);
-    if (area(poly) > 1e-3 && cost < score) {
+    if (area(poly) > 1e-3 && cost < score && (!front || front[i])) {
       score = cost;
       best = i;
     }
@@ -134,6 +148,9 @@ export type Piece = {
   odd: boolean;
   panel: number;
   color?: string;
+  print?: Print[];
+  /** Height in the stack where paper lies flat on paper; otherwise the draw order. */
+  layer?: number;
   crease?: Joint;
   tree?: boolean;
 };
@@ -156,7 +173,12 @@ function linksOf({ panels, creases, parents }: Strip, root: number): Link[] {
       for (const panel of children[list[q].panel]) {
         if (seen.has(panel)) continue;
         seen.add(panel);
-        list.push({ panel, parent: q, crease: creases[panel], depth: list[q].depth + 1 });
+        list.push({
+          panel,
+          parent: q,
+          crease: creases[panel],
+          depth: list[q].depth + 1,
+        });
       }
     return list;
   }
@@ -201,12 +223,21 @@ function linksFor(strip: Strip, root: number): Links {
   if (!links) {
     const list = linksOf(source, root);
     const tree = Boolean(source.parents);
-    const order = foldOrder(source.panels, list, (t) => cascade(list, tree, t, OPEN));
+    const order = foldOrder(
+      source.panels,
+      list,
+      (t) => cascade(list, tree, t, OPEN),
+      source.front && list.map(({ panel }) => source.front![panel]),
+    );
     linked.set(source, (links = { list, order }));
   }
   if (source === strip) return links;
   let own = linked.get(strip);
-  if (!own) linked.set(strip, (own = { list: linksOf(strip, root), order: links.order }));
+  if (!own)
+    linked.set(
+      strip,
+      (own = { list: linksOf(strip, root), order: links.order }),
+    );
   return own;
 }
 
@@ -217,7 +248,7 @@ export function chain(
   t: number,
   scene: Scene,
 ): Piece[] {
-  const { panels, colors } = strip;
+  const { panels, colors, print } = strip;
   if (!panels.length) return [];
   const tree = Boolean(strip.parents);
   const { list, order } = linksFor(strip, root);
@@ -233,12 +264,21 @@ export function chain(
         scene,
       );
   } else poses = cascade(list, tree, t, scene);
+  // Paper that is still open lies where the panel it hangs from does.
+  const layers: number[] = [];
+  if (order && strip.front)
+    list.forEach(({ panel, parent, depth }, i) => {
+      const own = strip.front![panel] ? depth + 1 : -depth;
+      layers[i] = i && openness(order, i, t) < 0.5 ? layers[parent] : own;
+    });
   return list.map(({ panel, crease, depth }, i) => ({
     poly: panels[panel],
     pose: poses[i],
     odd: !tree && depth % 2 === 1,
     panel,
     color: colors?.[panel],
+    print: print?.[panel],
+    layer: layers[i],
     ...(tree ? { crease, tree } : {}),
   }));
 }
@@ -263,9 +303,16 @@ const turned = ([x, y]: Point, [px, py]: Point, a: number): Point => {
 };
 
 /** The visible corners of a strip unfolded flat and turned about its pivot. */
-function opened(strip: Strip, root: number, pivot: Point, turn: number): Point[] {
+function opened(
+  strip: Strip,
+  root: number,
+  pivot: Point,
+  turn: number,
+): Point[] {
   const points = chain(strip, root, 0, OPEN).flatMap(({ poly, pose }) =>
-    area(poly) > 1e-3 ? poly.map((p) => turned(project(pose, p), pivot, turn)) : [],
+    area(poly) > 1e-3
+      ? poly.map((p) => turned(project(pose, p), pivot, turn))
+      : [],
   );
   // A scrap too small to draw takes no room, but still needs a finite place.
   return points.length ? points : [pivot];
@@ -330,6 +377,17 @@ export function planWord(glyphs: StripGlyph[]): Layout {
         creases: strip.creases.map(([a, b]) => [shift(a), shift(b)]),
         ...(strip.parents ? { parents: strip.parents } : {}),
         ...(strip.colors && g.preserveColors ? { colors: strip.colors } : {}),
+        ...(strip.print && g.preserveColors
+          ? {
+              print: strip.print.map((on) =>
+                on.map(({ color, rings }) => ({
+                  color,
+                  rings: rings.map((r) => r.map(shift)),
+                })),
+              ),
+            }
+          : {}),
+        ...(strip.front ? { front: strip.front } : {}),
       };
       copies.set(moved, copies.get(strip) ?? strip);
       strips.push(moved);
@@ -340,7 +398,12 @@ export function planWord(glyphs: StripGlyph[]): Layout {
   const width = Math.max(0, x - GAP);
   const preserveColors = glyphs.some((g) => g.preserveColors);
   return plan(
-    { strips, width, height: EM, ...(preserveColors ? { preserveColors } : {}) },
+    {
+      strips,
+      width,
+      height: EM,
+      ...(preserveColors ? { preserveColors } : {}),
+    },
     0,
     owner,
   );
@@ -361,7 +424,10 @@ function seeds(l: Layout): Seed[] {
       for (let k = 0; k < n; k++) along.set(i * 1e4 + k, count + k);
     } else {
       // The chain lists the root, then the panels before it, then those after.
-      const ids = [root, ...Array.from({ length: root }, (_, k) => root - 1 - k)];
+      const ids = [
+        root,
+        ...Array.from({ length: root }, (_, k) => root - 1 - k),
+      ];
       for (let k = root + 1; k < n; k++) ids.push(k);
       ids.forEach((panel, k) => along.set(i * 1e4 + k, count + panel));
     }
@@ -374,30 +440,37 @@ function seeds(l: Layout): Seed[] {
       turn,
       shift: [sx, sy],
     } = l.placements[i];
-    return chain(strip, root, 0, OPEN).map(({ poly, pose, odd, color, crease, tree }, k) => {
-      const c = center(poly);
-      const [x, y] = turned(project(pose, c), [px, py], turn);
-      return {
-        poly,
-        odd,
-        along: along.get(i * 1e4 + k) ?? k,
-        color,
-        crease,
-        tree,
-        strip: {
-          center: [x + sx, y + sy] as Point,
-          turn,
-          scale: 1,
-          rot: [pose[0], pose[1], pose[2]] as Seed["strip"]["rot"],
-        },
-      };
-    });
+    return chain(strip, root, 0, OPEN).map(
+      ({ poly, pose, odd, color, print, crease, tree }, k) => {
+        const c = center(poly);
+        const [x, y] = turned(project(pose, c), [px, py], turn);
+        return {
+          poly,
+          odd,
+          along: along.get(i * 1e4 + k) ?? k,
+          color,
+          print,
+          crease,
+          tree,
+          strip: {
+            center: [x + sx, y + sy] as Point,
+            turn,
+            scale: 1,
+            rot: [pose[0], pose[1], pose[2]] as Seed["strip"]["rot"],
+          },
+        };
+      },
+    );
   });
 }
 
 const arranged = new WeakMap<Layout, Map<string, Arrangement>>();
 type Shape = Pick<Scene, "start" | "panelOrder" | "seed">;
-const STRIP_SHAPE: Shape = { start: "strip", panelOrder: "along-strip", seed: 0 };
+const STRIP_SHAPE: Shape = {
+  start: "strip",
+  panelOrder: "along-strip",
+  seed: 0,
+};
 /** How a glyph's panels start, in what order they open and where they may go. */
 export function arrangement(l: Layout, shape: Shape = STRIP_SHAPE) {
   let byShape = arranged.get(l);
@@ -457,7 +530,12 @@ function hingedPlan(l: Layout, scene: Scene): Hinged {
     const pts = opened(strip, root, pivot, turn);
     const xs = pts.map((q) => q[0] + shift[0]),
       ys = pts.map((q) => q[1] + shift[1]);
-    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as Box;
+    return [
+      Math.min(...xs),
+      Math.min(...ys),
+      Math.max(...xs),
+      Math.max(...ys),
+    ] as Box;
   });
   const order = l.glyph.strips
     .map((_, i) => i)
@@ -482,7 +560,12 @@ function hingedPlan(l: Layout, scene: Scene): Hinged {
       ],
       odd: false,
       along: order.indexOf(i),
-      strip: { center: [(x0 + x1) / 2, (y0 + y1) / 2], turn: 0, scale: 1, rot: I3 },
+      strip: {
+        center: [(x0 + x1) / 2, (y0 + y1) / 2],
+        turn: 0,
+        scale: 1,
+        rot: I3,
+      },
     };
   });
   const a = arrange(seeds, l.glyph.width, scene);
@@ -500,7 +583,10 @@ function hingedPlan(l: Layout, scene: Scene): Hinged {
     return {
       turn: turn + start.turn,
       scale,
-      to: [start.center[0] + c * dx - m * dy, start.center[1] + m * dx + c * dy],
+      to: [
+        start.center[0] + c * dx - m * dy,
+        start.center[1] + m * dx + c * dy,
+      ],
       delay: a.panels[i].delay,
       bend: BEND[scene.start],
     };
@@ -595,8 +681,14 @@ function hinged(
   });
 }
 
-const connected = (scene: Pick<Scene, "connection">) => scene.connection !== "loose";
-const grow = ([x0, y0, x1, y1]: Box, m: number): Box => [x0 - m, y0 - m, x1 + m, y1 + m];
+const connected = (scene: Pick<Scene, "connection">) =>
+  scene.connection !== "loose";
+const grow = ([x0, y0, x1, y1]: Box, m: number): Box => [
+  x0 - m,
+  y0 - m,
+  x1 + m,
+  y1 + m,
+];
 
 /** The box panels of this glyph stay inside at every progress. */
 export const envelope = (l: Layout, scene: Scene): Box =>
@@ -605,16 +697,23 @@ export const envelope = (l: Layout, scene: Scene): Box =>
     : envelopeOf(arrangement(l, scene), scene);
 
 // The last frame asked for, so a cell's width and its drawing share one pass.
-let lastFrame: { l: Layout; scene: Scene; key: string; out: Placed[] } | undefined;
+let lastFrame:
+  { l: Layout; scene: Scene; key: string; out: Placed[] } | undefined;
 
 /** Every panel at progress `t`, with the placement to draw it under. */
-export function pieces(l: Layout, t: number | number[], scene: Scene): Placed[] {
+export function pieces(
+  l: Layout,
+  t: number | number[],
+  scene: Scene,
+): Placed[] {
   if (!connected(scene))
-    return frame(arrangement(l, scene), unit(t as number), scene).map((p, i) => ({
-      ...p,
-      panel: i,
-      strip: 0,
-    }));
+    return frame(arrangement(l, scene), unit(t as number), scene).map(
+      (p, i) => ({
+        ...p,
+        panel: i,
+        strip: 0,
+      }),
+    );
   const key = String(t);
   if (lastFrame?.l === l && lastFrame.scene === scene && lastFrame.key === key)
     return lastFrame.out;
@@ -631,11 +730,17 @@ export function advance(l: Layout, t: number | number[], scene?: Scene) {
       (l.open - l.glyph.width) * (1 - unit(Array.isArray(t) ? t[0] : t))
     );
   if (!connected(scene))
-    return cellWidth(arrangement(l, scene), l.glyph.width, unit(t as number), scene);
+    return cellWidth(
+      arrangement(l, scene),
+      l.glyph.width,
+      unit(t as number),
+      scene,
+    );
   let right = l.glyph.width;
   for (const { poly, pose, matrix } of pieces(l, t, scene))
     if (area(poly) > 1e-3)
-      for (const q of poly) right = Math.max(right, place(matrix, project(pose, q))[0]);
+      for (const q of poly)
+        right = Math.max(right, place(matrix, project(pose, q))[0]);
   return right;
 }
 
