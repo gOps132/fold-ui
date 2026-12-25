@@ -1,0 +1,39 @@
+/* What the landing page and the playground share: the 221 inks and the header. */
+:root { --shade: 22 32 42; }
+/* The landing page is printed in 221 whatever palette the playground saved. A page left behind stays in the document, hidden. */
+:root[data-theme="221"],
+html:root:has(.d-landing:not([style*="display: none"])) {
+  --paper: #eef0ef; --nav: #eef0ef; --sheet: #fbfbf9; --stage: #e2e6e5;
+  --ink: #16202a; --ink-2: #4d5861; --rule: #c6cdcd; --rule-strong: #16202a;
+  --accent: #a62c37; --accent-ink: #fbfbf9;
+  --block-1: #16202a; --on-block-1: #fbfbf9;
+  --block-3: #a5c8d1; --on-block-3: #16202a;
+  --fold-surface: #fbfbf9; --fold-stage: #e2e6e5; --fold-nav: #eef0ef;
+  --fold-ink: #16202a; --fold-ink-muted: #4d5861;
+  --fold-rule: #c6cdcd; --fold-rule-strong: #16202a;
+  --fold-face: #a62c37; --fold-back: #a5c8d1;
+  --shade: 22 32 42;
+}
+.d { --wrap: min(72rem, 100% - 2 * var(--gutter)); min-height: 100svh; }
+.d-wrap { width: var(--wrap); margin-inline: auto; }
+.d-m { font-family: var(--font-mincho), "Hiragino Mincho ProN", serif; }
+.d a, .d button { -webkit-tap-highlight-color: transparent; }
+.d :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.d-head { display: flex; align-items: baseline; justify-content: space-between; padding-block: 1.75rem; }
+.d-head nav { display: flex; gap: 2rem; font-size: 0.9375rem; }
+.d-brand { font-size: 1.25rem; font-weight: 600; }
+.d-link { color: var(--ink-2); padding-block: 0.5rem; }
+.d-link:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 0.3em; }
+.d-head-bar { position: sticky; top: 0; z-index: 6; background: var(--paper); }
+.d-brand { position: relative; display: inline-block; }
+.d-brand i { position: absolute; left: 0; top: 50%; width: 1.625rem; height: 1.625rem; margin-top: -0.6875rem; }
+.d-brand span { display: inline-block; }
+.d-link[aria-current="page"] { color: var(--accent); }
+@media (max-width: 51.99rem) {
+  .d-link[data-wide] { display: none; }
+  .d-head nav { gap: 1.25rem; }
+}
+/* Below this the parked mark pushes the name into the first link. */
+@media (max-width: 22.5rem) {
+  .d-head nav { gap: 0.75rem; }
+}

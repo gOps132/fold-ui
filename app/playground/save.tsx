@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { Act } from "./parts";
 import { download, record, savePicture, videoType, wholeFold, type Player, type Recording } from "@/lib/save-fold";
-
-const button = "press target min-h-9 border border-rule-strong px-3.5 t-small hover:border-ink";
 
 /** Saves what the preview shows. `player` is asked each time, as a new setting makes a new engine. */
 export function Save({
@@ -73,12 +72,12 @@ export function Save({
   return (
     <>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={picture} disabled={recording || !ready} className={`${button} disabled:opacity-50`}>
+        <Act data-line="" onClick={picture} disabled={recording || !ready}>
           Save picture
-        </button>
-        <button type="button" onClick={video} disabled={!ready && !recording} className={`${button} disabled:opacity-50`}>
+        </Act>
+        <Act data-line="" onClick={video} disabled={!ready && !recording}>
           {recording ? "Stop and save" : "Save video"}
-        </button>
+        </Act>
       </div>
       <p role="status" className="t-small min-h-[1.45em] text-ink-2">{said}</p>
     </>

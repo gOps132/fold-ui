@@ -5,8 +5,9 @@ The front page at `/`: hero, header nav, sections, the paper settings list, the 
 ## Sub-features
 
 - The `h1` reads "Interface components that fold like paper."
-- The header nav (`nav[aria-label="Main"]`) has Components, Fold anything, Install and GitHub, in that order.
+- The header nav (`nav[aria-label="Main"]`) has Components, Playground, Install and GitHub, in that order.
 - Sections `#top`, `#components`, `#element`, `#install` exist once each, and the headings "Style it from CSS", "Fold it by scrolling" and "Hand it to an agent".
+- "Playground" in the header and "Open the playground for every control" under the editor both lead to `/playground`.
 - After the components the order is: the editor ("Fold anything"), style, folding by scrolling, install, a folded "or", the agent letter.
 - Scrolling folds the hero into the mark beside the name (`[data-dock]`).
 - "All N paper settings" starts shut, opens to N rows, and Enter shuts it.
@@ -29,4 +30,4 @@ Open `/` and scroll to the end. Open the settings list under Install; press the 
 ## Gotchas
 
 - `scripts/e2e-sdk.mjs` covers more: the blocked copy, Close and click outside, focus moves, reduced motion, four screen sizes, the accessible "or", and that the three CSS examples draw their hearts.
-- The header has no menu button. On a phone "Fold anything" is hidden and the other links stay.
+- The header has no menu button. On a phone "Playground" is hidden (the link under the editor stays) and the other links stay.

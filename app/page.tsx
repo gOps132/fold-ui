@@ -4,6 +4,7 @@ import { cssProperty } from "@/registry/fold-ui/lib/fold-ui/origami/css-style";
 import { STYLE } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import { AgentLetter, Editor, Install, Or, ScrollFold, StyleScreen } from "./_landing/sections";
 import { Showcase } from "./_landing/showcase";
+import "./paper.css";
 import "./_landing/landing.css";
 
 export const metadata: Metadata = { title: "fold-ui: components that fold" };

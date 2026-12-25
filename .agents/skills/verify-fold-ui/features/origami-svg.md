@@ -1,10 +1,10 @@
 # origami-svg
 
-SVG folding: the playground's SVG source, and the `OrigamiSvg` component on `/fixtures/motion`.
+SVG folding: the playground's SVG mode, and the `OrigamiSvg` component on `/fixtures/motion`.
 
 ## Sub-features
 
-- On `/playground` with Source "SVG", the Ring sample sets `aria-pressed="true"`.
+- On `/playground` with Fold set to "SVG", the Ring sample sets `aria-pressed="true"`.
 - The description under the shapes reports panels, islands and holes.
 - Markup that is not SVG falls back to a square sheet and says so.
 - The `OrigamiSvg` canvas is labelled with its shape, and its Fold / Unfold button moves it to a new picture that settles.

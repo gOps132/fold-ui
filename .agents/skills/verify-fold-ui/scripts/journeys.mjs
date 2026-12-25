@@ -88,8 +88,11 @@ export const FEATURES = [
       h.check("hero title renders", (await title.textContent()) === "Interface components that fold like paper.");
       const nav = page.getByRole("navigation", { name: "Main" });
       const labels = await nav.getByRole("link").allInnerTexts();
-      h.check("nav has Components, Fold anything, Install, GitHub",
-        labels.map((n) => n.trim()).join().includes("Components,Fold anything,Install,GitHub"), labels.join(", "));
+      h.check("nav has Components, Playground, Install, GitHub",
+        labels.map((n) => n.trim()).join().includes("Components,Playground,Install,GitHub"), labels.join(", "));
+      h.check("the landing page links to /playground from the menu and under the editor",
+        (await nav.getByRole("link", { name: "Playground", exact: true }).getAttribute("href")) === "/playground" &&
+        (await page.getByRole("link", { name: "Open the playground for every control" }).getAttribute("href")) === "/playground");
       for (const id of ["top", "components", "element", "install"]) {
         h.check(`section #${id} is on the page`, (await page.locator(`#${id}`).count()) === 1);
       }
@@ -174,7 +177,9 @@ export const FEATURES = [
       const groundBefore = await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
 
       await trigger.click();
-      // /playground has the switch twice: the header's, and one among its controls.
+      h.check("the playground has one palette switch, under \"Colours\"",
+        (await page.locator('button[aria-label^="Colours:"]').count()) === 1 &&
+        (await page.getByRole("region", { name: "Colours", exact: true }).locator('button[aria-label^="Colours:"]').count()) === 1);
       const menu = page.locator('[role="menu"][aria-label="Colour palettes"]').first();
       h.check("trigger opens the Colour palettes menu", await h.waitFor(async () => menu.isVisible(), { timeout: 3000 }));
       h.check("trigger reports aria-expanded=true", (await trigger.getAttribute("aria-expanded")) === "true");
@@ -215,6 +220,23 @@ export const FEATURES = [
       await page.reload({ waitUntil: "networkidle" });
       const restored = await page.evaluate(() => document.documentElement.dataset.theme);
       h.check("palette survives a reload", restored === after, `after reload ${restored}`);
+
+      // The landing page is always printed in 221, also when reached without a reload.
+      const ink = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+      const chosen = await ink();
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(() => { window.sameDocument = true; });
+        await page.getByRole("link", { name: "Components", exact: true }).click();
+        const printed = await h.waitFor(async () => (await ink()) === "rgb(238, 240, 239)", { timeout: 8000 });
+        h.check(`${width}px: the landing page is printed in 221 after following a link back`, Boolean(printed), await ink());
+        h.check(`${width}px: the link back did not reload the page`, await page.evaluate(() => window.sameDocument === true));
+        const link = page.getByRole("link", { name: "Open the playground for every control" });
+        await link.scrollIntoViewIfNeeded();
+        await link.click();
+        const again = await h.waitFor(async () => new URL(page.url()).pathname === "/playground" && (await ink()) === chosen, { timeout: 8000 });
+        h.check(`${width}px: the playground link leads back to the chosen palette`, Boolean(again), `${page.url()} ${await ink()}`);
+      }
       noErrors(h, "theme switch", errors);
     },
   },
@@ -409,7 +431,7 @@ export const FEATURES = [
       h.check("preview canvas renders", (await preview.locator("canvas[role=img]").count()) === 1);
       const svgSource = page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true });
       await svgSource.click();
-      h.check("Source switches to SVG (aria-pressed=true)", await h.waitFor(async () => (await svgSource.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
+      h.check("Fold switches to SVG (aria-pressed=true)", await h.waitFor(async () => (await svgSource.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
       h.check("Shapes list is present in SVG source mode", (await page.locator('[aria-label="Shapes"]').count()) >= 1);
       await page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "Text", exact: true }).click();
 
