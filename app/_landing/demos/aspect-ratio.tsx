@@ -53,7 +53,10 @@ export function AspectRatioDemo() {
               strokeWidth="1"
             />
           </svg>
-          <span className="pointer-events-none absolute bottom-3 end-3 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2 py-0.5 text-xs font-medium text-[var(--fold-ink)]">
+          <span
+            dir="ltr"
+            className="pointer-events-none absolute bottom-3 end-3 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2 py-0.5 text-xs font-medium text-[var(--fold-ink)]"
+          >
             16 : 9
           </span>
         </div>

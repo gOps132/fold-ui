@@ -23625,7 +23625,7 @@
       "name": "fold-resizable",
       "type": "registry:ui",
       "title": "Fold Resizable",
-      "description": "Split-panel container joined by creased paper handles with pointer dragging, keyboard splitter controls, and RTL support.",
+      "description": "Split panels separated by a draggable paper crease with a folding seam tab.",
       "files": [
         {
           "path": "registry/fold-ui/fold-resizable/fold-resizable.tsx",
@@ -23832,7 +23832,10 @@
             "cursor": "not-allowed"
           },
           ".fold-resize-handle:focus-visible": {
-            "outline": "none"
+            "outline": "none !important"
+          },
+          ".fold-resize-handle:focus-visible > .fold-resize-line": {
+            "border-color": "var(--fold-accent)"
           },
           ".fold-resize-handle:focus-visible .fold-resize-seam": {
             "outline": "2px solid var(--fold-accent)",
