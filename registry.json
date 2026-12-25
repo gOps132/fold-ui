@@ -22510,7 +22510,7 @@
             "box-shadow": "0 0 0 2px var(--fold-surface)"
           },
           ".fold-avatar-group > .fold-avatar + .fold-avatar, .fold-avatar-group > .fold-avatar + .fold-avatar-group-count, .fold-avatar-group > .fold-avatar-group-count + .fold-avatar": {
-            "margin-inline-start": "-0.5rem"
+            "margin-inline-start": "-0.25rem"
           },
           ".fold-avatar-group-count": {
             "position": "relative",
@@ -22925,7 +22925,8 @@
             "border-radius": "0",
             "background": "var(--fold-surface)",
             "color": "var(--fold-ink)",
-            "text-align": "center"
+            "text-align": "center",
+            "clip-path": "polygon(0 0, calc(100% - 1.125rem) 0, 100% 1.125rem, 100% 100%, 0 100%)"
           },
           ".fold-empty::before": {
             "content": "\"\"",
@@ -22946,7 +22947,6 @@
             "background": "var(--fold-back)",
             "border-left": "1px solid var(--fold-rule-strong)",
             "border-bottom": "1px solid var(--fold-rule-strong)",
-            "clip-path": "polygon(0 0, 100% 100%, 0 100%)",
             "pointer-events": "none"
           },
           ".fold-empty-header": {
@@ -23691,13 +23691,13 @@
             "padding-inline": "1rem"
           },
           ".fold-code-block-line[data-variant=\"added\"]": {
-            "border-left": "2px solid var(--fold-block-2)",
-            "background": "color-mix(in srgb, var(--fold-block-2) 12%, transparent)",
+            "border-left": "2px solid color-mix(in srgb, var(--fold-back) 75%, var(--fold-ink))",
+            "background": "color-mix(in srgb, var(--fold-back) 26%, transparent)",
             "padding-inline-start": "calc(1rem - 2px)"
           },
           ".fold-code-block-line[data-variant=\"removed\"]": {
             "border-left": "2px solid var(--fold-accent)",
-            "background": "color-mix(in srgb, var(--fold-accent) 12%, transparent)",
+            "background": "color-mix(in srgb, var(--fold-accent) 14%, transparent)",
             "padding-inline-start": "calc(1rem - 2px)"
           },
           ".fold-code-block-line[data-variant=\"highlight\"]": {

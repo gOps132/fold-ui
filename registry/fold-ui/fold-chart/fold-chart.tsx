@@ -583,14 +583,12 @@ export const FoldChart = React.forwardRef<HTMLElement, FoldChartProps>(function 
             {lineSeries.map((s) => {
               const count = Math.max(1, data.length);
               const step = plotSize.width / count;
-              const padTop = 8;
-              const usableH = Math.max(20, plotSize.height - padTop);
               const pts = data.map((row, idx) => {
                 const val = Math.max(0, Number(row[s.key] ?? 0));
                 const ratio = maxVal > 0 ? val / maxVal : 0;
                 return {
                   x: step * (idx + 0.5),
-                  y: padTop + usableH * (1 - ratio),
+                  y: plotSize.height * (1 - ratio),
                   value: val,
                 };
               });
