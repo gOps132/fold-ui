@@ -1424,6 +1424,21 @@
   .fold-message-actions {
     border-radius: 0;
   }
+
+  .fold-message-scroller,
+  .fold-message-scroller-btn {
+    border-radius: 0;
+  }
+
+  .fold-message-scroller-dock {
+    perspective: 700px;
+    perspective-origin: 50% 100%;
+  }
+
+  .fold-message-scroller-btn {
+    transform-origin: 50% 100%;
+    backface-visibility: hidden;
+  }
 }
 
 @media (hover: hover) {
@@ -1441,6 +1456,11 @@
 
   .fold-attachment-trigger:not(:disabled):is(:hover, :focus-visible)::after {
     opacity: 1;
+  }
+
+  .fold-message-scroller-btn {
+    transform: none;
+    transition: opacity 180ms ease;
   }
 }
 /* === /batch: chat === */

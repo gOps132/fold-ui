@@ -1053,3 +1053,47 @@ export default function Demo() {
 | `align` | `"start" \| "end"` | Side of the conversation row. |
 | `disabled` | `boolean` | Mutes the row and sets `aria-disabled`. |
 | `className` | `string` | Classes on the root `<article>` element. |
+
+### Message Scroller (`fold-message-scroller`)
+
+Chat scroll container that stays at the newest message as messages arrive or grow while streaming, stops auto-scrolling the moment the reader scrolls up, and hinges a jump-to-latest slip upright from the bottom crease.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-message-scroller.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldMessageScroller,
+  FoldMessageScrollerButton,
+  FoldMessageScrollerContent,
+  FoldMessageScrollerItem,
+  FoldMessageScrollerViewport,
+} from "@/components/ui/fold-message-scroller";
+
+export default function Demo() {
+  return (
+    <FoldMessageScroller className="h-72">
+      <FoldMessageScrollerViewport aria-label="Conversation">
+        <FoldMessageScrollerContent>
+          <FoldMessageScrollerItem messageId="m1">First turn</FoldMessageScrollerItem>
+          <FoldMessageScrollerItem messageId="m2">Streaming reply</FoldMessageScrollerItem>
+        </FoldMessageScrollerContent>
+      </FoldMessageScrollerViewport>
+      <FoldMessageScrollerButton>Latest</FoldMessageScrollerButton>
+    </FoldMessageScroller>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `pinned` | `boolean` | Controlled stick-to-bottom state. |
+| `defaultPinned` | `boolean` | Initial stickiness when uncontrolled. Defaults to `true`. |
+| `onPinnedChange` | `(pinned: boolean) => void` | Called when the reader unpins or returns to the bottom. |
+| `threshold` | `number` | Distance in pixels from the bottom treated as pinned. Defaults to `32`. |
+| `disabled` | `boolean` | Disables the jump button and keyboard focus on the viewport. |
+| `speed` | `number` | Fold speed for the jump button, 0.25 to 4. |
+| `className` | `string` | Classes on the scroller root. |
