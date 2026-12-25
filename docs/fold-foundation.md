@@ -1074,3 +1074,41 @@ export default function Demo() {
 | `orientation` | `"horizontal" \| "vertical"` | Slider axis. |
 | `name, disabled` | `string, boolean` | Form submission values and disabled state. |
 | `formatValue` | `(value: number) => string` | Formats the readout tab and `aria-valuetext`. |
+
+### Pagination (`fold-pagination`)
+
+Ruled page navigation tiles that turn onto their ink face when active.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-pagination.json
+```
+
+```tsx
+import {
+  FoldPagination,
+  FoldPaginationContent,
+  FoldPaginationItem,
+  FoldPaginationLink,
+  FoldPaginationNext,
+  FoldPaginationPrevious,
+} from "@/components/ui/fold-pagination";
+
+export default function Demo() {
+  return (
+    <FoldPagination>
+      <FoldPaginationContent>
+        <FoldPaginationItem><FoldPaginationPrevious href="#1" /></FoldPaginationItem>
+        <FoldPaginationItem><FoldPaginationLink href="#1" isActive>1</FoldPaginationLink></FoldPaginationItem>
+        <FoldPaginationItem><FoldPaginationNext href="#2" /></FoldPaginationItem>
+      </FoldPaginationContent>
+    </FoldPagination>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `isActive` | `boolean` | Marks `aria-current="page"` and turns the tile. |
+| `href` | `string` | Renders an anchor when set, or a button when omitted. |
+| `disabled` | `boolean` | Disables the button or blocks anchor activation. |
+| `grain, speed` | `number` | Paper grain and turn speed on `FoldPagination`. |
