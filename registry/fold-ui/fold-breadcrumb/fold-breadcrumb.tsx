@@ -260,15 +260,19 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
       };
     }, [open, positionPanel]);
 
-    React.useEffect(() => {
-      if (!open || !pendingFocusRef.current) return;
-      const target = pendingFocusRef.current;
-      pendingFocusRef.current = null;
+    const focusMenuItem = React.useCallback((target: "first" | "last") => {
       const list = enabledItems(panelRef.current);
       if (!list.length) return;
       const el = target === "last" ? list[list.length - 1] : list[0];
       el.focus();
-    }, [open]);
+    }, []);
+
+    React.useEffect(() => {
+      if (!open || !pendingFocusRef.current) return;
+      const target = pendingFocusRef.current;
+      pendingFocusRef.current = null;
+      focusMenuItem(target);
+    }, [open, focusMenuItem]);
 
     React.useEffect(() => {
       if (!open) return;
@@ -356,10 +360,16 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
       if (disabled) return;
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setOpen(true, "first");
+        if (open) focusMenuItem("first");
+        else setOpen(true, "first");
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        setOpen(true, "last");
+        if (open) focusMenuItem("last");
+        else setOpen(true, "last");
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        if (open) close(true);
+        else setOpen(true, "first");
       } else if (e.key === "Escape" && open) {
         e.preventDefault();
         close(true);

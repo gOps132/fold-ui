@@ -137,7 +137,6 @@ export const FoldHoverCard = React.forwardRef<HTMLSpanElement, FoldHoverCardProp
     React.useEffect(() => {
       if (!open) return;
       const onPointerDown = (e: PointerEvent) => {
-        if (!isTopOverlay()) return;
         const target = e.target as Node;
         if (triggerRef.current?.contains(target) || contentRef.current?.contains(target)) return;
         setOpen(false);
@@ -351,15 +350,17 @@ export const FoldHoverCardContent = React.forwardRef<HTMLDivElement, FoldHoverCa
       open ? 1 : 0,
       (p) => {
         const flap = flapRef.current;
+        const card = getContentEl();
         if (!flap) return;
-        const shown = open || p >= 0.004;
         if (reduced) {
           flap.style.transform = "";
-          flap.style.visibility = shown ? "visible" : "hidden";
+          flap.style.visibility = "";
           return;
         }
+        const shown = open || p >= 0.004;
         const a = (1 - clamp(p)) * 102;
         flap.style.visibility = shown ? "visible" : "hidden";
+        if (card) card.style.visibility = shown ? "visible" : "hidden";
         flap.style.transform = hingeTransform(layout.side, a);
         flap.style.setProperty("--dim", (Math.sin((a * Math.PI) / 180) * 0.28).toFixed(3));
       },
@@ -441,7 +442,12 @@ export const FoldHoverCardContent = React.forwardRef<HTMLDivElement, FoldHoverCa
             left: `${layout.x}px`,
             top: `${layout.y}px`,
             opacity: reduced ? (open ? 1 : 0) : undefined,
-            transition: reduced ? "opacity 180ms ease" : undefined,
+            visibility: reduced ? (open ? "visible" : "hidden") : undefined,
+            transition: reduced
+              ? open
+                ? "opacity 180ms ease"
+                : "opacity 180ms ease, visibility 0s linear 180ms"
+              : undefined,
           } as React.CSSProperties),
           ...style,
         }}

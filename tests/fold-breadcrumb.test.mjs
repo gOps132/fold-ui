@@ -120,14 +120,34 @@ test("interactive FoldBreadcrumbEllipsis unfolds collapsed ancestor leaves with 
   assert.equal(btn.getAttribute("aria-expanded"), "false");
   assertFocus(btn);
 
+  // Enter opens and focuses first item; ArrowDown moves to second item; Enter activates it
+  await key(btn, "Enter");
+  assert.equal(btn.getAttribute("aria-expanded"), "true");
+  assert.ok(document.activeElement?.textContent?.includes("Documentation"));
+  await key(document.activeElement, "ArrowDown");
+  assert.ok(document.activeElement?.textContent?.includes("Components"));
+  await key(document.activeElement, "Enter");
+  assert.equal(onSelect.mock.calls.length, 1);
+  assert.deepEqual(onSelect.mock.calls[0].arguments, ["components"]);
+  assert.equal(btn.getAttribute("aria-expanded"), "false");
+  assertFocus(btn);
+
+  // Pointer click opens, ArrowDown from button moves focus into menu, Escape closes
+  await click(btn);
+  assert.equal(btn.getAttribute("aria-expanded"), "true");
+  await key(btn, "ArrowDown");
+  assert.ok(document.activeElement?.textContent?.includes("Documentation"));
+  await key(document.activeElement, "Escape");
+  assert.equal(btn.getAttribute("aria-expanded"), "false");
+
   // Pointer click opens, clicking item triggers onSelect and closes
   await click(btn);
   const menu = document.getElementById(btn.getAttribute("aria-controls"));
   assert.ok(menu);
   const menuItems = menu.querySelectorAll('[role="menuitem"]');
   await click(menuItems[1]);
-  assert.equal(onSelect.mock.calls.length, 1);
-  assert.deepEqual(onSelect.mock.calls[0].arguments, ["components"]);
+  assert.equal(onSelect.mock.calls.length, 2);
+  assert.deepEqual(onSelect.mock.calls[1].arguments, ["components"]);
   assert.equal(btn.getAttribute("aria-expanded"), "false");
 });
 

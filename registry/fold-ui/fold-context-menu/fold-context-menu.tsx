@@ -141,7 +141,6 @@ export const FoldContextMenu = React.forwardRef<HTMLDivElement, FoldContextMenuP
     React.useEffect(() => {
       if (!open) return;
       const onPointerDown = (e: PointerEvent) => {
-        if (!isTopOverlay()) return;
         const target = e.target as Node;
         if (contentRef.current?.contains(target)) return;
         for (const sub of subContentRefs.current) {
@@ -936,10 +935,12 @@ export const FoldContextMenuContent = React.forwardRef<HTMLDivElement, FoldConte
           for (const el of leaves.current) {
             if (!el) continue;
             el.style.transform = "";
-            el.style.visibility = menuOpen ? "visible" : "hidden";
+            el.style.visibility = "";
           }
           return;
         }
+        const panel = getContentEl();
+        if (panel) panel.style.visibility = menuOpen || p >= 0.004 ? "visible" : "hidden";
         unfold(leaves.current, rows.length, p, pos.dir);
       },
       { k: 120 * rate ** 2, c: 20 * rate },
@@ -1011,7 +1012,12 @@ export const FoldContextMenuContent = React.forwardRef<HTMLDivElement, FoldConte
                 ? `${Math.max(EDGE, (typeof window !== "undefined" ? window.innerHeight : 800) - pos.y)}px`
                 : undefined,
             opacity: reduced ? (ctx.open ? 1 : 0) : undefined,
-            transition: reduced ? "opacity 180ms ease" : undefined,
+            visibility: reduced ? (ctx.open ? "visible" : "hidden") : undefined,
+            transition: reduced
+              ? ctx.open
+                ? "opacity 180ms ease"
+                : "opacity 180ms ease, visibility 0s linear 180ms"
+              : undefined,
           } as React.CSSProperties),
           ...style,
         }}

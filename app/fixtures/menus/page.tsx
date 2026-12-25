@@ -40,7 +40,7 @@ export default function MenusFixturesPage() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-5xl gap-8 px-4 py-8 sm:px-6">
+      <main className="mx-auto grid max-w-5xl gap-8 px-4 pt-8 pb-72 sm:px-6">
         {DEMOS.map(({ id, title, note, Component }) => (
           <section
             key={id}
