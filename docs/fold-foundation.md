@@ -980,3 +980,40 @@ export default function Demo() {
 | `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled value. |
 | `disabled, readOnly, required` | `boolean` | Native control states. |
 | `…props` | `input attributes` | Standard HTML input props, `name`, `aria-invalid`, `className` and `ref`. |
+
+
+### Native Select (`fold-native-select`)
+
+A real HTML `<select>` with the square paper look and a creased chevron edge. Static, keeping native OS picking on phones and keyboards.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-native-select.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldNativeSelect,
+  FoldNativeSelectOptGroup,
+  FoldNativeSelectOption,
+} from "@/components/ui/fold-native-select";
+
+export default function Demo() {
+  return (
+    <FoldNativeSelect name="fibre" defaultValue="kozo" aria-label="Paper fibre">
+      <FoldNativeSelectOptGroup label="Bast fibres">
+        <FoldNativeSelectOption value="kozo">Kozo</FoldNativeSelectOption>
+        <FoldNativeSelectOption value="gampi">Gampi</FoldNativeSelectOption>
+      </FoldNativeSelectOptGroup>
+    </FoldNativeSelect>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `size` | `"default" \| "sm"` | Control padding density while keeping a 44 px minimum height. |
+| `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled selection. |
+| `wrapperClassName` | `string` | Classes on the outer wrapper. |
+| `…props` | `select attributes` | Standard HTML select props, `name`, `disabled`, `aria-invalid`, `className` and `ref`. |
