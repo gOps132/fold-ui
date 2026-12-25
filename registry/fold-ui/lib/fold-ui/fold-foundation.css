@@ -2567,5 +2567,172 @@
     outline: 2px solid var(--fold-accent);
     outline-offset: 2px;
   }
+
+  /* Breadcrumb: paper trail with hairline creases and cascading ellipsis leaves. */
+  .fold-crumb {
+    display: block;
+    max-width: 100%;
+    color: var(--fold-ink);
+  }
+
+  .fold-crumb-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+
+  .fold-crumb-item {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .fold-crumb-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    color: var(--fold-ink-muted);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    border-radius: 0;
+  }
+
+  .fold-crumb-link:hover:not([aria-disabled="true"]) {
+    color: var(--fold-ink);
+    border-bottom-color: var(--fold-ink);
+  }
+
+  .fold-crumb-link:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: -2px;
+    color: var(--fold-ink);
+  }
+
+  .fold-crumb-link[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-crumb-page {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding-inline: 0.5rem;
+    font-weight: 600;
+    color: var(--fold-ink);
+    border-bottom: 2px solid var(--fold-accent);
+  }
+
+  .fold-crumb-sep {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--fold-rule-strong);
+    padding-inline: 0.125rem;
+    user-select: none;
+  }
+
+  .fold-crumb-ellipsis {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    color: var(--fold-ink-muted);
+    border-radius: 0;
+  }
+
+  .fold-crumb-ellipsis-btn {
+    border: 1px solid var(--fold-rule-strong);
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+    cursor: pointer;
+  }
+
+  .fold-crumb-ellipsis-btn:is(:hover, [data-state="open"]):not(:disabled) {
+    background: var(--fold-ink);
+    color: var(--fold-surface);
+    border-color: var(--fold-ink);
+  }
+
+  .fold-crumb-ellipsis-btn:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  .fold-crumb-ellipsis-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .fold-crumb-menu {
+    position: fixed;
+    z-index: 60;
+    width: min(14.5rem, calc(100vw - 1.5rem));
+    --fold-leaf: 3rem;
+    height: calc(var(--fold-leaf) * var(--fold-leaves));
+    perspective: 900px;
+    color: var(--fold-ink);
+  }
+
+  .fold-crumb-menu[data-dir="down"] > .fold-leaf {
+    top: 0;
+  }
+
+  .fold-crumb-menu[data-dir="down"] > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-top-width: 1px;
+  }
+
+  .fold-crumb-menu[data-dir="up"] > .fold-leaf {
+    top: auto;
+    bottom: 0;
+  }
+
+  .fold-crumb-menu[data-dir="up"] > .fold-leaf > :is(.fold-leaf-face, .fold-leaf-back) {
+    border-bottom-width: 1px;
+  }
+
+  .fold-crumb-menu[data-open="true"] .fold-leaf {
+    visibility: visible !important;
+  }
+
+  .fold-crumb-menu-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    min-height: 2.75rem;
+    padding-inline: 0.875rem;
+    font-size: 0.9375rem;
+    text-align: left;
+    text-decoration: none;
+    background: transparent;
+    color: var(--fold-ink);
+    border: 0;
+    border-radius: 0;
+    cursor: pointer;
+  }
+
+  .fold-crumb-menu-item:is(:hover, :focus-visible):not(:disabled) {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    outline: none;
+  }
+
+  .fold-crumb-menu-item:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--fold-accent);
+  }
+
+  .fold-crumb-menu-item:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
 }
 /* === /fold-ui batch: menus === */

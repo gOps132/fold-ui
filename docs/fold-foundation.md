@@ -1205,3 +1205,60 @@ import {
 | grain | `number` | - | Paper fibre grain opacity (0 to 1) |
 | speed | `number` | - | Spring speed multiplier (0.25 to 4) |
 | className | `string` | - | Added to the provider or sidebar element |
+
+
+### Breadcrumb (`fold-breadcrumb`)
+
+A paper trail showing the current page path. Passing `items` to `FoldBreadcrumbEllipsis` unfolds collapsed ancestors as cascading paper leaves; omitting `items` keeps the trail static.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-breadcrumb.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldBreadcrumb,
+  FoldBreadcrumbEllipsis,
+  FoldBreadcrumbItem,
+  FoldBreadcrumbLink,
+  FoldBreadcrumbList,
+  FoldBreadcrumbPage,
+  FoldBreadcrumbSeparator,
+} from "@/components/ui/fold-breadcrumb";
+
+export default function Demo() {
+  return (
+    <FoldBreadcrumb>
+      <FoldBreadcrumbList>
+        <FoldBreadcrumbItem>
+          <FoldBreadcrumbLink href="#home">Home</FoldBreadcrumbLink>
+        </FoldBreadcrumbItem>
+        <FoldBreadcrumbSeparator />
+        <FoldBreadcrumbItem>
+          <FoldBreadcrumbEllipsis
+            items={[
+              { label: "Documentation", href: "#docs" },
+              { label: "Components", href: "#components" },
+            ]}
+          />
+        </FoldBreadcrumbItem>
+        <FoldBreadcrumbSeparator />
+        <FoldBreadcrumbItem>
+          <FoldBreadcrumbPage>Breadcrumb</FoldBreadcrumbPage>
+        </FoldBreadcrumbItem>
+      </FoldBreadcrumbList>
+    </FoldBreadcrumb>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `items` | `{ label, href?, disabled?, onSelect? }[]` | Collapsed ancestor links on `FoldBreadcrumbEllipsis`. Omit for a static marker. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled ellipsis menu state. |
+| `disabled` | `boolean` | Disables `FoldBreadcrumbLink` or `FoldBreadcrumbEllipsis`. |
+| `label` | `string` | Accessible name for the interactive ellipsis button. |
+| `grain, speed` | `number, number` | Paper fibre and fold speed for the ellipsis menu. |
+| `className` | `string` | Classes passed through to each part. |
