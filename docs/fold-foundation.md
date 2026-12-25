@@ -921,3 +921,49 @@ export default function Demo() {
 | `autoplay, scroll, progress` | `boolean, boolean, number` | What drives the fold. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `className` | `string` | Classes on the outer element. |
+
+### Avatar (`fold-avatar`)
+
+A square cut-paper portrait with turned-back stock for initials, a corner status seal, and an overlapping group stack. Static paper with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-avatar.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldAvatar,
+  FoldAvatarBadge,
+  FoldAvatarFallback,
+  FoldAvatarGroup,
+  FoldAvatarGroupCount,
+  FoldAvatarImage,
+} from "@/components/ui/fold-avatar";
+
+export default function Demo() {
+  return (
+    <FoldAvatarGroup aria-label="Editors">
+      <FoldAvatar>
+        <FoldAvatarImage src="/portraits/kana.jpg" alt="Kana Mori" />
+        <FoldAvatarFallback>KM</FoldAvatarFallback>
+        <FoldAvatarBadge aria-label="Online" />
+      </FoldAvatar>
+      <FoldAvatar>
+        <FoldAvatarFallback>RT</FoldAvatarFallback>
+      </FoldAvatar>
+      <FoldAvatarGroupCount>+4</FoldAvatarGroupCount>
+    </FoldAvatarGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `size` | `"sm" \| "default" \| "lg"` | Size on `FoldAvatar`. |
+| `grain` | `number` | Paper fibre on the fallback stock, 0 to 1. |
+| `src, alt` | `string` | Image source and alt text on `FoldAvatarImage`. |
+| `onLoadingStatusChange` | `(status) => void` | Fires as the image moves through loading, loaded, or error. |
+| `delayMs` | `number` | Delay before showing `FoldAvatarFallback`. |
+| `className` | `string` | Classes on any part. |
