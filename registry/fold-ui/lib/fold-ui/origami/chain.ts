@@ -1113,7 +1113,6 @@ export function chainRenderer(
         }
       }
 
-      let rimmed = false;
       if (!edgeOn) {
         const at = (x: number, y: number) => lens(map(pose, [x, y]));
         const [px, py] = panel.poly[0];
@@ -1121,21 +1120,20 @@ export function chainRenderer(
         const [a, b, c, d] = [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1]];
         material.fibres(shape, [a, b, c, d, o[0] - a * px - c * py, o[1] - b * px - d * py], unit);
         material.relief(shape, pressed);
-        rimmed = material.rims(shape, unit, pressed, size);
+        material.rims(shape, unit, pressed, size);
       }
 
       // Crease lines fade as a panel turns edge-on, instead of vanishing behind its neighbour.
       const drawn = facing * detail;
-      // A face with rims shows its folds by them.
       const showCrease =
-        !rimmed &&
+        (scene.lines || scene.thickness || scene.overlay) &&
         panel.parent >= 0 &&
         panel.isCrease &&
         (scene.overlay || (panel.foldAmount > 0.02 && drawn >= 0.005));
       if (showCrease) {
         ctx.save();
         ctx.clip();
-        if (showCrease && scene.lines && panel.parent >= 0) {
+        if (scene.lines) {
           const ca = lens(map(pose, panel.crease[0]));
           const cb = lens(map(pose, panel.crease[1]));
           const creaseAlpha =
@@ -1151,7 +1149,7 @@ export function chainRenderer(
             `rgba(255,255,255,${creaseAlpha.toFixed(2)})`,
           );
         }
-        if (showCrease && scene.thickness && panel.parent >= 0) {
+        if (scene.thickness) {
           const ca = lens(map(pose, panel.crease[0]));
           const cb = lens(map(pose, panel.crease[1]));
           const edgeAlpha = drawn * Math.min(0.5, Math.sin(panel.foldAmount * Math.PI) * 0.55);
@@ -1165,7 +1163,7 @@ export function chainRenderer(
             );
           }
         }
-        if (scene.overlay && panel.isCrease && panel.parent >= 0) {
+        if (scene.overlay) {
           const ca = lens(map(pose, panel.crease[0]));
           const cb = lens(map(pose, panel.crease[1]));
           strokeLine(ctx, ca, cb, scene.lineWidth * 1.2 * zoom, "rgba(255,255,255,0.5)");

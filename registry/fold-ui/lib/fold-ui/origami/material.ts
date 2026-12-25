@@ -215,10 +215,10 @@ function material(ctx: Context, s: Scene, pattern: CanvasPattern | null, fibre: 
       ctx.fill();
     },
 
-    /** The rims of a face: edges towards the light catch it, the others fall into shade. True if it has any. */
-    rims(shape: Point[], unit: number, strength: number, size = room(shape, unit)): boolean {
+    /** The rims of a face: edges towards the light catch it, the others fall into shade. */
+    rims(shape: Point[], unit: number, strength: number, size = room(shape, unit)) {
       const amount = Math.min(1, s.thickness * 3) * strength * Math.min(1, 0.15 + size * 2);
-      if (amount < 0.02) return false;
+      if (amount < 0.02) return;
       let turn = 0;
       for (let i = 0; i < shape.length; i++) {
         const [a, b] = [shape[i], shape[(i + 1) % shape.length]];
@@ -246,7 +246,6 @@ function material(ctx: Context, s: Scene, pattern: CanvasPattern | null, fibre: 
           : `rgba(12,8,4,${(0.4 * amount).toFixed(3)})`;
         ctx.stroke();
       }
-      return true;
     },
 
     /** After every face: light falls off across the whole figure. Paints only where paper is. */
