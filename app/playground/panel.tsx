@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { ThemeSwitch } from "@/components/landing/theme-switch";
 import {
   GROUNDS, HEART, MARK, SIZE, STYLE_PARAMS, isWords, itemConfig, sceneOf, sceneSnippet,
   type Board, type Colours, type Item,
@@ -111,8 +112,12 @@ export function CanvasSettings({ board, printed, onChange, onClear }: {
       <Group title="Canvas">
         <p className="t-small text-ink-2">
           Select a fold to set it. Drag to move it, pull its corner to size it, double click to fold.
-          Drag the sheet to pan; pinch or hold Ctrl and scroll to zoom. Colours are in the header.
+          Drag the sheet to pan; pinch or hold Ctrl and scroll to zoom.
         </p>
+        <div className="grid gap-1.5">
+          <span className="t-small text-ink-2">Colours</span>
+          <ThemeSwitch inline className="min-w-0" />
+        </div>
         <Choice label="Background" value={board.ground} options={GROUNDS} onChange={(ground) => onChange({ ...board, ground })} />
         <Act data-line="" onClick={onClear} disabled={!board.items.length}>Remove every fold</Act>
       </Group>

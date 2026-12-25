@@ -6,10 +6,12 @@ import { download, record, savePicture, videoType, wholeFold, type Player, type 
 
 /** Saves what the preview shows. `player` is asked each time, as a new setting makes a new engine. */
 export function Save({
+  active = true,
   canvas,
   ready,
   player,
 }: {
+  active?: boolean;
   canvas: React.RefObject<HTMLCanvasElement | null>;
   /** Whether the paper shown is the one asked for. */
   ready: boolean;
@@ -26,6 +28,9 @@ export function Save({
       running.current?.stop();
     };
   }, []);
+  React.useEffect(() => {
+    if (!active && running.current) running.current.stop();
+  }, [active]);
 
   const picture = async () => {
     const el = canvas.current;

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { Act, Slip, Toggle } from "./parts";
 import { ThemeSwitch } from "@/components/landing/theme-switch";
 import {
@@ -205,7 +204,7 @@ function stepsOf(looks: Partial<Record<Moment, StepLook>>, moments: readonly Mom
   });
 }
 
-export function Playground() {
+export function Playground({ active = true }: { active?: boolean }) {
   const [settings, setSettings] = React.useState<Scene>(DEFAULT);
   const set = (changes: Partial<Scene>) => setSettings((s) => ({ ...s, ...changes }));
   const [source, setSource] = React.useState<"text" | "svg" | "chain">("text");
@@ -326,6 +325,7 @@ export function Playground() {
   const scrub = React.useRef<HTMLInputElement>(null);
   const percent = React.useRef<HTMLOutputElement>(null);
   const introduced = React.useRef(false);
+  const lastProgress = React.useRef<number | undefined>(undefined);
 
   const isChainMode = source === "chain";
   const isSvgMode = source === "svg";
@@ -334,6 +334,11 @@ export function Playground() {
   const sheet = scene.mode === "sheet";
 
   React.useEffect(() => {
+    if (!active) {
+      chainEngine.current?.pause();
+      textEngine.current?.pause();
+      return;
+    }
     const el = canvas.current!;
 
     if (compiledChain) {
@@ -347,6 +352,7 @@ export function Playground() {
       e.onFrame = (progress, fade) => {
         draw(progress, fade, look.home(), look.dragged());
         const clamped = Math.min(compiledChain.maxProgress, Math.max(0, progress));
+        lastProgress.current = clamped;
         if (clamped >= 1 && !blank) introduced.current = true;
         if (scrub.current) scrub.current.value = String(clamped);
         if (percent.current) {
@@ -359,6 +365,7 @@ export function Playground() {
       };
       const resize = new ResizeObserver(() => {
         const { width, height } = el.getBoundingClientRect();
+        if (width <= 0 || height <= 0) return;
         const w = Math.round(width * devicePixelRatio),
           h = Math.round(height * devicePixelRatio);
         if (el.width !== w || el.height !== h) {
@@ -376,7 +383,7 @@ export function Playground() {
       if (introduced.current && before) e.take(before);
       else {
         before?.pause();
-        e.seek(introduced.current && !isChainMode ? 1 : 0);
+        e.seek(lastProgress.current ?? (introduced.current && !isChainMode ? 1 : 0));
         if (!introduced.current && !blank) e.play();
       }
       return () => {
@@ -388,12 +395,13 @@ export function Playground() {
     // Classic text mode (unchanged OrigamiEngine).
     chainEngine.current?.pause();
     chainEngine.current = null;
-    const previous = textEngine.current?.progress;
+    const previous = textEngine.current?.progress ?? lastProgress.current;
     const e = new OrigamiEngine(scene);
     const draw = renderer(el, e.glyphs, scene);
     e.onFrame = (values, progress, fade) => {
       draw(values, progress, fade);
       const shown = Math.min(1, Math.max(0, progress));
+      lastProgress.current = shown;
       if (shown === 1) introduced.current = true;
       if (scrub.current) scrub.current.value = String(shown);
       if (percent.current) percent.current.value = `${Math.round(shown * 100)}%`;
@@ -401,6 +409,7 @@ export function Playground() {
     };
     const resize = new ResizeObserver(() => {
       const { width, height } = el.getBoundingClientRect();
+      if (width <= 0 || height <= 0) return;
       const w = Math.round(width * devicePixelRatio),
         h = Math.round(height * devicePixelRatio);
       if (el.width !== w || el.height !== h) {
@@ -423,9 +432,10 @@ export function Playground() {
       el.removeEventListener("pointerdown", touch);
       unbind();
       resize.disconnect();
+      lastProgress.current = e.progress;
       e.pause();
     };
-  }, [scene, compiledChain, blank, steps, look, isChainMode, fonts]);
+  }, [active, scene, compiledChain, blank, steps, look, isChainMode, fonts]);
   // An engine runs on until the next one takes over, or until the page is left.
   React.useEffect(() => () => chainEngine.current?.pause(), []);
 
@@ -441,16 +451,16 @@ export function Playground() {
   };
 
   React.useEffect(() => {
-    if (blank || orbit) return;
+    if (!active || blank || orbit) return;
     const el = canvas.current!;
     return chainEngine.current?.bind(el, { span: () => Math.min(el.clientWidth * 0.6, 520) });
-  }, [scene, compiledChain, blank, steps, isSvgMode, orbit, look, fonts]);
+  }, [active, scene, compiledChain, blank, steps, isSvgMode, orbit, look, fonts]);
 
   const viewNow = React.useRef(viewAt);
   React.useEffect(() => {
     viewNow.current = viewAt;
   }, [viewAt]);
-  const looking = orbit && !blank && !!viewAt;
+  const looking = active && orbit && !blank && !!viewAt;
   // Bound once, so that new paper does not end a drag.
   React.useEffect(() => {
     if (!looking) return;
@@ -528,25 +538,8 @@ export function Playground() {
       : `The text ${settings.text}, folded from paper strips`;
 
   return (
-    <div className="d p-top">
-      <header className="d-head-bar">
-        <div className="d-head d-wrap">
-          <Link href="/" className="d-brand d-m">
-            <span>fold-ui</span>
-          </Link>
-          <nav aria-label="Main">
-            <Link className="d-link" href="/#components">Components</Link>
-            <Link className="d-link" data-wide aria-current="page" href="/playground">Playground</Link>
-            <Link className="d-link" href="/#install">Install</Link>
-            <a className="d-link" href="https://github.com/gOps132/fold-ui">GitHub</a>
-          </nav>
-        </div>
-      </header>
-
-      <main className="d-wrap p-main">
-        <h1 className="sr-only">Playground</h1>
-
-        <div className="p-bench">
+    <div className="d-wrap p-main">
+      <div className="p-bench">
           <section
             aria-label="Preview"
             className="p-stage"
@@ -1076,7 +1069,7 @@ export function Playground() {
             title="Save"
             note="Pictures have a transparent background."
           >
-            <Save canvas={canvas} ready={ready} player={() => chainEngine.current ?? textEngine.current} />
+            <Save active={active} canvas={canvas} ready={ready} player={() => chainEngine.current ?? textEngine.current} />
           </Group>
           </div>
         </div>
@@ -1117,7 +1110,6 @@ export function Playground() {
             })}
           />
         </div>
-      </main>
     </div>
   );
 }

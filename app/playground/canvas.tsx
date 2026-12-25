@@ -1,8 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
-import { ThemeSwitch } from "@/components/landing/theme-switch";
 import {
   addItem, duplicateItem, emptyBoard, fitView, parseBoard, removeItem, updateItem, zoomAt,
   type Board, type Item, type Kind, type View,
@@ -55,30 +53,10 @@ function starter(): Board {
 
 const never = () => () => {};
 
-export function Canvas() {
+export function Canvas({ active = true }: { active?: boolean }) {
   // The sheet is kept in this browser, so there is nothing to render before it.
   const here = React.useSyncExternalStore(never, () => true, () => false);
-  return (
-    <div className="d c-root">
-      <header className="d-head-bar c-head">
-        <div className="c-head-row">
-          <Link href="/" prefetch={false} className="d-brand d-m"><span>fold-ui</span></Link>
-          <nav aria-label="Main">
-            <Link className="d-link" href="/#components" prefetch={false}>Components</Link>
-            <Link className="d-link" aria-current="page" href="/playground">Playground</Link>
-            <Link className="d-link" data-wide href="/playground/editor" prefetch={false}>Single fold editor</Link>
-            <Link className="d-link" data-wide href="/#install" prefetch={false}>Install</Link>
-            <a className="d-link" data-wide href="https://github.com/gOps132/fold-ui">GitHub</a>
-          </nav>
-          <ThemeSwitch className="c-colours" />
-        </div>
-      </header>
-      <main className="c-main">
-        <h1 className="sr-only">Playground</h1>
-        {here && <Sheet />}
-      </main>
-    </div>
-  );
+  return here ? <Sheet active={active} /> : null;
 }
 
 function load() {
@@ -90,13 +68,13 @@ function load() {
   }
   const kept = parseBoard(saved);
   if (kept) return kept;
-  // The first sheet is shown whole, in what the header and the panel leave of the window.
+  // The first sheet is shown whole, in what the header, tabs and panel leave of the window.
   const board = starter();
   const wide = matchMedia(WIDE).matches;
-  return { ...board, view: show(board, innerWidth - (wide ? 368 : 0), innerHeight - 60) };
+  return { ...board, view: show(board, innerWidth - (wide ? 368 : 0), innerHeight - 140) };
 }
 
-function Sheet() {
+function Sheet({ active }: { active: boolean }) {
   const [board, setBoard] = React.useState(load);
   const [picked, setPicked] = React.useState<string>();
   const [panel, setPanel] = React.useState(() => matchMedia(WIDE).matches);
@@ -141,6 +119,7 @@ function Sheet() {
   };
 
   React.useEffect(() => {
+    if (!active) return;
     const el = stage.current!;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
@@ -154,7 +133,7 @@ function Sheet() {
     };
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
-  }, []);
+  }, [active]);
 
   // Fingers or the mouse on the bare sheet: one pans, two pinch.
   const fingers = React.useRef(new Map<number, { x: number; y: number }>());
@@ -252,6 +231,7 @@ function Sheet() {
             key={item.id}
             item={item}
             view={view}
+            active={active}
             selected={item.id === picked}
             onSelect={() => setPicked(item.id)}
             onClear={() => setPicked(undefined)}
@@ -260,7 +240,7 @@ function Sheet() {
             onDuplicate={() => duplicate(item.id)}
             onToggle={() => handles.current.get(item.id)?.toggle()}
           >
-            <Paper item={item} paper={paper} fresh={added.has(item.id)} register={register} />
+            <Paper item={item} paper={paper} fresh={added.has(item.id)} active={active} register={register} />
           </Frame>
         ))}
         {!items.length && <p className="c-empty">The sheet is bare. Add text, a shape or a chain.</p>}
@@ -320,9 +300,10 @@ const describe = (item: Item) =>
   item.kind === "text" ? `Text fold: ${item.text || "empty"}` : item.kind === "shape" ? "Shape fold" : `Chain of ${item.chain.length} shapes`;
 
 /** One fold's place on the sheet: it is selected, moved and sized here, above the paper. */
-function Frame({ item, view, selected, children, onSelect, onClear, onChange, onRemove, onDuplicate, onToggle }: {
+function Frame({ item, view, active, selected, children, onSelect, onClear, onChange, onRemove, onDuplicate, onToggle }: {
   item: Item;
   view: View;
+  active: boolean;
   selected: boolean;
   children: React.ReactNode;
   onSelect: () => void;
@@ -334,6 +315,7 @@ function Frame({ item, view, selected, children, onSelect, onClear, onChange, on
 }) {
   const drag = React.useRef<{ id: number; x: number; y: number; from: Item; size: boolean }>(null);
   const start = (e: React.PointerEvent<HTMLElement>, size: boolean) => {
+    if (!active) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -351,6 +333,7 @@ function Frame({ item, view, selected, children, onSelect, onClear, onChange, on
     drag.current = null;
   };
   const keys = (e: React.KeyboardEvent) => {
+    if (!active) return;
     const by = e.shiftKey ? 32 : 8;
     const step = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[e.key];
     if (step) onChange({ x: item.x + step[0], y: item.y + step[1] });

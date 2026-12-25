@@ -10,8 +10,45 @@ import ts from "typescript";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+const NEXT_SHIMS = {
+  "next/link": `
+    import React from "react";
+    export default function Link({ href, prefetch: _prefetch, replace: _replace, scroll: _scroll, shallow: _shallow, ...props }) {
+      const url = typeof href === "string" ? href : href?.pathname ?? "";
+      return React.createElement("a", { href: url, ...props });
+    }
+  `,
+  "next/navigation": `
+    export function usePathname() {
+      return typeof window !== "undefined" ? window.location.pathname : "/";
+    }
+  `,
+  "next/dynamic": `
+    import React from "react";
+    export default function dynamic(loader, options = {}) {
+      return function DynamicComponent(props) {
+        const [Comp, setComp] = React.useState(null);
+        React.useEffect(() => {
+          let alive = true;
+          Promise.resolve(loader()).then((m) => {
+            if (alive) setComp(() => m.default ?? m);
+          });
+          return () => { alive = false; };
+        }, []);
+        if (!Comp) return options.loading ? options.loading() : null;
+        return React.createElement(Comp, props);
+      };
+    }
+  `,
+};
+
+const SHIM_PREFIX = pathToFileURL(join(root, "__next_shim__/")).href;
+
 registerHooks({
   resolve(specifier, context, next) {
+    if (specifier in NEXT_SHIMS) {
+      return { url: `${SHIM_PREFIX}${specifier}`, shortCircuit: true };
+    }
     if (specifier.startsWith("@/")) {
       const base = join(root, specifier.slice(2));
       for (const file of [base, `${base}.ts`, `${base}.tsx`]) {
@@ -32,6 +69,9 @@ registerHooks({
     }
   },
   load(url, context, next) {
+    if (url.startsWith(SHIM_PREFIX)) {
+      return { format: "module", source: NEXT_SHIMS[url.slice(SHIM_PREFIX.length)], shortCircuit: true };
+    }
     if (!url.endsWith(".tsx")) return next(url, context);
     const source = readFileSync(fileURLToPath(url), "utf8");
     const { outputText } = ts.transpileModule(source, {

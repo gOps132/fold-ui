@@ -757,10 +757,12 @@ export default function Demo() {
 
 | Prop | Type | What it does |
 | :--- | :--- | :--- |
+| `id` | `string` | Base ID for deterministic tab and panel ARIA IDs when panels are rendered outside `FoldTabs`. |
 | `label` | `string` | Names the tab list. |
-| `items` | `{ id, code?, label, panel }[]` | One tab each. |
+| `items` | `{ id, code?, label, panel?, panelId? }[]` | One tab each. Omit `panel` on every item to render only the tab list. |
 | `value, defaultValue, onValueChange` | `string, string, function` | Controlled or not. |
 | `variant` | `"default" \| "leporello"` | Layout. |
+| `size` | `"default" \| "compact"` | `"compact"` uses intrinsic-width 44px folder tabs for toolbars and workspace bars. |
 | `tone` | `SheetTone` | Paper colour. |
 | `grain` | `number` | Paper fibre, 0 to 1. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |

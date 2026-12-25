@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import { SiteHeader } from "@/components/site-header";
 import { finish, foldSwap, snapshot, type Fold } from "@/registry/fold-ui/lib/fold-ui/fold-swap";
 import { Pleats } from "./pleats";
 import AccordionDemo from "./demos/accordion";
@@ -172,15 +172,7 @@ export function Showcase({ children }: { children?: React.ReactNode }) {
 
   return (
     <div className="d d-landing">
-      <header className="d-head-bar"><div className="d-head d-wrap">
-        <a href="#top" className="d-brand d-m"><i data-dock aria-hidden /><span>fold-ui</span></a>
-        <nav aria-label="Main">
-          <a className="d-link" href="#components">Components</a>
-          <Link className="d-link" data-wide href="/playground" prefetch={false}>Playground</Link>
-          <a className="d-link" href="#install">Install</a>
-          <a className="d-link" href="https://github.com/gOps132/fold-ui">GitHub</a>
-        </nav>
-      </div></header>
+      <SiteHeader page="home" />
       <main id="top">
         <section className="d-hero">
           <Pleats left={FOLD} rights={NAMES} />
