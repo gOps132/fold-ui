@@ -1158,3 +1158,50 @@ export default function Demo() {
 | `asChild` | `boolean` | Merges trigger props onto its child element. |
 | `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
 | `className` | `string` | Classes on any part. |
+
+### Code Block (`fold-code-block`)
+
+A cut-paper code sheet with header, non-selectable line numbers, diff lines, and a two-sided copy slip that turns over to confirm the copy.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-code-block.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldCodeBlock,
+  FoldCodeBlockActions,
+  FoldCodeBlockContent,
+  FoldCodeBlockCopyButton,
+  FoldCodeBlockHeader,
+  FoldCodeBlockTitle,
+} from "@/components/ui/fold-code-block";
+
+const CMD = "npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json";
+
+export default function Demo() {
+  return (
+    <FoldCodeBlock className="max-w-lg">
+      <FoldCodeBlockHeader>
+        <FoldCodeBlockTitle>Terminal</FoldCodeBlockTitle>
+        <FoldCodeBlockActions>
+          <FoldCodeBlockCopyButton value={CMD} />
+        </FoldCodeBlockActions>
+      </FoldCodeBlockHeader>
+      <FoldCodeBlockContent>{CMD}</FoldCodeBlockContent>
+    </FoldCodeBlock>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `value` | `string` | Text copied by `FoldCodeBlockCopyButton`. Defaults to content text. |
+| `copied, defaultCopied, onCopiedChange` | `boolean, boolean, function` | Controlled or uncontrolled copied state. |
+| `timeout, disabled, onCopy` | `number, boolean, function` | Reset delay (ms), lock state, and copy callback. |
+| `showLineNumbers, wrap` | `boolean, boolean` | Show gutter numbers or wrap long lines on `FoldCodeBlockContent`. |
+| `lineNumber, variant` | `number, "default" \| "added" \| "removed" \| "highlight"` | Line number and diff highlight on `FoldCodeBlockLine`. |
+| `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
+| `className` | `string` | Classes on any part. |

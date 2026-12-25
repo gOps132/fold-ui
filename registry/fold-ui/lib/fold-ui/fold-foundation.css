@@ -1842,6 +1842,227 @@
     min-width: 0;
     border-radius: 0;
   }
+
+  /* Code Block: cut-paper code sheet with turning two-sided copy slip. */
+  .fold-code-block {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-code-block::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-code-block-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding: 0 0 0 0.875rem;
+    border-bottom: 1px solid var(--fold-rule);
+    background: var(--fold-stage);
+    color: var(--fold-ink);
+  }
+
+  .fold-code-block-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--fold-ink-muted);
+  }
+
+  .fold-code-block-actions {
+    display: inline-flex;
+    flex: none;
+    align-items: stretch;
+  }
+
+  .fold-code-block > .fold-code-block-actions {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 10;
+  }
+
+  .fold-code-block-copy {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 5.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--fold-rule);
+    border-radius: 0;
+    background: transparent;
+    color: var(--fold-ink);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .fold-code-block-copy:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .fold-code-block-copy-stage {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 2.75rem;
+    perspective: 420px;
+  }
+
+  .fold-code-block-copy-leaf {
+    position: absolute;
+    inset: 0;
+    display: block;
+    transform-origin: center;
+    transform-style: preserve-3d;
+  }
+
+  .fold-code-block-copy-front,
+  .fold-code-block-copy-back {
+    position: absolute;
+    inset: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding-inline: 0.75rem;
+    backface-visibility: hidden;
+    white-space: nowrap;
+  }
+
+  .fold-code-block-copy-front {
+    background: var(--fold-surface);
+    color: var(--fold-ink);
+  }
+
+  .fold-code-block-copy-back {
+    background: var(--fold-back);
+    color: var(--fold-on-back);
+    transform: rotateX(180deg);
+  }
+
+  .fold-code-block-copy-front::after,
+  .fold-code-block-copy-back::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(var(--fold-shade));
+    opacity: var(--dim, 0);
+    pointer-events: none;
+  }
+
+  .fold-code-block-content {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .fold-code-block-pre {
+    margin: 0;
+    padding: 0.875rem 0;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.8125rem;
+    line-height: 1.6;
+    tab-size: 2;
+  }
+
+  .fold-code-block-content[data-wrap="true"] .fold-code-block-pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .fold-code-block-code {
+    display: block;
+    min-width: fit-content;
+    font-family: inherit;
+  }
+
+  .fold-code-block-content[data-line-numbers="false"] .fold-code-block-code {
+    padding-inline: 1rem;
+  }
+
+  .fold-code-block-line {
+    display: flex;
+    align-items: baseline;
+    min-width: 100%;
+    padding-inline: 1rem;
+  }
+
+  .fold-code-block-line[data-variant="added"] {
+    border-left: 2px solid var(--fold-block-2);
+    background: color-mix(in srgb, var(--fold-block-2) 12%, transparent);
+    padding-inline-start: calc(1rem - 2px);
+  }
+
+  .fold-code-block-line[data-variant="removed"] {
+    border-left: 2px solid var(--fold-accent);
+    background: color-mix(in srgb, var(--fold-accent) 12%, transparent);
+    padding-inline-start: calc(1rem - 2px);
+  }
+
+  .fold-code-block-line[data-variant="highlight"] {
+    border-left: 2px solid var(--fold-rule-strong);
+    background: var(--fold-stage);
+    padding-inline-start: calc(1rem - 2px);
+  }
+
+  .fold-code-block-gutter {
+    flex: none;
+    width: 2rem;
+    margin-inline-end: 0.875rem;
+    text-align: right;
+    color: var(--fold-ink-muted);
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+  }
+
+  .fold-code-block-diff-mark {
+    flex: none;
+    width: 1rem;
+    color: var(--fold-ink-muted);
+    user-select: none;
+  }
+
+  .fold-code-block-line-text {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .fold-code-block-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.5rem 0.875rem;
+    border-top: 1px solid var(--fold-rule);
+    background: var(--fold-stage);
+    color: var(--fold-ink-muted);
+    font-size: 0.75rem;
+  }
 }
 
 @media (hover: hover) {
@@ -1869,6 +2090,28 @@
 
   a.fold-badge:is(:hover, :focus-visible)::after,
   button.fold-badge:is(:hover, :focus-visible)::after {
+    opacity: 1;
+  }
+
+  .fold-code-block-copy-front,
+  .fold-code-block-copy-back {
+    transform: none;
+    transition: opacity 180ms ease;
+  }
+
+  .fold-code-block-copy[data-copied="false"] .fold-code-block-copy-front {
+    opacity: 1;
+  }
+
+  .fold-code-block-copy[data-copied="false"] .fold-code-block-copy-back {
+    opacity: 0;
+  }
+
+  .fold-code-block-copy[data-copied="true"] .fold-code-block-copy-front {
+    opacity: 0;
+  }
+
+  .fold-code-block-copy[data-copied="true"] .fold-code-block-copy-back {
     opacity: 1;
   }
 }
