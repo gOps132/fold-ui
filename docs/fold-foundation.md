@@ -955,3 +955,33 @@ export default function Demo() {
 | `role` | `AriaRole` | Defaults to `"alert"`. |
 | `grain` | `number` | Paper grain strength. |
 | `className` | `string` | Classes on the sheet. |
+
+### Textarea (`fold-textarea`)
+
+Multi-line text field with a turning corner tab on focus and a hinged error slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-textarea.json
+```
+
+```tsx
+import { FoldTextarea } from "@/components/ui/fold-textarea";
+
+export default function Demo() {
+  return (
+    <FoldTextarea
+      label="Dispatch note"
+      name="dispatchNote"
+      placeholder="Leave at the front desk, keep flat."
+      rows={4}
+    />
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label, hideLabel` | `string, boolean` | Accessible label for the textarea. |
+| `hint, error` | `string` | Hint text and a hinged error slip below. |
+| `grain, speed` | `number` | Paper grain and fold speed. |
+| `className` | `string` | Classes on the `<textarea>` element. |
