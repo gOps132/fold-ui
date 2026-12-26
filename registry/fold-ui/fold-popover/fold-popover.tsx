@@ -3,9 +3,11 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
-import { Leaves, clamp, still, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
+import { Leaves, clamp, still, unfold, useSpring, type LeafDir } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { claimEscape, useLayerStyle, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
+
+export type FoldPopoverSide = "top" | "right" | "bottom" | "left";
 
 type PopoverContextValue = {
   id: string;
@@ -15,9 +17,17 @@ type PopoverContextValue = {
   setAnchorNode: (node: HTMLElement | null) => void;
   getTrigger: () => HTMLElement | null;
   getAnchor: () => HTMLElement | null;
+  setSuppressReturnFocus: (suppress: boolean) => void;
+  consumeSuppressReturnFocus: () => boolean;
   grain?: number;
   speed?: number;
 };
+
+function sideToDir(side: FoldPopoverSide): LeafDir {
+  if (side === "top") return "up";
+  if (side === "bottom") return "down";
+  return side;
+}
 
 const PopoverContext = React.createContext<PopoverContextValue | null>(null);
 
@@ -57,6 +67,7 @@ export function FoldPopover({
   const open = isControlled ? controlledOpen : innerOpen;
   const triggerRef = React.useRef<HTMLElement | null>(null);
   const anchorRef = React.useRef<HTMLElement | null>(null);
+  const suppressReturnFocusRef = React.useRef(false);
 
   const setOpen = React.useCallback(
     (next: boolean) => {
@@ -74,6 +85,14 @@ export function FoldPopover({
   }, []);
   const getTrigger = React.useCallback(() => triggerRef.current, []);
   const getAnchor = React.useCallback(() => anchorRef.current, []);
+  const setSuppressReturnFocus = React.useCallback((suppress: boolean) => {
+    suppressReturnFocusRef.current = suppress;
+  }, []);
+  const consumeSuppressReturnFocus = React.useCallback(() => {
+    const value = suppressReturnFocusRef.current;
+    suppressReturnFocusRef.current = false;
+    return value;
+  }, []);
 
   const value = React.useMemo<PopoverContextValue>(
     () => ({
@@ -84,10 +103,24 @@ export function FoldPopover({
       setAnchorNode,
       getTrigger,
       getAnchor,
+      setSuppressReturnFocus,
+      consumeSuppressReturnFocus,
       grain,
       speed,
     }),
-    [id, open, setOpen, setTriggerNode, setAnchorNode, getTrigger, getAnchor, grain, speed],
+    [
+      id,
+      open,
+      setOpen,
+      setTriggerNode,
+      setAnchorNode,
+      getTrigger,
+      getAnchor,
+      setSuppressReturnFocus,
+      consumeSuppressReturnFocus,
+      grain,
+      speed,
+    ],
   );
 
   return <PopoverContext.Provider value={value}>{children}</PopoverContext.Provider>;
@@ -192,8 +225,8 @@ export function FoldPopoverClose({
   const ctx = React.useContext(PopoverContext);
 
   const handleClose = (e: React.MouseEvent<HTMLElement>) => {
+    ctx?.setSuppressReturnFocus(false);
     ctx?.setOpen(false);
-    ctx?.getTrigger()?.focus();
     (onClick as React.MouseEventHandler<HTMLElement> | undefined)?.(e);
   };
 
@@ -228,7 +261,7 @@ export function FoldPopoverClose({
 }
 
 export interface FoldPopoverContentProps extends React.ComponentPropsWithRef<"div"> {
-  side?: "bottom" | "top";
+  side?: FoldPopoverSide;
   align?: "start" | "center" | "end";
   sideOffset?: number;
 }
@@ -254,7 +287,23 @@ export function FoldPopoverContent({
   const panelRef = React.useRef<HTMLDivElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
   const leavesRef = React.useRef<(HTMLElement | null)[]>([]);
-  const dirRef = React.useRef<"down" | "up">(side === "top" ? "up" : "down");
+  const [prevSide, setPrevSide] = React.useState<FoldPopoverSide>(side);
+  const [resolvedSide, setResolvedSide] = React.useState<FoldPopoverSide>(side);
+  if (prevSide !== side) {
+    setPrevSide(side);
+    setResolvedSide(side);
+  }
+  const dirRef = React.useRef<LeafDir>(sideToDir(side));
+  const wasOpenRef = React.useRef(false);
+  const previousFocusRef = React.useRef<HTMLElement | null>(null);
+  const pointerInsideRef = React.useRef(false);
+  const triggerPointerDownRef = React.useRef(false);
+  const ctxRef = React.useRef(ctx);
+
+  React.useLayoutEffect(() => {
+    ctxRef.current = ctx;
+    dirRef.current = sideToDir(resolvedSide);
+  }, [ctx, resolvedSide]);
 
   const place = React.useCallback(() => {
     const panel = panelRef.current;
@@ -269,33 +318,56 @@ export function FoldPopoverContent({
 
     const spaceBelow = vh - aRect.bottom - sideOffset - pad;
     const spaceAbove = aRect.top - sideOffset - pad;
-    const resolvedSide =
-      side === "bottom"
-        ? spaceBelow < pHeight && spaceAbove > spaceBelow
-          ? "top"
-          : "bottom"
-        : spaceAbove < pHeight && spaceBelow > spaceAbove
-          ? "bottom"
-          : "top";
+    const spaceRight = vw - aRect.right - sideOffset - pad;
+    const spaceLeft = aRect.left - sideOffset - pad;
 
-    dirRef.current = resolvedSide === "top" ? "up" : "down";
-    panel.dataset.side = resolvedSide;
-    if (leavesRef.current[0]) {
-      leavesRef.current[0].dataset.dir = dirRef.current;
+    let nextSide: FoldPopoverSide = side;
+    if (side === "bottom") {
+      if (spaceBelow < pHeight && spaceAbove > spaceBelow) nextSide = "top";
+    } else if (side === "top") {
+      if (spaceAbove < pHeight && spaceBelow > spaceAbove) nextSide = "bottom";
+    } else if (side === "right") {
+      if (spaceRight < pWidth && spaceLeft > spaceRight) nextSide = "left";
+    } else if (side === "left") {
+      if (spaceLeft < pWidth && spaceRight > spaceLeft) nextSide = "right";
     }
 
-    let left =
-      align === "start"
-        ? aRect.left
-        : align === "end"
-          ? aRect.right - pWidth
-          : aRect.left + (aRect.width - pWidth) / 2;
-    left = Math.max(pad, Math.min(vw - pWidth - pad, left));
+    const nextDir = sideToDir(nextSide);
+    dirRef.current = nextDir;
+    panel.dataset.side = nextSide;
+    const firstLeaf = leavesRef.current[0];
+    if (firstLeaf) {
+      firstLeaf.dataset.dir = nextDir;
+    }
+    setResolvedSide((prev) => (prev === nextSide ? prev : nextSide));
 
-    let top =
-      resolvedSide === "bottom"
-        ? aRect.bottom + sideOffset
-        : aRect.top - pHeight - sideOffset;
+    let left: number;
+    let top: number;
+    if (nextSide === "bottom" || nextSide === "top") {
+      left =
+        align === "start"
+          ? aRect.left
+          : align === "end"
+            ? aRect.right - pWidth
+            : aRect.left + (aRect.width - pWidth) / 2;
+      top =
+        nextSide === "bottom"
+          ? aRect.bottom + sideOffset
+          : aRect.top - pHeight - sideOffset;
+    } else {
+      left =
+        nextSide === "right"
+          ? aRect.right + sideOffset
+          : aRect.left - pWidth - sideOffset;
+      top =
+        align === "start"
+          ? aRect.top
+          : align === "end"
+            ? aRect.bottom - pHeight
+            : aRect.top + (aRect.height - pHeight) / 2;
+    }
+
+    left = Math.max(pad, Math.min(vw - pWidth - pad, left));
     top = Math.max(pad, Math.min(vh - pHeight - pad, top));
 
     panel.style.left = `${Math.round(left)}px`;
@@ -323,6 +395,57 @@ export function FoldPopoverContent({
     },
     { k: 200, c: 24 },
   );
+
+  // Capture focus before opening, and return focus on close unless suppressed (tab-out / outside pointerdown).
+  React.useLayoutEffect(() => {
+    if (open) {
+      if (!wasOpenRef.current) {
+        wasOpenRef.current = true;
+        ctx?.setSuppressReturnFocus(false);
+        const active = document.activeElement;
+        previousFocusRef.current =
+          active instanceof HTMLElement &&
+          active !== document.body &&
+          !panelRef.current?.contains(active)
+            ? active
+            : null;
+      }
+      return;
+    }
+
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      const suppress = ctx?.consumeSuppressReturnFocus() ?? false;
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (!suppress) {
+        const trigger = ctx?.getTrigger();
+        const target =
+          (trigger?.isConnected ? trigger : null) ??
+          (prev?.isConnected ? prev : null);
+        target?.focus();
+      }
+    }
+  }, [open, ctx]);
+
+  // Return focus if the popover unmounts while open.
+  React.useEffect(() => {
+    return () => {
+      if (!wasOpenRef.current) return;
+      wasOpenRef.current = false;
+      const currentCtx = ctxRef.current;
+      const suppress = currentCtx?.consumeSuppressReturnFocus() ?? false;
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (!suppress) {
+        const trigger = currentCtx?.getTrigger();
+        const target =
+          (trigger?.isConnected ? trigger : null) ??
+          (prev?.isConnected ? prev : null);
+        target?.focus();
+      }
+    };
+  }, []);
 
   React.useLayoutEffect(() => {
     if (!open) return;
@@ -357,29 +480,59 @@ export function FoldPopoverContent({
     (first ?? node).focus();
   }, [open]);
 
-  // Escape & outside pointerdown
+  // Escape & pointerdown tracking
   React.useEffect(() => {
     if (!open || !ctx) return;
+    const clearPointerFlags = () => {
+      pointerInsideRef.current = false;
+      triggerPointerDownRef.current = false;
+    };
     const onKeyDown = (e: KeyboardEvent) => {
+      clearPointerFlags();
       if (isTop() && claimEscape(e)) {
+        ctx.setSuppressReturnFocus(false);
         ctx.setOpen(false);
-        ctx.getTrigger()?.focus();
       }
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node | null;
       if (!target) return;
-      if (panelRef.current?.contains(target)) return;
-      if (ctx.getTrigger()?.contains(target)) return;
+      if (panelRef.current?.contains(target)) {
+        pointerInsideRef.current = true;
+        triggerPointerDownRef.current = false;
+        return;
+      }
+      if (ctx.getTrigger()?.contains(target)) {
+        pointerInsideRef.current = false;
+        triggerPointerDownRef.current = true;
+        return;
+      }
+      clearPointerFlags();
+      ctx.setSuppressReturnFocus(true);
       ctx.setOpen(false);
     };
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("pointerup", clearPointerFlags, true);
+    document.addEventListener("pointercancel", clearPointerFlags, true);
     return () => {
+      clearPointerFlags();
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("pointerup", clearPointerFlags, true);
+      document.removeEventListener("pointercancel", clearPointerFlags, true);
     };
   }, [open, ctx, isTop]);
+
+  const handlePanelBlur = (e: React.FocusEvent<HTMLDivElement>) => {
+    if (!open || !ctx || !isTop()) return;
+    const next = e.relatedTarget as Node | null;
+    if (next && panelRef.current?.contains(next)) return;
+    if (next && ctx.getTrigger()?.contains(next) && triggerPointerDownRef.current) return;
+    if (!next && pointerInsideRef.current) return;
+    ctx.setSuppressReturnFocus(true);
+    ctx.setOpen(false);
+  };
 
   if (!isClient) return null;
 
@@ -388,14 +541,15 @@ export function FoldPopoverContent({
       ref={panelRef}
       data-slot="popover-panel"
       data-state={open ? "open" : "closed"}
-      data-side={side}
+      data-side={resolvedSide}
       inert={!open}
+      onBlur={handlePanelBlur}
       style={foldVars(ctx?.grain, ctx?.speed, { ...layerStyle, visibility: open ? "visible" : "hidden" })}
       className={cn("fold-popover-panel", reduced && "fold-popover-reduced")}
     >
       <Leaves
         at={leavesRef}
-        dir={side === "top" ? "up" : "down"}
+        dir={sideToDir(resolvedSide)}
         items={[
           <div
             key="body"

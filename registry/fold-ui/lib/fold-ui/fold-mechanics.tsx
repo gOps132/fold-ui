@@ -126,8 +126,10 @@ export function Flap({ ref }: { ref: React.Ref<SVGSVGElement> }) {
   return <svg ref={ref} className="fold-flap" aria-hidden><polygon /><polygon /><polygon /></svg>;
 }
 
+export type LeafDir = "up" | "down" | "left" | "right";
+
 /** Leaves joined end to end, each hinged to the one before. */
-export function Leaves({ items, dir = "down", at, as: Tag = "div" }: { items: React.ReactNode[]; dir?: "up" | "down"; at: React.RefObject<(HTMLElement | null)[]>; as?: "div" | "span" }) {
+export function Leaves({ items, dir = "down", at, as: Tag = "div" }: { items: React.ReactNode[]; dir?: LeafDir; at: React.RefObject<(HTMLElement | null)[]>; as?: "div" | "span" }) {
   const leaf = (i: number): React.ReactNode =>
     i < items.length && (
       <Tag role="none" className="fold-leaf" data-dir={dir} ref={(el: HTMLElement | null) => { at.current[i] = el; }}>
@@ -139,14 +141,16 @@ export function Leaves({ items, dir = "down", at, as: Tag = "div" }: { items: Re
   return leaf(0);
 }
 /** 0 is a closed packet behind the first hinge, 1 is flat. Leaves let go one after another. */
-export function unfold(leaves: (HTMLElement | null)[], count: number, p: number, dir: "up" | "down" = "down") {
+export function unfold(leaves: (HTMLElement | null)[], count: number, p: number, dir: LeafDir = "down") {
   const lag = 0.4, span = 1 + lag * (count - 1);
+  const horizontal = dir === "left" || dir === "right";
+  const flip = dir === "up" || dir === "right" ? -1 : 1;
   for (let i = 0; i < count; i++) {
     const el = leaves[i];
     if (!el) continue;
-    const t = clamp(p * span - lag * i), sign = (i % 2 ? 1 : -1) * (dir === "up" ? -1 : 1);
+    const t = clamp(p * span - lag * i), sign = (i % 2 ? 1 : -1) * flip;
     const a = (1 - t) * 178;
-    el.style.transform = a ? `rotateX(${(sign * a).toFixed(2)}deg)` : "";
+    el.style.transform = a ? `${horizontal ? "rotateY" : "rotateX"}(${(sign * a).toFixed(2)}deg)` : "";
     el.style.setProperty("--dim", (Math.sin(a * rad) * 0.32).toFixed(3));
     el.style.visibility = p < 0.004 ? "hidden" : "visible";
   }

@@ -122,6 +122,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -135,6 +141,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -1083,6 +1092,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -1096,6 +1111,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -1379,6 +1397,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -1392,6 +1416,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -1794,6 +1821,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -1807,6 +1840,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -2242,6 +2278,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -2255,6 +2297,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -2601,6 +2646,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -2614,6 +2665,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -2987,6 +3041,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -3000,6 +3060,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -3315,6 +3378,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -3328,6 +3397,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -3733,6 +3805,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -3746,6 +3824,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -4145,6 +4226,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -4158,6 +4245,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -4445,6 +4535,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -4458,6 +4554,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -4630,6 +4729,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -4643,6 +4748,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -4878,6 +4986,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -4891,6 +5005,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -5181,6 +5298,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -5194,6 +5317,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -5477,6 +5603,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -5490,6 +5622,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -5666,6 +5801,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -5679,6 +5820,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -5900,6 +6044,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -5913,6 +6063,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -6087,6 +6240,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -6100,6 +6259,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -6384,6 +6546,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -6397,6 +6565,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -6914,6 +7085,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -6927,6 +7104,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -7226,6 +7406,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -7239,6 +7425,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -7531,6 +7720,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -7544,6 +7739,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -7814,6 +8012,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -7827,6 +8031,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -8146,6 +8353,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -8159,6 +8372,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -8537,6 +8753,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -8550,6 +8772,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -8622,6 +8847,16 @@
             "top": "0",
             "bottom": "auto",
             "transform-origin": "bottom"
+          },
+          ".fold-popover-panel > .fold-leaf[data-dir=\"right\"]": {
+            "top": "0",
+            "bottom": "auto",
+            "transform-origin": "left"
+          },
+          ".fold-popover-panel > .fold-leaf[data-dir=\"left\"]": {
+            "top": "0",
+            "bottom": "auto",
+            "transform-origin": "right"
           },
           ".fold-popover-panel > .fold-leaf > .fold-leaf-face": {
             "position": "relative",
@@ -8892,6 +9127,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -8905,6 +9146,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -9297,6 +9541,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -9310,6 +9560,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -9748,6 +10001,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -9761,6 +10020,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -10191,6 +10453,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -10204,6 +10472,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -10636,6 +10907,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -10649,6 +10926,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -10819,6 +11099,16 @@
             "top": "0",
             "bottom": "auto",
             "transform-origin": "bottom"
+          },
+          ".fold-popover-panel > .fold-leaf[data-dir=\"right\"]": {
+            "top": "0",
+            "bottom": "auto",
+            "transform-origin": "left"
+          },
+          ".fold-popover-panel > .fold-leaf[data-dir=\"left\"]": {
+            "top": "0",
+            "bottom": "auto",
+            "transform-origin": "right"
           },
           ".fold-popover-panel > .fold-leaf > .fold-leaf-face": {
             "position": "relative",
@@ -11181,6 +11471,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -11194,6 +11490,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -11629,6 +11928,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -11642,6 +11947,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -12027,6 +12335,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -12040,6 +12354,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -12507,6 +12824,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -12520,6 +12843,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -12978,6 +13304,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -12991,6 +13323,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -13485,6 +13820,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -13498,6 +13839,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -14101,6 +14445,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -14114,6 +14464,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -14432,6 +14785,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -14445,6 +14804,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -16182,6 +16544,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -16195,6 +16563,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -17584,6 +17955,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -17597,6 +17974,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -17961,6 +18341,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -17974,6 +18360,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -18780,6 +19169,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -18793,6 +19188,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -19030,6 +19428,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -19043,6 +19447,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -19859,6 +20266,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -19872,6 +20285,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -20556,6 +20972,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -20569,6 +20991,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -20851,6 +21276,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -20864,6 +21295,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -21271,6 +21705,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -21284,6 +21724,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -21890,6 +22333,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -21903,6 +22352,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -22192,6 +22644,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -22205,6 +22663,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -23516,6 +23977,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -23529,6 +23996,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -24978,6 +25448,16 @@
             "top": "0",
             "bottom": "auto",
             "transform-origin": "bottom"
+          },
+          ".fold-popover-panel > .fold-leaf[data-dir=\"right\"]": {
+            "top": "0",
+            "bottom": "auto",
+            "transform-origin": "left"
+          },
+          ".fold-popover-panel > .fold-leaf[data-dir=\"left\"]": {
+            "top": "0",
+            "bottom": "auto",
+            "transform-origin": "right"
           },
           ".fold-popover-panel > .fold-leaf > .fold-leaf-face": {
             "position": "relative",
@@ -30491,6 +30971,12 @@
             "bottom": "100%",
             "transform-origin": "bottom"
           },
+          ".fold-leaf[data-dir=\"right\"]": {
+            "transform-origin": "left"
+          },
+          ".fold-leaf[data-dir=\"left\"]": {
+            "transform-origin": "right"
+          },
           ".fold-leaf-face, .fold-leaf-back": {
             "position": "absolute",
             "inset": "0",
@@ -30504,6 +30990,9 @@
           ".fold-leaf-back": {
             "background": "var(--fold-back)",
             "transform": "rotateX(180deg)"
+          },
+          ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
+            "transform": "rotateY(180deg)"
           },
           ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
             "border-top-width": "0"
@@ -31953,6 +32442,16 @@
             "top": "0",
             "bottom": "auto",
             "transform-origin": "bottom"
+          },
+          ".fold-popover-panel > .fold-leaf[data-dir=\"right\"]": {
+            "top": "0",
+            "bottom": "auto",
+            "transform-origin": "left"
+          },
+          ".fold-popover-panel > .fold-leaf[data-dir=\"left\"]": {
+            "top": "0",
+            "bottom": "auto",
+            "transform-origin": "right"
           },
           ".fold-popover-panel > .fold-leaf > .fold-leaf-face": {
             "position": "relative",
