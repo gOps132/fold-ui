@@ -85,6 +85,17 @@ textTarget("I❤️U", undefined, { perLetter: true });       // one sheet for e
 - Fonts are drawn in the browser. Without one, `compileChain` uses a plain block for each missing character and says so in `report.warnings`; pass `drawText` to supply outlines yourself.
 - A drawing keeps at most 7 colours. Small shades and gradients join the nearest one.
 
+## Strips and sheets for a drawing
+
+`OrigamiText` can fold a drawing in place of its text, with the same strips, sheets and styles. Put it in the scene:
+
+```tsx
+<OrigamiText text="" scene={{ drawing: { svg, preserveColors: true } }} label="A fox" />
+```
+
+- It starts as flat strips, or as one flat sheet with `method: "sheet"`. These may be several pieces of paper. For one uncut sheet use `OrigamiSvg`.
+- `preserveColors` prints the drawing's own colours on the paper.
+
 ## Folding on a table
 
 By default the paper folds in the air. With `surface="table"`, `OrigamiSvg` and `OrigamiChain` fold it on a flat table instead:

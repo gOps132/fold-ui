@@ -50,10 +50,10 @@
     </td>
     <td align="center" valign="top" width="50%">
       <a href="https://fold-ui.cedrake.dev/playground">
-        <img src="docs/assets/playground-canvas.jpg" alt="fold-ui Canvas playground showing the Canvas and One piece tabs, folded paper items on a zoomable sheet, and the Canvas settings panel" width="100%">
+        <img src="docs/assets/playground-canvas.jpg" alt="fold-ui Canvas playground showing folded paper pieces on a zoomable sheet and the settings panel" width="100%">
       </a>
       <br>
-      <sub>Canvas and One piece tabs in the <a href="https://fold-ui.cedrake.dev/playground">Playground</a></sub>
+      <sub>Canvas in the <a href="https://fold-ui.cedrake.dev/playground">Playground</a></sub>
     </td>
   </tr>
 </table>
@@ -278,10 +278,10 @@ Full options, camera orbiting (`view`, `orbit`), step styling, SVG limits, and `
 
 ## Playground
 
-The live [Playground](https://fold-ui.cedrake.dev/playground) puts both authoring tools behind two tabs:
+The live [Playground](https://fold-ui.cedrake.dev/playground) is one pan-and-zoom paper canvas (`/playground`):
 
-- **Canvas** (`/playground`): place text, SVG shapes, and sequences on one pan-and-zoom paper sheet, resize or fold pieces directly, switch colour palettes in the Canvas settings panel, and export the scene with **Copy React** or **Copy JSON**.
-- **One piece** (`/playground/editor`): tune one piece in detail (presets, text, SVG or sequence inputs, font family, uncut or cut paper, lighting, and camera angle) and copy React or JSON out.
+- Place text, SVG shapes, and sequences on the sheet, move or resize pieces directly, and scrub or play any piece.
+- Tune any selected piece (presets, font family, uncut or cut paper, paper and light settings, camera angle and drag-to-orbit, styled steps, and how it starts: press, load, or scroll), switch colour palettes on the canvas settings panel, save a PNG or video, and export one piece or the whole scene with **Copy React** or **Copy JSON**.
 
 ## Theming, reduced motion and accessibility
 

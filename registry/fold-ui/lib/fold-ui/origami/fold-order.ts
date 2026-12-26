@@ -38,7 +38,7 @@ export type FoldOrder = {
 };
 
 /** Panels smaller than this are not drawn. */
-const SPECK = 1e-3;
+export const SPECK = 1e-3;
 /** How finely a motion is sampled when it is checked. */
 const FRAMES = 120;
 /** Shares of the fold one crease may take, smoothest first. */
@@ -223,7 +223,7 @@ function foldUp(panels: Point[][], links: Link[], prefer: Preference): Steps {
 }
 
 const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-type Sheet = {
+export type Sheet = {
   corners: Vector[];
   normal: Vector;
   d: number;
@@ -233,7 +233,7 @@ type Sheet = {
 };
 
 /** A panel in space, shrunk a little, ready to be compared with others. */
-function sheetOf(poly: Point[], pose: Pose, size: number): Sheet {
+export function sheetOf(poly: Point[], pose: Pose, size: number): Sheet {
   const c = map(pose, middle(poly));
   const lo: Vector = [Infinity, Infinity, Infinity],
     hi: Vector = [-Infinity, -Infinity, -Infinity];
@@ -251,7 +251,7 @@ function sheetOf(poly: Point[], pose: Pose, size: number): Sheet {
 }
 
 /** Whether two flat convex panels pass through each other, rather than touch. */
-function pierces(a: Sheet, b: Sheet) {
+export function pierces(a: Sheet, b: Sheet) {
   for (let k = 0; k < 3; k++)
     if (a.lo[k] > b.hi[k] || b.lo[k] > a.hi[k]) return false;
   const least = TOUCH * Math.min(a.size, b.size);

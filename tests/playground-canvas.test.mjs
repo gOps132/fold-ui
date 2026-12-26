@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { runOracle } from "./helpers/final-pose-oracle.mjs";
 import ts from "typescript";
 import {
-  addItem, duplicateItem, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
+  SAMPLES, addItem, applyPreset, availableMoments, canvasFoldOptions, duplicateItem, effectiveStarts, effectiveStyleParams, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, stepProgress, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
+import { PRESETS } from "../app/playground/presets.ts";
 
 const theme = { id: "221", name: "Test" };
 const two = () => addItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "shape", { x: 400, y: 100 });
@@ -106,7 +107,7 @@ test("a new fold takes a free spot inside the room, and with none it still cover
     for (const b of board.items.slice(i + 1)) assert.ok(apart(a, b), `${a.id} covers ${b.id}`);
 });
 
-test("words fold from strips, a sheet, or letter by letter", () => {
+test("words fold from strips, a sheet, one uncut piece, or letter by letter", () => {
   const board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
   const { id } = board.items[0];
   const as = (change) => updateItem(board, id, { text: "Hi", ...change }).items[0];
@@ -114,24 +115,69 @@ test("words fold from strips, a sheet, or letter by letter", () => {
   assert.equal(sceneOf(as({ method: "sheet" })).mode, "sheet");
   const [start, words] = targetsOf(as({ method: "morph", startShape: "circle" }));
   assert.equal(start.shape ?? start.id, "circle");
-  assert.equal(words.perLetter, true);
-  const code = sceneSnippet({ ...board, items: [as({ method: "morph" })] }, { ...theme, face: "#000000", back: "#ffffff" });
-  assert.match(code, /<OrigamiChain targets=.*"perLetter":true.*label=\{"Hi"\}/);
-  assert.doesNotMatch(code, /"mode"/);
+  assert.ok(!words.perLetter, "the whole word comes from one sheet");
+  assert.equal(targetsOf(as({ method: "morph", perLetter: true }))[1].perLetter, true);
+  const code = (change) =>
+    sceneSnippet({ ...board, items: [as({ method: "morph", ...change })] }, { ...theme, face: "#000000", back: "#ffffff" });
+  assert.match(code({ perLetter: true }), /<OrigamiChain targets=.*"perLetter":true.*label=\{"Hi"\}/);
+  assert.match(code({}), /<OrigamiChain targets=.*label=\{"Hi"\}/);
+  assert.doesNotMatch(code({}), /"mode"|perLetter/);
 });
 
-test("a typeface moves words off strips and the sheet, on a saved board too", () => {
-  const board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
-  const { id } = board.items[0];
+const WAYS = [
+  { method: "strip" },
+  { method: "sheet" },
+  { method: "morph", morphMode: "fold" },
+  { method: "morph", morphMode: "cut" },
+];
+const asWay = (item) => (item.method === "morph" ? { method: item.method, morphMode: item.morphMode } : { method: item.method });
+
+test("words in any typeface, and shapes, can be made every way, and keep it when saved", () => {
+  for (const kind of ["text", "shape"]) {
+    const board = addItem(emptyBoard(), kind, { x: 0, y: 0 });
+    const { id } = board.items[0];
+    for (const font of kind === "text" ? [undefined, { family: "Georgia" }] : [undefined]) {
+      for (const way of WAYS) {
+        const next = updateItem(board, id, { ...(font && { font }), ...way });
+        assert.deepEqual(asWay(next.items[0]), way);
+        assert.deepEqual(parseBoard(JSON.stringify(next)).items, next.items);
+        if (way.method !== "morph") assert.equal(sceneOf(next.items[0]).mode, way.method);
+      }
+    }
+  }
+});
+
+test("a sequence is always uncut or cut paper", () => {
+  const board = addItem(emptyBoard(), "chain", { x: 0, y: 0 });
+  assert.equal(updateItem(board, board.items[0].id, { method: "strip" }).items[0].method, "morph");
+});
+
+test("a drawing hands its own artwork to the strip engine", () => {
+  const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const item = updateItem(board, board.items[0].id, { method: "strip" }).items[0];
+  const scene = sceneOf(item);
+  assert.equal(scene.text, "Folded drawing");
+  assert.match(scene.drawing.svg, /<svg/);
+  assert.equal(scene.font, undefined);
+});
+
+test("a board saved before version 2 opens looking the way it did", () => {
+  const v1 = (kind, change) => {
+    const board = JSON.parse(JSON.stringify(addItem(emptyBoard(), kind, { x: 0, y: 0 })));
+    Object.assign(board, { version: 1 });
+    for (const [k, v] of Object.entries(change)) if (v === undefined) delete board.items[0][k]; else board.items[0][k] = v;
+    const opened = parseBoard(JSON.stringify(board));
+    assert.equal(opened.version, 2);
+    return opened.items[0];
+  };
   const font = { family: "Georgia" };
-  const [picked] = updateItem(board, id, { font }).items;
-  assert.equal(picked.method, "morph");
-  assert.equal(picked.morphMode, "fold");
-  assert.equal(updateItem(board, id, { font, method: "sheet" }).items[0].method, "morph");
-  const old = JSON.parse(JSON.stringify(board));
-  old.items[0].font = font;
-  delete old.items[0].method;
-  assert.equal(parseBoard(JSON.stringify(old)).items[0].method, "morph");
+  const typed = v1("text", { font, method: undefined });
+  assert.deepEqual([typed.method, typed.morphMode, typed.perLetter], ["morph", "fold", true]);
+  assert.equal(v1("text", { method: "strip" }).method, "strip");
+  assert.equal(v1("text", { method: "morph" }).perLetter, true);
+  assert.equal(v1("shape", { method: undefined }).method, "morph");
+  assert.equal(v1("shape", { method: "strip" }).method, "morph");
+  assert.equal(v1("chain", {}).perLetter, true);
 });
 
 /** The props every fold gets when the copied component runs. */
@@ -143,10 +189,21 @@ function rendered(code) {
   assert.deepEqual(diagnostics.map((d) => d.messageText), []);
   const seen = [];
   const React = { createElement: (type, props) => void (type !== "div" && seen.push({ type, ...props })) };
-  const parts = { OrigamiText: "OrigamiText", OrigamiSvg: "OrigamiSvg", OrigamiChain: "OrigamiChain" };
+  const parts = {
+    OrigamiText: "OrigamiText",
+    OrigamiSvg: "OrigamiSvg",
+    OrigamiChain: "OrigamiChain",
+    useFold: (options) => {
+      seen.push({ type: "useFold", ...options });
+      return { canvas: { current: null }, fold: { current: null }, step: 0 };
+    },
+  };
   const exports = {};
   new Function("React", "require", "exports", outputText)(React, () => parts, exports);
   (exports.Scene ?? exports.Folded)();
+  for (const entry of [...seen]) {
+    if (typeof entry.type === "function") entry.type(entry);
+  }
   return seen;
 }
 
@@ -243,4 +300,415 @@ test("panning and zooming are not steps, and undo leaves the view where it is", 
   const changed = commit(panned, { ...panned.now, ground: "stage" });
   assert.deepEqual(undo(changed).now, panned.now);
   assert.equal(undo(start), start);
+});
+
+test("tilt stays within the engine range 0..75 on updates and old saved boards", () => {
+  const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const { id } = board.items[0];
+  assert.equal(updateItem(board, id, { tilt: -35 }).items[0].tilt, 0);
+  assert.equal(updateItem(board, id, { tilt: 120 }).items[0].tilt, 75);
+  assert.equal(updateItem(board, id, { tilt: 45 }).items[0].tilt, 45);
+
+  const raw = JSON.parse(JSON.stringify(board));
+  raw.items[0].tilt = -45;
+  assert.equal(parseBoard(JSON.stringify(raw)).items[0].tilt, 0);
+  raw.items[0].tilt = 99;
+  assert.equal(parseBoard(JSON.stringify(raw)).items[0].tilt, 75);
+});
+
+test("drag to look around starts off and travels through saved boards, undo and every export", () => {
+  const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const { id } = board.items[0];
+  assert.equal(Boolean(board.items[0].orbit), false);
+
+  const turned = updateItem(board, id, { tilt: 30, turn: -45, orbit: true });
+  const [shape] = turned.items;
+  assert.equal(shape.orbit, true);
+  assert.deepEqual(parseBoard(JSON.stringify(turned)), turned);
+
+  const afterUndo = undo(commit({ now: board, past: [] }, turned));
+  assert.equal(Boolean(afterUndo.now.items[0].orbit), false);
+
+  const colours = { ...theme, face: "#000000", back: "#ffffff" };
+  const one = itemConfig(shape, colours);
+  assert.equal(JSON.parse(one.json).orbit, true);
+  assert.deepEqual(JSON.parse(one.json).view, { tilt: 30, turn: -45 });
+  assert.equal(rendered(one.react)[0].orbit, true);
+  assert.deepEqual(rendered(one.react)[0].view, { tilt: 30, turn: -45 });
+
+  const all = rendered(sceneSnippet(turned, colours))[0];
+  assert.equal(all.orbit, true);
+  assert.deepEqual(all.view, { tilt: 30, turn: -45 });
+
+  const wordsBoard = updateItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "fold-1", { tilt: 30, turn: 20, orbit: true });
+  const wordsOne = itemConfig(wordsBoard.items[0], colours);
+  assert.equal(JSON.parse(wordsOne.json).view, undefined);
+  assert.equal(JSON.parse(wordsOne.json).orbit, undefined);
+});
+
+test("presets apply to the selected piece, clear prior preset overrides, keep content, and undo in one step", () => {
+  assert.equal(SAMPLES.length, 6);
+  const start = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const textBoard = updateItem(start, "fold-1", { text: "Hello", method: "sheet", colours: { face: "#112233", back: "#445566" } });
+  const creaseMap = PRESETS.find((p) => p.name === "Crease map").scene;
+  const fan = PRESETS.find((p) => p.name === "Fan").scene;
+  const strip = PRESETS.find((p) => p.name === "Strip").scene;
+
+  const h1 = commit({ now: textBoard, past: [] }, applyPreset(textBoard, "fold-1", creaseMap), "preset 1");
+  assert.equal(h1.past.length, 1);
+  assert.equal(h1.now.items[0].text, "Hello");
+  assert.deepEqual(h1.now.items[0].colours, { face: "#112233", back: "#445566" });
+  assert.equal(h1.now.items[0].method, "sheet");
+  assert.equal(sceneOf(h1.now.items[0]).overlay, true);
+
+  const h2 = commit(h1, applyPreset(h1.now, "fold-1", fan), "preset 2");
+  assert.equal(h2.now.items[0].method, "strip");
+  assert.equal(sceneOf(h2.now.items[0]).overlay, false, "switching preset clears previous preset overrides");
+  assert.equal(sceneOf(h2.now.items[0]).start, "fan");
+  assert.equal(sceneOf(h2.now.items[0]).damping, 0.8);
+
+  const h3 = commit(h2, applyPreset(h2.now, "fold-1", strip), "preset 3");
+  assert.deepEqual(h3.now.items[0].style, {}, "Strip preset restores default paper style");
+  assert.equal(sceneOf(undo(h3).now.items[0]).start, "fan");
+  assert.equal(sceneOf(undo(undo(h3)).now.items[0]).overlay, true);
+  assert.equal(undo(undo(undo(h3))).now.items[0].method, "sheet");
+
+  // Applying a preset to a shape keeps the shape and applies paper overrides.
+  const shapeBoard = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const styledShape = applyPreset(shapeBoard, "fold-1", creaseMap);
+  assert.equal(styledShape.items[0].kind, "shape");
+  assert.equal(styledShape.items[0].shape, shapeBoard.items[0].shape);
+  assert.equal(sceneOf(styledShape.items[0]).overlay, true);
+});
+
+test("effectiveStyleParams lists only the settings that change each piece and mode", () => {
+  const textBoard = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const wordStrip = textBoard.items[0];
+  const stripSet = effectiveStyleParams(wordStrip, sceneOf(wordStrip));
+  assert.equal(stripSet.has("lineWidth"), true, "lineWidth active when lines is true");
+  assert.equal(stripSet.has("thickness"), true);
+  assert.equal(stripSet.has("grain"), true);
+  assert.equal(stripSet.has("stripWidth"), false, "stripWidth does nothing in strip mode");
+  assert.equal(stripSet.has("panelStagger"), false, "panelStagger does nothing when hinged along-strip");
+  assert.equal(stripSet.has("stagger"), true);
+  assert.equal(stripSet.has("order"), true, "order active on multi-letter word with stagger > 0");
+
+  // Turn off lines and overlay -> lineWidth does nothing.
+  const noLines = updateItem(textBoard, wordStrip.id, { style: { lines: false, overlay: false } }).items[0];
+  assert.equal(effectiveStyleParams(noLines, sceneOf(noLines)).has("lineWidth"), false);
+  // Turn overlay on with lines off -> lineWidth works again.
+  const overlayOnly = updateItem(textBoard, wordStrip.id, { style: { lines: false, overlay: true } }).items[0];
+  assert.equal(effectiveStyleParams(overlayOnly, sceneOf(overlayOnly)).has("lineWidth"), true);
+
+  // panelStagger activates when loose or panelOrder !== along-strip.
+  const looseStrip = updateItem(textBoard, wordStrip.id, { style: { connection: "loose" } }).items[0];
+  assert.equal(effectiveStyleParams(looseStrip, sceneOf(looseStrip)).has("panelStagger"), true);
+  const centerOutStrip = updateItem(textBoard, wordStrip.id, { style: { panelOrder: "center-out" } }).items[0];
+  assert.equal(effectiveStyleParams(centerOutStrip, sceneOf(centerOutStrip)).has("panelStagger"), true);
+
+  // Word-sheet: stripWidth works, strip-only params hidden.
+  const wordSheet = updateItem(textBoard, wordStrip.id, { method: "sheet" }).items[0];
+  const sheetSet = effectiveStyleParams(wordSheet, sceneOf(wordSheet));
+  assert.equal(sheetSet.has("stripWidth"), true);
+  assert.equal(sheetSet.has("squash"), true);
+  assert.equal(sheetSet.has("stretch"), true);
+  for (const k of ["start", "connection", "envelope", "panelOrder", "panelStagger"]) {
+    assert.equal(sheetSet.has(k), false, `${k} does nothing on word-sheet`);
+  }
+
+  // Word-morph (uncut / cut): stagger & order work on multi-letter words, strip/sheet params hidden.
+  const wordMorph = updateItem(textBoard, wordStrip.id, { method: "morph", morphMode: "fold", perLetter: true }).items[0];
+  const morphSet = effectiveStyleParams(wordMorph, sceneOf(wordMorph));
+  assert.equal(morphSet.has("stagger"), true);
+  assert.equal(morphSet.has("order"), true);
+  assert.equal(morphSet.has("squash"), false);
+  assert.equal(morphSet.has("stretch"), false);
+  assert.equal(morphSet.has("stripWidth"), false);
+  assert.equal(morphSet.has("panelStagger"), false);
+  // One sheet for the whole word has nothing to stagger.
+  const whole = updateItem(textBoard, wordStrip.id, { method: "morph", morphMode: "fold" }).items[0];
+  assert.equal(effectiveStyleParams(whole, sceneOf(whole)).has("stagger"), false);
+  // Single-letter word hides order, and stagger=0 hides order.
+  const oneLetter = updateItem(textBoard, wordStrip.id, { text: "A", method: "morph" }).items[0];
+  assert.equal(effectiveStyleParams(oneLetter, sceneOf(oneLetter)).has("order"), false);
+  const zeroStagger = updateItem(textBoard, wordStrip.id, { style: { stagger: 0 } }).items[0];
+  assert.equal(effectiveStyleParams(zeroStagger, sceneOf(zeroStagger)).has("order"), false);
+
+  // SVG shape (fold and cut): lineWidth, thickness, grain work; stagger, order, panelStagger, stripWidth, squash, stretch do NOT.
+  const shapeBoard = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  for (const morphMode of ["fold", "cut"]) {
+    const sh = updateItem(shapeBoard, shapeBoard.items[0].id, { morphMode }).items[0];
+    const set = effectiveStyleParams(sh, sceneOf(sh));
+    for (const k of ["shading", "light", "ambient", "shadow", "lines", "lineWidth", "overlay", "angle", "thickness", "grain", "damping", "response"]) {
+      assert.equal(set.has(k), true, `${k} works on shape-${morphMode}`);
+    }
+    for (const k of ["stagger", "order", "panelStagger", "stripWidth", "squash", "stretch", "start", "connection", "envelope", "panelOrder"]) {
+      assert.equal(set.has(k), false, `${k} does nothing on shape-${morphMode}`);
+    }
+  }
+
+  // Default sequence (fold and cut): same as SVG shape — no stagger/order/panelStagger.
+  const chainBoard = addItem(emptyBoard(), "chain", { x: 0, y: 0 });
+  for (const morphMode of ["fold", "cut"]) {
+    const ch = updateItem(chainBoard, chainBoard.items[0].id, { morphMode }).items[0];
+    const set = effectiveStyleParams(ch, sceneOf(ch));
+    assert.equal(set.has("thickness"), true);
+    assert.equal(set.has("grain"), true);
+    assert.equal(set.has("lineWidth"), true);
+    assert.equal(set.has("stagger"), false, `stagger does nothing on default chain-${morphMode}`);
+    assert.equal(set.has("order"), false, `order does nothing on default chain-${morphMode}`);
+    assert.equal(set.has("panelStagger"), false, `panelStagger does nothing on chain-${morphMode}`);
+  }
+});
+
+test("steps validate, survive saved boards and undo, resolve progress, and match between canvas and every export", () => {
+  const withColors = { ...theme, face: "#111111", back: "#eeeeee" };
+  let board = addItem(addItem(emptyBoard(), "shape", { x: 0, y: 0 }), "chain", { x: 400, y: 0 });
+  const [shape, chain] = board.items;
+
+  // Named moments reflect fold vs cut mode.
+  assert.deepEqual(availableMoments(shape), ["sheet", "strip", "figure"]);
+  assert.deepEqual(availableMoments(updateItem(board, shape.id, { morphMode: "cut" }).items[0]), ["sheet", "figure"]);
+
+  const shapeSteps = [
+    { at: 0.35, scene: { paper: "#b83232", grain: 0.15 }, view: { tilt: 24, turn: 180 } },
+    { at: "strip", scene: { shading: 0.9, lines: false, lineWidth: 2.5, overlay: true, thickness: 0.5 } },
+    { at: "figure", scene: { back: "#1e3a5f", light: 210, ambient: 0.35, shadow: 0.5 }, view: { tilt: 60, turn: 360 } },
+  ];
+  const chainSteps = [
+    { at: 1.25, scene: { paper: "#3b7a42" }, view: { tilt: 20, turn: -90 } },
+    { at: "figure", target: 1, scene: { back: "#b83232", shading: 0.85 }, view: { tilt: 35, turn: 240 } },
+  ];
+
+  // Undo tracks step edits and out-of-range values are clamped/sanitized.
+  const h0 = { now: board, past: [] };
+  const dirty = updateItem(board, shape.id, {
+    steps: [
+      ...shapeSteps,
+      { at: 99, scene: { paper: "not-a-color", shading: 5 }, view: { tilt: 120, turn: 900 } },
+    ],
+  });
+  const clamped = dirty.items[0].steps;
+  assert.equal(clamped.length, 4);
+  assert.equal(clamped[3].at, 1, "numeric step progress clamps to maxProgress");
+  assert.equal(clamped[3].scene?.paper, undefined, "invalid colour is dropped");
+  assert.equal(clamped[3].scene?.shading, 1, "shading clamps to schema maximum");
+  assert.equal(clamped[3].view?.tilt, 75, "step tilt clamps to MAX_TILT");
+  assert.equal(clamped[3].view?.turn, 360, "step turn clamps to 360");
+
+  const h1 = commit(h0, updateItem(updateItem(board, shape.id, { steps: shapeSteps }), chain.id, { steps: chainSteps }), "steps");
+  assert.equal(undo(h1).now.items[0].steps, undefined, "undo removes added steps");
+
+  // stepProgress locates numeric points, named moments, and per-shape chain moments.
+  assert.equal(stepProgress(h1.now.items[0], shapeSteps[0]), 0.35);
+  assert.ok(stepProgress(h1.now.items[0], shapeSteps[1]) > 0 && stepProgress(h1.now.items[0], shapeSteps[1]) < 1);
+  assert.equal(stepProgress(h1.now.items[0], shapeSteps[2]), 1);
+  assert.equal(stepProgress(h1.now.items[1], chainSteps[0]), 1.25);
+  assert.equal(stepProgress(h1.now.items[1], chainSteps[1]), 1);
+
+  // Saved board round-trips steps cleanly; old boards without steps load with undefined.
+  const saved = parseBoard(JSON.stringify(h1.now));
+  assert.deepEqual(saved.items[0].steps, shapeSteps);
+  assert.deepEqual(saved.items[1].steps, chainSteps);
+  const legacy = parseBoard(JSON.stringify(board));
+  assert.equal(legacy.items[0].steps, undefined);
+
+  // Duplicate deep-clones steps.
+  const dup = duplicateItem(h1.now, shape.id);
+  assert.deepEqual(dup.items.at(-1).steps, shapeSteps);
+
+  // Compare canvas options directly with JSON, one-piece React, and whole-canvas React exports.
+  const wholeReact = sceneSnippet(h1.now, withColors);
+  for (const item of h1.now.items) {
+    const canvasOpts = canvasFoldOptions(item, withColors);
+    const { json, react } = itemConfig(item, withColors);
+    const parsed = JSON.parse(json);
+    assert.deepEqual(parsed.steps, canvasOpts.steps, `${item.kind} JSON steps match canvas options`);
+    assert.equal(parsed.view?.tilt ?? 0, Math.round(canvasOpts.view.tilt));
+    assert.equal(parsed.view?.turn ?? 0, Math.round(canvasOpts.view.turn));
+    assert.equal(parsed.morphMode ?? "fold", canvasOpts.morphMode);
+    assert.equal(parsed.startShape ?? "square", canvasOpts.startShape);
+    assert.ok(react.includes(`steps={${JSON.stringify(canvasOpts.steps)}}`), `${item.kind} one-piece React carries exact canvas steps`);
+    assert.ok(wholeReact.includes(`steps={${JSON.stringify(canvasOpts.steps)}}`), `${item.kind} whole-canvas React carries exact canvas steps`);
+  }
+
+  // Strip text ignores steps in exports.
+  const textBoard = updateItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "fold-1", { steps: shapeSteps });
+  assert.equal(JSON.parse(itemConfig(textBoard.items[0], withColors).json).steps, undefined);
+  assert.ok(!itemConfig(textBoard.items[0], withColors).react.includes("steps="));
+});
+
+test("starts (press, load, scroll) defaults sensibly, travels through saved boards and undo, and exports cleanly for one piece and whole canvas", () => {
+  const withColors = { ...theme, face: "#111111", back: "#eeeeee" };
+  const board = addItem(addItem(emptyBoard(), "shape", { x: 0, y: 0 }), "chain", { x: 400, y: 0 });
+  const [shape, chain] = board.items;
+
+  // Defaults match component behavior: SVG shapes start on load, chains start on press.
+  assert.equal(effectiveStarts(shape), "load");
+  assert.equal(effectiveStarts(chain), "press");
+
+  // Saved board round-trips starts, drops invalid starts, and loads old boards without starts.
+  const withStarts = updateItem(updateItem(board, shape.id, { starts: "press" }), chain.id, { starts: "scroll" });
+  assert.deepEqual(parseBoard(JSON.stringify(withStarts)), withStarts);
+  const bad = JSON.parse(JSON.stringify(withStarts));
+  bad.items[0].starts = "hover";
+  assert.equal(parseBoard(JSON.stringify(bad)).items[0].starts, undefined);
+  assert.equal(parseBoard(JSON.stringify(board)).items[0].starts, undefined);
+
+  // Undo restores starts and duplicate keeps it.
+  const h1 = commit({ now: board, past: [] }, withStarts, "starts");
+  assert.equal(undo(h1).now.items[0].starts, undefined);
+  assert.equal(duplicateItem(withStarts, shape.id).items.at(-1).starts, "press");
+
+  // All 6 combinations of (shape, chain) x (press, load, scroll) export cleanly in JSON, one-piece React, and whole-canvas React.
+  for (const [kind, itemId] of [["shape", shape.id], ["chain", chain.id]]) {
+    for (const starts of ["press", "load", "scroll"]) {
+      const next = updateItem(board, itemId, { starts });
+      const item = next.items.find((i) => i.id === itemId);
+      const opts = canvasFoldOptions(item, withColors);
+      assert.equal(Boolean(opts.autoplay), starts === "load", `${kind} ${starts} canvasFoldOptions.autoplay`);
+      assert.equal(Boolean(opts.scroll), starts === "scroll", `${kind} ${starts} canvasFoldOptions.scroll`);
+
+      const { json, react } = itemConfig(item, withColors);
+      const parsed = JSON.parse(json);
+      assert.equal(Boolean(parsed.autoplay), starts === "load", `${kind} ${starts} JSON autoplay`);
+      assert.equal(Boolean(parsed.scroll), starts === "scroll", `${kind} ${starts} JSON scroll`);
+
+      const oneRendered = rendered(react);
+      const oneMatch = oneRendered.find((e) => e.type === "OrigamiSvg" || e.type === "OrigamiChain" || e.type === "useFold");
+      assert.ok(oneMatch, `${kind} ${starts} one-piece React renders a fold`);
+      if (starts === "scroll") {
+        assert.equal(oneMatch.scroll, true, `${kind} scroll one-piece React sets scroll`);
+      } else if (kind === "shape" && starts === "press") {
+        assert.equal(oneMatch.type, "useFold", "SVG press uses useFold");
+        assert.equal(Boolean(oneMatch.autoplay), false);
+        assert.equal(Boolean(oneMatch.scroll), false);
+      } else if (kind === "chain" && starts === "load") {
+        assert.equal(oneMatch.type, "useFold", "chain load uses useFold");
+        assert.equal(oneMatch.autoplay, true);
+        assert.equal(Boolean(oneMatch.scroll), false);
+      } else if (kind === "shape" && starts === "load") {
+        assert.equal(oneMatch.type, "OrigamiSvg", "SVG load uses OrigamiSvg");
+        assert.equal(Boolean(oneMatch.scroll), false);
+      } else if (kind === "chain" && starts === "press") {
+        assert.equal(oneMatch.type, "OrigamiChain", "chain press uses OrigamiChain");
+        assert.equal(Boolean(oneMatch.scroll), false);
+      }
+
+      const wholeCode = sceneSnippet({ ...next, items: [item] }, withColors);
+      const wholeRendered = rendered(wholeCode);
+      const wholeMatch = wholeRendered.find((e) => e.type === "OrigamiSvg" || e.type === "OrigamiChain" || e.type === "useFold");
+      assert.ok(wholeMatch, `${kind} ${starts} whole-canvas React renders a fold`);
+      if (starts === "scroll") {
+        assert.equal(wholeMatch.scroll, true, `${kind} scroll whole-canvas React sets scroll`);
+      } else if (kind === "shape" && starts === "press") {
+        assert.equal(wholeMatch.type, "useFold");
+        assert.equal(Boolean(wholeMatch.autoplay), false);
+      } else if (kind === "chain" && starts === "load") {
+        assert.equal(wholeMatch.type, "useFold");
+        assert.equal(wholeMatch.autoplay, true);
+      }
+    }
+  }
+
+  // Strip text ignores starts in exports.
+  const textBoard = updateItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "fold-1", { starts: "scroll" });
+  const textJson = JSON.parse(itemConfig(textBoard.items[0], withColors).json);
+  assert.equal(textJson.autoplay, undefined);
+  assert.equal(textJson.scroll, undefined);
+});
+
+test("shape pieces route invalid non-SVG text to svgTarget (square fallback) while keeping emoji as textTarget", () => {
+  const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const invalid = updateItem(board, "fold-1", { shape: "this is not svg" }).items[0];
+  assert.equal(targetsOf(invalid)[1].type, "svg");
+  assert.equal(effectiveStarts(invalid), "load");
+
+  const emoji = updateItem(board, "fold-1", { shape: "🌸" }).items[0];
+  assert.equal(targetsOf(emoji)[1].type, "text");
+  assert.equal(effectiveStarts(emoji), "press");
+});
+
+test("sequence word stop fonts travel through targetsOf, saved boards, undo, and every export while old boards still load", () => {
+  const withColors = { ...theme, face: "#111111", back: "#eeeeee" };
+  const board = addItem(emptyBoard(), "chain", { x: 0, y: 0 });
+  const { id } = board.items[0];
+  const serif = { family: 'Georgia, "Times New Roman", serif', weight: 700 };
+
+  // Old boards without chainFonts load as before.
+  const loadedOld = parseBoard(JSON.stringify(board));
+  assert.equal(loadedOld.items[0].chainFonts, undefined);
+  assert.equal(targetsOf(loadedOld.items[0])[2].font, undefined);
+
+  // Set font on stop 2 ("A") and verify non-word stops ignore fonts.
+  const updated = updateItem(board, id, { chainFonts: [serif, serif, serif] });
+  const item = updated.items[0];
+  assert.deepEqual(item.chainFonts, [null, null, serif]);
+  assert.deepEqual(targetsOf(item)[2].font, serif);
+  assert.equal(targetsOf(item)[0].type, "standard");
+  assert.equal(targetsOf(item)[1].type, "svg");
+
+  // Saved board round-trip.
+  const loaded = parseBoard(JSON.stringify(updated));
+  assert.deepEqual(loaded, updated);
+  assert.deepEqual(targetsOf(loaded.items[0])[2].font, serif);
+
+  // Undo reverts font change.
+  const afterUndo = undo(commit({ now: board, past: [] }, updated, "font"));
+  assert.equal(afterUndo.now.items[0].chainFonts, undefined);
+  assert.equal(targetsOf(afterUndo.now.items[0])[2].font, undefined);
+
+  // Canvas options, JSON, one-piece React, and whole-canvas React all carry the stop font.
+  assert.deepEqual(canvasFoldOptions(item, withColors).targets[2].font, serif);
+  const { json, react } = itemConfig(item, withColors);
+  assert.deepEqual(JSON.parse(json).targets[2].font, serif);
+  assert.deepEqual(rendered(react)[0].targets[2].font, serif);
+  assert.deepEqual(rendered(sceneSnippet(updated, withColors))[0].targets[2].font, serif);
+
+  // Clearing all stop fonts removes chainFonts cleanly.
+  const cleared = updateItem(updated, id, { chainFonts: [null, null, null] });
+  assert.equal(cleared.items[0].chainFonts, undefined);
+});
+
+test("fold timings validate, survive saved boards and undo, go with every export, and leave when their shape does", () => {
+  const paper = { ...theme, face: "#111111", back: "#eeeeee" };
+  let board = addItem(addItem(emptyBoard(), "shape", { x: 0, y: 0 }), "chain", { x: 400, y: 0 });
+  const [shape, chain] = board.items;
+  const wanted = { 1: { 0: { start: 0, length: 0.3 }, 12: { start: 0.5, length: 0.25 } } };
+
+  const messy = updateItem(board, shape.id, {
+    folds: {
+      1: { 0: { start: -2, length: 9 }, "0.4": { start: 0.1, length: 0.2 }, nope: { start: 0, length: 1 }, 3: { start: "0", length: 1 } },
+      7: { 0: { start: 0, length: 1 } },
+      __proto__x: { 0: { start: 0, length: 1 } },
+    },
+  }).items[0].folds;
+  assert.deepEqual(messy, { 1: { 0: { start: 0, length: 1 }, "0.4": { start: 0.1, length: 0.2 } } });
+  assert.equal(updateItem(board, shape.id, { folds: { 1: {} } }).items[0].folds, undefined);
+
+  const chainFolds = { 0: { 0: { start: 0, length: 0.2 } }, 1: { 2: { start: 0.4, length: 0.3 } } };
+  const edited = updateItem(updateItem(board, shape.id, { folds: wanted }), chain.id, { folds: chainFolds });
+  const after = commit({ now: board, past: [] }, edited, "folds");
+  assert.equal(undo(after).now.items[0].folds, undefined, "undo takes the timings away");
+  const saved = parseBoard(JSON.stringify(edited));
+  assert.deepEqual(saved.items.map((item) => item.folds), [wanted, chainFolds]);
+  assert.deepEqual(duplicateItem(edited, shape.id).items.at(-1).folds, wanted);
+
+  const whole = sceneSnippet(edited, paper);
+  for (const item of edited.items) {
+    const { targets } = canvasFoldOptions(item, paper);
+    assert.deepEqual(targets.map((target) => target.folds), targets.map((_, i) => item.folds[i]));
+    const { json, react } = itemConfig(item, paper);
+    assert.deepEqual(JSON.parse(json).targets, JSON.parse(JSON.stringify(targets)), `${item.kind} JSON`);
+    for (const code of [react, whole]) assert.ok(code.replace(/\s+/g, "").includes(JSON.stringify(item.folds[1])), `${item.kind} React`);
+  }
+
+  // Looks and place keep them. A new shape or way of folding drops them.
+  const kept = (id, change) => updateItem(edited, id, change).items.find((item) => item.id === id).folds;
+  assert.deepEqual(kept(shape.id, { x: 90, tilt: 20, table: true, style: { paper: "#b83232" } }), wanted);
+  assert.equal(kept(shape.id, { shape: "B" }), undefined);
+  assert.equal(kept(shape.id, { morphMode: "cut" }), undefined);
+  assert.equal(kept(shape.id, { startShape: "strip" }), undefined);
+  // In a sequence, only the shape that changed loses its timings.
+  assert.deepEqual(kept(chain.id, { chain: chain.chain.map((value, i) => (i === 1 ? "Q" : value)) }), { 0: chainFolds[0] });
 });

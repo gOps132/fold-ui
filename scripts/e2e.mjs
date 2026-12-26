@@ -1,6 +1,6 @@
 // Browser checks: folds turn in 3D without 2D scaling, no console errors, no
-// horizontal overflow, axe clean, keyboard paths. The landing page at / and the
-// colour list on /playground/editor, and the drawer, scroll stack and viewport sheet on
+// horizontal overflow, axe clean, keyboard paths. The landing page at /, the
+// canvas and colour list on /playground, and the drawer, scroll stack and viewport sheet on
 // /fixtures/motion. What / does when used is in e2e-sdk.mjs.
 //
 //   pnpm build && pnpm start -p 3100 &
@@ -41,7 +41,7 @@ async function open(width, { reduced = false, height = 900, url = BASE } = {}) {
 }
 
 // ---- Layout, console and axe at three widths -------------------------------
-for (const path of ["/", "/playground/editor", "/fixtures/motion"]) {
+for (const path of ["/", "/playground", "/fixtures/motion"]) {
   for (const width of [375, 768, 1280]) {
     // Axe measures target sizes on the rendered, turned boxes, so a section that is
     // still folded below the viewport reads as a sliver. Reduced motion lays them flat.
@@ -243,7 +243,7 @@ for (const [width, height] of [[320, 568], [375, 667], [1280, 720]]) {
 
 // ---- Chrome: the colour list and the menu are FoldDrawers ------------------
 {
-  const { page, errors, context } = await open(1280, { url: new URL("/playground/editor", BASE).href });
+  const { page, errors, context } = await open(1280, { url: new URL("/playground", BASE).href });
   const trigger = page.getByRole("button", { name: /^Colours:/ }).first();
   await trigger.focus();
   await page.keyboard.press("ArrowDown");
@@ -269,12 +269,14 @@ for (const [width, height] of [[320, 568], [375, 667], [1280, 720]]) {
   await context.close();
 }
 
-// The playground's switch sits far down on a narrow screen. A drawer positioned
-// against the page can then land several panels away from its trigger.
+// The playground's colour switch sits inside the settings panel, which scrolls on narrow screens.
+// A drawer positioned against the page can then land away from its trigger.
 for (const width of [375, 768, 1280]) {
-  const path = "/playground/editor";
+  const path = "/playground";
   const { page, context, errors } = await open(width, { reduced: true, url: new URL(path, BASE).href });
   {
+    const toggle = page.getByRole("button", { name: "Settings", exact: true });
+    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
     const triggers = page.getByRole("button", { name: /^Colours:/ });
     check((await triggers.count()) === 1, `${path}: one palette trigger`);
     for (const trigger of await triggers.all()) {
@@ -303,7 +305,10 @@ for (const width of [375, 768, 1280]) {
         });
       });
       check(!overlaps, `${path} ${width}px: palette clears sticky UI`);
-      await page.evaluate(() => window.scrollBy(0, 800));
+      await page.evaluate(() => {
+        window.scrollBy(0, 800);
+        document.querySelector(".c-panel")?.scrollBy(0, 800);
+      });
       await page.waitForTimeout(500);
       const closed = (await trigger.getAttribute("aria-expanded")) === "false";
       check(closed || (await attached()), `${path} ${width}px: palette closes or stays attached after scrolling`);
@@ -317,7 +322,9 @@ for (const width of [375, 768, 1280]) {
 
 // The colour drawer must sit fully inside the viewport at every width.
 for (const width of [320, 375, 768, 1280]) {
-  const { page, context } = await open(width, { url: new URL("/playground/editor", BASE).href });
+  const { page, context } = await open(width, { url: new URL("/playground", BASE).href });
+  const toggle = page.getByRole("button", { name: "Settings", exact: true });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   const trigger = page.getByRole("button", { name: /^Colours:/ }).first();
   await trigger.click();
   await page.waitForTimeout(800);
@@ -326,6 +333,15 @@ for (const width of [320, 375, 768, 1280]) {
     !!box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width,
     `colour drawer inside viewport at ${width}px (x ${box?.x.toFixed(0)}, w ${box?.width.toFixed(0)})`,
   );
+  await context.close();
+}
+
+// Old /playground/editor links redirect permanently to /playground.
+{
+  const { page, context } = await open(1280, { url: new URL("/playground/editor", BASE).href });
+  check(new URL(page.url()).pathname === "/playground", `/playground/editor redirects to /playground (${page.url()})`);
+  const res = await page.request.get(new URL("/playground/editor", BASE).href, { maxRedirects: 0 });
+  check(res.status() === 308 && res.headers()["location"] === "/playground", `/playground/editor returns 308 -> /playground (${res.status()} ${res.headers()["location"]})`);
   await context.close();
 }
 
@@ -396,7 +412,7 @@ for (const width of [320, 375, 768, 1280]) {
 }
 
 // ---- Font preloads: at most 6 per production page, CJK loads on demand -----
-for (const path of ["/", "/playground", "/playground/editor"]) {
+for (const path of ["/", "/playground"]) {
   const { page, errors, context } = await open(1280, { reduced: true, url: new URL(path, BASE).href });
   const res = await page.request.get(new URL(path, BASE).href);
   const linkHeader = res.headers()["link"] ?? "";

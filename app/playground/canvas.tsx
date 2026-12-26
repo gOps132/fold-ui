@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import {
-  addItem, commit, duplicateItem, emptyBoard, fitView, parseBoard, removeItem, reveal, undo, updateItem, zoomAt,
+  addItem, commit, duplicateItem, emptyBoard, fitView, isWords, parseBoard, removeItem, reveal, undo, updateItem, zoomAt,
   type Board, type Item, type Kind, type View,
 } from "@/lib/playground-canvas";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import { Paper, type Handle } from "./fold";
 import { CanvasSettings, FoldSettings, type Printed } from "./panel";
+import { useRecorders } from "./save";
 
 const STORAGE = "fold-ui:canvas";
 const WIDE = "(min-width: 52rem)";
@@ -68,10 +69,10 @@ function load() {
   }
   const kept = parseBoard(saved);
   if (kept) return kept;
-  // The first sheet is shown whole, in what the header, tabs and panel leave of the window.
+  // The first sheet is shown whole, in what the header and panel leave of the window.
   const board = starter();
   const wide = matchMedia(WIDE).matches;
-  return { ...board, view: show(board, innerWidth - (wide ? 368 : 0), innerHeight - 140) };
+  return { ...board, view: show(board, innerWidth - (wide ? 368 : 0), innerHeight - 80) };
 }
 
 function Sheet({ active }: { active: boolean }) {
@@ -96,6 +97,7 @@ function Sheet({ active }: { active: boolean }) {
   const stage = React.useRef<HTMLDivElement>(null);
   const side = React.useRef<HTMLElement>(null);
   const handles = React.useRef(new Map<string, Handle>());
+  const recorders = useRecorders(active);
   const register = React.useCallback((id: string, handle: Handle | null) => {
     if (handle) handles.current.set(id, handle);
     else handles.current.delete(id);
@@ -103,6 +105,13 @@ function Sheet({ active }: { active: boolean }) {
 
   const { view, items } = board;
   const selected = items.find((item) => item.id === picked);
+  const { discard: discardRecording, running: activeRecordings } = recorders;
+  React.useEffect(() => {
+    const present = new Set(items.map((item) => item.id));
+    for (const id of [...activeRecordings.current.keys()]) {
+      if (!present.has(id)) discardRecording(id);
+    }
+  }, [items, discardRecording, activeRecordings]);
   const setView = (next: (view: View) => View) =>
     setHistory((h) => ({ ...h, now: { ...h.now, view: next(h.now.view) } }));
 
@@ -233,6 +242,7 @@ function Sheet({ active }: { active: boolean }) {
 
   const change = (id: string, next: Partial<Item>) => edit((b) => updateItem(b, id, next), `${id} ${Object.keys(next).join()}`);
   const remove = (id: string) => {
+    recorders.discard(id);
     newGesture();
     edit((b) => removeItem(b, id), "remove");
     setPicked(undefined);
@@ -298,7 +308,15 @@ function Sheet({ active }: { active: boolean }) {
             onDuplicate={() => duplicate(item.id)}
             onToggle={() => handles.current.get(item.id)?.toggle()}
           >
-            <Paper item={item} paper={paper} fresh={added.has(item.id)} active={active} register={register} />
+            <Paper
+              item={item}
+              paper={paper}
+              fresh={added.has(item.id)}
+              active={active}
+              selected={item.id === picked}
+              onViewChange={(next) => change(item.id, next)}
+              register={register}
+            />
           </Frame>
         ))}
         {!items.length && <p className="c-empty">The sheet is bare. Add text, a shape or a sequence.</p>}
@@ -332,9 +350,11 @@ function Sheet({ active }: { active: boolean }) {
           {selected ? (
             <FoldSettings
               key={selected.id}
+              active={active}
               item={selected}
               printed={printed}
               handle={() => handles.current.get(selected.id)}
+              recorder={recorders.forPiece(selected.id)}
               onChange={(next) => change(selected.id, next)}
               onDuplicate={() => duplicate(selected.id)}
               onDelete={() => remove(selected.id)}
@@ -345,6 +365,7 @@ function Sheet({ active }: { active: boolean }) {
               printed={printed}
               onChange={(next) => edit(() => next, "canvas")}
               onClear={() => {
+                recorders.discardAll();
                 newGesture();
                 edit((b) => ({ ...b, items: [] }), "clear");
                 // The button that asked is off now, so the sheet takes the focus.
@@ -419,31 +440,53 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
     } else return;
     e.preventDefault();
   };
+  const orbiting = selected && Boolean(item.orbit) && !isWords(item);
   return (
     <div
       className="c-fold"
       data-selected={selected || undefined}
+      data-orbiting={orbiting || undefined}
       data-kind={item.kind}
       style={{ left: item.x * view.zoom + view.x, top: item.y * view.zoom + view.y, width: item.w * view.zoom, height: item.h * view.zoom }}
     >
       {children}
-      <button
-        type="button"
-        className="c-grab"
-        aria-label={describe(item)}
-        aria-pressed={selected}
-        onPointerDown={(e) => start(e, false)}
-        onPointerMove={move}
-        onPointerUp={end}
-        onPointerCancel={end}
-        onDoubleClick={onToggle}
-        onKeyDown={keys}
-        onClick={() => {
-          onSelect();
-          if (!dragged.current) onTap();
-          dragged.current = false;
-        }}
-      />
+      {orbiting ? (
+        <button
+          type="button"
+          className="c-move"
+          aria-label={`Move ${describe(item)}`}
+          onPointerDown={(e) => start(e, false)}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+          onKeyDown={keys}
+          onClick={() => {
+            onSelect();
+            if (!dragged.current) onToggle();
+            dragged.current = false;
+          }}
+        >
+          Move
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="c-grab"
+          aria-label={describe(item)}
+          aria-pressed={selected}
+          onPointerDown={(e) => start(e, false)}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+          onDoubleClick={onToggle}
+          onKeyDown={keys}
+          onClick={() => {
+            onSelect();
+            if (!dragged.current) onTap();
+            dragged.current = false;
+          }}
+        />
+      )}
       {selected && (
         <span
           className="c-size"

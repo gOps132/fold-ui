@@ -20,6 +20,7 @@ import {
   type PathsD,
 } from "clipper2-ts";
 import { flat, map, rotateAboutEdge, type Joint, type Point, type Pose } from "./geometry";
+import type { SheetFold } from "./fold-timing";
 import { ringSignedArea, type PolygonRegion } from "./mesh";
 import type { Strip } from "./strip";
 
@@ -738,8 +739,23 @@ export class FoldableSheet {
     return this.getSpanningTree();
   }
 
+  /** Every fold of the sheet in order. Folds of small flaps that never meet are made together. */
+  folds(): SheetFold[] {
+    if (!this.waveCache) this.assignStepWindows();
+    const { numWaves, waveStarts, waveEnds, stepInWave } = this.waveCache!;
+    const { interiorEdges } = this.buildAdjacency();
+    return Array.from({ length: numWaves }, (_, w): SheetFold => ({
+      kind: "fold",
+      // A crease lies where only the paper on one side of it moves.
+      creases: interiorEdges.flatMap(({ a, b, edgeSheet }) =>
+        stepInWave[w][a] >= 0 === stepInWave[w][b] >= 0 ? [] : [edgeSheet]),
+      start: waveStarts[w],
+      length: waveEnds[w] - waveStarts[w],
+    }));
+  }
+
   /** Only the paper that can be seen at `t`; null when the sheet has no shortcut for it. */
-  evaluateShown(_t: number, _angleScale = 1): ShownFace[] | null {
+  evaluateShown(_t: number, _angleScale = 1, _turns?: number[]): ShownFace[] | null {
     return null;
   }
 
@@ -982,6 +998,7 @@ export class FoldableSheet {
   evaluatePoses(
     t: number,
     angleScale = 1,
+    _turns?: number[],
   ): { poses: Pose[]; foldAmounts: number[]; layers: number[] } {
     if (!this.waveCache) this.assignStepWindows();
     const cache = this.waveCache!;

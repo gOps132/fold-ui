@@ -18,7 +18,7 @@ The colour palette control on `/playground`, under "Colours". It changes the pag
 
 ## How to get to it (user POV)
 
-On `/playground`, click the colour swatches with the palette name (for example "Lacquer") under "Colours". A menu of palettes opens. Pick one: the page ground changes. Reload to see that it stayed.
+On `/playground` (with no piece selected, showing Canvas settings), click the colour swatches with the palette name (for example "Lacquer") under "Colours". A menu of palettes opens. Pick one: the page ground changes. Reload to see that it stayed.
 
 ## Driving it with Playwright
 

@@ -597,6 +597,11 @@ async function dressed(width) {
   const sizes = await page.locator(".s-heart fold-origami").evaluateAll((all) =>
     all.map((el) => [el.offsetWidth, el.offsetHeight, el.shadowRoot.querySelector("canvas").width]));
   check(sizes.length === 3 && sizes.every(([w, h, c]) => w >= 150 && h >= 100 && c > 0), `${width} CSS examples: three hearts drawn ${JSON.stringify(sizes)}`);
+  const folds = await page.locator(".s-heart fold-origami").first().evaluate((el) => {
+    const [first] = el.folds(1);
+    return { count: el.folds(1).length, held: first && el.limit(1, first.id, first.usual) };
+  });
+  check(folds.count > 0 && folds.held?.length > 0, `${width} element: lists its folds and limits a timing ${JSON.stringify(folds)}`);
   if (SHOTS) await page.locator(".s-screen").screenshot({ path: `${SHOTS}/dressed-${width}.png` });
   await context.close();
 }

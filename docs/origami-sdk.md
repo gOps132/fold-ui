@@ -79,7 +79,7 @@ For `createOrigami(canvas, options)`, and for the element's `options` property.
 | Option | Values | Meaning |
 | :-- | :-- | :-- |
 | `targets` | a shape or a list | Required. One shape folds from the start sheet. A list folds from each shape into the next, beginning at the first. |
-| `startShape` | `"square"` (default), `"strip"`, `"diamond"`, or one you registered | The sheet a fold starts from. |
+| `startShape` | `"square"` (default), `"strip"`, `"diamond"`, or one you registered | The sheet a fold starts from. A word, or any other long figure, folds from one long `"strip"` in a single go. |
 | `morphMode` | `"fold"` (default), `"cut"` | `"fold"` keeps one uncut sheet. `"cut"` may cut it; use it only when cuts are wanted. |
 | `surface` | `"none"` (default), `"table"` | A flat table the paper never passes through. Needs `morphMode` `"fold"`. |
 | `fidelity` | `{ tolerance, maxPanels }` | `tolerance`: how far a curve may stray, above `0` up to `0.05` (default `0.0025`). `maxPanels`: panels before a drawing is simplified (default `180`). |
@@ -94,9 +94,12 @@ For `createOrigami(canvas, options)`, and for the element's `options` property.
 | `scroll` | boolean or a CSS selector, default `false` | [Folds as the page scrolls](#folding-by-scrolling). `progress` wins over it. |
 | `start` | number, default `0` | Progress to begin at. |
 | `progress` | number | Progress set from outside. Dragging and tapping then no longer fold. |
+| `mark` | `{ target, fold }` | Points out the creases of one fold on the paper, by the `id` that [`folds()`](#timing-each-fold) gives. |
 | `label` | text | Accessible name. Always set it: it also gives the canvas its role and keyboard control. |
 
-Callbacks: `onStep(step)`, `onProgress(progress)`, `onReport(report)`, `onViewChange(view)`.
+Callbacks: `onStep(step)`, `onProgress(progress)`, `onReport(report)`, `onViewChange(view)`, `onBaseViewChange(view)`.
+
+`onViewChange` gives the view on screen, including any step. `onBaseViewChange` gives the base `view` plus what dragging or the arrow keys added, for controls that write `view` back without baking a step's angle into it.
 
 ### Shapes
 
@@ -108,9 +111,10 @@ A string that starts with `<` is SVG markup. Any other string is text, emoji inc
 | `{ "type": "text" }` | `text`, and optionally `label`, `preserveColors`, `perLetter` and `font` with `family`, `weight`, `style` |
 | `{ "type": "standard" }` | `shape`: a plain sheet, such as `"square"` |
 
+- An SVG or text shape can also have [`folds`](#timing-each-fold), which sets when its single folds happen.
 - A font must already be on the page, through `@font-face` or the system. The fold is redrawn when it arrives.
 - Text without a `font` uses the built-in letters where they exist.
-- `"perLetter": true` gives every letter and emoji a sheet of its own.
+- Text is one uncut sheet for the whole word. `"perLetter": true` gives every letter and emoji a sheet of its own.
 - Emoji and colour fonts keep their colours unless the text target says `"preserveColors": false`.
 
 ### Progress
@@ -236,6 +240,34 @@ A change of theme on the page's root, or of the element's own `class` or `style`
 - `turn` counts on: from `0` to `360` is a full spin. `light` swings the shorter way round.
 - `morphMode` `"cut"` has no strip, and a sheet only where the chain has a start sheet. Use numbers there.
 
+## Timing each fold
+
+On uncut paper a shape is made by many folds, one after another. What `createOrigami` returns lists them, and a target can change when each one happens.
+
+```ts
+const paper = createOrigami(canvas, { targets: { type: "svg", svg: star } });
+// once onReport has been called:
+const folds = paper.folds();
+const second = folds[1];
+const timing = paper.limit(1, second.id, { start: 0.6, length: 0.2 });
+paper.update({
+  targets: { type: "svg", svg: star, folds: { [second.id]: timing } },
+  mark: { target: 1, fold: second.id },
+});
+```
+
+| Call | Gives |
+| :-- | :-- |
+| `folds(target?)` | The folds that make a shape, in order. `target` is a progress stop: `1` for a single shape, the last one when left out. Empty while shapes are worked out, with `morphMode: "cut"`, and for paper that folds all at once. |
+| `limit(target, fold, wanted)` | The nearest timing to `wanted` that keeps the paper from running into itself. |
+
+Each fold has an `id`, its `kind`, its `creases` on the flat sheet, `start` and `length`, its `usual` timing, and `from` and `to`, the progress it runs between. `start` and `length` are shares of the whole fold into that target, from `0` to `1`.
+
+- Without `folds` on a target, every fold happens when it usually does.
+- `folds` in the options are held to what the paper allows, so a timing that would make it collide folds at the nearest one that does not.
+- `limit` can take a tenth of a second or more on a busy shape. Call it when a slider is let go, not while it moves.
+- Fold ids belong to one shape. Changing the shape, `startShape`, `morphMode` or `fidelity` gives other folds, so drop the old timings.
+
 ## The element
 
 The shapes are the `<svg>` children, or the `text` attribute, or `targets`. One drawing folds from the start sheet. With several, the sheet folds into the first, then each into the next. Until the script runs, the page shows the drawings.
@@ -276,7 +308,7 @@ el.addEventListener("foldstep", (e) => console.log((e as CustomEvent).detail.ste
 | | |
 | :-- | :-- |
 | Events | `foldstep` (`detail.step`), `foldreport` (the report), `foldview` (`detail.tilt`, `detail.turn`); all bubble |
-| Methods | `play()`, `reverse()`, `toggle()`, `stepTo(n)`, `seek(progress)`, `pause()`, `refresh()` |
+| Methods | `play()`, `reverse()`, `toggle()`, `stepTo(n)`, `seek(progress)`, `pause()`, `refresh()`, [`folds(target)`, `limit(target, fold, wanted)`](#timing-each-fold) |
 | Properties | `options`, `progress`, `maxProgress`, `animating`, `ready`, `report`, `problems` |
 
 `createOrigami` returns the same methods, plus `update(change)` and `destroy()`. An option set to `undefined` in `update` goes back to its default.

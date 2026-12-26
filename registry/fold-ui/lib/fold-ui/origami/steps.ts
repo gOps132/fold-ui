@@ -33,7 +33,12 @@ export type FoldStep = {
 );
 
 /** The named moments of a chain, in order. `isSheet` tells which targets are the start sheet itself. */
-export function momentsOf(isSheet: boolean[], cut = false): TimedMoment[] {
+export function momentsOf(
+  isSheet: boolean[],
+  cut = false,
+  /** How much of its fold a target takes to become a strip. */
+  pressed: (target: number) => number = () => PLEAT_SHARE,
+): TimedMoment[] {
   const moments: TimedMoment[] = [];
   isSheet.forEach((sheet, k) => {
     const beside = [k - 1, k, k + 1].filter((j) => j === k || isSheet[j] === false);
@@ -42,9 +47,9 @@ export function momentsOf(isSheet: boolean[], cut = false): TimedMoment[] {
     // A fold between two figures goes back to the sheet halfway, so each has half the way.
     const [out, into] = [!sheet, !isSheet[k + 1]];
     const half = out && into ? 0.5 : 1;
-    if (out) moments.push({ at: k + half * (1 - PLEAT_SHARE), moment: "strip", targets: [k] });
+    if (out) moments.push({ at: k + half * (1 - pressed(k)), moment: "strip", targets: [k] });
     if (out && into) moments.push({ at: k + 0.5, moment: "sheet", targets: [k, k + 1] });
-    if (into) moments.push({ at: k + 1 - half * (1 - PLEAT_SHARE), moment: "strip", targets: [k + 1] });
+    if (into) moments.push({ at: k + 1 - half * (1 - pressed(k + 1)), moment: "strip", targets: [k + 1] });
   });
   return moments;
 }

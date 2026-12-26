@@ -21,7 +21,7 @@
  *
  * Pure and synchronous (no DOM), so it runs in SSR, workers, and unit tests.
  */
-import { BandSheet, compileFoldTarget } from "./band";
+import { BandSheet, compileFoldTarget, fitsBand } from "./band";
 import earcut from "earcut";
 import {
   ClipType,
@@ -37,6 +37,7 @@ import {
   type PathsD,
 } from "clipper2-ts";
 import type { MorphMode, Scene } from "./engine";
+import type { FoldTiming } from "./fold-timing";
 import { flat, map, rotateAboutEdge, type Joint, type Point, type Pose } from "./geometry";
 import { drawText, type DrawText, type FontSpec } from "./glyph";
 import { EM, GAP, STRIP } from "./layout";
@@ -49,7 +50,7 @@ import {
 } from "./mesh";
 import { manyColours, outlineOf, placed, placement, printOn, type Print } from "./print";
 import { designed, type Strip } from "./strip";
-import { DEFAULT_FIDELITY, parseSvg, type SvgOptions, type SvgReport } from "./svg";
+import { DEFAULT_FIDELITY, paintLayers, parseSvg, type SvgOptions, type SvgReport } from "./svg";
 import {
   FoldableSheet,
   assignFaceColors,
@@ -199,7 +200,7 @@ export function adoptStandardShapes(shapes: readonly StandardShapeDef[]) {
 }
 
 /** Unified target for both letters, SVGs, and standard shapes. */
-export type OrigamiTarget =
+export type OrigamiTarget = (
   | { type: "standard"; shape: StandardShapeId; label?: string }
   | {
       type: "text";
@@ -212,7 +213,11 @@ export type OrigamiTarget =
       perLetter?: boolean;
       label?: string;
     }
-  | { type: "svg"; svg: string; options?: SvgOptions; label?: string };
+  | { type: "svg"; svg: string; options?: SvgOptions; label?: string }
+) & {
+  /** When single folds happen, by the ids `folds()` gives. Every other fold keeps its own time. */
+  folds?: Record<string, FoldTiming>;
+};
 
 export const standardTarget = (shape: StandardShapeId, label?: string): OrigamiTarget => ({
   type: "standard",
@@ -351,6 +356,8 @@ export type EvaluatedPanel = {
   pleat?: boolean;
   /** How its own sheet is printed and seen, where that is not the same for the whole frame. */
   sheet?: SheetLook;
+  /** Creases to point out, in the panel's own coordinates. */
+  marked?: Joint[];
 };
 
 /** Colours and perspective of one sheet of paper. */
@@ -578,6 +585,13 @@ function pathsArea(paths: PathsD): number {
   return regionsArea(pathsToRegions(paths));
 }
 
+/** Whether a figure is long enough across to fold straight from a strip. */
+function isLong(regions: PolygonRegion[]): boolean {
+  if (!regions.length) return false;
+  const [x0, y0, x1, y1] = bboxOfPoints(regions.flatMap((r) => r.outer));
+  return x1 - x0 >= 1.5 * (y1 - y0);
+}
+
 function bboxOfPoints(pts: Point[]): [number, number, number, number] {
   let x0 = Infinity,
     y0 = Infinity,
@@ -594,6 +608,23 @@ function bboxOfPoints(pts: Point[]): [number, number, number, number] {
 
 /** Outline detail the pleated band follows. Its panel count does not depend on the vertices. */
 const FOLD_VERTS = 600;
+
+/** The outline detail a cut figure keeps: `maxVerts` for each separate piece, so a word loses no strokes. */
+export function cutVerts(regions: PolygonRegion[], maxVerts: number): number {
+  return Math.min(FOLD_VERTS, maxVerts * Math.max(1, regions.length));
+}
+
+/**
+ * Where on the start sheet figures are cut. A long figure, such as a word, needs the middle of a
+ * strip, and every figure it turns into is cut from the same place.
+ */
+export function cutBox(
+  def: StandardShapeDef,
+  targets: readonly Pick<ResolvedTarget, "kind" | "regions">[],
+): [number, number, number, number] {
+  if (def.kind !== "strip") return def.safeBox;
+  return targets.some((t) => t.kind !== "standard" && isLong(t.regions)) ? [70, 45, 430, 135] : [10, 10, 90, 90];
+}
 
 /** Simplify target regions if vertex count exceeds `maxVerts` so panel trees stay 60fps. */
 function simplifyTargetRegions(
@@ -833,13 +864,7 @@ export function resolveTarget(
     const parsed = parseSvg(target.svg, svgOpts);
     warnings.push(...parsed.warnings);
     const maxPanels = svgOpts.maxPanels ?? DEFAULT_FIDELITY.maxPanels;
-    const painted: PaintLayer[] = [];
-    for (const sh of parsed.shapes) {
-      if (sh.fill && sh.rings.length)
-        painted.push({ rings: sh.rings, evenodd: sh.evenodd, color: sh.fillColor });
-      if (sh.strokeRings?.length)
-        painted.push({ rings: sh.strokeRings, evenodd: false, color: sh.strokeColor });
-    }
+    const painted = paintLayers(parsed.shapes);
     const { layers, from } = capLayers(painted, maxPanels);
     if (from) {
       warnings.push(
@@ -3840,12 +3865,10 @@ function compileResolved(resolved: ResolvedTarget, maxVerts: number, options: Co
   // Case 2: "cut" mode -> direct edge-cut morph from standard start shape to normalized target!
   if (morphMode === "cut") {
     const startRegions: PolygonRegion[] = [{ outer: def.polygon.map((p) => [...p] as Point), holes: [] }];
-    const targetBox: [number, number, number, number] =
-      def.kind === "strip" ? [10, 10, 90, 90] : def.safeBox;
     const norm =
       resolved.kind === "standard"
         ? { regions: resolved.regions, visibleArea: regionsArea(resolved.regions), simplified: false }
-        : normalizeRegionsToBox(resolved.regions, targetBox, maxVerts);
+        : normalizeRegionsToBox(resolved.regions, cutBox(def, [resolved]), cutVerts(resolved.regions, maxVerts));
     if (norm.simplified) {
       warnings.push("Simplified complex target outline to stay smooth at 60fps");
     }
@@ -3913,7 +3936,40 @@ function compileResolved(resolved: ResolvedTarget, maxVerts: number, options: Co
       };
     }
 
-    // 3c. Any SVG or multi-letter target from "strip":
+    // 3c. A long figure, such as a word: the strip is narrowed along its length, then turned along
+    //     the route in one go. A squarer figure comes out larger by way of a square (3d).
+    const { norm, coarse, print } = foldInput(resolved, def.safeBox, maxVerts);
+    const stripPoly: Point[] = [
+      [0, 80],
+      [500, 80],
+      [500, 100],
+      [0, 100],
+    ];
+    if (isLong(norm.regions) && fitsBand(stripPoly, norm.regions)) {
+      const sheet = compileUncutCreaseSheet(stripPoly, norm.regions, {
+        coarse,
+        print,
+        preserveColors: resolved.preserveColors,
+        safeBox: def.safeBox,
+        warnings,
+      });
+      return {
+        phases: [{ sheet, from: 0, to: 1 }],
+        startShape: def.id,
+        morphMode,
+        totalArea: sheet.totalArea,
+        visibleArea: sheet.visibleArea,
+        warnings,
+        bounds: [
+          Math.min(sheet.startBounds[0], sheet.endBounds[0]),
+          Math.min(sheet.startBounds[1], sheet.endBounds[1]),
+          Math.max(sheet.startBounds[2], sheet.endBounds[2]),
+          Math.max(sheet.startBounds[3], sheet.endBounds[3]),
+        ],
+      };
+    }
+
+    // 3d. A target too wide for the strip goes by way of a square:
     //     Phase 1 (0 -> 0.45): 500x20 strip folds into 100%-front-up 80x80 square (6,400 vis + 3,600 tucked).
     //     Phase 2 (0.45 -> 1): 80x80 square tuck-folds into normalized target (with 3,600 tucked backing conserved).
     const sq80Poly: Point[] = [
@@ -3922,7 +3978,6 @@ function compileResolved(resolved: ResolvedTarget, maxVerts: number, options: Co
       [90, 90],
       [10, 90],
     ];
-    const { norm, coarse, print } = foldInput(resolved, def.safeBox, maxVerts);
     const phase2 = compileUncutCreaseSheet(sq80Poly, norm.regions, {
       coarse,
       print,
@@ -4022,6 +4077,8 @@ export function evaluateSheet(
   scene?: Pick<Scene, "angle" | "panelStagger">,
   /** Leave out paper that nobody can see at `t`. For painting only: the areas then cover what is left. */
   shownOnly = false,
+  /** How far each crease of a strip has turned, when they do not all turn together. */
+  turns?: number[],
 ): EvaluatedFrame {
   const clamped = Math.min(1, Math.max(0, t));
   const angleScale = (scene?.angle ?? 180) / 180;
@@ -4029,10 +4086,10 @@ export function evaluateSheet(
   // Fast, strictly uncut 2-manifold evaluation path (FoldableSheet).
   if (sheet.uncutSheet) {
     const sh = sheet.uncutSheet;
-    const shown = shownOnly ? sh.evaluateShown(clamped, angleScale) : null;
+    const shown = shownOnly ? sh.evaluateShown(clamped, angleScale, turns) : null;
     const { poses, foldAmounts, layers } = shown
       ? { poses: [], foldAmounts: [], layers: [] }
-      : sh.evaluatePoses(clamped, angleScale);
+      : sh.evaluatePoses(clamped, angleScale, turns);
     const shownPanels = sheet.shownPanels ?? sheet.panels;
     const faceCount = sheet.uncutFaceCount ?? sh.faceCount;
     const out: EvaluatedPanel[] = [];
@@ -4219,26 +4276,26 @@ function zoomedBox(sheet: FoldableSheet, k: number): Box4 {
   return from.map((v, i) => v + (to[i] - v) * k) as Box4;
 }
 
+/** The sheet a FoldProgram folds at `t`, and how far that one is. */
+export function phaseAt(program: FoldProgram, t: number): { phase: FoldPhase; index: number; local: number } {
+  const clamped = Math.min(1, Math.max(0, t));
+  const found = program.phases.findIndex((phase) => clamped <= phase.to);
+  const index = found < 0 ? program.phases.length - 1 : found;
+  const phase = program.phases[index];
+  const share = Math.min(1, Math.max(0, (clamped - phase.from) / Math.max(1e-9, phase.to - phase.from)));
+  return { phase, index, local: phase.reverse ? 1 - share : share };
+}
+
 /** Evaluate a multi-phase FoldProgram at `t ∈ [0, 1]`. */
 export function evaluateProgram(
   program: FoldProgram,
   t: number,
   scene?: Pick<Scene, "angle" | "panelStagger">,
   shownOnly = false,
+  turns?: number[],
 ): EvaluatedFrame {
-  const clamped = Math.min(1, Math.max(0, t));
-  let phase = program.phases[0];
-  for (let i = 0; i < program.phases.length; i++) {
-    const cand = program.phases[i];
-    if (clamped <= cand.to || i === program.phases.length - 1) {
-      phase = cand;
-      break;
-    }
-  }
-  const span = Math.max(1e-9, phase.to - phase.from);
-  const rawLocal = Math.min(1, Math.max(0, (clamped - phase.from) / span));
-  const localT = phase.reverse ? 1 - rawLocal : rawLocal;
-  const frame = evaluateSheet(phase.sheet, localT, scene, shownOnly);
+  const { phase, local } = phaseAt(program, t);
+  const frame = evaluateSheet(phase.sheet, local, scene, shownOnly, turns);
   return { ...frame, bounds: program.bounds };
 }
 
