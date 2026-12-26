@@ -68,10 +68,10 @@ function load() {
   }
   const kept = parseBoard(saved);
   if (kept) return kept;
-  // The first sheet is shown whole, in what the header, tabs and panel leave of the window.
+  // The first sheet is shown whole, in what the header and panel leave of the window.
   const board = starter();
   const wide = matchMedia(WIDE).matches;
-  return { ...board, view: show(board, innerWidth - (wide ? 368 : 0), innerHeight - 140) };
+  return { ...board, view: show(board, innerWidth - (wide ? 368 : 0), innerHeight - 80) };
 }
 
 function Sheet({ active }: { active: boolean }) {

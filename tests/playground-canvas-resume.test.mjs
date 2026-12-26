@@ -87,3 +87,35 @@ for (const kind of ["shape", "chain"]) {
     });
   }
 }
+
+test("folded text and a flat sequence on the canvas keep independent progress", async () => {
+  const board = addItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "chain", { x: 200, y: 0 });
+  const [textItem, chainItem] = board.items;
+  const handles = new Map();
+  const register = (id, made) => {
+    if (made) handles.set(id, made);
+    else handles.delete(id);
+  };
+  await render(
+    h(
+      "div",
+      null,
+      h(Paper, { item: textItem, paper: colours, fresh: false, active: true, register }),
+      h(Paper, { item: chainItem, paper: colours, fresh: false, active: true, register }),
+    ),
+  );
+  await act(async () => {
+    handles.get(textItem.id).seek(1);
+    handles.get(chainItem.id).seek(0);
+  });
+  await wait(50);
+  assert.equal(handles.get(textItem.id).at().progress, 1);
+  assert.equal(handles.get(chainItem.id).at().progress, 0);
+
+  await act(async () => {
+    handles.get(chainItem.id).seek(2);
+  });
+  await wait(50);
+  assert.equal(handles.get(textItem.id).at().progress, 1);
+  assert.equal(handles.get(chainItem.id).at().progress, 2);
+});

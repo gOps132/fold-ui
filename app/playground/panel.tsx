@@ -17,13 +17,13 @@ import {
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { decompose } from "@/registry/fold-ui/lib/fold-ui/origami/decompose";
-import { AREA_NORMALIZATION_RULE, listStandardShapes } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import { listStandardShapes } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import type { FoldStep, Moment, StepStyle, StyleKey } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import { MAX_TILT } from "@/registry/fold-ui/lib/fold-ui/origami/view";
-import { EmojiRow, FontPicker } from "./editor/fonts";
-import { Act, Slip, Toggle } from "./editor/parts";
-import { PRESETS } from "./editor/presets";
-import { Save } from "./editor/save";
+import { EmojiRow, FontPicker } from "./fonts";
+import { Act, Slip, Toggle } from "./parts";
+import { PRESETS } from "./presets";
+import { Save } from "./save";
 import type { Handle } from "./fold";
 
 export type Printed = Colours & { id: string; name: string };
@@ -57,7 +57,7 @@ const STEP_MORE_KEYS: readonly { key: StyleKey; label: string }[] = [
   { key: "thickness", label: "Step edge highlight" },
   { key: "grain", label: "Step grain" },
 ];
-const WORKING = "Working out the folds...";
+const WORKING = "Working out the folds…";
 
 const words = (value: string) => value.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
@@ -337,18 +337,21 @@ function CollapsibleGroup({ title, defaultOpen = false, children }: {
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
+  const headingId = React.useId();
   return (
-    <FoldCollapsible defaultOpen={defaultOpen} className="c-fold-group">
-      <h2 className="c-fold-heading">
-        <FoldCollapsibleTrigger className="c-fold-trigger">
-          <span>{title}</span>
-          <span className="c-fold-mark" aria-hidden="true" />
-        </FoldCollapsibleTrigger>
-      </h2>
-      <FoldCollapsibleContent>
-        <div className="c-fold-body">{children}</div>
-      </FoldCollapsibleContent>
-    </FoldCollapsible>
+    <section aria-labelledby={headingId} className="c-fold-group">
+      <FoldCollapsible defaultOpen={defaultOpen}>
+        <h2 className="c-fold-heading">
+          <FoldCollapsibleTrigger className="c-fold-trigger">
+            <span id={headingId}>{title}</span>
+            <span className="c-fold-mark" aria-hidden="true" />
+          </FoldCollapsibleTrigger>
+        </h2>
+        <FoldCollapsibleContent>
+          <div className="c-fold-body">{children}</div>
+        </FoldCollapsibleContent>
+      </FoldCollapsible>
+    </section>
   );
 }
 
@@ -369,7 +372,7 @@ export function CanvasSettings({ board, printed, onChange, onClear }: {
           <li>Drag it to move it, or its corner to size it.</li>
           <li>Drag the sheet to pan. Pinch to zoom.</li>
         </ul>
-        <div className="grid gap-1.5">
+        <div role="region" aria-label="Colours" className="grid gap-1.5">
           <span className="t-small text-ink-2">Colours</span>
           <ThemeSwitch inline className="min-w-0" />
         </div>
@@ -923,9 +926,13 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
         )}
         {item.kind === "shape" && (
           <>
-            <div className="flex flex-wrap gap-1.5">
-              {SAMPLES.map((s) => <Slip key={s.name} on={item.shape === s.svg} onClick={() => onChange({ shape: s.svg })}>{s.name}</Slip>)}
-            </div>
+            <ul aria-label="Shapes" className="flex flex-wrap gap-1.5">
+              {SAMPLES.map((s) => (
+                <li key={s.name}>
+                  <Slip on={item.shape === s.svg} onClick={() => onChange({ shape: s.svg })}>{s.name}</Slip>
+                </li>
+              ))}
+            </ul>
             <SvgFileButton onOpen={(shape) => onChange({ shape })} />
             <EmojiRow onPick={(shape) => onChange({ shape })} />
             <label htmlFor={id} className="t-small text-ink-2">SVG markup or an emoji</label>
@@ -948,8 +955,11 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
           <>
             <Stops item={item} handle={handle} onChange={onChange} />
             <div aria-live="polite" className="grid gap-1.5 t-small text-ink-2">
-              <p>{meta.ready ? (meta.report ? describeChain(meta.report, false) : AREA_NORMALIZATION_RULE) : WORKING}</p>
-              {meta.ready && meta.report ? <p>{AREA_NORMALIZATION_RULE}</p> : null}
+              {meta.ready ? (
+                meta.report ? <p>{describeChain(meta.report, false)}</p> : null
+              ) : (
+                <p>{WORKING}</p>
+              )}
               {warnings.length ? (
                 <ul data-slot="svg-warnings" className="grid gap-1 border-l-2 border-rule-strong pl-3 text-ink">
                   {warnings.map((warning) => <li key={warning}>{warning}.</li>)}

@@ -7,3 +7,12 @@ test("/sdk now lives at /, so old links keep working", async () => {
   const rules = await config.redirects();
   assert.deepEqual(rules.find((rule) => rule.source === "/sdk"), { source: "/sdk", destination: "/", permanent: true });
 });
+
+test("/playground/editor redirects permanently to /playground", async () => {
+  const rules = await config.redirects();
+  assert.deepEqual(rules.find((rule) => rule.source === "/playground/editor"), {
+    source: "/playground/editor",
+    destination: "/playground",
+    permanent: true,
+  });
+});

@@ -57,7 +57,7 @@ export function Save({
     try {
       const made = record(el, {
         type,
-        ground: getComputedStyle(el.closest(".c-stage") ?? el.closest("section") ?? el).backgroundColor,
+        ground: getComputedStyle(el.closest(".c-stage") ?? el).backgroundColor,
         scene: wholeFold(player),
       });
       running.current = made;

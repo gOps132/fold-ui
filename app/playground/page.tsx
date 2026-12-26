@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { SiteHeader } from "@/components/site-header";
+import { Canvas } from "./canvas";
 
 export const metadata: Metadata = {
   title: "Playground: fold-ui",
@@ -6,5 +8,13 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return null;
+  return (
+    <div className="d p-shell">
+      <SiteHeader page="playground" />
+      <main className="p-shell-main">
+        <h1 className="sr-only">Playground</h1>
+        <Canvas />
+      </main>
+    </div>
+  );
 }

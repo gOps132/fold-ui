@@ -5,7 +5,7 @@ import ts from "typescript";
 import {
   SAMPLES, addItem, applyPreset, availableMoments, canvasFoldOptions, duplicateItem, effectiveStarts, effectiveStyleParams, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, stepProgress, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
-import { PRESETS } from "../app/playground/editor/presets.ts";
+import { PRESETS } from "../app/playground/presets.ts";
 
 const theme = { id: "221", name: "Test" };
 const two = () => addItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "shape", { x: 400, y: 100 });

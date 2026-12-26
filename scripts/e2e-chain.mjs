@@ -1,5 +1,5 @@
 // Browser E2E checks & before/after screenshot capture for Standard Start Shapes,
-// Fold/Cut morph modes, and Origami Chains in /playground/editor.
+// Fold/Cut morph modes, and Origami Chains on the /playground canvas.
 //
 //   BASE_URL=http://localhost:3180 SHOTS=docs/origami-chain node scripts/e2e-chain.mjs
 import { createRequire } from "node:module";
@@ -27,7 +27,12 @@ async function settled(page, ms) {
   await page.getByText("Working out the folds…").first().waitFor({ state: "hidden", timeout: 20000 });
 }
 
-async function openMode(width, mode, { reduced = false, height = 900 } = {}) {
+async function openGroup(page, name) {
+  const trigger = page.getByRole("complementary", { name: "Settings" }).getByRole("button", { name, exact: true });
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+}
+
+async function openPiece(width, index, { reduced = false, height = 900 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
     reducedMotion: reduced ? "reduce" : "no-preference",
@@ -36,24 +41,24 @@ async function openMode(width, mode, { reduced = false, height = 900 } = {}) {
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(`${BASE}/playground/editor`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: mode, exact: true }).click();
+  await page.goto(`${BASE}/playground`, { waitUntil: "networkidle" });
+  // Starter sheet: 0 = Text, 1 = Shape, 2 = Sequence.
+  await page.locator(".c-grab").nth(index).click();
+  const settingsBtn = page.getByRole("button", { name: "Settings", exact: true });
+  if ((await settingsBtn.getAttribute("aria-expanded")) !== "true") await settingsBtn.click();
   await settled(page, 350);
   return { page, errors, context };
 }
 
 const seekSlider = async (page, val) => {
-  const slider = page.locator("section[aria-label=Preview] input[type=range]");
-  await slider.evaluate((el, v) => {
-    el.value = String(v);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  }, val);
+  const slider = page.getByRole("complementary", { name: "Settings" }).getByLabel("Progress");
+  await slider.fill(String(val));
   await settled(page, 220);
 };
 
-// ---- 1. Layout, overflow, console, and axe in Chain mode at 375 & 1280px ----
+// ---- 1. Layout, overflow, console, and axe with a Sequence selected at 375 & 1280px ----
 for (const width of [375, 1280]) {
-  const { page, errors, context } = await openMode(width, "Sequence", { reduced: true });
+  const { page, errors, context } = await openPiece(width, 2, { reduced: true });
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - innerWidth,
   );
@@ -74,13 +79,14 @@ for (const width of [375, 1280]) {
 
 // ---- 2. Identical start states across Apple, Letter A, Square (Square & Strip starts) ----
 {
-  const { page, errors, context } = await openMode(1280, "SVG");
-  const textarea = page.locator("#svg");
-  const preview = page.locator("section[aria-label=Preview]");
+  const { page, errors, context } = await openPiece(1280, 1);
+  const settings = page.getByRole("complementary", { name: "Settings" });
+  const textarea = settings.getByLabel("SVG markup or an emoji");
+  const preview = page.locator(".c-fold[data-selected]");
 
   const sampleCanvasHash = async () =>
     page.evaluate(() => {
-      const c = document.querySelector("section[aria-label=Preview] canvas");
+      const c = document.querySelector(".c-fold[data-selected] canvas");
       const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
       let on = 0,
         x0 = c.width,
@@ -105,7 +111,7 @@ for (const width of [375, 1280]) {
     ["Square sheet", "square"],
     ["Letter strip", "strip"],
   ]) {
-    await page.getByRole("button", { name: startLabel, exact: true }).click();
+    await settings.getByRole("button", { name: startLabel, exact: true }).click();
     await settled(page, 250);
 
     const boxes = [];
@@ -141,10 +147,12 @@ for (const width of [375, 1280]) {
 
 // ---- 3. Full Chain A -> B -> C -> D -> E (Square -> Apple -> Letter A -> Heart -> Strip) ----
 {
-  const { page, errors, context } = await openMode(1280, "Sequence");
-  const preview = page.locator("section[aria-label=Preview]");
+  const { page, errors, context } = await openPiece(1280, 2);
+  const settings = page.getByRole("complementary", { name: "Settings" });
+  const preview = page.locator(".c-fold[data-selected]");
 
-  await page.getByLabel("Keep the drawing's colours").check();
+  await openGroup(page, "Detail");
+  await settings.getByLabel("Keep the drawing's colours").check();
   await settled(page, 250);
 
   // Capture chain stops & mid-folds in Fold mode.
@@ -168,31 +176,32 @@ for (const width of [375, 1280]) {
   }
 
   // Toggle Cut mode and capture a direct edge-cut mid-frame (Apple -> Letter A at 1.5).
-  await page.getByRole("button", { name: "Cut paper", exact: true }).click();
+  await settings.getByRole("button", { name: "Cut paper", exact: true }).click();
   await settled(page, 300);
   await seekSlider(page, 1.5);
   if (SHOTS) await preview.screenshot({ path: `${SHOTS}/chain-cut-15-apple-to-a.png` });
 
   // Switch back to Fold mode, add a custom letter target ("F") to the chain, and verify maxProgress = 5!
-  await page.getByRole("button", { name: "Uncut paper", exact: true }).click();
+  await settings.getByRole("button", { name: "Uncut paper", exact: true }).click();
   await settled(page, 250);
-  const initialCount = await page.locator("[data-slot=chain-list] li").count();
-  await page.getByRole("button", { name: "Add text", exact: true }).click();
+  const initialCount = await settings.locator("[data-slot=chain-list] li").count();
+  await settings.getByRole("textbox", { name: "New stop: words or emoji" }).fill("F");
+  await settings.getByRole("button", { name: "Add", exact: true }).click();
   await settled(page, 250);
-  const nextCount = await page.locator("[data-slot=chain-list] li").count();
+  const nextCount = await settings.locator("[data-slot=chain-list] li").count();
   check(nextCount === initialCount + 1, `adding letter target increments chain length (${initialCount} -> ${nextCount})`);
 
-  const sliderMax = await page
-    .locator("section[aria-label=Preview] input[type=range]")
+  const sliderMax = await settings
+    .getByLabel("Progress")
     .evaluate((el) => Number(el.max));
   check(sliderMax === nextCount - 1, `chain scrub max updates to n - 1 (${sliderMax})`);
 
   // Play button runs without errors.
   await seekSlider(page, 0);
-  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await settings.getByRole("button", { name: "Play", exact: true }).click();
   await settled(page, 500);
-  const movedVal = await page
-    .locator("section[aria-label=Preview] input[type=range]")
+  const movedVal = await settings
+    .getByLabel("Progress")
     .evaluate((el) => Number(el.value));
   check(movedVal > 0.05, `Play animates chain forward (progress=${movedVal.toFixed(3)})`);
 

@@ -38,7 +38,7 @@ async function filmAgainst(page, selector, { name, bytes }) {
       return c.getImageData(0, 0, w, h).data;
     };
     const still = pixels((c) => {
-      c.fillStyle = getComputedStyle(shown.closest("section")).backgroundColor;
+      c.fillStyle = getComputedStyle(shown.closest(".c-stage") ?? shown.closest("section") ?? shown).backgroundColor;
       c.fillRect(0, 0, w, h);
       c.drawImage(shown, 0, 0, w, h);
     });
@@ -77,19 +77,23 @@ async function settleCanvas(page, selector, { timeout = 12000, interval = 200, s
 const noErrors = (h, name, errors) =>
   h.check(`${name}: no console or page errors`, errors.length === 0, errors.join(" / "));
 
-// What a press does to the single fold editor: the lowest and last progress it reads, and how many
-// different pictures the paper showed on the way.
+// What a press does to the selected piece on the canvas: the lowest and last progress it reads,
+// and how many different pictures the paper showed on the way.
 async function watchPreview(page, press, wait = 2500) {
   await page.evaluate(() => {
-    const output = document.querySelector("output");
-    const paper = document.querySelector('section[aria-label="Preview"] canvas');
-    const seen = (window.__seen = { read: [], pictures: new Set([paper.toDataURL()]) });
-    seen.observer = new MutationObserver((records) => {
-      for (const r of records) for (const n of r.addedNodes) seen.read.push(parseFloat(n.textContent));
-    });
-    seen.observer.observe(output, { childList: true });
+    const output = document.querySelector('aside[aria-label="Settings"] output');
+    const paper = document.querySelector(".c-fold[data-selected] canvas");
+    const seen = (window.__seen = { read: [], pictures: new Set(paper ? [paper.toDataURL()] : []) });
+    const record = () => {
+      const n = parseFloat(output?.textContent ?? "");
+      if (Number.isFinite(n)) seen.read.push(n);
+    };
+    seen.observer = new MutationObserver(record);
+    if (output) seen.observer.observe(output, { childList: true, characterData: true, subtree: true });
     const frame = () => {
-      seen.pictures.add(paper.toDataURL());
+      record();
+      const current = document.querySelector(".c-fold[data-selected] canvas");
+      if (current) seen.pictures.add(current.toDataURL());
       if (window.__seen === seen) requestAnimationFrame(frame);
     };
     frame();
@@ -106,27 +110,28 @@ async function watchPreview(page, press, wait = 2500) {
 
 /** Every preset, the one already chosen and Play at 100% fold the paper again from flat. */
 async function replays(h, page, tag = "") {
-  const preview = page.locator('section[aria-label="Preview"]');
-  const full = () => h.waitFor(async () => (await page.locator("output").first().textContent()).trim() === "100%", { timeout: 8000 });
+  const settings = page.getByRole("complementary", { name: "Settings" });
+  const full = () => h.waitFor(async () => (await settings.locator("output").first().textContent()).trim() === "100%", { timeout: 8000 });
   await full();
-  const presets = page.getByRole("region", { name: "Presets", exact: true }).getByRole("button");
+  const presetsRegion = settings.getByRole("region", { name: "Presets", exact: true });
+  const presets = presetsRegion.getByRole("list").getByRole("button");
   const names = await presets.allTextContents();
   const failed = [];
   for (const name of [...names, names.at(-1)]) {
     await full();
-    const got = await watchPreview(page, () => page.getByRole("region", { name: "Presets", exact: true }).getByRole("button", { name, exact: true }).click());
+    const got = await watchPreview(page, () => presetsRegion.getByRole("button", { name, exact: true }).click());
     if (!(got.low < 50 && got.end === 100 && got.pictures > 2)) failed.push(`${name} ${JSON.stringify(got)}`);
   }
   h.check(`${tag}every preset, chosen again too, replays the fold and ends folded`, !failed.length && names.length === 8, failed.join("; ") || names.join(", "));
 
   await full();
-  const played = await watchPreview(page, () => preview.getByRole("button", { name: "Play", exact: true }).click());
+  const played = await watchPreview(page, () => settings.getByRole("button", { name: "Play", exact: true }).click());
   h.check(`${tag}Play at 100% folds again from flat`, played.low < 50 && played.end === 100 && played.pictures > 2, JSON.stringify(played));
 
   // Presets picked faster than a fold takes still end in one fold, folded and still.
-  for (const name of names) await page.getByRole("region", { name: "Presets", exact: true }).getByRole("button", { name, exact: true }).click();
+  for (const name of names) await presetsRegion.getByRole("button", { name, exact: true }).click();
   const after = await full();
-  const still = await settleCanvas(page, 'section[aria-label="Preview"] canvas', { timeout: 8000 });
+  const still = await settleCanvas(page, ".c-fold[data-selected] canvas", { timeout: 8000 });
   h.check(`${tag}quick preset choosing ends folded and still`, Boolean(after) && still.settled, `settled=${still.settled}`);
 }
 
@@ -166,24 +171,20 @@ async function plainWords(h) {
       for (const name of ["Textured", "Plain", "Tinted"])
         h.check(`the background "${name}" says how it looks`, (await settings.getByRole("button", { name, exact: true }).count()) === 1);
       await clean(page, "canvas");
+      await page.locator(".c-grab").nth(0).click();
+      await clean(page, "canvas text settings");
+      await page.locator(".c-grab").nth(1).click();
+      await clean(page, "canvas shape settings");
       await page.locator(".c-grab").nth(2).click();
       h.check("the third piece is a sequence", (await settings.getByRole("heading", { name: "Sequence" }).count()) === 1);
       await clean(page, "canvas sequence settings");
     }
   }
-
-  const { page } = await h.open("/playground/editor", { width: 1280 });
-  await page.locator('section[aria-label="Preview"] canvas').waitFor();
-  h.check("the second tab is named for what it holds", (await page.getByRole("tab", { name: "One piece", exact: true }).count()) === 1);
-  for (const source of ["Sequence", "SVG"]) {
-    await page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: source, exact: true }).click();
-    await clean(page, `editor, ${source}`);
-  }
 }
 
 /** On a phone: Install in the nav, a tap opens a fold's settings, and no other gesture does. */
 async function phoneSettings(h) {
-  for (const path of ["/", "/playground", "/playground/editor"]) {
+  for (const path of ["/", "/playground"]) {
     const { page } = await h.open(path, { width: 390, height: 844 });
     const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
     const boxes = await links.evaluateAll((els) => els.map((el) => [el.textContent.trim() || el.ariaLabel, el.getBoundingClientRect().toJSON()]));
@@ -466,7 +467,7 @@ export const FEATURES = [
     slug: "theme-switch",
     title: "Colour palette switch changes the ground and persists",
     async run(h) {
-      const { page, errors } = await h.open("/playground/editor", { width: 1280 });
+      const { page, errors } = await h.open("/playground", { width: 1280 });
       const trigger = page.locator('button[aria-label^="Colours:"]').first();
       await trigger.waitFor();
       const before = await page.evaluate(() => document.documentElement.dataset.theme);
@@ -679,21 +680,27 @@ export const FEATURES = [
     slug: "origami-svg",
     title: "Origami SVG: samples, markup input, fallback message, OrigamiSvg toggle",
     async run(h) {
-      const { page, errors } = await h.open("/playground/editor", { width: 1280 });
-      await page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: "SVG", exact: true }).click();
-      const live = page.locator('[aria-live="polite"]').filter({ hasText: /panels/ }).first();
+      const { page, errors } = await h.open("/playground", { width: 1280 });
+      await page.locator(".c-grab").nth(1).click();
+      const settings = page.getByRole("complementary", { name: "Settings" });
+      const live = settings.locator('[aria-live="polite"]').filter({ hasText: /panels/ }).first();
 
-      const ring = page.getByRole("list", { name: "Shapes" }).getByRole("button", { name: "Ring", exact: true });
+      const ring = settings.getByRole("list", { name: "Shapes" }).getByRole("button", { name: "Ring", exact: true });
       await ring.click();
       h.check("Ring sample is selected (aria-pressed=true)", await h.waitFor(async () => (await ring.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
+      const detail = settings.getByRole("region", { name: "Detail", exact: true });
+      const detailBtn = detail.getByRole("button", { name: "Detail", exact: true }).first();
+      if ((await detailBtn.getAttribute("aria-expanded")) !== "true") await detailBtn.click();
+      const report = detail.locator('[data-slot="decomposition"]');
       const described = await h.waitFor(async () => {
         const t = (await live.textContent()) ?? "";
-        return /panels/.test(t) && /Islands/.test(t) && /Holes/.test(t) ? t : null;
+        const d = (await report.textContent()) ?? "";
+        return /panels/.test(t) && /Islands/.test(d) && /Holes/.test(d) ? `${t} / ${d}` : null;
       }, { timeout: 8000 });
       h.check("description reports panels, islands and holes", Boolean(described), described);
       await h.shot(page, "ring");
 
-      await page.getByRole("textbox", { name: "SVG markup" }).fill("this is not svg");
+      await settings.getByRole("textbox", { name: "SVG markup or an emoji" }).fill("this is not svg");
       const fallback = await h.waitFor(async () => /using a square sheet/.test((await live.textContent()) ?? ""), { timeout: 8000 });
       h.check("invalid markup falls back to a square sheet with the message", Boolean(fallback), await live.textContent());
       await h.shot(page, "invalid-fallback");
@@ -799,49 +806,62 @@ export const FEATURES = [
 
   {
     slug: "playground",
-    title: "Playground: preview, progress, shapes, generated config and React",
+    title: "Playground: presets, progress, shapes, view, steps, fonts, save and redirect",
     async run(h) {
       const { page, errors } = await h.open("/playground/editor", { width: 1280 });
-      const preview = page.locator('section[aria-label="Preview"]');
-      await preview.waitFor();
-      h.check("preview canvas renders", (await preview.locator("canvas[role=img]").count()) === 1);
+      h.check("/playground/editor redirects to /playground", new URL(page.url()).pathname === "/playground", page.url());
+      h.check("no editor tabs remain on /playground", (await page.getByRole("tab").count()) === 0);
+
+      const settings = page.getByRole("complementary", { name: "Settings" });
+      await settings.waitFor();
+      h.check("the palette control is present on the playground", (await settings.locator('button[aria-label^="Colours:"]').count()) >= 1);
+
+      const openGroup = async (name) => {
+        const region = settings.getByRole("region", { name, exact: true });
+        const trigger = region.getByRole("button", { name, exact: true }).first();
+        if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+        return region;
+      };
+
+      const canvas = ".c-fold[data-selected] canvas";
+      await page.locator(".c-grab").first().click();
+      await page.locator(canvas).waitFor();
+      h.check("selected piece canvas renders", (await page.locator(canvas).count()) === 1);
       await replays(h, page);
       // Reduced motion swaps the folded paper in with a short cross-fade: the picture still changes.
-      const calm = await h.open("/playground/editor", { width: 1280, reduced: true });
+      const calm = await h.open("/playground", { width: 1280, reduced: true });
+      await calm.page.locator(".c-grab").first().click();
+      await calm.page.locator(canvas).waitFor();
       await replays(h, calm.page, "reduced motion: ");
       noErrors(h, "playground reduced motion", calm.errors);
-      const svgSource = page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: "SVG", exact: true });
-      await svgSource.click();
-      h.check("Fold switches to SVG (aria-pressed=true)", await h.waitFor(async () => (await svgSource.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
-      h.check("Shapes list is present in SVG source mode", (await page.locator('[aria-label="Shapes"]').count()) >= 1);
-      await page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: "Text", exact: true }).click();
 
-      await preview.getByRole("button", { name: "Play", exact: true }).click();
-      const progress = page.locator('input[type="range"]').first();
-      const out0 = () => page.locator("output").first().textContent();
+      await settings.getByRole("button", { name: "Play", exact: true }).click();
+      const seekBar = settings.getByRole("slider", { name: "Progress", exact: true });
+      const out0 = () => settings.locator("output").first().textContent();
       const done = await h.waitFor(async () => (await out0())?.trim() === "100%", { timeout: 8000 });
-      h.check("Play carries progress to 100%", Boolean(done), `progress ${await progress.inputValue()}`);
+      h.check("Play carries progress to 100%", Boolean(done), `progress ${await seekBar.inputValue()}`);
       const out = (await out0())?.trim();
       h.check("the progress output reads 100%", out === "100%", out);
       await h.shot(page, "played");
-      const settled = await settleCanvas(page, 'section[aria-label="Preview"] canvas');
+      const settled = await settleCanvas(page, canvas);
       h.check("preview canvas holds still at the end state", settled.settled, `settled=${settled.settled}`);
 
-      const config = page.locator('[aria-label="Config"]').first();
-      const react = page.locator('[aria-label="React"]').first();
-      h.check("Config output section is present", (await config.count()) === 1);
-      h.check("React output section contains an <OrigamiText or <OrigamiSvg snippet",
-        /<Origami(Text|Svg)/.test((await react.textContent()) ?? ""));
-      h.check("the palette control is present on the playground", (await page.locator('button[aria-label^="Colours:"]').count()) >= 1);
+      const take = await openGroup("Take it with you");
+      await take.getByRole("button", { name: "Copy JSON", exact: true }).click();
+      h.check("Config JSON output is present", ((await take.locator(".c-code").textContent()) ?? "").includes('"scene"'));
+      await take.getByRole("button", { name: "Copy React", exact: true }).click();
+      const react = take.locator(".c-code");
+      const snippet = async () => (await react.textContent()) ?? "";
+      h.check("React output contains an <OrigamiText or <OrigamiSvg snippet",
+        /<Origami(Text|Svg)/.test(await snippet()));
       await h.shot(page, "outputs");
 
-      await svgSource.click();
-      const views = page.getByRole("region", { name: "View", exact: true });
-      await views.waitFor();
-      const canvas = 'section[aria-label="Preview"] canvas';
-      const snippet = async () => (await react.textContent()) ?? "";
+      await page.locator(".c-grab").nth(1).click();
+      await page.locator(canvas).waitFor();
+      h.check("Shapes list is present on a shape piece", (await settings.locator('[aria-label="Shapes"]').count()) >= 1);
+      const views = await openGroup("View");
       h.check("the React output has no view while looking from straight above", !/view=|orbit/.test(await snippet()));
-      const working = preview.getByText("Working out the folds…");
+      const working = settings.getByText("Working out the folds…");
       await working.waitFor({ state: "hidden", timeout: 20000 });
       await settleCanvas(page, canvas);
       const above = await canvasHash(page, canvas);
@@ -860,16 +880,15 @@ export const FEATURES = [
         window.blocked = [];
         new PerformanceObserver((list) => list.getEntries().forEach((e) => window.blocked.push(e.duration))).observe({ type: "longtask" });
       });
-      const field = page.locator("#svg");
+      const field = settings.getByRole("textbox", { name: "SVG markup or an emoji" });
       const drawing = await field.inputValue();
       const dots = Array.from({ length: 30 }, (_, i) => `<circle cx="${10 + (i % 6) * 16}" cy="${12 + Math.floor(i / 6) * 18}" r="${4 + (i % 4)}"/>`);
       await field.fill(`<svg viewBox="0 0 100 100">${dots.join("")}</svg>`);
       h.check("a complex drawing says it is being worked out", await working.waitFor({ timeout: 3000 }).then(() => true, () => false));
-      h.check("saving waits for it", await page.getByRole("button", { name: "Save picture" }).isDisabled());
+      h.check("saving waits for it", await take.getByRole("button", { name: "Save picture", exact: true }).isDisabled());
       h.check("a complex drawing is folded", await working.waitFor({ state: "hidden", timeout: 40000 }).then(() => true, () => false));
 
       // What is done to the paper meanwhile goes on when the new fold arrives.
-      const seekBar = preview.getByRole("slider");
       const at = async () => Number(await seekBar.inputValue());
       const more = (n) => `<svg viewBox="0 0 100 100">${dots.slice(0, n).join("")}</svg>`;
       const arrived = () => working.waitFor({ state: "hidden", timeout: 40000 });
@@ -877,29 +896,21 @@ export const FEATURES = [
       await field.fill(more(11));
       await working.waitFor({ timeout: 3000 });
       const waiting = await at();
-      await preview.getByRole("button", { name: "Play", exact: true }).click();
+      await settings.getByRole("button", { name: "Play", exact: true }).click();
       await arrived();
       h.check("Play pressed while it is worked out reaches the end", waiting < 0.5 && Boolean(await h.waitFor(async () => (await at()) > 0.99, { timeout: 5000 })), `from ${waiting} to ${await at()}`);
 
       await seekBar.fill("0.2");
-      await page.locator(canvas).scrollIntoViewIfNeeded();
-      const paper = await page.locator(canvas).boundingBox();
-      const [left, middle] = [paper.x + paper.width * 0.3, paper.y + paper.height / 2];
       await field.fill(more(12));
       await working.waitFor({ timeout: 3000 });
-      await page.mouse.move(left, middle);
-      await page.mouse.down();
-      await page.mouse.move(left + 60, middle, { steps: 4 });
+      await seekBar.fill("0.5");
       const held = await at();
-      h.check("the paper follows a drag while it is worked out", held > 0.2 && (await working.isVisible()), `${held}`);
+      h.check("the progress slider responds while it is worked out", Math.abs(held - 0.5) < 0.02 && (await working.isVisible()), `${held}`);
       await arrived();
       await page.waitForTimeout(200);
       const kept = await at();
-      await page.mouse.move(left + 120, middle, { steps: 4 });
-      const further = await at();
-      await page.mouse.up();
-      h.check("the drag goes on with the new fold", Math.abs(kept - held) < 0.02 && further > kept + 0.05, `${held}, ${kept}, ${further}`);
-      h.check("let go, it comes to rest", Boolean(await h.waitFor(async () => [0, 1].includes(await at()), { timeout: 5000 })), `${await at()}`);
+      h.check("the scrubbed position holds with the new fold", Math.abs(kept - held) < 0.05, `${held}, ${kept}`);
+      await seekBar.fill("1");
 
       // A square beside a dot is folded another way than most drawings.
       await field.fill('<svg viewBox="0 0 100 100"><rect x="5" y="30" width="30" height="30"/><circle cx="70" cy="60" r="20"/></svg>');
@@ -915,7 +926,7 @@ export const FEATURES = [
       h.check("the React output drops the surface again", !/surface=/.test(await snippet()));
 
       await views.getByText("Drag to look around", { exact: true }).click();
-      const looking = preview.locator('canvas[role="application"]');
+      const looking = page.locator('.c-fold[data-selected] canvas[role="application"]');
       await looking.waitFor();
       h.check("the React output carries orbit", / orbit/.test(await snippet()));
       const turn = views.getByRole("slider", { name: /^Turn/ });
@@ -931,31 +942,30 @@ export const FEATURES = [
       await h.shot(page, "looked-around");
       await looking.press("Home");
       h.check("Home goes back to straight above", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) === above, { timeout: 3000 })));
+      await views.getByText("Drag to look around", { exact: true }).click();
 
-      const steps = page.getByRole("region", { name: "Steps", exact: true });
-      const seek = preview.getByRole("slider");
+      const steps = await openGroup("Steps");
       h.check("the React output has no steps while none are set", !/steps=/.test(await snippet()));
-      await steps.getByRole("button", { name: "Strip", exact: true }).click();
-      h.check("choosing Strip moves the preview there", Math.abs(Number(await seek.inputValue()) - 0.4) < 0.01, await seek.inputValue());
+      await steps.getByRole("button", { name: "+ Strip", exact: true }).click();
+      h.check("choosing Strip moves the preview there", Math.abs(Number(await seekBar.inputValue()) - 0.4) < 0.02, await seekBar.inputValue());
       const plain = await canvasHash(page, canvas);
-      await steps.getByRole("button", { name: /^Back of the paper: / }).last().click();
+      await steps.getByRole("button", { name: /^Step back: / }).last().click();
       await steps.getByRole("slider", { name: /^Step tilt/ }).fill("55");
       h.check("styling the strip changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== plain, { timeout: 3000 })));
       h.check("the React output carries the step", /steps=\{\[\{"at":"strip","scene":\{"back":"#[0-9a-f]{6}"\},"view":\{"tilt":55\}\}\]\}/i.test(await snippet()), (await snippet()).slice(-300));
       await steps.scrollIntoViewIfNeeded();
       await h.shot(page, "styled-strip");
-      await steps.getByRole("button", { name: "Figure", exact: true }).click();
+      await seekBar.fill("1");
       h.check("the figure keeps its own style", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) === above, { timeout: 3000 })));
-      await steps.getByRole("button", { name: "Strip", exact: true }).click();
-      await steps.getByRole("button", { name: "Clear this moment" }).click();
+      await steps.getByRole("button", { name: "Remove step 1", exact: true }).click();
       h.check("clearing the moment drops the steps", !/steps=/.test(await snippet()));
 
-      const source = page.getByRole("group", { name: "Show", exact: true });
-      await source.getByRole("button", { name: "Text", exact: true }).click();
-      const fonts = page.getByRole("group", { name: "Font", exact: true });
+      await page.locator(".c-grab").first().click();
+      await page.locator(canvas).waitFor();
+      const fonts = settings.getByRole("group", { name: "Font", exact: true });
       await fonts.waitFor();
       const drawn = async () => (await settleCanvas(page, canvas), canvasHash(page, canvas));
-      await seek.fill(await seek.getAttribute("max"));
+      await seekBar.fill(await seekBar.getAttribute("max"));
       const strips = await drawn();
       h.check("the React output has no font for paper strips", !/"font"/.test(await snippet()));
       await fonts.getByRole("button", { name: "Serif", exact: true }).click();
@@ -963,19 +973,19 @@ export const FEATURES = [
       h.check("the React output carries the font", /"font": \{\s*"family": "Georgia/.test(await snippet()));
       await h.shot(page, "font");
       const plainText = await drawn();
-      await page.getByRole("button", { name: "Add 🦊", exact: true }).click();
+      await settings.getByRole("button", { name: "Add 🦊", exact: true }).click();
       h.check("an emoji joins the text", /🦊/.test(await snippet()) && (await drawn()) !== plainText);
       await h.shot(page, "emoji");
       await fonts.getByRole("button", { name: "Paper strips", exact: true }).click();
       h.check("Paper strips drops the font again", !/"font"/.test(await snippet()));
+      await settings.getByRole("group", { name: "Made from", exact: true }).getByRole("button", { name: "Strips", exact: true }).click();
 
-      const save = page.getByRole("region", { name: "Save", exact: true });
-      const said = save.getByRole("status");
+      const said = take.getByRole("status").last();
       const saved = async (name) => {
-        const [file] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), save.getByRole("button", { name, exact: true }).click()]);
+        const [file] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), take.getByRole("button", { name, exact: true }).click()]);
         return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
       };
-      await seek.fill(await seek.getAttribute("max"));
+      await seekBar.fill(await seekBar.getAttribute("max"));
       const shown = await drawn();
       const picture = await saved("Save picture");
       const size = [picture.bytes.readUInt32BE(16), picture.bytes.readUInt32BE(20)];
@@ -1029,17 +1039,17 @@ export const FEATURES = [
         // Resting starts the spring again, which takes a little longer. The 1.5 s away must not be filmed.
         h.check(`${when} leaves the whole fold in the video, and not the time away`, waited.seconds > film.seconds - 0.3 && waited.seconds < film.seconds + 1.1 && waited.end < 6, `${waited.seconds.toFixed(2)} s of ${film.seconds.toFixed(2)} s, end ${waited.end.toFixed(1)}`);
       }
-      const words = page.locator("#playground-text, textarea, input[type=text]").first();
+      const words = settings.getByRole("textbox", { name: "Text", exact: true });
       const word = await words.inputValue();
       const changed = await interrupted(800, () => words.fill("Paper"));
       h.check("changing the text while recording still films to the end", changed.seconds > film.seconds - 0.3 && changed.end < 6, `${changed.seconds.toFixed(2)} s, end ${changed.end.toFixed(1)}`);
       await words.fill(word);
 
-      await save.getByRole("button", { name: "Save video", exact: true }).click();
+      await take.getByRole("button", { name: "Save video", exact: true }).click();
       await page.waitForTimeout(700);
       const cut = await saved("Stop and save");
-      h.check("Stop and save keeps what was recorded so far", cut.bytes.length > 0 && Boolean(await save.getByRole("button", { name: "Save video", exact: true }).count()), `${cut.name} ${cut.bytes.length} bytes`);
-      await save.scrollIntoViewIfNeeded();
+      h.check("Stop and save keeps what was recorded so far", cut.bytes.length > 0 && Boolean(await take.getByRole("button", { name: "Save video", exact: true }).count()), `${cut.name} ${cut.bytes.length} bytes`);
+      await take.scrollIntoViewIfNeeded();
       await h.shot(page, "saved");
       noErrors(h, "playground", errors);
     },

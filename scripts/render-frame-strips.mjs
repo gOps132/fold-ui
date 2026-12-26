@@ -1,4 +1,4 @@
-// Render labeled contact-sheet frame strips of fold-mode chains on /playground/editor.
+// Render labeled contact-sheet frame strips of fold-mode sequences on /playground.
 //   BASE_URL=http://localhost:3180 OUT=docs/origami-chain PREFIX=after node scripts/render-frame-strips.mjs
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -12,37 +12,34 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await context.newPage();
 
-await page.goto(`${BASE}/playground/editor`, { waitUntil: "networkidle" });
-await page.getByRole("button", { name: "Sequence", exact: true }).click();
+await page.goto(`${BASE}/playground`, { waitUntil: "networkidle" });
+// Select the starter Sequence piece.
+await page.locator(".c-grab").nth(2).click();
 await page.waitForTimeout(350);
+const settings = page.getByRole("complementary", { name: "Settings" });
 
-// Helper: set exact chain targets in /playground/editor via UI controls.
+// Helper: set exact chain targets on /playground via UI controls.
 async function setChain(spec) {
-  await page.getByRole("button", { name: "Reset sequence", exact: true }).click();
+  await settings.getByRole("button", { name: "Reset sequence", exact: true }).click();
   await page.waitForTimeout(200);
-  // Default chain is [0: Square, 1: Apple, 2: Letter A, 3: Heart, 4: Strip].
-  // Remove down to 2 items, add desired items, then remove leftover defaults.
-  // Faster: remove last 3 items -> [Square, Apple], then add desired items and remove unneeded leading ones.
   for (let i = 0; i < 3; i++) {
-    const removes = page.locator('[data-slot=chain-list] button[aria-label^="Remove"]');
+    const removes = settings.locator('[data-slot=chain-list] button[aria-label^="Remove"]');
     const count = await removes.count();
     await removes.nth(count - 1).click();
     await page.waitForTimeout(80);
   }
-  // Now chain has [Square, Apple] (2 items). Append our target spec.
   for (const item of spec) {
     if (item.startsWith("TEXT:")) {
       const txt = item.slice(5);
-      await page.locator("#chain-letter").fill(txt);
-      await page.getByRole("button", { name: "Add text", exact: true }).click();
+      await settings.getByRole("textbox", { name: "New stop: words or emoji" }).fill(txt);
+      await settings.getByRole("button", { name: "Add", exact: true }).click();
     } else {
-      await page.getByRole("button", { name: `+ ${item}`, exact: true }).click();
+      await settings.getByRole("button", { name: `+ ${item}`, exact: true }).click();
     }
     await page.waitForTimeout(100);
   }
-  // Remove the 2 initial leftover items [Square, Apple] at index 0.
   for (let i = 0; i < 2; i++) {
-    await page.locator('[data-slot=chain-list] button[aria-label^="Remove"]').first().click();
+    await settings.locator('[data-slot=chain-list] button[aria-label^="Remove"]').first().click();
     await page.waitForTimeout(80);
   }
   await page.waitForTimeout(250);
@@ -50,23 +47,19 @@ async function setChain(spec) {
 
 async function captureStrip(name, targets, progressList, cols = 6) {
   await setChain(targets);
-  const slider = page.locator("section[aria-label=Preview] input[type=range]");
+  const slider = settings.getByLabel("Progress");
   const frames = [];
 
   for (const p of progressList) {
-    await slider.evaluate((el, v) => {
-      el.value = String(v);
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-    }, p);
+    await slider.fill(String(p));
     await page.waitForTimeout(80);
     const dataUrl = await page.evaluate(() => {
-      const c = document.querySelector("section[aria-label=Preview] canvas");
+      const c = document.querySelector(".c-fold[data-selected] canvas");
       return c.toDataURL("image/png");
     });
     frames.push({ p, dataUrl });
   }
 
-  // Stitch frames into a crisp labeled contact sheet using an offscreen canvas in Chromium.
   const sheetPage = await context.newPage();
   const cellW = 240;
   const cellH = 220;
@@ -108,7 +101,6 @@ async function captureStrip(name, targets, progressList, cols = 6) {
           img.onerror = rej;
           img.src = frames[i].dataUrl;
         });
-        // Preserve aspect ratio centered in cell.
         const scale = Math.min(cellW / img.width, cellH / img.height);
         const dw = img.width * scale;
         const dh = img.height * scale;
@@ -131,12 +123,14 @@ async function captureStrip(name, targets, progressList, cols = 6) {
 const p01 = Array.from({ length: 11 }, (_, i) => +(i / 10).toFixed(1));
 const p02 = Array.from({ length: 21 }, (_, i) => +(i / 10).toFixed(1));
 
-await page.getByLabel("Keep the drawing's colours").check();
+const detailTrigger = settings.getByRole("button", { name: "Detail", exact: true });
+if ((await detailTrigger.getAttribute("aria-expanded")) !== "true") await detailTrigger.click();
+await settings.getByLabel("Keep the drawing's colours").check();
 await page.waitForTimeout(200);
 
-await captureStrip("square-to-apple", ["Square", "Apple"], p01, 6);
-await captureStrip("square-to-letter-a", ["Square", "TEXT:A"], p01, 6);
-await captureStrip("square-to-donut", ["Square", "Ring"], p01, 6);
-await captureStrip("apple-to-letter-to-square", ["Apple", "TEXT:A", "Square"], p02, 7);
+await captureStrip("square-to-apple", ["Square sheet", "Apple"], p01, 6);
+await captureStrip("square-to-letter-a", ["Square sheet", "TEXT:A"], p01, 6);
+await captureStrip("square-to-donut", ["Square sheet", "Ring"], p01, 6);
+await captureStrip("apple-to-letter-to-square", ["Apple", "TEXT:A", "Square sheet"], p02, 7);
 
 await browser.close();

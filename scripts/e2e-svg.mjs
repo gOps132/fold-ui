@@ -1,9 +1,9 @@
-// Browser E2E checks for Origami SVG mode in /playground/editor:
-// - Pastes each of the 6 golden fixtures in SVG mode
+// Browser E2E checks for Origami SVG shapes on the /playground canvas:
+// - Pastes each of the 6 golden fixtures into a shape piece
 // - Captures start (0), mid (0.5), and end (1) screenshots when SHOTS is set
 // - Rasterizes the original SVG in Chromium and asserts canvas silhouette IoU >= 0.95
-// - Verifies "Keep SVG colours", fidelity controls, honest unsupported-feature warnings,
-//   and 5,000-node simplification reporting
+// - Verifies "Keep the drawing's colours", fidelity controls, honest unsupported-feature
+//   warnings, and 5,000-node simplification reporting
 // - Checks zero console errors, zero horizontal overflow, and axe-core clean at 375 & 1280px.
 //
 //   BASE_URL=http://localhost:3180 SHOTS=docs/origami-svg node scripts/e2e-svg.mjs
@@ -32,6 +32,11 @@ async function settled(page, ms) {
   await page.getByText("Working out the folds…").first().waitFor({ state: "hidden", timeout: 20000 });
 }
 
+async function openGroup(page, name) {
+  const trigger = page.getByRole("complementary", { name: "Settings" }).getByRole("button", { name, exact: true });
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+}
+
 async function openPlayground(width, { reduced = false, height = 900 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -41,16 +46,19 @@ async function openPlayground(width, { reduced = false, height = 900 } = {}) {
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
-  await page.goto(`${BASE}/playground/editor`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "SVG", exact: true }).click();
+  await page.goto(`${BASE}/playground`, { waitUntil: "networkidle" });
+  // Starter sheet places the Shape piece second.
+  await page.locator(".c-grab").nth(1).click();
+  const settingsBtn = page.getByRole("button", { name: "Settings", exact: true });
+  if ((await settingsBtn.getAttribute("aria-expanded")) !== "true") await settingsBtn.click();
   await settled(page, 300);
   return { page, errors, context };
 }
 
-// ---- 1. Layout, overflow, console, and axe in SVG mode at 375 & 1280px -----
+// ---- 1. Layout, overflow, console, and axe with a Shape selected at 375 & 1280px -----
 for (const width of [375, 1280]) {
   const { page, errors, context } = await openPlayground(width, { reduced: true });
-  await page.locator("#svg").fill(SVG_FIXTURES.apple);
+  await page.getByLabel("SVG markup or an emoji").fill(SVG_FIXTURES.apple);
   await settled(page, 400);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - innerWidth,
@@ -77,21 +85,19 @@ for (const width of [375, 1280]) {
 // ---- 2. All 6 fixtures: start/mid/end screenshots + silhouette IoU ---------
 {
   const { page, errors, context } = await openPlayground(1280);
-  const textarea = page.locator("#svg");
-  const slider = page.locator("section[aria-label=Preview] input[type=range]");
-  const preview = page.locator("section[aria-label=Preview]");
+  const settings = page.getByRole("complementary", { name: "Settings" });
+  const textarea = settings.getByLabel("SVG markup or an emoji");
+  const slider = settings.getByLabel("Progress");
+  const preview = page.locator(".c-fold[data-selected]");
 
   const seekTo = async (val) => {
-    await slider.evaluate((el, v) => {
-      el.value = String(v);
-      el.dispatchEvent(new Event("input", { bubbles: true }));
-    }, val);
+    await slider.fill(String(val));
     await settled(page, 200);
   };
 
   const measureIoU = async (svgMarkup) =>
     page.evaluate(async (markup) => {
-      const canvas = document.querySelector("section[aria-label=Preview] canvas");
+      const canvas = document.querySelector(".c-fold[data-selected] canvas");
       const cw = canvas.width,
         ch = canvas.height;
       const ctx = canvas.getContext("2d");
@@ -172,7 +178,7 @@ for (const width of [375, 1280]) {
   }
 
   // 2. Explicit opt-in Cut mode: exact IoU >= 0.95 across all 6 fixtures including multi-island & holes.
-  await page.getByRole("button", { name: "Cut paper", exact: true }).click();
+  await settings.getByRole("button", { name: "Cut paper", exact: true }).click();
   await settled(page, 200);
 
   for (const [name, svg] of Object.entries(SVG_FIXTURES)) {
@@ -192,14 +198,15 @@ for (const width of [375, 1280]) {
     check(iou >= 0.95, `cut mode fixture ${name}: rendered silhouette IoU ${iou.toFixed(4)} >= 0.95`);
   }
 
-  // Test "Keep SVG colours" toggle on apple fixture (Cut mode preserves separate green leaf + red body).
+  // Test "Keep the drawing's colours" toggle on apple fixture (Cut mode preserves separate green leaf + red body).
   await textarea.fill(SVG_FIXTURES.apple);
-  await page.getByLabel("Keep the drawing's colours").check();
+  await openGroup(page, "Detail");
+  await settings.getByLabel("Keep the drawing's colours").check();
   await settled(page, 300);
   await seekTo(1);
   if (SHOTS) await preview.screenshot({ path: `${SHOTS}/after-apple-colors.png` });
   const hasGreenAndRed = await page.evaluate(() => {
-    const canvas = document.querySelector("section[aria-label=Preview] canvas");
+    const canvas = document.querySelector(".c-fold[data-selected] canvas");
     const d = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height).data;
     let red = 0,
       green = 0;
@@ -213,7 +220,7 @@ for (const width of [375, 1280]) {
   check(hasGreenAndRed, "Keep SVG colours renders both red apple body and green leaf");
 
   // Switch back to default Fold mode for remaining warning checks.
-  await page.getByRole("button", { name: "Uncut paper", exact: true }).click();
+  await settings.getByRole("button", { name: "Uncut paper", exact: true }).click();
   await settled(page, 200);
 
   // Test honest warnings for unsupported features.
