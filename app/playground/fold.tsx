@@ -4,6 +4,7 @@ import * as React from "react";
 import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
 import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { OrigamiEngine } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import type { Fold as PaperFold, FoldMark, FoldTiming } from "@/registry/fold-ui/lib/fold-ui/origami/fold-timing";
 import { createOrigami, type OrigamiController, type OrigamiOptions } from "@/registry/fold-ui/lib/fold-ui/origami/sdk";
 import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
 import type { Fold } from "@/lib/fold-word";
@@ -29,6 +30,12 @@ export type Handle = {
   jump(folded: boolean): void;
   /** Draws the present frame again, as a saved picture needs it. */
   repaint(): void;
+  /** The separate folds of one target, in order. Empty for paper that folds all at once. */
+  folds(target: number): PaperFold[];
+  /** The timing nearest to `wanted` that keeps paper out of paper. */
+  limit(target: number, fold: string, wanted: FoldTiming): FoldTiming;
+  /** Points out one fold on the paper, or none. */
+  mark(fold: FoldMark | undefined): void;
   /** Follows progress changes without re-rendering the canvas. */
   watch(fn: (progress: number, max: number) => void): () => void;
   /** Follows ready and chain report updates without re-rendering the canvas. */
@@ -142,6 +149,9 @@ function Words({ item, paper, fresh, active, register }: Props) {
         engine.seek(at.current);
       },
       repaint: () => engine.setProgress(engine.progress),
+      folds: () => [],
+      limit: (_target, _fold, wanted) => wanted,
+      mark: () => {},
       watch: (fn) => {
         watchers.current.add(fn);
         fn(at.current, 1);
@@ -175,6 +185,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
   // The end a fold under way is heading for, true when folded: the SDK does not tell.
   const goal = React.useRef<boolean | undefined>(undefined);
   const onViewRef = React.useRef(onViewChange);
+  const mark = React.useRef<FoldMark | undefined>(undefined);
   const watchers = React.useRef(new Set<(progress: number, max: number) => void>());
   const reportWatchers = React.useRef(new Set<(ready: boolean, report: ChainReport | undefined) => void>());
   const orbiting = Boolean(selected && item.orbit);
@@ -217,6 +228,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
     };
     const made = createOrigami(el, {
       ...latest.current,
+      mark: mark.current,
       start: rest.current ?? (fresh ? 0 : ends.current),
       onBaseViewChange: (view) => onViewRef.current?.(view),
       onProgress: notify,
@@ -282,6 +294,12 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
         made.seek(folded ? made.maxProgress : 0);
       },
       repaint: () => made.seek(made.progress),
+      folds: (target) => made.folds(target),
+      limit: (target, id, wanted) => made.limit(target, id, wanted),
+      mark: (fold) => {
+        mark.current = fold;
+        made.update({ mark: fold });
+      },
       watch: (fn) => {
         watchers.current.add(fn);
         const max = made.maxProgress || ends.current || 1;
@@ -312,6 +330,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
     if (!active) return;
     fold.current?.update({
       ...latest.current,
+      mark: mark.current,
       onBaseViewChange: (view) => onViewRef.current?.(view),
       onProgress: (progress) => {
         const max = fold.current?.maxProgress || ends.current || 1;

@@ -17,6 +17,7 @@ import {
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { decompose } from "@/registry/fold-ui/lib/fold-ui/origami/decompose";
+import type { Fold, FoldTiming } from "@/registry/fold-ui/lib/fold-ui/origami/fold-timing";
 import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
 import { listStandardShapes } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import type { FoldStep, Moment, StepStyle, StyleKey } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
@@ -262,14 +263,28 @@ function Scrub({ item, handle }: { item: Item; handle: () => Handle | undefined 
   );
 }
 
-function Range({ label, min, max, step, value, onChange }: {
+function Range({ label, min, max, step, value, onChange, onRelease }: {
   label: string; min: number; max: number; step: number; value: number; onChange: (value: number) => void;
+  /** Called once a drag ends or a key moved it, for changes too slow to follow the pointer. */
+  onRelease?: (value: number) => void;
 }) {
   const id = React.useId();
+  // The browser's own "change" never comes for a range React keeps the value of, so the ways a move ends are watched.
+  const moved = React.useRef(false);
+  const release = (e: React.SyntheticEvent<HTMLInputElement>) => {
+    if (!moved.current) return;
+    moved.current = false;
+    onRelease?.(Number(e.currentTarget.value));
+  };
   return (
     <div className="p-range">
       <label htmlFor={id}>{label}</label>
-      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <input id={id} type="range" onPointerUp={release} onKeyUp={release} onBlur={release} min={min} max={max} step={step} value={value}
+        onChange={(e) => {
+          moved.current = true;
+          onChange(Number(e.target.value));
+        }}
+      />
       <output htmlFor={id}>{Number(value.toFixed(step < 0.01 ? 4 : step < 1 ? 2 : 0))}</output>
     </div>
   );
@@ -841,6 +856,212 @@ function StepsEditor({ item, printed, handle, onChange }: {
   );
 }
 
+const FOLD_NAMES: Record<Fold["kind"], string> = {
+  pleat: "Pleat into a strip", turn: "Turn", wall: "Cross a gap", fold: "Fold",
+};
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+const moved = ({ start, length, usual }: Fold) =>
+  Math.abs(start - usual.start) > 1e-6 || Math.abs(length - usual.length) > 1e-6;
+
+/** Every fold of a shape in order: choose one to see its crease on the paper and to change when it happens. */
+function FoldsEditor({ item, handle, chosen, onChoose, onChange }: {
+  item: Item;
+  handle: () => Handle | undefined;
+  chosen: string | undefined;
+  onChoose: (fold: string | undefined) => void;
+  onChange: (change: Partial<Item>) => void;
+}) {
+  const last = item.kind === "chain" ? item.chain.length - 1 : 1;
+  const [picked, setPicked] = React.useState(last);
+  const target = Math.min(picked, last);
+  const [{ ready, folds }, setList] = React.useState<{ ready: boolean; folds: Fold[] }>({ ready: false, folds: [] });
+  const [draft, setDraft] = React.useState<FoldTiming>();
+  const [said, setSaid] = React.useState("");
+  const list = React.useRef<HTMLOListElement>(null);
+  const handleRef = React.useRef(handle);
+  // A fold moved in time takes the paper with it, once the paper is folded anew.
+  const follow = React.useRef<string | undefined>(undefined);
+  React.useEffect(() => {
+    handleRef.current = handle;
+  });
+
+  React.useEffect(() => {
+    let stop: (() => void) | undefined;
+    let frame = 0;
+    const attach = () => {
+      const current = handleRef.current();
+      if (!current) {
+        frame = requestAnimationFrame(attach);
+        return;
+      }
+      stop = current.watchReport((now) => {
+        const next = now ? current.folds(target) : [];
+        setList({ ready: now, folds: next });
+        const fold = now ? next.find((f) => f.id === follow.current) : undefined;
+        if (!fold) return;
+        follow.current = undefined;
+        current.seek((fold.from + fold.to) / 2);
+      });
+    };
+    attach();
+    return () => {
+      cancelAnimationFrame(frame);
+      stop?.();
+    };
+  }, [target, item.method, item.kind]);
+
+  const index = folds.findIndex((fold) => fold.id === chosen);
+  const active = index < 0 ? undefined : folds[index];
+  const mark = active?.id;
+  React.useEffect(() => {
+    handleRef.current()?.mark(mark === undefined ? undefined : { target, fold: mark });
+  }, [target, mark]);
+  React.useEffect(() => () => handleRef.current()?.mark(undefined), []);
+
+  // Scrolls the list alone, never the panel around it.
+  React.useEffect(() => {
+    const box = list.current;
+    const row = box?.children[index] as HTMLElement | undefined;
+    if (!box || !row) return;
+    const [top, bottom] = [row.offsetTop - box.offsetTop, row.offsetTop - box.offsetTop + row.offsetHeight];
+    if (top < box.scrollTop) box.scrollTop = top;
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTop = bottom - box.clientHeight;
+  }, [index]);
+
+  const choose = (at: number, focus = false) => {
+    const fold = folds[at];
+    if (!fold) return;
+    setDraft(undefined);
+    setSaid("");
+    onChoose(fold.id);
+    handle()?.seek((fold.from + fold.to) / 2);
+    if (focus) list.current?.querySelectorAll<HTMLButtonElement>("button")[at]?.focus({ preventScroll: true });
+  };
+
+  const setTimings = (timings: Record<string, FoldTiming>) => {
+    const all = { ...item.folds };
+    if (Object.keys(timings).length) all[target] = timings;
+    else delete all[target];
+    follow.current = chosen;
+    onChange({ folds: Object.keys(all).length ? all : undefined });
+  };
+  const own = item.folds?.[target] ?? {};
+
+  const place = (wanted: FoldTiming) => {
+    if (!active) return;
+    const got = handle()?.limit(target, active.id, wanted) ?? wanted;
+    const timing = { start: Number(got.start.toFixed(6)), length: Number(got.length.toFixed(6)) };
+    const held = Math.abs(got.start - wanted.start) > 0.005 || Math.abs(got.length - wanted.length) > 0.005;
+    setDraft(undefined);
+    setSaid(held ? "Held at the nearest timing that keeps the paper from running into itself." : "");
+    setTimings({ ...own, [active.id]: timing });
+  };
+  const usual = () => {
+    if (!active) return;
+    const rest = { ...own };
+    delete rest[active.id];
+    setSaid("");
+    setTimings(rest);
+  };
+
+  const shown = draft ?? active;
+  const nameOf = (fold: Fold, i: number) =>
+    `${i + 1}. ${fold.letter ? `${fold.letter}: ${FOLD_NAMES[fold.kind].toLowerCase()}` : FOLD_NAMES[fold.kind]}`;
+
+  return (
+    <div className="grid gap-3">
+      {item.kind === "chain" && (
+        <Choice
+          label="Folds of"
+          value={String(target)}
+          options={item.chain.map((_, i) => String(i))}
+          name={(opt) => `${Number(opt) + 1}. ${stopName(item.chain[Number(opt)] ?? "")}`}
+          onChange={(opt) => {
+            setPicked(Number(opt));
+            setDraft(undefined);
+            setSaid("");
+            onChoose(undefined);
+          }}
+        />
+      )}
+      {!folds.length ? (
+        <p className="t-small text-ink-2" aria-live="polite">
+          {!ready
+            ? WORKING
+            : isWords(item) || item.morphMode === "cut"
+              ? "This paper folds all at once. Choose Uncut paper to set each fold."
+              : "This shape has no separate folds."}
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <Act data-line="" disabled={index === 0} onClick={() => choose(index < 0 ? 0 : index - 1)}>Previous fold</Act>
+            <Act data-line="" disabled={index === folds.length - 1} onClick={() => choose(index + 1)}>Next fold</Act>
+            <span className="t-small text-ink-2">{index < 0 ? `${folds.length} folds` : `${index + 1} of ${folds.length}`}</span>
+          </div>
+          <ol
+            ref={list}
+            data-slot="folds-list"
+            aria-label="Folds in order"
+            className="c-folds"
+            onKeyDown={(e) => {
+              const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: folds.length - 1 }[e.key];
+              if (to === undefined || e.altKey || e.ctrlKey || e.metaKey) return;
+              e.preventDefault();
+              e.stopPropagation();
+              choose(Math.min(folds.length - 1, Math.max(0, to)), true);
+            }}
+          >
+            {folds.map((fold, i) => {
+              const at = i === index && shown ? shown : fold;
+              return (
+                <li key={fold.id}>
+                  <button
+                    type="button"
+                    className="c-fold-row"
+                    tabIndex={i === Math.max(0, index) ? 0 : -1}
+                    aria-current={i === index ? "true" : undefined}
+                    aria-label={`${nameOf(fold, i)}, ${percent(at.start)} to ${percent(at.start + at.length)}${moved(fold) ? ", changed" : ""}`}
+                    onClick={() => choose(i)}
+                  >
+                    <span className="truncate">{nameOf(fold, i)}{moved(fold) ? " *" : ""}</span>
+                    <span className="c-fold-track" aria-hidden="true">
+                      <span style={{ left: percent(at.start), width: percent(at.length) }} />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          {active && shown && (
+            <div className="c-step-editor">
+              <Range
+                label="Starts at" min={0} max={0.98} step={0.01} value={shown.start}
+                onChange={(start) => setDraft({ start, length: Math.min(shown.length, 1 - start) })}
+                onRelease={(start) => place({ start, length: Math.min(active.length, 1 - start) })}
+              />
+              <Range
+                label="Lasts" min={0.02} max={1} step={0.01} value={shown.length}
+                onChange={(length) => setDraft({ start: Math.min(shown.start, 1 - length), length })}
+                onRelease={(length) => place({ start: Math.min(active.start, 1 - length), length })}
+              />
+              <p role="status" className="t-small text-ink-2">{said}</p>
+              <div className="flex flex-wrap gap-2">
+                <Act data-line="" disabled={!own[active.id]} onClick={usual}>Usual timing</Act>
+              </div>
+            </div>
+          )}
+          {Object.keys(own).length > 0 && (
+            <div>
+              <Act data-line="" onClick={() => { setSaid(""); setTimings({}); }}>Reset every fold</Act>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
 export function FoldSettings({ active = true, item, printed, handle, recorder, onChange, onDuplicate, onDelete }: {
   active?: boolean;
   item: Item;
@@ -875,6 +1096,7 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
       });
   const handleRef = React.useRef(handle);
   handleRef.current = handle;
+  const [chosen, setChosen] = React.useState<string>();
   const [meta, setMeta] = React.useState<{ ready: boolean; report: ChainReport | undefined }>(() => ({
     ready: handle()?.ready() ?? plain,
     report: handle()?.report(),
@@ -1091,6 +1313,9 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
           )}
         </CollapsibleGroup>
       )}
+      <CollapsibleGroup title="Folds">
+        <FoldsEditor item={item} handle={handle} chosen={chosen} onChoose={setChosen} onChange={onChange} />
+      </CollapsibleGroup>
       {!plain && (
         <CollapsibleGroup title="Steps">
           <StepsEditor item={item} printed={printed} handle={handle} onChange={onChange} />
@@ -1114,7 +1339,12 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
         />
         <Save
           active={active}
-          canvas={() => handle()?.canvas ?? null}
+          canvas={() => {
+            // A picture or video shows the paper alone, without the fold pointed out on it.
+            handle()?.mark(undefined);
+            setChosen(undefined);
+            return handle()?.canvas ?? null;
+          }}
           ready={meta.ready}
           player={() => handle()?.player() ?? null}
           recorder={recorder}

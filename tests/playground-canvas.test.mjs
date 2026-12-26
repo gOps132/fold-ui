@@ -621,3 +621,46 @@ test("sequence word stop fonts travel through targetsOf, saved boards, undo, and
   const cleared = updateItem(updated, id, { chainFonts: [null, null, null] });
   assert.equal(cleared.items[0].chainFonts, undefined);
 });
+
+test("fold timings validate, survive saved boards and undo, go with every export, and leave when their shape does", () => {
+  const paper = { ...theme, face: "#111111", back: "#eeeeee" };
+  let board = addItem(addItem(emptyBoard(), "shape", { x: 0, y: 0 }), "chain", { x: 400, y: 0 });
+  const [shape, chain] = board.items;
+  const wanted = { 1: { 0: { start: 0, length: 0.3 }, 12: { start: 0.5, length: 0.25 } } };
+
+  const messy = updateItem(board, shape.id, {
+    folds: {
+      1: { 0: { start: -2, length: 9 }, "0.4": { start: 0.1, length: 0.2 }, nope: { start: 0, length: 1 }, 3: { start: "0", length: 1 } },
+      7: { 0: { start: 0, length: 1 } },
+      __proto__x: { 0: { start: 0, length: 1 } },
+    },
+  }).items[0].folds;
+  assert.deepEqual(messy, { 1: { 0: { start: 0, length: 1 }, "0.4": { start: 0.1, length: 0.2 } } });
+  assert.equal(updateItem(board, shape.id, { folds: { 1: {} } }).items[0].folds, undefined);
+
+  const chainFolds = { 0: { 0: { start: 0, length: 0.2 } }, 1: { 2: { start: 0.4, length: 0.3 } } };
+  const edited = updateItem(updateItem(board, shape.id, { folds: wanted }), chain.id, { folds: chainFolds });
+  const after = commit({ now: board, past: [] }, edited, "folds");
+  assert.equal(undo(after).now.items[0].folds, undefined, "undo takes the timings away");
+  const saved = parseBoard(JSON.stringify(edited));
+  assert.deepEqual(saved.items.map((item) => item.folds), [wanted, chainFolds]);
+  assert.deepEqual(duplicateItem(edited, shape.id).items.at(-1).folds, wanted);
+
+  const whole = sceneSnippet(edited, paper);
+  for (const item of edited.items) {
+    const { targets } = canvasFoldOptions(item, paper);
+    assert.deepEqual(targets.map((target) => target.folds), targets.map((_, i) => item.folds[i]));
+    const { json, react } = itemConfig(item, paper);
+    assert.deepEqual(JSON.parse(json).targets, JSON.parse(JSON.stringify(targets)), `${item.kind} JSON`);
+    for (const code of [react, whole]) assert.ok(code.replace(/\s+/g, "").includes(JSON.stringify(item.folds[1])), `${item.kind} React`);
+  }
+
+  // Looks and place keep them. A new shape or way of folding drops them.
+  const kept = (id, change) => updateItem(edited, id, change).items.find((item) => item.id === id).folds;
+  assert.deepEqual(kept(shape.id, { x: 90, tilt: 20, table: true, style: { paper: "#b83232" } }), wanted);
+  assert.equal(kept(shape.id, { shape: "B" }), undefined);
+  assert.equal(kept(shape.id, { morphMode: "cut" }), undefined);
+  assert.equal(kept(shape.id, { startShape: "strip" }), undefined);
+  // In a sequence, only the shape that changed loses its timings.
+  assert.deepEqual(kept(chain.id, { chain: chain.chain.map((value, i) => (i === 1 ? "Q" : value)) }), { 0: chainFolds[0] });
+});

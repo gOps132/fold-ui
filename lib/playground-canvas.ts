@@ -3,6 +3,7 @@
  * Everything here is pure, so it can be saved, copied out and tested without a page.
  */
 import { presets, schema, type MorphMode, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
+import type { FoldTiming } from "@/registry/fold-ui/lib/fold-ui/origami/fold-timing";
 import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
 import { lanesOf } from "@/registry/fold-ui/lib/fold-ui/origami/letters";
 import {
@@ -55,6 +56,8 @@ export type Item = {
   orbit?: boolean;
   /** Style and view overrides at named moments or exact progress points of the fold. */
   steps?: FoldStep[];
+  /** When folds happen that were moved by hand: by place in `targetsOf`, then by the fold's id. */
+  folds?: Record<string, Record<string, FoldTiming>>;
   /** What starts the piece in exported code and preview: press, load or scroll. */
   starts?: Starts;
 };
@@ -203,6 +206,9 @@ export function updateItem(board: Board, id: string, change: Partial<Omit<Item, 
       const steps = readSteps(next.steps, maxProgress);
       if (steps) next.steps = steps;
       else delete next.steps;
+      const folds = readFolds("folds" in change ? next.folds : keptFolds(item, next), next);
+      if (folds) next.folds = folds;
+      else delete next.folds;
       if (next.starts !== "press" && next.starts !== "load" && next.starts !== "scroll") delete next.starts;
       return foldable(next);
     }),
@@ -375,6 +381,36 @@ function readChainFonts(value: unknown, chain: readonly string[]): (FontSpec | n
   return out.some(Boolean) ? out : undefined;
 }
 
+/** How many targets a piece folds through. */
+const targetCount = (item: Item) => (item.kind === "chain" ? item.chain.length : 2);
+
+/** Timings that name a fold a target of this piece could have. The SDK ignores folds a shape turns out not to have. */
+function readFolds(value: unknown, item: Item): Item["folds"] {
+  const out: NonNullable<Item["folds"]> = {};
+  for (const [target, given] of Object.entries(record(value))) {
+    if (!/^\d{1,4}$/.test(target) || Number(target) >= targetCount(item)) continue;
+    const timings: Record<string, FoldTiming> = {};
+    for (const [id, raw] of Object.entries(record(given))) {
+      const { start, length } = record(raw);
+      if (!/^(\d{1,4}\.)?\d{1,5}$/.test(id) || !Number.isFinite(start) || !Number.isFinite(length)) continue;
+      timings[id] = { start: between(start, 0, 1, 0), length: between(length, 0, 1, 1) };
+    }
+    if (Object.keys(timings).length) out[target] = timings;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** What decides the folds of one target: with any of it changed, timings set for them mean nothing. */
+function foldsFrom(item: Item, target: number) {
+  const way = [item.startShape, item.morphMode, item.tolerance, item.maxPanels];
+  if (item.kind === "chain") return JSON.stringify([...way, item.chain[target], item.chainFonts?.[target] ?? null]);
+  return JSON.stringify(item.kind === "text" ? [...way, item.method, item.text, item.font ?? null] : [...way, item.shape]);
+}
+
+const keptFolds = (before: Item, after: Item) =>
+  before.folds &&
+  Object.fromEntries(Object.entries(before.folds).filter(([k]) => foldsFrom(before, +k) === foldsFrom(after, +k)));
+
 function readSteps(value: unknown, maxProgress: number): FoldStep[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const out: FoldStep[] = [];
@@ -523,6 +559,8 @@ function readItem(value: unknown, taken: Item[]): Item | undefined {
   const maxProgress = item.kind === "chain" ? Math.max(1, item.chain.length - 1) : 1;
   const steps = readSteps(given.steps, maxProgress);
   if (steps) item.steps = steps;
+  const folds = readFolds(given.folds, item);
+  if (folds) item.folds = folds;
   if (given.starts === "press" || given.starts === "load" || given.starts === "scroll") item.starts = given.starts;
   return foldable(item);
 }
@@ -592,8 +630,19 @@ const drawing = (value: string) => !emojiShape(value);
 /** Whether the text engine folds it. Everything else goes through the SDK. */
 export const isWords = (item: Item) => item.kind === "text" && item.method !== "morph";
 
-/** What a fold of the SDK goes through, in order. */
+/** What a fold of the SDK goes through, in order, with the timings set by hand. */
 export function targetsOf(item: Item): OrigamiTarget[] {
+  return shapesOf(item).map((target, i) => {
+    const folds = item.folds?.[i];
+    return folds ? { ...target, folds } : target;
+  });
+}
+
+/** The markup a drawing is exported as. One with timings goes as a target, which can carry them. */
+const markupOf = (item: Item) =>
+  item.kind === "shape" && drawing(item.shape) && !item.folds ? item.shape : undefined;
+
+function shapesOf(item: Item): OrigamiTarget[] {
   if (item.kind === "chain") return item.chain.map((value, i) => stop(value, item.chainFonts?.[i]));
   if (item.kind === "text") {
     return [
@@ -612,7 +661,7 @@ function source(item: Item, theme: Printed & Partial<Colours>) {
   const scene = sceneOf(item, palette);
   if (isWords(item)) return { scene, theme };
   const view = { tilt: item.tilt, turn: item.turn };
-  const svg = item.kind === "shape" && drawing(item.shape) ? item.shape : undefined;
+  const svg = markupOf(item);
   const steps = activeSteps(item);
   const starts = effectiveStarts(item);
   return {
@@ -658,7 +707,7 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
       element = `<OrigamiText text={${JSON.stringify(text)}}${props.join("")} />`;
     } else {
       const starts = effectiveStarts(item);
-      const isSvg = item.kind === "shape" && drawing(item.shape);
+      const isSvg = markupOf(item) !== undefined;
       const fidelity = customFidelity({ tolerance: item.tolerance, maxPanels: item.maxPanels });
       const view = { tilt: Math.round(item.tilt), turn: Math.round(item.turn) };
       const steps = activeSteps(item);
@@ -667,7 +716,7 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
         usesFold = true;
         const opts: Record<string, unknown> = {
           targets: isSvg ? item.shape : targetsOf(item),
-          label: isSvg ? "Folded drawing" : item.kind === "text" ? text : "Folded chain",
+          label: isSvg ? "Folded drawing" : item.kind === "text" ? text : item.kind === "shape" ? "Folded drawing" : "Folded chain",
           scene: style,
           themed: false,
           ...(item.startShape !== "square" ? { startShape: item.startShape } : {}),
@@ -696,7 +745,7 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
           element = `<OrigamiSvg svg={${JSON.stringify(item.shape)}} label="Folded drawing"${props.join("")} />`;
         } else {
           used.set("OrigamiChain", "origami-chain");
-          element = `<OrigamiChain targets={${JSON.stringify(targetsOf(item))}} label={${JSON.stringify(item.kind === "text" ? text : "Folded chain")}}${props.join("")} />`;
+          element = `<OrigamiChain targets={${JSON.stringify(targetsOf(item))}} label={${JSON.stringify(item.kind === "text" ? text : item.kind === "shape" ? "Folded drawing" : "Folded chain")}}${props.join("")} />`;
         }
       }
     }
