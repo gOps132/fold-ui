@@ -4,7 +4,7 @@
 
 Most web component libraries treat the interface as nested boxes that appear, slide, or fade. Fold Foundation starts from a different physical contract: **content lives on two-sided sheets of paper connected by creases**. Surfaces unfold into view, turn over to expose their reverse side, or pleat shut while conserving physical length.
 
-Plain building blocks and all seventeen components use pure CSS 3D transforms and **never import the origami solver or canvas engine**. Only `origami-figure` depends on `origami-sdk`.
+Plain building blocks and all seventy components use pure CSS 3D transforms and **never import the origami solver or canvas engine**. Only `origami-figure` depends on `origami-sdk`.
 
 ---
 

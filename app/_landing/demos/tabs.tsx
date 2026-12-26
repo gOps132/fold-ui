@@ -14,9 +14,11 @@ function Strip({ count, raised }: { count: number; raised: boolean }) {
   const motion = useSpring(
     angle,
     (a) => {
-      const full = box.current!.offsetWidth;
+      // A resize can still redraw after the strip has left the page.
+      if (!box.current || !row.current) return;
+      const full = box.current.offsetWidth;
       const covered = pleat(panels.current, Array(count).fill(full / count), Array(count).fill(a), "x", raised);
-      row.current!.style.transform = `rotateX(-24deg) translateX(${(full - covered) / 2}px)`;
+      row.current.style.transform = `rotateX(-24deg) translateX(${(full - covered) / 2}px)`;
     },
     { k: 120, c: 15, eps: 0.05 },
   );
