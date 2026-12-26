@@ -6,11 +6,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BandSheet, solveBand } from "../registry/fold-ui/lib/fold-ui/origami/band.ts";
+import { compileChain } from "../registry/fold-ui/lib/fold-ui/origami/chain.ts";
 import {
   normalizeRegionsToBox,
   resolveTarget,
   svgTarget,
 } from "../registry/fold-ui/lib/fold-ui/origami/morph.ts";
+import { paintOrder } from "../registry/fold-ui/lib/fold-ui/origami/paint-order.ts";
+import { lookFrom } from "../registry/fold-ui/lib/fold-ui/origami/view.ts";
 import { map } from "../registry/fold-ui/lib/fold-ui/origami/geometry.ts";
 import { FIX } from "./fixtures/uncut-shapes.mjs";
 import { crossings } from "./helpers/crossings.mjs";
@@ -243,17 +246,162 @@ for (const name of ["bars", "dots", "specks", "nested", "wide"])
         points.forEach((p, k) => assert.ok(Math.hypot(...sub(p, before[i].points[k])) < 1e-3, "paper jumps at the end")),
       );
     }
-    const shown = new Set(corners(sheet, 1).map((f) => sheet.shell[f.face].piece));
-    assert.equal(shown.size, new Set(sheet.shell.map((f) => f.piece)).size, "a piece of the strip is missing");
+    const shown = new Set(corners(sheet, 1).map((f) => sheet.outside[f.face].piece));
+    assert.equal(shown.size, new Set(sheet.outside.map((f) => f.piece)).size, "a piece of the strip is missing");
   });
 
 for (const name of ["bars", "specks", "nested", "wide"])
   test(`paper never passes through itself while ${name} folds and its walls are pressed`, () => {
     const { sheet } = solve(name);
-    const outer = (t) => sheet.evaluateShown(t).filter((f) => sheet.shell[f.face].ply === 0);
+    const outer = (t) => sheet.evaluateShown(t).filter((f) => sheet.outside[f.face].ply === 0);
     const { turnsEnd } = sheet;
     for (let k = 0; k < 40; k++) {
       const t = k < 28 ? 0.4 + ((turnsEnd - 0.4) * (k + 0.5)) / 28 : turnsEnd + ((1 - turnsEnd) * (k - 27.5)) / 12;
       assert.equal(crossings(outer(t)), 0, `crossing at t=${t.toFixed(3)}`);
     }
   });
+
+test("pressing walls on asymmetric parts does not shift flat parts sideways", () => {
+  const cases = [
+    ["asym-rects", draw('<rect x="0" y="2" width="15" height="15"/><rect x="120" y="2" width="15" height="15"/>', "0 0 135 20")],
+    ["asym-circles", draw('<circle cx="10" cy="50" r="5"/><circle cx="90" cy="50" r="5"/>')],
+  ];
+  for (const [label, svg] of cases) {
+    const { regions } = resolveTarget(svgTarget(svg, {}, label), {});
+    const { sheet } = solveBand(SQUARE, normalizeRegionsToBox(regions, [8, 8, 92, 92], 72).regions);
+    assert.ok(sheet.turnsEnd < 1);
+    const before = new Map(corners(sheet, sheet.turnsEnd).filter(flat).map((f) => [f.face, f.points]));
+    for (const share of [0.1, 0.3, 0.6, 0.9, 1 - 1e-6, 1]) {
+      const now = corners(sheet, sheet.turnsEnd + (1 - sheet.turnsEnd) * share).filter((f) => before.has(f.face));
+      assert.equal(now.length, before.size);
+      for (const { face, points } of now)
+        points.forEach((p, i) => {
+          const from = before.get(face)[i];
+          assert.ok(Math.hypot(p[0] - from[0], p[1] - from[1]) < 1e-6, `${label} drifted sideways at ${share}`);
+        });
+    }
+  }
+});
+
+test("wall folds carry only their entry and exit hinges, not internal pressing creases", () => {
+  for (const name of ["bars", "dots"]) {
+    const { sheet } = solve(name);
+    const plies = Math.max(...sheet.outside.map((f) => f.ply)) + 1;
+    const wallFolds = sheet.folds().filter((f) => f.kind === "wall");
+    assert.ok(wallFolds.length > 0);
+    for (const fold of wallFolds)
+      assert.ok(
+        fold.creases.length <= 2 * plies,
+        `${name} wall fold ${fold.id} has ${fold.creases.length} creases (expected at most ${2 * plies})`,
+      );
+  }
+  const compiled = compileChain([{ shape: "square" }, { svg: HOSTILE.bars }], { surface: "none" });
+  const wallFold = compiled.folds(1).find((f) => f.kind === "wall");
+  assert.ok(wallFold);
+  const mid = (wallFold.from + wallFold.to) / 2;
+  const marked = compiled
+    .evaluate(mid, { mark: { target: 1, fold: wallFold.id } }, true)
+    .panels.reduce((n, p) => n + (p.marked?.length ?? 0), 0);
+  assert.ok(marked > 0 && marked <= 8, `expected <= 8 marked segments on bars wall fold, got ${marked}`);
+});
+
+test("unpressed tall walls carry their outer hinge crease, never an interior pressing crease", () => {
+  const onVertex = (pt, poly) => poly.some((v) => Math.hypot(pt[0] - v[0], pt[1] - v[1]) < 1e-6);
+  for (const name of ["bars", "dots"]) {
+    const { sheet } = solve(name);
+    const tree = sheet.outsideTree();
+    let checked = 0;
+    for (const s of sheet.evaluateShown(0.6)) {
+      const f = sheet.outside[s.face];
+      if (!f.edgeOn) continue;
+      const crease = s.crease ?? tree.crease[s.face];
+      if (!crease) continue;
+      checked++;
+      assert.ok(
+        onVertex(crease[0], s.poly) && onVertex(crease[1], s.poly),
+        `${name} face ${s.face} has interior crease on unpressed tall wall`,
+      );
+    }
+    assert.ok(checked > 0);
+  }
+});
+
+test("tilted pressed walls keep the same frontmost leg and paper side at t = 1", () => {
+  const area = (pts) => {
+    let a = 0;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+    return a / 2;
+  };
+  const inside = (pt, poly) => {
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i];
+      const [xj, yj] = poly[j];
+      if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  const grid6 = draw(
+    Array.from({ length: 6 }, (_, i) => `<circle cx="${20 + (i % 3) * 30}" cy="${20 + Math.floor(i / 3) * 30}" r="8"/>`).join(""),
+    "0 0 100 70",
+  );
+  for (const [name, svg] of [["bars", HOSTILE.bars], ["6-circles", grid6]]) {
+    for (const surface of ["none", "table"]) {
+      const compiled = compileChain([{ shape: "square" }, { svg }], { surface });
+      for (const turn of [0, 35, 90, 145, 210, 300]) {
+        const cam = lookFrom({ tilt: 50, turn }, [0, 0]);
+        const project = (t, angle = 180) => {
+          const frame = compiled.evaluate(t, { angle }, true);
+          const faces = [];
+          for (const panel of frame.panels) {
+            assert.ok(panel.stack === 1 || panel.stack === -1, `${name} panel missing stack direction`);
+            const pose = cam.eye(panel.pose);
+            const pts = panel.poly.map((p) => map(pose, p));
+            const shape = pts.map(([x, y]) => [x, y]);
+            const heights = pts.map(([, , z]) => z);
+            const up = area(shape) * area(panel.poly) >= 0;
+            if (panel.outward && panel.outward > 0 !== up) continue;
+            const layer = panel.stack > 0 === up ? panel.layer : -panel.layer;
+            faces.push({ panel, shape, heights, layer, up });
+          }
+          const order = paintOrder(faces.map((f) => ({ shape: f.shape, heights: f.heights, layer: f.layer, coverable: true })));
+          return { faces, order };
+        };
+        const topAt = (proj, face) => {
+          const cx = face.shape.reduce((s, p) => s + p[0], 0) / face.shape.length;
+          const cy = face.shape.reduce((s, p) => s + p[1], 0) / face.shape.length;
+          for (let k = proj.order.length - 1; k >= 0; k--) {
+            const g = proj.faces[proj.order[k]];
+            if (inside([cx, cy], g.shape)) return g;
+          }
+          return null;
+        };
+        const atEnd = project(1, 180);
+        for (const [label, near] of [
+          ["t=1-1e-6", project(1 - 1e-6, 180)],
+          ["angle=180*(1-1e-6)", project(1, 180 * (1 - 1e-6))],
+        ]) {
+          const byRaw = new Map(near.faces.map((f) => [f.panel.layer, f]));
+          for (const f1 of atEnd.faces) {
+            if (Math.abs(f1.panel.pose[2][2]) > 0.1) continue;
+            const f0 = byRaw.get(f1.panel.layer);
+            assert.ok(f0, `${name} ${surface} turn=${turn} ${label}: wall face missing`);
+            const top1 = topAt(atEnd, f1);
+            const top0 = topAt(near, f0);
+            assert.ok(top1 && top0);
+            assert.equal(
+              top1.up,
+              top0.up,
+              `${name} ${surface} turn=${turn} ${label}: wall flipped paper side at t=1`,
+            );
+            assert.equal(
+              top1.panel.layer,
+              top0.panel.layer,
+              `${name} ${surface} turn=${turn} ${label}: wall flipped frontmost leg at t=1`,
+            );
+          }
+        }
+      }
+    }
+  }
+});

@@ -241,7 +241,7 @@ function strip(sheet: BandSheet, folds: Schedule["folds"]): Schedule {
           ],
           least: SHORTEST,
         }
-      : { start: 0, end: [0, Math.min(1 - ROOM, ...starts)], least: SHORTEST };
+      : { start: 0, end: [0, Math.min(turnsEnd - ROOM, ...starts)], least: SHORTEST };
     if (bounds.end[1] - bounds.start < SHORTEST) return now;
     const near = place(wanted, now, bounds);
     const works = (timing: FoldTiming) => clear(new Map(others).set(index, timing));
@@ -276,7 +276,7 @@ function strip(sheet: BandSheet, folds: Schedule["folds"]): Schedule {
     const pressed = pleats ? endOf(all.get(0) ?? folds[0]) : 0;
     const fits = known.every(([i, pin]) =>
       pin.length >= SHORTEST - TINY && pin.start >= (isTurn(i) ? pressed : 0) - TINY &&
-      endOf(pin) <= (isTurn(i) ? turnsEnd : 1 - ROOM) + TINY &&
+      endOf(pin) <= (isTurn(i) ? turnsEnd : turnsEnd - ROOM) + TINY &&
       placed(all, ways[i].nearer).every((p) => endOf(p) <= endOf(pin) + TINY));
     return fits && clear(all) ? all : fitWith({ folds, limit }, changes);
   };

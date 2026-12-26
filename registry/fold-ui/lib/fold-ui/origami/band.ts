@@ -777,9 +777,9 @@ function pleatRows(height: number, w: number): { rows: number[]; rises: number[]
 export class BandSheet extends FoldableSheet {
   /** The two outer plies of every piece: all the paper that shows once the band is pressed flat. */
   private readonly shell: BandFace[];
-  /** The faces of `shell` that show a whole wall before it is pressed, and those that show nothing then. */
-  private readonly tall = new Map<number, Point[]>();
-  private readonly hidden = new Set<number>();
+  /** The outer plies shown before walls are pressed (one tall panel per wall) and after (every leg). */
+  private readonly unpressed: { face: number; poly: Point[]; crease?: Joint }[];
+  private readonly pressed: { face: number; poly: Point[] }[];
   /** Every face, inner plies included. Built on first use: a slim band has tens of thousands. */
   private made: BandFace[] | null = null;
   private readonly cuts: { x0: number; x1: number }[];
@@ -924,9 +924,16 @@ export class BandSheet extends FoldableSheet {
       [...new Set([0, this.plies - 1])].flatMap((j) => this.faceAt(k, j) ?? []),
     );
     const legs = new Map(this.standing.map((s) => [s.piece, s.legs]));
-    this.shell.forEach(({ ply, piece }, face) => {
-      if (plan.wall[piece] && !legs.has(piece)) this.hidden.add(face);
-      else if (plan.wall[piece]) this.tall.set(face, this.panel(piece, piece + legs.get(piece)!, ply));
+    this.pressed = this.shell.map(({ sheetPoly }, face) => ({ face, poly: sheetPoly }));
+    this.unpressed = this.shell.flatMap(({ ply, piece, sheetPoly }, face) => {
+      if (!plan.wall[piece]) return { face, poly: sheetPoly };
+      const count = legs.get(piece);
+      if (!count) return [];
+      return {
+        face,
+        poly: this.panel(piece, piece + count, ply),
+        crease: piece < this.root && count > 1 ? this.rail(piece + count, ply) : undefined,
+      };
     });
   }
 
@@ -940,11 +947,8 @@ export class BandSheet extends FoldableSheet {
    * The outside of the strip. A wall is a single panel until it is pressed. After that every leg
    * shows, as each one carries the paper a little further towards the next part.
    */
-  private outer(press: number): { face: number; poly: Point[] }[] {
-    return this.shell.flatMap(({ sheetPoly }, face) => {
-      if (press > 0) return { face, poly: sheetPoly };
-      return this.hidden.has(face) ? [] : { face, poly: this.tall.get(face) ?? sheetPoly };
-    });
+  private outer(press: number): { face: number; poly: Point[]; crease?: Joint }[] {
+    return press > 0 ? this.pressed : this.unpressed;
   }
 
   /** Whether the paper reaches across the whole band. A short, wide route asks for more than a slim strip has. */
@@ -1068,6 +1072,7 @@ export class BandSheet extends FoldableSheet {
     if (this.plies > 1)
       folds.push({ kind: "pleat", creases: this.rows.slice(1, -1).map(across), start: 0, length: PLEAT_SHARE });
     this.turnOf.forEach((at, k) => {
+      if (this.plan.wall[k] && this.plan.wall[k + 1]) return;
       const wall = this.plan.wall[k] || this.plan.wall[k + 1];
       folds[at] ??= { kind: wall ? "wall" : "turn", creases: [], start: PLEAT_SHARE, length: this.turnsEnd - PLEAT_SHARE };
       for (let j = 0; j < this.plies; j++) folds[at].creases.push(this.rail(k + 1, j));
@@ -1151,15 +1156,17 @@ export class BandSheet extends FoldableSheet {
     const last = this.plies - 1;
     const closed = last > 0 && this.rows[last + 1] - this.rows[last] > this.band * (1 - 1e-6);
     const outward = (ply: number) => (closed ? (ply && ply % 2 === 0 ? -1 : 1) : undefined);
-    return this.outer(press * angleScale).map(({ face, poly }) => {
-      const { ply, piece, pose, layer } = this.shell[face];
+    return this.outer(press * angleScale).map(({ face, poly, crease }) => {
+      const { ply, piece, pose, layer, flipped } = this.shell[face];
       return {
         face,
         poly,
         pose: still ? pose : mulPose(pieces[piece], plies[ply]),
+        crease,
         foldAmount: Math.max(ply ? 1 : 0, this.turnedBy(piece, q, turns) * angleScale),
         layer,
         outward: outward(ply),
+        stack: flipped ? -1 : 1,
       };
     });
   }
@@ -1219,20 +1226,22 @@ export class BandSheet extends FoldableSheet {
     // Keep the paper centred and under the table top. The turns start once the band is pressed
     // flat, so before that every ply is one rectangle and after it all plies coincide.
     let [x0, y0, x1, y1, top] = [Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-    const reach = (pose: Pose, poly: Point[]) => {
+    const reach = (pose: Pose, poly: Point[], xy = true) => {
       for (const pt of poly) {
         const [x, y, z] = map(pose, pt);
-        x0 = Math.min(x0, x);
-        x1 = Math.max(x1, x);
-        y0 = Math.min(y0, y);
-        y1 = Math.max(y1, y);
+        if (xy) {
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x);
+          y0 = Math.min(y0, y);
+          y1 = Math.max(y1, y);
+        }
         top = Math.max(top, z);
       }
     };
     if (q > 0) {
       for (const { face, poly } of this.outer(press * angleScale)) {
         const { ply, piece } = this.shell[face];
-        if (!ply) reach(mulPose(pieces[piece], plies[0]), poly);
+        if (!ply) reach(mulPose(pieces[piece], plies[0]), poly, !(q >= 1 && this.plan.wall[piece]));
       }
     } else
       plies.forEach((ply, j) => {

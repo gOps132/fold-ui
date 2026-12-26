@@ -205,8 +205,8 @@ function turnOver(frame: EvaluatedFrame, t: number, axis: Axis | null): Evaluate
       return {
         ...panel,
         pose: [spin(r), spin(d), spin(n), [at[0] + cx, at[1] + cy, at[2]]],
-        // Seen from behind, the pile is the other way up.
-        layer: c < 0 ? -panel.layer : panel.layer,
+        // Seen from behind, the pile is the other way up. When `stack` moves with the pose, layer stays put.
+        layer: panel.stack ? panel.layer : c < 0 ? -panel.layer : panel.layer,
       };
     }),
   };
@@ -1063,8 +1063,14 @@ export function chainRenderer(
         shape[k] = [corners[start + k * 3], corners[start + k * 3 + 1]];
         heights[k] = corners[start + k * 3 + 2];
       }
-      // Layers count upwards from the table; seen from the other side, the stack is the other way up.
-      const layer = panel.pose[2][2] < 0 === pose[2][2] < 0 ? panel.layer : -panel.layer;
+      // Layers count upwards from the table (or along `panel.stack` of `pose[2]`); seen from the other side, they reverse.
+      const layer = panel.stack
+        ? panel.stack > 0 === up
+          ? panel.layer
+          : -panel.layer
+        : panel.pose[2][2] < 0 === pose[2][2] < 0
+          ? panel.layer
+          : -panel.layer;
       faces.push({ panel, pose, shape, heights, layer, up });
     }
     const scale = Math.min(
