@@ -952,3 +952,51 @@ test("sequence word stops have a FontPicker that persists across reorder, undo, 
   const paperStrips = [...rowsAfterUndo[2].querySelectorAll("button")].find((b) => b.querySelector("span > span")?.textContent?.trim() === "Paper strips");
   assert.equal(paperStrips.getAttribute("aria-pressed"), "true", "Undo reverts stop font back to Paper strips");
 });
+
+test("Move handle on an orbiting piece toggles fold on click and moves on drag or arrow keys", async () => {
+  const { act } = React;
+  let board = addItem(emptyBoard(), "shape", { x: 100, y: 120 });
+  board = updateItem(board, board.items[0].id, { orbit: true, style: { response: 0.05 } });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await click(box.querySelector(".c-grab"));
+  const moveBtn = box.querySelector(".c-move");
+  assert.ok(moveBtn, "Move button appears when orbiting piece is selected");
+  assert.equal(moveBtn.textContent?.trim(), "Move", "no extra visible text added");
+
+  const progress = () => parseFloat(box.querySelector("aside output")?.textContent ?? "100");
+  assert.equal(progress(), 100, "starts folded");
+
+  // Click without dragging toggles the fold.
+  await click(moveBtn);
+  const unfolded = await waitFor(() => progress() < 50);
+  assert.ok(unfolded, "clicking Move without dragging unfolds the piece");
+
+  // Keyboard ArrowRight moves the piece.
+  const wrap = box.querySelector(".c-fold");
+  const leftBefore = parseFloat(wrap.style.left);
+  await act(async () => {
+    moveBtn.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+  });
+  assert.ok(parseFloat(wrap.style.left) > leftBefore, "ArrowRight on Move button moves the piece");
+
+  // Keyboard Enter folds it back (and preventDefault stops a duplicate click).
+  await act(async () => {
+    const ev = new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    moveBtn.dispatchEvent(ev);
+    assert.equal(ev.defaultPrevented, true, "Enter prevents default synthetic click");
+  });
+  const refolded = await waitFor(() => progress() > 50);
+  assert.ok(refolded, "Enter on Move button folds the piece back");
+
+  // Dragging Move moves the piece without toggling on the trailing click.
+  const startLeft = parseFloat(wrap.style.left);
+  await pointer(moveBtn, "pointerdown", { pointerId: 1, button: 0, clientX: 10, clientY: 10 });
+  await pointer(moveBtn, "pointermove", { pointerId: 1, button: 0, clientX: 50, clientY: 10 });
+  await pointer(moveBtn, "pointerup", { pointerId: 1, button: 0, clientX: 50, clientY: 10 });
+  await click(moveBtn);
+  assert.ok(parseFloat(wrap.style.left) > startLeft, "dragging Move repositions the piece");
+  await new Promise((r) => setTimeout(r, 80));
+  assert.ok(progress() > 50, "trailing click after drag does not toggle the fold");
+});

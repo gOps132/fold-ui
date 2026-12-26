@@ -460,6 +460,11 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
           onPointerUp={end}
           onPointerCancel={end}
           onKeyDown={keys}
+          onClick={() => {
+            onSelect();
+            if (!dragged.current) onToggle();
+            dragged.current = false;
+          }}
         >
           Move
         </button>
