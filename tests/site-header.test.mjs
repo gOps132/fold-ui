@@ -27,11 +27,11 @@ test("home header keeps the docking wordmark, exact link order and GitHub mark",
     links.map((a) => a.getAttribute("href")),
     ["#components", "/playground", "#install", "https://github.com/gOps132/fold-ui"],
   );
-  assert.equal(links[1].hasAttribute("data-wide"), true);
+  // A phone has no room for every link: Install is the one that gives way.
+  assert.deepEqual(links.map((a) => a.hasAttribute("data-wide")), [false, false, true, false]);
   assert.equal(links[1].getAttribute("aria-current"), null);
 
   const gh = links[3];
-  assert.equal(gh.hasAttribute("data-wide"), false);
   assert.equal(gh.textContent.trim(), "");
   const svg = gh.querySelector("svg");
   assert.ok(svg, "GitHub link renders an inline SVG mark");
@@ -55,11 +55,10 @@ test("playground header uses the same links, GitHub mark, marks Playground curre
     links.map((a) => a.getAttribute("href")),
     ["/#components", "/playground", "/#install", "https://github.com/gOps132/fold-ui"],
   );
-  assert.equal(links[1].hasAttribute("data-wide"), true);
+  assert.deepEqual(links.map((a) => a.hasAttribute("data-wide")), [false, false, true, false]);
   assert.equal(links[1].getAttribute("aria-current"), "page");
 
   const gh = links[3];
-  assert.equal(gh.hasAttribute("data-wide"), false);
   assert.equal(gh.textContent.trim(), "");
   const svg = gh.querySelector("svg");
   assert.ok(svg);

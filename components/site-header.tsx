@@ -25,7 +25,6 @@ export function SiteHeader({ page }: { page: SiteHeaderPage }) {
           )}
           <Link
             className="d-link"
-            data-wide
             aria-current={home ? undefined : "page"}
             href="/playground"
             prefetch={false}
@@ -33,9 +32,9 @@ export function SiteHeader({ page }: { page: SiteHeaderPage }) {
             Playground
           </Link>
           {home ? (
-            <a className="d-link" href="#install">Install</a>
+            <a className="d-link" data-wide href="#install">Install</a>
           ) : (
-            <Link className="d-link" href="/#install" prefetch={false}>Install</Link>
+            <Link className="d-link" data-wide href="/#install" prefetch={false}>Install</Link>
           )}
           <a
             className="d-link d-gh"
