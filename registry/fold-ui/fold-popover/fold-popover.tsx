@@ -396,6 +396,21 @@ export function FoldPopoverContent({
     { k: 200, c: 24 },
   );
 
+  const restoreFocus = React.useCallback((currentCtx: PopoverContextValue | null) => {
+    if (!wasOpenRef.current) return;
+    wasOpenRef.current = false;
+    const suppress = currentCtx?.consumeSuppressReturnFocus() ?? false;
+    const prev = previousFocusRef.current;
+    previousFocusRef.current = null;
+    if (!suppress) {
+      const trigger = currentCtx?.getTrigger();
+      const target =
+        (trigger?.isConnected ? trigger : null) ??
+        (prev?.isConnected ? prev : null);
+      target?.focus();
+    }
+  }, []);
+
   // Capture focus before opening, and return focus on close unless suppressed (tab-out / outside pointerdown).
   React.useLayoutEffect(() => {
     if (open) {
@@ -413,39 +428,13 @@ export function FoldPopoverContent({
       return;
     }
 
-    if (wasOpenRef.current) {
-      wasOpenRef.current = false;
-      const suppress = ctx?.consumeSuppressReturnFocus() ?? false;
-      const prev = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (!suppress) {
-        const trigger = ctx?.getTrigger();
-        const target =
-          (trigger?.isConnected ? trigger : null) ??
-          (prev?.isConnected ? prev : null);
-        target?.focus();
-      }
-    }
-  }, [open, ctx]);
+    restoreFocus(ctx);
+  }, [open, ctx, restoreFocus]);
 
   // Return focus if the popover unmounts while open.
   React.useEffect(() => {
-    return () => {
-      if (!wasOpenRef.current) return;
-      wasOpenRef.current = false;
-      const currentCtx = ctxRef.current;
-      const suppress = currentCtx?.consumeSuppressReturnFocus() ?? false;
-      const prev = previousFocusRef.current;
-      previousFocusRef.current = null;
-      if (!suppress) {
-        const trigger = currentCtx?.getTrigger();
-        const target =
-          (trigger?.isConnected ? trigger : null) ??
-          (prev?.isConnected ? prev : null);
-        target?.focus();
-      }
-    };
-  }, []);
+    return () => restoreFocus(ctxRef.current);
+  }, [restoreFocus]);
 
   React.useLayoutEffect(() => {
     if (!open) return;
@@ -529,7 +518,7 @@ export function FoldPopoverContent({
     const next = e.relatedTarget as Node | null;
     if (next && panelRef.current?.contains(next)) return;
     if (next && ctx.getTrigger()?.contains(next) && triggerPointerDownRef.current) return;
-    if (!next && pointerInsideRef.current) return;
+    if (!next && (pointerInsideRef.current || triggerPointerDownRef.current)) return;
     ctx.setSuppressReturnFocus(true);
     ctx.setOpen(false);
   };

@@ -1286,7 +1286,7 @@ export default function Demo() {
 | :--- | :--- | :--- |
 | `open, defaultOpen` | `boolean` | Controlled or initial open state. |
 | `onOpenChange` | `(open: boolean) => void` | Called when the popover opens or closes. |
-| `side, align, sideOffset` | `"bottom" \| "top", "start" \| "center" \| "end", number` | Placement on `FoldPopoverContent`. |
+| `side, align, sideOffset` | `"top" \| "right" \| "bottom" \| "left", "start" \| "center" \| "end", number` | Placement on `FoldPopoverContent`. |
 | `asChild` | `boolean` | Merges trigger or close props onto a single child element. |
 
 ### Alert Dialog (`fold-alert-dialog`)

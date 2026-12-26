@@ -267,6 +267,38 @@ test("tabbing out closes the popover without pulling focus back, while moving fo
   assert.equal(trigger.getAttribute("aria-expanded"), "false");
 });
 
+test("clicking trigger while inner control blurs with relatedTarget null closes once and stays closed", async () => {
+  const changes = [];
+  const box = await render(
+    h(
+      FoldPopover,
+      { onOpenChange: (next) => changes.push(next) },
+      h(FoldPopoverTrigger, null, "Open"),
+      h(
+        FoldPopoverContent,
+        { "aria-label": "Form" },
+        h("input", { "aria-label": "Inner" }),
+      ),
+    ),
+  );
+
+  const trigger = box.querySelector('[data-slot="popover-trigger"]');
+  await click(trigger);
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
+
+  const input = document.querySelector('[data-slot="popover-content"] input');
+  assertFocus(input);
+
+  // macOS Safari/Firefox or non-focusable asChild trigger: blur fires with relatedTarget: null
+  await pointer(trigger, "pointerdown", { pointerId: 1, button: 0 });
+  await blur(input);
+  await pointer(trigger, "pointerup", { pointerId: 1, button: 0 });
+  await click(trigger);
+
+  assert.equal(trigger.getAttribute("aria-expanded"), "false");
+  assert.deepEqual(changes, [true, false]);
+});
+
 test("all four sides position on the requested side and fold from the edge nearest the trigger", async () => {
   const anchorRect = { left: 460, top: 360, right: 560, bottom: 390, width: 100, height: 30, x: 460, y: 360, toJSON() {} };
   const cases = [
@@ -285,13 +317,13 @@ test("all four sides position on the requested side and fold from the edge neare
     {
       side: "right",
       dir: "right",
-      checkPos: (left, top) => assert.ok(left >= anchorRect.right, `right left=${left}`),
+      checkPos: (left) => assert.ok(left >= anchorRect.right, `right left=${left}`),
       checkFold: (t) => assert.match(t, /^rotateY\([^-\s]/),
     },
     {
       side: "left",
       dir: "left",
-      checkPos: (left, top) => assert.ok(left + 100 <= anchorRect.left, `left left=${left}`),
+      checkPos: (left) => assert.ok(left + 100 <= anchorRect.left, `left left=${left}`),
       checkFold: (t) => assert.match(t, /^rotateY\(-/),
     },
   ];
