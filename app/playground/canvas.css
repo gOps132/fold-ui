@@ -1,10 +1,12 @@
+/* Unified playground shell: header, compact FoldTabs bar, and the active workspace. */
+.p-shell[data-view="canvas"] { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-height: 30rem; overflow: hidden; }
+.p-shell[data-view="canvas"] .p-shell-main { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.p-tabs-bar { background: var(--paper); border-bottom: 1px solid var(--rule-strong); }
+.p-panel-canvas { min-height: 0; height: 100%; }
+.p-panel-canvas[hidden], .p-panel-editor[hidden] { display: none; }
+.p-loading { padding: 2rem var(--gutter); }
+
 /* The canvas: one sheet the size of the window, with slips of paper laid over it. */
-.c-root { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; min-height: 30rem; overflow: hidden; }
-.c-head { position: relative; border-bottom: 1px solid var(--rule); }
-.c-head-row { display: flex; align-items: center; gap: 1rem 2rem; padding: 0.625rem var(--gutter); }
-.c-head .d-brand { white-space: nowrap; }
-.c-head-row nav { display: flex; flex: 1; gap: 1.5rem; font-size: 0.9375rem; }
-.c-main { min-height: 0; }
 .c-board { position: relative; height: 100%; }
 .c-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; background: var(--sheet) var(--washi); }
 .c-stage:active { cursor: grabbing; }
@@ -35,8 +37,6 @@
 .c-code { max-height: 18rem; overflow: auto; padding: 0.875rem; background: var(--sheet); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.6; }
 
 @media (max-width: 51.99rem) {
-  .c-head-row { gap: 1rem; }
-  .c-head-row nav { gap: 1rem; }
   .c-zoom { bottom: auto; top: 4.25rem; }
   .c-tools { left: 0.5rem; }
   .c-zoom { left: 0.5rem; }

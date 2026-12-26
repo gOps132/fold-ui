@@ -9,10 +9,15 @@ export type FoldTabItem = {
   id: string;
   code?: string;
   label: string;
-  panel: React.ReactNode;
+  /** Panel content. Omit on every item to render only the tablist and manage panels externally. */
+  panel?: React.ReactNode;
+  /** Panel element ID when panels are rendered outside FoldTabs. */
+  panelId?: string;
 };
 
 export type FoldTabsProps = {
+  /** Base ID for deterministic tab and panel ARIA IDs (`${id}-tab-${item.id}`, `${id}-panel-${item.id}`). */
+  id?: string;
   label: string;
   items: readonly FoldTabItem[];
   /** Controlled active tab ID. */
@@ -24,6 +29,8 @@ export type FoldTabsProps = {
   onValueChange?: (id: string) => void;
   /** `"default"` turns the panel like a page of a book. `"leporello"` renders full-width book leaves with a folded spine and horizontal leaf turn. */
   variant?: "default" | "leporello";
+  /** `"compact"` renders compact intrinsic-width folder tabs for toolbars and workspace headers. */
+  size?: "default" | "compact";
   tone?: SheetTone;
   /** Paper fibre grain opacity (0 to 1). */
   grain?: number;
@@ -35,9 +42,10 @@ export type FoldTabsProps = {
 /**
  * Paper index tabs over a page that turns like a book when another is chosen.
  * Inactive panels are `inert` and `aria-hidden`. Supports controlled and uncontrolled usage,
- * ArrowLeft/ArrowRight/Home/End keyboard navigation, and unique ARIA IDs.
+ * ArrowLeft/ArrowRight/Home/End keyboard navigation, panel-free mode, and unique ARIA IDs.
  */
 export function FoldTabs({
+  id,
   label,
   items,
   value: controlledValue,
@@ -45,6 +53,7 @@ export function FoldTabs({
   defaultTab,
   onValueChange,
   variant = "default",
+  size = "default",
   tone = "surface",
   grain,
   speed,
@@ -61,8 +70,11 @@ export function FoldTabs({
     ? requestedId
     : (items[0]?.id ?? "");
   const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
-  const baseId = React.useId();
+  const generatedId = React.useId();
+  const baseId = id ?? generatedId;
   const isLeporello = variant === "leporello";
+  const isCompact = size === "compact";
+  const hasPanels = items.some((item) => item.panel !== undefined);
   const scene = React.useRef<HTMLDivElement>(null);
   const pages = React.useRef<HTMLDivElement>(null);
   // The page as it was, held from the last render so it can turn away whoever changed the tab.
@@ -70,14 +82,14 @@ export function FoldTabs({
 
   const select = React.useCallback(
     (id: string) => {
-      if (id !== activeId && scene.current && pages.current) {
+      if (hasPanels && id !== activeId && scene.current && pages.current) {
         finish(scene.current);
         before.current = { old: snapshot(pages.current), id: activeId };
       }
       if (controlledValue === undefined) setInternalValue(id);
       onValueChange?.(id);
     },
-    [activeId, controlledValue, onValueChange],
+    [activeId, controlledValue, hasPanels, onValueChange],
   );
 
   React.useLayoutEffect(() => {
@@ -114,6 +126,7 @@ export function FoldTabs({
     <div
       data-fold-component="tabs"
       data-variant={variant}
+      data-size={size}
       className={cn("min-w-0", className)}
     >
       <div
@@ -127,6 +140,7 @@ export function FoldTabs({
       >
         {items.map((item, idx) => {
           const selected = item.id === activeId;
+          const controls = item.panelId ?? (hasPanels || id !== undefined ? `${baseId}-panel-${item.id}` : undefined);
           return (
             <button
               key={item.id}
@@ -137,7 +151,7 @@ export function FoldTabs({
               type="button"
               role="tab"
               aria-selected={selected}
-              aria-controls={`${baseId}-panel-${item.id}`}
+              aria-controls={controls}
               tabIndex={selected ? 0 : -1}
               onClick={() => select(item.id)}
               onKeyDown={(e) => onTabKeyDown(e, idx)}
@@ -151,13 +165,24 @@ export function FoldTabs({
                         : "bg-[var(--fold-stage)] text-[var(--fold-ink)] hover:bg-[var(--fold-surface)]",
                     )
                   : cn(
-                      // A folder tab with its corner turned down.
-                      "min-h-13 flex-1 cursor-pointer items-center justify-center border border-b-0 border-[var(--fold-ink)] px-3 [clip-path:polygon(0_0,calc(100%-0.9rem)_0,100%_0.9rem,100%_100%,0_100%)] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[var(--fold-accent)]",
+                      // A folder tab with its corner turned down. The clip cuts the border there, so a line closes it.
+                      isCompact
+                        ? "min-h-11 shrink-0 cursor-pointer items-center justify-center border border-b-0 border-[var(--fold-ink)] px-4 [clip-path:polygon(0_0,calc(100%-0.65rem)_0,100%_0.65rem,100%_100%,0_100%)] after:pointer-events-none after:absolute after:-top-px after:left-[calc(100%+1px-0.65rem)] after:h-px after:w-[calc(0.65rem*1.4142)] after:origin-top-left after:rotate-45 after:bg-[var(--fold-ink)] after:content-[''] focus-visible:after:h-0.5 focus-visible:after:bg-[var(--fold-accent)] focus-visible:outline-2 focus-visible:-outline-offset-4! focus-visible:outline-[var(--fold-accent)]"
+                        : "min-h-13 flex-1 cursor-pointer items-center justify-center border border-b-0 border-[var(--fold-ink)] px-3 [clip-path:polygon(0_0,calc(100%-0.9rem)_0,100%_0.9rem,100%_100%,0_100%)] after:pointer-events-none after:absolute after:-top-px after:left-[calc(100%+1px-0.9rem)] after:h-px after:w-[calc(0.9rem*1.4142)] after:origin-top-left after:rotate-45 after:bg-[var(--fold-ink)] after:content-[''] focus-visible:after:h-0.5 focus-visible:after:bg-[var(--fold-accent)] focus-visible:outline-2 focus-visible:-outline-offset-4! focus-visible:outline-[var(--fold-accent)]",
                       selected ? "bg-[var(--fold-ink)] text-[var(--fold-surface)]" : "bg-[rgb(var(--fold-shade)/0.08)] text-[var(--fold-ink)]",
                     ),
               )}
             >
-              <span className={cn("break-words text-base sm:text-lg", isLeporello ? "font-semibold" : "font-medium")}>{item.label}</span>
+              <span
+                className={cn(
+                  "break-words",
+                  isCompact && !isLeporello
+                    ? "text-sm font-medium"
+                    : cn("text-base sm:text-lg", isLeporello ? "font-semibold" : "font-medium"),
+                )}
+              >
+                {item.label}
+              </span>
               {item.code && (
                 <span
                   className={cn(
@@ -173,83 +198,85 @@ export function FoldTabs({
         })}
       </div>
 
-      {isLeporello ? (
-        <div className="mt-[var(--fold-seam)]">
-          {items.map((item, idx) => {
-            const selected = item.id === activeId;
-            return (
-              <Crease
-                key={item.id}
-                mode="hinge"
-                edge="top"
-                open={selected}
-                speed={speed}
-                spring={{ damping: 1, response: 0.34 }}
-                creaseOpacity={0.34}
-              >
-                <div
-                  id={`${baseId}-panel-${item.id}`}
-                  role="tabpanel"
-                  aria-labelledby={`${baseId}-tab-${item.id}`}
-                  tabIndex={selected ? 0 : -1}
-                >
-                  <div className="grid min-w-0 md:grid-cols-12">
-                    <Sheet
-                      tone="stage"
-                      grain={grain}
-                      speed={speed}
-                      className="hidden border-r border-[var(--fold-rule)] p-6 md:col-span-3 md:flex md:flex-col md:justify-between"
-                    >
-                      <span className="text-sm text-[var(--sheet-muted)]">
-                        Leaf {idx + 1} of {items.length}
-                      </span>
-                      <span
-                        className="font-semibold leading-none tracking-[-0.04em] text-[var(--sheet-fg)]"
-                        style={{ fontSize: "clamp(2.5rem, 4vw, 4.25rem)" }}
-                      >
-                        {item.code ?? `0${idx + 1}`}
-                      </span>
-                    </Sheet>
-                    <Sheet
-                      tone={tone}
-                      grain={grain}
-                      speed={speed}
-                      className="min-w-0 break-words p-6 sm:p-10 md:col-span-9"
-                    >
-                      {item.panel}
-                    </Sheet>
-                  </div>
-                </div>
-              </Crease>
-            );
-          })}
-        </div>
-      ) : (
-        <div ref={scene} data-fold-swap="" className="relative">
-          {/* Every page sits in the same place, so the tallest sets the height and nothing below moves. */}
-          <div ref={pages} className="grid">
-            {items.map((item) => {
+      {hasPanels ? (
+        isLeporello ? (
+          <div className="mt-[var(--fold-seam)]">
+            {items.map((item, idx) => {
               const selected = item.id === activeId;
               return (
-                <div
+                <Crease
                   key={item.id}
-                  id={`${baseId}-panel-${item.id}`}
-                  role="tabpanel"
-                  aria-labelledby={`${baseId}-tab-${item.id}`}
-                  tabIndex={selected ? 0 : -1}
-                  inert={!selected}
-                  aria-hidden={selected ? undefined : true}
-                  className={cn("min-w-0 [grid-area:1/1]", !selected && "invisible")}
+                  mode="hinge"
+                  edge="top"
+                  open={selected}
+                  speed={speed}
+                  spring={{ damping: 1, response: 0.34 }}
+                  creaseOpacity={0.34}
                 >
-                  <Sheet tone={tone} grain={grain} speed={speed} padded className="h-full break-words border border-[var(--fold-ink)]">
-                    {item.panel}
-                  </Sheet>
-                </div>
+                  <div
+                    id={item.panelId ?? `${baseId}-panel-${item.id}`}
+                    role="tabpanel"
+                    aria-labelledby={`${baseId}-tab-${item.id}`}
+                    tabIndex={selected ? 0 : -1}
+                  >
+                    <div className="grid min-w-0 md:grid-cols-12">
+                      <Sheet
+                        tone="stage"
+                        grain={grain}
+                        speed={speed}
+                        className="hidden border-r border-[var(--fold-rule)] p-6 md:col-span-3 md:flex md:flex-col md:justify-between"
+                      >
+                        <span className="text-sm text-[var(--sheet-muted)]">
+                          Leaf {idx + 1} of {items.length}
+                        </span>
+                        <span
+                          className="font-semibold leading-none tracking-[-0.04em] text-[var(--sheet-fg)]"
+                          style={{ fontSize: "clamp(2.5rem, 4vw, 4.25rem)" }}
+                        >
+                          {item.code ?? `0${idx + 1}`}
+                        </span>
+                      </Sheet>
+                      <Sheet
+                        tone={tone}
+                        grain={grain}
+                        speed={speed}
+                        className="min-w-0 break-words p-6 sm:p-10 md:col-span-9"
+                      >
+                        {item.panel}
+                      </Sheet>
+                    </div>
+                  </div>
+                </Crease>
               );
             })}
           </div>
-        </div>
-      )}
+        ) : (
+          <div ref={scene} data-fold-swap="" className="relative">
+            {/* Every page sits in the same place, so the tallest sets the height and nothing below moves. */}
+            <div ref={pages} className="grid">
+              {items.map((item) => {
+                const selected = item.id === activeId;
+                return (
+                  <div
+                    key={item.id}
+                    id={item.panelId ?? `${baseId}-panel-${item.id}`}
+                    role="tabpanel"
+                    aria-labelledby={`${baseId}-tab-${item.id}`}
+                    tabIndex={selected ? 0 : -1}
+                    inert={!selected}
+                    aria-hidden={selected ? undefined : true}
+                    className={cn("min-w-0 [grid-area:1/1]", !selected && "invisible")}
+                  >
+                    <Sheet tone={tone} grain={grain} speed={speed} padded className="h-full break-words border border-[var(--fold-ink)]">
+                      {item.panel}
+                    </Sheet>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )
+      ) : null}
     </div>
   );
 }

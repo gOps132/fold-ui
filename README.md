@@ -1,121 +1,262 @@
-<p align="center">
-  <img src="public/brand/logo.svg" alt="fold-ui" width="56" height="56">
-</p>
+<a id="readme-top"></a>
 
-<p align="center">
+<div align="center">
+  <img src="public/brand/logo.svg" alt="fold-ui" width="56" height="56">
+  <br>
+  <br>
   <a href="https://fold-ui.cedrake.dev">
     <img src="public/brand/banner.png" alt="Components for React and shadcn/ui that FOLD, the last word folded from a single strip of paper" width="100%">
   </a>
-</p>
+  <p>
+    Folding interface components for React and shadcn/ui, plus a paper-folding origami engine for text, SVGs, and emoji.
+  </p>
+  <p>
+    <a href="https://fold-ui.cedrake.dev">Live site</a>
+    &middot;
+    <a href="https://fold-ui.cedrake.dev/playground">Playground</a>
+    &middot;
+    <a href="docs/fold-foundation.md#each-component">Component docs</a>
+    &middot;
+    <a href="docs/origami-sdk.md">SDK docs</a>
+    &middot;
+    <a href="https://github.com/gOps132/fold-ui/issues">Issues</a>
+  </p>
+</div>
 
-# fold-ui
+<details>
+  <summary>Table of Contents</summary>
+  <ol>
+    <li><a href="#installation">Installation</a></li>
+    <li><a href="#components">Components</a></li>
+    <li><a href="#origami">Origami</a></li>
+    <li><a href="#playground">Playground</a></li>
+    <li><a href="#theming-reduced-motion-and-accessibility">Theming, reduced motion and accessibility</a></li>
+    <li><a href="#for-agents">For agents</a></li>
+    <li><a href="#develop">Develop</a></li>
+    <li><a href="#contributing">Contributing</a></li>
+    <li><a href="#sources-and-credits">Sources and credits</a></li>
+    <li><a href="#license">License</a></li>
+  </ol>
+</details>
 
-Folding components for React and shadcn/ui. Drawers hinge open, headers fold away as you scroll, and sheets unfold into view. Each is one file the shadcn CLI copies into your project, built on CSS 3D transforms with shaded creases.
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <a href="https://fold-ui.cedrake.dev/#components">
+        <img src="docs/assets/home-components.jpg" alt="fold-ui component showcase showing the grouped component list, a FoldButton peeling back its corner on paper, and its shadcn install command" width="100%">
+      </a>
+      <br>
+      <sub>Component showcase on <a href="https://fold-ui.cedrake.dev/#components">fold-ui.cedrake.dev</a></sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <a href="https://fold-ui.cedrake.dev/playground">
+        <img src="docs/assets/playground-canvas.jpg" alt="fold-ui Canvas playground showing the Canvas and Single fold tabs, folded paper items on a zoomable sheet, and the Canvas settings panel" width="100%">
+      </a>
+      <br>
+      <sub>Canvas and Single fold tabs in the <a href="https://fold-ui.cedrake.dev/playground">Playground</a></sub>
+    </td>
+  </tr>
+</table>
 
-[Live site](https://fold-ui.cedrake.dev) · [Component docs](docs/fold-foundation.md#each-component) · [Playground](https://fold-ui.cedrake.dev/playground) · [Issues](https://github.com/gOps132/fold-ui/issues)
+## Installation
 
-## Install
+### Requirements
 
-You need a shadcn/ui project with Tailwind. There are no other dependencies.
+- A React 19 and Tailwind CSS project initialized with [shadcn/ui](https://ui.shadcn.com) (`components.json`).
+- The registry installs runtime packages where an item needs them: `react-dom` and `lucide-react` for some Foundation components, `clipper2-ts` and `earcut` for origami items.
+- Automated browser tests run against Chromium (Playwright) using standard CSS 3D transforms and Canvas 2D.
+
+### Install everything
+
+Installs all 18 front-page components, layout and scroll folds, the origami engine, and the SDK:
 
 ```bash
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json
 ```
 
-That installs the 18 components on the front page (button, card, dialog, drawer, menu, tabs, accordion, field, select, checkbox, switch, number, calendar, tooltip, toast, progress, text and figure), plus the nav, the section, the scroll and SVG folds and the origami engine. Each one's install command, usage and props are in [docs/fold-foundation.md](docs/fold-foundation.md#each-component). To add one at a time:
+### Install one component
 
 ```bash
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-drawer.json
-npx shadcn@latest add https://fold-ui.cedrake.dev/r/scroll-fold-stack.json
-npx shadcn@latest add https://fold-ui.cedrake.dev/r/viewport-unfold.json
-npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-text.json
-npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-svg.json
-npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-chain.json
+```
+
+### Use the `@fold-ui` namespace
+
+Add the registry to `components.json`:
+
+```json
+{
+  "registries": {
+    "@fold-ui": "https://fold-ui.cedrake.dev/r/{name}.json"
+  }
+}
+```
+
+Then install items by name:
+
+```bash
+npx shadcn@latest add @fold-ui/fold-button
+```
+
+### Use the Origami SDK without React
+
+Install the standalone canvas engine and `<fold-origami>` custom element:
+
+```bash
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-sdk.json
 ```
 
-Or register the namespace in `components.json` and use `@fold-ui/fold-drawer`:
+See [docs/origami-sdk.md](docs/origami-sdk.md) for `createOrigami`, `<fold-origami>`, scroll binding, and CSS custom properties.
 
-```json
-{ "registries": { "@fold-ui": "https://fold-ui.cedrake.dev/r/{name}.json" } }
-```
-
-## Scroll and origami components
-
-Beyond the 18, these are installed one at a time.
-
-| Component | What it does |
-| :-- | :-- |
-| `FoldDrawer` | A disclosure that hinges open from one edge instead of sliding. Closed content leaves the accessibility tree. |
-| `ScrollFoldStack` | A header made of flaps that fold flat, one after another, as the content under them scrolls. |
-| `ViewportUnfold` | A sheet that opens out flat as it scrolls into view, and folds again as it leaves. |
-| `OrigamiText` | Any string folded from strips of paper, in the built-in letters or any font, emoji included, drawn to a canvas. Drag it, flick it or tap it. |
-| `OrigamiSvg` | Any SVG folded out of a shared standard start sheet (`square`, `strip`, `diamond`) via hinged paper panels. Supports `fold` and `cut` modes; bad input never throws. |
-| `OrigamiChain` | Morphs paper through an ordered chain of letters, SVGs, and standard shapes (`A → B → C → D → E`) over progress `0..n-1`. |
-
-A folding panel keeps its size and turns in 3D about its crease, so its paper, border and shadow turn with it. Only the layout box shrinks, by exactly what the fold hides. Nothing is scaled in 2D. With `prefers-reduced-motion` they cross-fade instead.
+### First usage
 
 ```tsx
-const [open, setOpen] = useState(false)
+"use client";
 
-<button aria-expanded={open} onClick={() => setOpen(!open)}>
-  Details
-</button>
-<FoldDrawer open={open} flapClassName="bg-sheet">
-  <SpecList />
-</FoldDrawer>
+import { useState } from "react";
+import { FoldButton } from "@/components/ui/fold-button";
+import { FoldDrawer } from "@/components/ui/fold-drawer";
+
+export function SampleNotice() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div>
+      <FoldButton
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? "Hide details" : "Show details"}
+      </FoldButton>
+      <FoldDrawer open={open} flapClassName="bg-[var(--fold-surface)] p-4">
+        <p>The flap turns in 3D about its crease while layout height tracks the edge.</p>
+      </FoldDrawer>
+    </div>
+  );
+}
 ```
 
-```tsx
-<OrigamiText text="Hello" preset="soft" scene={{ order: "center-out" }} />
-```
+## Components
 
-### Origami SVG & Chains
+Every item in [`registry.json`](registry.json) is copied directly into your project by the shadcn CLI. Plain components use pure CSS 3D transforms and never pull in the origami canvas solver.
 
-`OrigamiSvg` and `OrigamiChain` fold any SVG, letter, or standard shape out of a shared standard start shape (`square`, `strip`, `diamond`, or a custom registered shape) so every target begins from the exact same flat sheet rather than a shape-specific crumpled blob.
+### Bundles and primitives
 
-- **Standard start shapes & area rule**: every standard sheet has canonical area `10,000` (`1 em²`: a `100 × 100` square, a `500 × 20` letter strip, or a `100 × 100` diamond). Targets scale uniformly toward a `55%` reference area clamped to the sheet's safe inscribed bounds; in `fold` mode (default), 100% of unused paper is conserved as tucked hidden layers behind visible panels (area conserved within `< 1e-6`, hinge gaps `< 1e-12`, 3D rotations only).
-- **Unified targets & chains**: letters and SVGs use the same `OrigamiTarget` format (`textTarget`, `svgTarget`, `standardTarget`), so a letter can fold to any SVG and back, or through multi-step chains (`A → B → C → D → E`) over progress `0..n-1`.
-- **Fonts and emoji**: `textTarget("Fold", undefined, { font: { family: "Georgia" } })` folds text in any font the page can use, and `textTarget("🦊")` keeps the emoji's colours. `OrigamiText` takes the same `font`. See [docs/origami-svg.md](docs/origami-svg.md#fonts-and-emoji).
-- **Morph modes**: `"fold"` (default; paper conserved, only 3D creases) or `"cut"` (allowed to cut panels along edges for direct overlap-preserving morphs).
-- **View angle**: `view={{ tilt, turn }}` shows the fold from another side, and `orbit` (off by default) lets people drag the paper, or use the arrow keys, to look around it. See [docs/origami-svg.md](docs/origami-svg.md#view-angle-and-looking-around).
-- **Folding on a table**: `surface="table"` keeps the paper on a flat table it never passes through, with its shadow under it. See [docs/origami-svg.md](docs/origami-svg.md#folding-on-a-table).
-- **Style per step**: `steps={[{ at: "strip", scene: { shading: 0.9 }, view: { tilt: 55 } }]}` changes colours, light and view at moments of the fold and blends in between. See [docs/origami-svg.md](docs/origami-svg.md#styling-each-step).
-- **Supported SVG features**: all path commands (`M L H V C S Q T A Z`, absolute and relative) with adaptive curve flattening; basic shapes (`rect` including `rx`/`ry`, `circle`, `ellipse`, `polygon`, `polyline`, `line`); nested group transforms; `<use>`, `<symbol>`, `<defs>`, and `<style>` class rules; `viewBox` and `preserveAspectRatio` (`meet`, `slice`, `none`); `fill-rule` (`nonzero` and `evenodd`), subpath holes, and multi-shape occlusion; strokes converted to filled outlines; fill and stroke colours (`preserveColors`).
-- **SDK and web component**: `<fold-origami>` folds an SVG, text or emoji with no React, `createOrigami` does the same from code, and `--fold-*` CSS properties style both. `scroll` folds the paper as the page scrolls. `checkOrigami` explains mistakes in plain words. See [docs/origami-sdk.md](docs/origami-sdk.md), which is also the guide for agents at [/llms.txt](https://fold-ui.cedrake.dev/llms.txt).
-- **Unsupported features & fidelity**: filters, masks, clip paths, `<image>`, `<text>`, `<foreignObject>`, patterns, gradients, holes, multi-piece silhouettes, and panel simplification are reported honestly in `report.warnings`. See [docs/origami-svg.md](docs/origami-svg.md).
+| Item | What it does | Docs |
+| :--- | :--- | :--- |
+| `fold-ui` | Full bundle: every UI component, scroll fold, origami component, and the SDK. | [Docs](docs/fold-foundation.md#1-architecture-and-source-layout) |
+| `fold-foundation` | Plain CSS 3D bundle: primitives plus all 17 plain components, zero origami solver files. | [Docs](docs/fold-foundation.md#1-architecture-and-source-layout) |
+| `fold-primitives` | Core building blocks (`Sheet`, `Crease`, `Face`, `useFoldMotion`) and portable CSS tokens. | [Docs](docs/fold-foundation.md#2-the-primitives) |
+| `origami-sdk` | Framework-free `createOrigami` API and `<fold-origami>` custom element. | [Docs](docs/origami-sdk.md) |
 
-```tsx
-<OrigamiSvg
-  svg={markup}
-  label="Folded icon"
-  startShape="square"
-  morphMode="fold"
-  fidelity={{ tolerance: 0.0025, maxPanels: 180 }}
-  preserveColors
-/>
-```
+### Actions
 
-## Colour
+| Item | What it does | Docs |
+| :--- | :--- | :--- |
+| `fold-button` | Cut-paper button whose corner peels back on hover and focus to show the reverse face. | [Docs](docs/fold-foundation.md#button-fold-button) |
+| `fold-menu` | Hinged paper action menu with keyboard navigation, outside-click dismissal, and overlay stacking. | [Docs](docs/fold-foundation.md#menu-fold-menu) |
+| `fold-tooltip` | Short label that unfolds above or below its control on hover and focus. | [Docs](docs/fold-foundation.md#tooltip-fold-tooltip) |
 
-The front page is printed in cool washi, sumi ink, one red and a pale blue. The playground is printed in one combination from Sanzo Wada's *A Dictionary of Color Combinations* at a time; the default is No. 221: Carmine Red, Neutral Gray and Black. Set `--fold-face`, `--fold-back` and `--fold-crease` to paper your own.
+### Forms
+
+| Item | What it does | Docs |
+| :--- | :--- | :--- |
+| `fold-field` | Form field wrapper whose validation error unfolds as a slip beneath the input seam. | [Docs](docs/fold-foundation.md#field-fold-field) |
+| `fold-select` | Listbox whose chosen row stays on the button while the remaining options hinge away. | [Docs](docs/fold-foundation.md#select-fold-select) |
+| `fold-checkbox` | Native checkbox whose four paper corners fold inward to mark selection. | [Docs](docs/fold-foundation.md#checkbox-fold-checkbox) |
+| `fold-switch` | Native switch rendered as a single two-sided paper flap that turns over. | [Docs](docs/fold-foundation.md#switch-fold-switch) |
+| `fold-number` | Number input with step controls where the new value folds down over the old one. | [Docs](docs/fold-foundation.md#number-fold-number) |
+| `fold-calendar` | Date grid where moving between months lifts and folds the page over. | [Docs](docs/fold-foundation.md#calendar-fold-calendar) |
+
+### Surfaces and layout
+
+| Item | What it does | Docs |
+| :--- | :--- | :--- |
+| `fold-card` | Reversible two-sided card with 1:1 pointer drag, keyboard flip button, and `inert` handoff. | [Docs](docs/fold-foundation.md#card-fold-card) |
+| `fold-dialog` | Portaled letter-folio modal dialog with scroll lock, LIFO Escape stacking, and focus trap. | [Docs](docs/fold-foundation.md#dialog-fold-dialog) |
+| `fold-drawer` | Disclosure that hinges open from one edge while surrounding layout tracks the edge. | [Docs](docs/fold-foundation.md#drawer-fold-drawer) |
+| `fold-toast` | Polite live-region slip that folds in with an undo flap and hover-pausing countdown. | [Docs](docs/fold-foundation.md#toast-fold-toast) |
+| `fold-tabs` | Paper index tabs with roving keyboard navigation and optional turning panel leaf. | [Docs](docs/fold-foundation.md#tabs-fold-tabs) |
+| `fold-accordion` | Pleated disclosure stack with `ResizeObserver` height tracking and controlled or uncontrolled state. | [Docs](docs/fold-foundation.md#accordion-fold-accordion) |
+| `fold-progress` | Progress bar built from pleated segments that flatten as progress increases. | [Docs](docs/fold-foundation.md#progress-fold-progress) |
+| `fold-nav` | Masthead navigation bar with a hinged desktop index drawer and mobile menu flap. | [Docs](docs/fold-foundation.md#nav-fold-nav) |
+| `fold-section` | Scroll-driven section arrival that settles from an entry tilt to flat `0 deg`. | [Docs](docs/fold-foundation.md#section-fold-section) |
+
+### Scroll folds
+
+| Item | What it does | Docs |
+| :--- | :--- | :--- |
+| `scroll-fold-stack` | Sticky header flaps (`ScrollFoldStack`, `ScrollFoldFlap`) that fold flat 1:1 as the page scrolls. | [Docs](docs/fold-foundation.md#scroll-fold-stack-scroll-fold-stack) |
+| `viewport-unfold` | Hinged sheet that unfolds flat as it scrolls into view and folds again as it leaves. | [Docs](docs/fold-foundation.md#viewport-unfold-viewport-unfold) |
+
+### Origami
+
+| Item | What it does | Docs |
+| :--- | :--- | :--- |
+| `origami-text` | Canvas text folded from two-sided paper strips with drag, flick, and spring physics. | [Docs](docs/fold-foundation.md#text-origami-text) |
+| `origami-figure` | Uncut-sheet canvas figure wired to `<Sheet>` colours, scroll progress, and SVG fallback. | [Docs](docs/fold-foundation.md#figure-origami-figure) |
+| `origami-svg` | Folds any SVG out of a standard sheet (`square`, `strip`, or `diamond`) with `fold` and `cut` modes. | [Docs](docs/origami-svg.md) |
+| `origami-chain` | Morphs one sheet through an ordered sequence of letters, SVGs, and standard shapes. | [Docs](docs/origami-svg.md#chains-a--b--c--d--e) |
+
+## Origami
+
+The origami engine folds two-sided paper on a 2D canvas using 3D crease rotations, angle shading, and spring physics.
+
+- **Text**: Latin letters and digits fold from single paper strips, or in any font on the page. `<OrigamiText text="Hello" />`
+- **SVG**: paths, basic shapes, transforms, `<use>`, `<style>` rules and strokes; unsupported features are listed in `report.warnings`. `<OrigamiSvg svg={markup} label="Folded mark" />`
+- **Emoji**: an emoji folds from its outline and keeps its colours. `textTarget("🦊")`
+- **Chains**: one sheet steps through several targets over progress `0..n-1`. `<OrigamiChain targets={[textTarget("A"), textTarget("B")]} label="A to B" />`
+- **Fold and cut**: `"fold"` (default) keeps all of the sheet by tucking spare paper behind; `"cut"` may cut along edges. `<OrigamiSvg svg={markup} label="Folded mark" morphMode="cut" />`
+- **Table surface**: the paper never passes through a flat table and casts a shadow on it. `<OrigamiSvg svg={markup} label="Folded mark" surface="table" />`
+
+`textTarget` comes from `@/lib/fold-ui/origami/morph`.
+
+Full options, camera orbiting (`view`, `orbit`), step styling, SVG limits, and `checkOrigami` diagnostics are documented in [docs/origami-svg.md](docs/origami-svg.md) and [docs/origami-sdk.md](docs/origami-sdk.md).
+
+## Playground
+
+The live [Playground](https://fold-ui.cedrake.dev/playground) puts both authoring tools behind two tabs:
+
+- **Canvas** (`/playground`): place text, SVG shapes, and chains on one pan-and-zoom paper sheet, resize or fold items directly, switch colour palettes in the Canvas settings panel, and export the scene with **Copy React** or **Copy JSON**.
+- **Single fold** (`/playground/editor`): tune one fold in detail (presets, text/SVG/chain inputs, font family, fold vs cut mode, lighting, and camera angle) and copy React or JSON out.
+
+## Theming, reduced motion and accessibility
+
+- **Portable CSS tokens**: installing a Fold Foundation component writes `--fold-*` custom properties (`--fold-face`, `--fold-back`, `--fold-crease`, `--fold-surface`, `--fold-ink`, `--fold-accent`, `--fold-grain`, `--fold-speed`) that fall back to standard shadcn tokens and dark mode. See [Theming and Portable CSS Variables](docs/fold-foundation.md#4-theming-and-portable-css-variables).
+- **Site palettes**: the front page uses cool washi, sumi ink, red, and pale blue; the playground switches between combinations from Sanzo Wada's *A Dictionary of Color Combinations*. See [docs/design/PRINCIPLES.md](docs/design/PRINCIPLES.md).
+- **Reduced motion**: with `prefers-reduced-motion: reduce`, 3D folds turn into a 180 ms cross-fade with zero 3D rotation.
+- **Accessibility**: closed hinges and turned-away faces set `inert` and `aria-hidden="true"`, overlays share a LIFO Escape stack and restore focus on close, and settled surfaces clear `transform` and `will-change` so text remains sharp and selectable. See [Real HTML, Accessibility, and Lifecycle Guarantees](docs/fold-foundation.md#5-real-html-accessibility-and-lifecycle-guarantees).
+
+## For agents
+
+- Agent guide for all components and the Origami SDK: [https://fold-ui.cedrake.dev/llms.txt](https://fold-ui.cedrake.dev/llms.txt)
+- JSON Schema for validating origami option objects: [https://fold-ui.cedrake.dev/origami.schema.json](https://fold-ui.cedrake.dev/origami.schema.json)
 
 ## Develop
 
 ```bash
 pnpm install
-pnpm dev             # the site at http://localhost:3000
-pnpm test            # unit tests
-pnpm registry:build  # registry.json to public/r/*.json
-pnpm e2e             # browser checks against BASE_URL (default http://localhost:3100)
+pnpm dev             # run the site at http://localhost:3000
+pnpm test            # run unit tests
+pnpm registry:build  # build public/r/*.json from registry.json
+pnpm e2e             # run browser checks against BASE_URL (default http://localhost:3100)
 ```
 
-## Credits
+## Contributing
 
-- Latin letters use Erik Demaine's [strip-folding font](https://github.com/edemaine/font-strip), MIT licensed. See `THIRD_PARTY_NOTICES`.
-- Colours from [Sanzo Wada's Dictionary of Color Combinations](https://github.com/mattdesl/dictionary-of-colour-combinations).
-- Registry architecture and CLI from [shadcn/ui](https://ui.shadcn.com).
+Issues and pull requests are welcome at [github.com/gOps132/fold-ui](https://github.com/gOps132/fold-ui/issues). Before opening a PR, run `pnpm test`, run `pnpm registry:build` if you touched `registry/` or `registry.json`, and check your changes against [docs/design/PRINCIPLES.md](docs/design/PRINCIPLES.md).
+
+## Sources and credits
+
+- **Strip-folding letters**: Latin letter and digit encodings and strip-folding logic are ported from Erik Demaine's [`font-strip`](https://github.com/edemaine/font-strip) ([strip-folding font](https://erikdemaine.org/fonts/strip/), MIT). See [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
+- **Colour combinations**: site palettes are built from Sanzo Wada's *A Dictionary of Color Combinations*, Vol. 1 (Seigensha), using Matt DesLauriers' [`dictionary-of-colour-combinations`](https://github.com/mattdesl/dictionary-of-colour-combinations) (MIT) and Dain M. Blodorn Kim's [`sanzo-wada`](https://github.com/dblodorn/sanzo-wada) transcription. See [`THIRD_PARTY_NOTICES`](THIRD_PARTY_NOTICES).
+- **Polygon geometry**: [`clipper2-ts`](https://github.com/countertype/clipper2-ts) (BSL-1.0) for polygon clipping, boolean operations, and offsetting; [`earcut`](https://github.com/mapbox/earcut) (ISC) for polygon triangulation.
+- **Registry and icons**: registry schema and CLI from [shadcn/ui](https://ui.shadcn.com); site and demo icons from [Lucide](https://lucide.dev) (`lucide-react`, ISC).
+- **Typefaces**: [Shippori Mincho](https://fonts.google.com/specimen/Shippori+Mincho), [Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New), and [M PLUS 1 Code](https://fonts.google.com/specimen/M+PLUS+1+Code).
+- **Folding and interaction references**: Erik D. Demaine and Joseph O'Rourke, [*Geometric Folding Algorithms*](https://gfalop.org/) (2007); Apple, [*Designing Fluid Interfaces*](https://developer.apple.com/videos/play/wwdc2018/803/) (WWDC 2018); and [Shift Nudge](https://shiftnudge.com).
 
 ## License
 
 MIT.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>

@@ -757,10 +757,12 @@ export default function Demo() {
 
 | Prop | Type | What it does |
 | :--- | :--- | :--- |
+| `id` | `string` | Base ID for deterministic tab and panel ARIA IDs when panels are rendered outside `FoldTabs`. |
 | `label` | `string` | Names the tab list. |
-| `items` | `{ id, code?, label, panel }[]` | One tab each. |
+| `items` | `{ id, code?, label, panel?, panelId? }[]` | One tab each. Omit `panel` on every item to render only the tab list. |
 | `value, defaultValue, onValueChange` | `string, string, function` | Controlled or not. |
 | `variant` | `"default" \| "leporello"` | Layout. |
+| `size` | `"default" \| "compact"` | `"compact"` uses intrinsic-width 44px folder tabs for toolbars and workspace bars. |
 | `tone` | `SheetTone` | Paper colour. |
 | `grain` | `number` | Paper fibre, 0 to 1. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
@@ -921,6 +923,146 @@ export default function Demo() {
 | `autoplay, scroll, progress` | `boolean, boolean, number` | What drives the fold. |
 | `speed` | `number` | Fold speed, 0.25 to 4. |
 | `className` | `string` | Classes on the outer element. |
+
+### Nav (`fold-nav`)
+
+A masthead whose index drawer and mobile menu fold down from under the bar. Do not use it for a few links that always fit. Use plain links.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-nav.json
+```
+
+```tsx
+"use client";
+
+import { FoldNav } from "@/components/ui/fold-nav";
+
+export default function Demo() {
+  return (
+    <FoldNav
+      brand="Paper Co."
+      sticky={false}
+      items={[
+        { href: "#papers", label: "Papers" },
+        { href: "#samples", label: "Samples" },
+      ]}
+      drawerContent={<p className="p-6">Everything else lives under the bar.</p>}
+    />
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `brand` | `ReactNode` | Required. The name at the left of the bar. |
+| `items` | `{ href, label, code? }[]` | Required. The links. |
+| `brandHref, subtitle` | `string, string` | Where the brand goes (default "#top") and a line beside it. |
+| `action, utility` | `ReactNode, ReactNode` | A main action, and a control that stays visible beside the menu button. |
+| `drawerContent, drawerLabel` | `ReactNode, string` | The desktop drawer and its button label. |
+| `drawerOpen, defaultDrawerOpen, onDrawerOpenChange` | `boolean, boolean, (open) => void` | Controlled or uncontrolled desktop drawer. |
+| `mobileOpen, defaultMobileOpen, onMobileOpenChange` | `boolean, boolean, (open) => void` | Controlled or uncontrolled mobile menu. |
+| `sticky, speed` | `boolean, number` | Stick to the top (default true) and spring speed. |
+| `drawerTone, mobileTone` | `SheetTone, SheetTone` | Paper stock of each flap. |
+| `containerClassName, drawerClassName, className` | `string` | Classes on the inner wrapper, the drawer and the bar. |
+
+### Section (`fold-section`)
+
+A page section that settles from a slight tilt to flat as it scrolls into view. Do not use it on a form or a long table. Leave those flat.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-section.json
+```
+
+```tsx
+"use client";
+
+import { FoldSection } from "@/components/ui/fold-section";
+
+export default function Demo() {
+  return (
+    <FoldSection ariaLabelledBy="papers" className="mt-[100vh]">
+      <h2 id="papers">Papers</h2>
+      <p>This part arrives tilted and lies flat as you read.</p>
+    </FoldSection>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `children` | `ReactNode` | Required. The section's content. |
+| `maxAngle` | `number` | Tilt on arrival in degrees (default 8). |
+| `onAngleChange` | `(angle: number) => void` | Fires with the angle, from `maxAngle` down to 0. |
+| `speed` | `number` | Spring speed. |
+| `id, ariaLabelledBy, className` | `string` | Passed to the `section`. |
+
+### Scroll Fold Stack (`scroll-fold-stack`)
+
+Sticky flaps (`ScrollFoldStack` and `ScrollFoldFlap`) that fold flat one after another as the page or a scroll container scrolls, 1:1 with the scroll distance.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/scroll-fold-stack.json
+```
+
+```tsx
+"use client";
+
+import { ScrollFoldStack, ScrollFoldFlap } from "@/components/ui/scroll-fold-stack";
+
+export default function Demo() {
+  return (
+    <ScrollFoldStack reserveHeight className="top-0">
+      <ScrollFoldFlap flapClassName="bg-[var(--fold-surface)] border-b border-[var(--fold-rule)] p-4">
+        Header band
+      </ScrollFoldFlap>
+      <ScrollFoldFlap flapClassName="bg-[var(--fold-stage)] border-b border-[var(--fold-rule)] p-4">
+        Sub-bar that folds away first
+      </ScrollFoldFlap>
+    </ScrollFoldStack>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `order` | `"bottom-up" \| "top-down"` | Which flap folds first as you scroll down. |
+| `reserveHeight` | `boolean` | Makes the stack sticky and keeps its unfolded height reserved below it. |
+| `perspective, angle` | `number, number` | Perspective distance and maximum fold angle in degrees. |
+| `creaseOpacity, creaseColor` | `number, string` | Crease shading darkness and `"r g b"` colour triplet. |
+| `scrollContainerRef` | `RefObject<HTMLElement \| null>` | Scroll container; defaults to `window`. |
+| `onProgressChange` | `(progress: number) => void` | Fires with overall scroll progress from 0 (open) to 1 (folded). |
+
+### Viewport Unfold (`viewport-unfold`)
+
+A sheet hinged at one edge that unfolds flat in 3D as it scrolls into view, and folds again as it leaves.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/viewport-unfold.json
+```
+
+```tsx
+"use client";
+
+import { ViewportUnfold } from "@/components/ui/viewport-unfold";
+
+export default function Demo() {
+  return (
+    <ViewportUnfold sheetClassName="bg-[var(--fold-surface)] border border-[var(--fold-rule)] p-6">
+      Content that opens out flat as it enters the viewport.
+    </ViewportUnfold>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `origin` | `"top" \| "bottom"` | Hinge edge around which the panel unfolds. |
+| `angle, perspective` | `number, number` | Resting tilt angle in degrees (default 76) and perspective distance. |
+| `spanRatio` | `number` | Fraction of the element height over which the unfold completes. |
+| `creaseOpacity, creaseColor` | `number, string` | Crease shading darkness and `"r g b"` colour triplet. |
+| `scrollContainerRef` | `RefObject<HTMLElement \| null>` | Scroll container; defaults to `window`. |
+| `sheetClassName` | `string` | Classes on the 3D hinged sheet. |
+| `onFoldChange` | `(fold: number) => void` | Fires with fold progress from 1 (folded) to 0 (flat). |
 
 ### Alert (`fold-alert`)
 

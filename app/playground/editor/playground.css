@@ -71,7 +71,7 @@ fieldset:disabled .p-slip[aria-pressed="true"] > span { transform: rotateX(180de
   .p-code { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 63.99rem) {
-  .p-top .d-head-bar { position: static; }
+  .p-shell[data-view="editor"] .d-head-bar { position: static; }
   .p-stage { padding-block: 0.75rem; border-bottom: 1px solid var(--rule); }
   .p-run { border-bottom: 0; }
   .p-hint { padding-top: 0; }

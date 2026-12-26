@@ -87,9 +87,10 @@ export const FEATURES = [
       await title.waitFor();
       h.check("hero title renders", (await title.textContent()) === "Interface components that fold like paper.");
       const nav = page.getByRole("navigation", { name: "Main" });
-      const labels = await nav.getByRole("link").allInnerTexts();
+      const labels = await nav.getByRole("link").evaluateAll((links) =>
+        links.map((a) => (a.getAttribute("aria-label") || a.textContent || "").trim()));
       h.check("nav has Components, Playground, Install, GitHub",
-        labels.map((n) => n.trim()).join().includes("Components,Playground,Install,GitHub"), labels.join(", "));
+        labels.join().includes("Components,Playground,Install,fold-ui on GitHub"), labels.join(", "));
       h.check("the landing page links to /playground from the menu and under the editor",
         (await nav.getByRole("link", { name: "Playground", exact: true }).getAttribute("href")) === "/playground" &&
         (await page.getByRole("link", { name: "Open the playground for every control" }).getAttribute("href")) === "/playground");

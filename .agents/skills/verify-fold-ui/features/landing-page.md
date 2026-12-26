@@ -5,7 +5,7 @@ The front page at `/`: hero, header nav, sections, the paper settings list, the 
 ## Sub-features
 
 - The `h1` reads "Interface components that fold like paper."
-- The header nav (`nav[aria-label="Main"]`) has Components, Playground, Install and GitHub, in that order.
+- The header nav (`nav[aria-label="Main"]`) has Components, Playground, Install and GitHub, in that order. On a phone (below 52rem) Install is hidden and Playground stays.
 - Sections `#top`, `#components`, `#element`, `#install` exist once each, and the headings "Style it from CSS", "Fold it by scrolling" and "Hand it to an agent".
 - "Playground" in the header and "Open the playground for every control" under the editor both lead to `/playground`.
 - After the components the order is: the editor ("Fold anything"), style, folding by scrolling, install, a folded "or", the agent letter.
