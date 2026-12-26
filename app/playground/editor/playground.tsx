@@ -488,8 +488,21 @@ export function Playground({ active = true }: { active?: boolean }) {
   const handlePlay = () => {
     // The flat stand-in has nothing to fold; the real paper folds by itself once it is there.
     if (blank) introduced.current = false;
-    else if (usesMorphEngine) chainEngine.current?.play();
-    else textEngine.current?.play();
+    else {
+      const e = usesMorphEngine ? chainEngine.current : textEngine.current;
+      // At the end there is nowhere further to go, so Play starts the fold over.
+      if (e && !e.animating && e.progress >= maxProgress) e.seek(0);
+      e?.play();
+    }
+  };
+  /** A preset shows itself: the next paper folds from flat, as the first one did. */
+  const showPreset = (preset: Partial<Scene>) => {
+    // Pausing may draw one last frame, so it comes before the fold is marked as not yet seen.
+    chainEngine.current?.pause();
+    textEngine.current?.pause();
+    textEngine.current = null;
+    introduced.current = false;
+    set({ ...preset, text: settings.text });
   };
   const handleReverse = () => {
     if (!blank) introduced.current = true;
@@ -619,7 +632,7 @@ export function Playground({ active = true }: { active?: boolean }) {
               {PRESETS.map(({ name, scene: preset }) => (
                 <li key={name}>
                   <Act
-                    onClick={() => set({ ...preset, text: settings.text })}
+                    onClick={() => showPreset(preset)}
                   >
                     {name}
                   </Act>

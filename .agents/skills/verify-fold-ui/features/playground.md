@@ -5,6 +5,7 @@ The playground at `/playground/editor` (the single fold editor): a live preview 
 ## Sub-features
 
 - `section[aria-label="Preview"]` contains a `canvas[role="img"]`.
+- Every preset, the one already chosen included, folds the paper again from flat and ends folded, with reduced motion too (as a cross-fade). Play at 100% does the same, and presets picked quickly end in one still, folded picture.
 - The Fold group (fieldset with legend "Fold", read by screen readers only) switches to SVG: the "SVG" button gets `aria-pressed="true"`, and the Shapes list (`[aria-label="Shapes"]`) appears. The journey switches back to Text afterwards.
 - Play carries the output (`<output>`) to "100%".
 - The preview canvas holds still once it has played through.

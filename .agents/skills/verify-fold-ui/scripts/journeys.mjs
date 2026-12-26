@@ -77,6 +77,59 @@ async function settleCanvas(page, selector, { timeout = 12000, interval = 200, s
 const noErrors = (h, name, errors) =>
   h.check(`${name}: no console or page errors`, errors.length === 0, errors.join(" / "));
 
+// What a press does to the single fold editor: the lowest and last progress it reads, and how many
+// different pictures the paper showed on the way.
+async function watchPreview(page, press, wait = 2500) {
+  await page.evaluate(() => {
+    const output = document.querySelector("output");
+    const paper = document.querySelector('section[aria-label="Preview"] canvas');
+    const seen = (window.__seen = { read: [], pictures: new Set([paper.toDataURL()]) });
+    seen.observer = new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) seen.read.push(parseFloat(n.textContent));
+    });
+    seen.observer.observe(output, { childList: true });
+    const frame = () => {
+      seen.pictures.add(paper.toDataURL());
+      if (window.__seen === seen) requestAnimationFrame(frame);
+    };
+    frame();
+  });
+  await press();
+  await page.waitForTimeout(wait);
+  return page.evaluate(() => {
+    const { read, pictures, observer } = window.__seen;
+    observer.disconnect();
+    delete window.__seen;
+    return { low: Math.min(...read), end: read.at(-1), pictures: pictures.size };
+  });
+}
+
+/** Every preset, the one already chosen and Play at 100% fold the paper again from flat. */
+async function replays(h, page, tag = "") {
+  const preview = page.locator('section[aria-label="Preview"]');
+  const full = () => h.waitFor(async () => (await page.locator("output").first().textContent()).trim() === "100%", { timeout: 8000 });
+  await full();
+  const presets = page.getByRole("region", { name: "Presets", exact: true }).getByRole("button");
+  const names = await presets.allTextContents();
+  const failed = [];
+  for (const name of [...names, names.at(-1)]) {
+    await full();
+    const got = await watchPreview(page, () => page.getByRole("region", { name: "Presets", exact: true }).getByRole("button", { name, exact: true }).click());
+    if (!(got.low < 50 && got.end === 100 && got.pictures > 2)) failed.push(`${name} ${JSON.stringify(got)}`);
+  }
+  h.check(`${tag}every preset, chosen again too, replays the fold and ends folded`, !failed.length && names.length === 8, failed.join("; ") || names.join(", "));
+
+  await full();
+  const played = await watchPreview(page, () => preview.getByRole("button", { name: "Play", exact: true }).click());
+  h.check(`${tag}Play at 100% folds again from flat`, played.low < 50 && played.end === 100 && played.pictures > 2, JSON.stringify(played));
+
+  // Presets picked faster than a fold takes still end in one fold, folded and still.
+  for (const name of names) await page.getByRole("region", { name: "Presets", exact: true }).getByRole("button", { name, exact: true }).click();
+  const after = await full();
+  const still = await settleCanvas(page, 'section[aria-label="Preview"] canvas', { timeout: 8000 });
+  h.check(`${tag}quick preset choosing ends folded and still`, Boolean(after) && still.settled, `settled=${still.settled}`);
+}
+
 export const FEATURES = [
   {
     slug: "landing-page",
@@ -492,6 +545,11 @@ export const FEATURES = [
       const preview = page.locator('section[aria-label="Preview"]');
       await preview.waitFor();
       h.check("preview canvas renders", (await preview.locator("canvas[role=img]").count()) === 1);
+      await replays(h, page);
+      // Reduced motion swaps the folded paper in with a short cross-fade: the picture still changes.
+      const calm = await h.open("/playground/editor", { width: 1280, reduced: true });
+      await replays(h, calm.page, "reduced motion: ");
+      noErrors(h, "playground reduced motion", calm.errors);
       const svgSource = page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true });
       await svgSource.click();
       h.check("Fold switches to SVG (aria-pressed=true)", await h.waitFor(async () => (await svgSource.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
