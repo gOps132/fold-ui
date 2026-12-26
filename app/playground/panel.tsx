@@ -3,6 +3,10 @@
 import * as React from "react";
 import { ThemeSwitch } from "@/components/landing/theme-switch";
 import {
+  FoldAlertDialog, FoldAlertDialogAction, FoldAlertDialogCancel, FoldAlertDialogContent, FoldAlertDialogDescription,
+  FoldAlertDialogFooter, FoldAlertDialogHeader, FoldAlertDialogTitle, FoldAlertDialogTrigger,
+} from "@/registry/fold-ui/fold-alert-dialog/fold-alert-dialog";
+import {
   GROUNDS, HEART, STAR, SIZE, STYLE_PARAMS, isWords, itemConfig, sceneOf, sceneSnippet,
   type Board, type Colours, type Item,
 } from "@/lib/playground-canvas";
@@ -119,7 +123,21 @@ export function CanvasSettings({ board, printed, onChange, onClear }: {
           <ThemeSwitch inline className="min-w-0" />
         </div>
         <Choice label="Background" value={board.ground} options={GROUNDS} onChange={(ground) => onChange({ ...board, ground })} />
-        <Act data-line="" onClick={onClear} disabled={!board.items.length}>Remove every fold</Act>
+        <FoldAlertDialog>
+          <FoldAlertDialogTrigger asChild>
+            <Act data-line="" disabled={!board.items.length}>Remove every fold</Act>
+          </FoldAlertDialogTrigger>
+          <FoldAlertDialogContent>
+            <FoldAlertDialogHeader>
+              <FoldAlertDialogTitle>Remove every fold?</FoldAlertDialogTitle>
+              <FoldAlertDialogDescription>The sheet is left bare. Undo brings the folds back.</FoldAlertDialogDescription>
+            </FoldAlertDialogHeader>
+            <FoldAlertDialogFooter>
+              <FoldAlertDialogCancel>Cancel</FoldAlertDialogCancel>
+              <FoldAlertDialogAction variant="destructive" onClick={onClear}>Remove every fold</FoldAlertDialogAction>
+            </FoldAlertDialogFooter>
+          </FoldAlertDialogContent>
+        </FoldAlertDialog>
       </Group>
       <Group title="Scene">
         <Copy

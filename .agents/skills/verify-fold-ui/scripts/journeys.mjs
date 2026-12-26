@@ -190,6 +190,72 @@ async function phoneSettings(h) {
   noErrors(h, "canvas phone touch", errors);
 }
 
+/** Undo by button and keys, and the question before the sheet is cleared. */
+async function undoing(h) {
+  const { page, errors } = await h.open("/playground", { width: 1280 });
+  const folds = page.locator(".c-fold");
+  await folds.first().waitFor();
+  const settings = page.getByRole("complementary", { name: "Settings" });
+  const undo = page.getByRole("button", { name: "Undo" });
+  if (!(await undo.count())) return h.check("there is an Undo button", false);
+  const places = () => folds.evaluateAll((els) => els.map((el) => ["left", "top", "width", "height"].map((side) => Math.round(parseFloat(el.style[side])))));
+  const same = async (want) => Boolean(await h.waitFor(async () => JSON.stringify(await places()) === JSON.stringify(want), { timeout: 3000 }));
+  h.check("Undo is unavailable with nothing to undo", await undo.isDisabled());
+  const start = await places();
+
+  await page.locator(".c-grab").nth(1).press("Delete");
+  h.check("a fold is deleted", (await folds.count()) === 2);
+  await undo.click();
+  h.check("Undo brings the deleted fold back in its place", await same(start));
+
+  const box = await folds.first().boundingBox();
+  await page.mouse.move(box.x + 30, box.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 90, box.y + 60, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.press("ControlOrMeta+z");
+  h.check("one undo takes back one whole drag", await same(start));
+  h.check("and there is nothing left to undo", await undo.isDisabled());
+
+  await page.locator(".c-grab").first().click();
+  const width = settings.getByRole("slider", { name: "Width", exact: true });
+  const track = await width.boundingBox();
+  await page.mouse.move(track.x + track.width * 0.3, track.y + track.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width * 0.6, track.y + track.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const sized = !(await same(start));
+  await undo.click();
+  h.check("one undo takes back one whole slider movement", sized && (await same(start)));
+
+  const text = settings.getByRole("textbox", { name: "Text", exact: true });
+  await text.click();
+  await text.press("End");
+  await page.keyboard.type("x");
+  await page.keyboard.press("ControlOrMeta+z");
+  h.check("in a field the shortcut undoes the typing, not the canvas", (await text.inputValue()) === "Fold");
+
+  await page.locator(".c-stage").click({ position: { x: 5, y: 400 } });
+  const clear = settings.getByRole("button", { name: "Remove every fold" });
+  let native = false;
+  page.once("dialog", (d) => { native = true; d.dismiss(); });
+  await clear.click();
+  const ask = page.getByRole("alertdialog");
+  h.check("removing every fold asks in the fold-ui Alert Dialog", !native && (await ask.isVisible()));
+  if (native || !(await ask.isVisible())) return;
+  await page.waitForTimeout(800);
+  await h.shot(page, "remove-every");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  h.check("cancelling changes nothing", await same(start));
+  h.check("focus goes back to the button", Boolean(await h.waitFor(() => clear.evaluate((el) => el === document.activeElement), { timeout: 3000 })));
+  await clear.click();
+  await ask.getByRole("button", { name: "Remove every fold" }).click();
+  h.check("confirming empties the sheet", (await folds.count()) === 0);
+  await undo.click();
+  h.check("and Undo brings every fold back", await same(start));
+  noErrors(h, "canvas undo", errors);
+}
+
 export const FEATURES = [
   {
     slug: "landing-page",
@@ -584,6 +650,8 @@ export const FEATURES = [
       await folds.first().waitFor();
       h.check("the sheet is kept after a reload", (await folds.count()) === 5, `${await folds.count()}`);
       noErrors(h, "canvas", errors);
+
+      await undoing(h);
 
       const phone = await h.open("/playground", { width: 390 });
       await phone.page.locator(".c-fold").first().waitFor();

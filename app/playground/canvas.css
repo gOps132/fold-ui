@@ -28,7 +28,8 @@
 .c-tool:first-child { border-left: 0; }
 .c-tool[data-add] { font-weight: 500; }
 .c-tool[aria-expanded="true"] { background: var(--ink); color: var(--sheet); }
-@media (hover: hover) { .c-tool:hover { background: var(--ink); color: var(--sheet); } }
+.c-tool:disabled { opacity: 0.4; cursor: default; }
+@media (hover: hover) { .c-tool:enabled:hover { background: var(--ink); color: var(--sheet); } }
 
 .c-panel { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; width: 23rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 1.25rem 0; background: var(--paper); border-left: 1px solid var(--rule-strong); }
 .c-panel .p-group:first-child { border-top: 0; }

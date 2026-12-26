@@ -203,6 +203,25 @@ export function reveal(view: View, item: Pick<Item, "x" | "y" | "w" | "h">, room
   return { x: left - item.x * zoom, y: top - item.y * zoom, zoom };
 }
 
+/** The sheet as it is, and as it was before each step that changed it. */
+export type History = { now: Board; past: Board[]; step?: string };
+
+const content = ({ ground, items }: Board) => JSON.stringify([ground, items]);
+
+/** Moves to `now`. Changes under the same `step` are one: a drag, or a slider's movement. Looking around is none. */
+export function commit(history: History, now: Board, step?: string): History {
+  if (content(now) === content(history.now)) return { ...history, now };
+  if (step && step === history.step) return { ...history, now };
+  return { now, past: [...history.past, history.now].slice(-100), step };
+}
+
+/** The sheet as it was one step ago, seen from where it is looked at now. */
+export function undo(history: History): History {
+  const last = history.past.at(-1);
+  if (!last) return history;
+  return { now: { ...last, view: history.now.view }, past: history.past.slice(0, -1) };
+}
+
 type Rule = { type: string; minimum?: number; maximum?: number; enum?: readonly string[] };
 /** The style settings a fold can carry. Text, colours and the folding method are set elsewhere. */
 export const STYLE_PARAMS = Object.entries(schema.properties as Record<string, Rule & { description?: string }>).filter(
