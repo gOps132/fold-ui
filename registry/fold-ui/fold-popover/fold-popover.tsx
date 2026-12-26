@@ -4,7 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { Leaves, clamp, still, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
-import { claimEscape, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useLayerStyle, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
 
 type PopoverContextValue = {
@@ -249,6 +249,7 @@ export function FoldPopoverContent({
   const isClient = useIsClient();
   const reduced = useReducedMotion();
   const isTop = useOverlayTop(id, open);
+  const layerStyle = useLayerStyle(id, open);
 
   const panelRef = React.useRef<HTMLDivElement>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
@@ -389,7 +390,7 @@ export function FoldPopoverContent({
       data-state={open ? "open" : "closed"}
       data-side={side}
       inert={!open}
-      style={foldVars(ctx?.grain, ctx?.speed, { visibility: open ? "visible" : "hidden" })}
+      style={foldVars(ctx?.grain, ctx?.speed, { ...layerStyle, visibility: open ? "visible" : "hidden" })}
       className={cn("fold-popover-panel", reduced && "fold-popover-reduced")}
     >
       <Leaves

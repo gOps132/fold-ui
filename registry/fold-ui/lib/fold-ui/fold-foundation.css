@@ -3656,6 +3656,16 @@
     transform-origin: right center;
   }
 
+  /* Leave sideways touch moves to drag-to-close. A top or bottom sheet drags
+     along the face's scroll axis, so there only the header takes it. */
+  .fold-sidesheet-flap:is([data-side="left"], [data-side="right"]) :is(.fold-sidesheet-face, .fold-sidesheet-header) {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .fold-sidesheet-flap:is([data-side="top"], [data-side="bottom"]) .fold-sidesheet-header {
+    touch-action: pan-x pinch-zoom;
+  }
+
   .fold-sidesheet-flap[data-side="left"] {
     transform-origin: left center;
   }

@@ -9,6 +9,7 @@ import { clamp, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics"
 import {
   claimEscape,
   resolveDialogLayerDepth,
+  resolveDragLock,
   useBodyScrollLock,
   useOverlayDepth,
   useOverlayTop,
@@ -19,6 +20,23 @@ import { shade } from "@/registry/fold-ui/lib/fold-ui/paper";
 const subscribeNever = () => () => {};
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+// What keeps its own pointer: controls, open layers and anything draggable itself.
+const OWN_POINTER = [
+  "button, a, input, textarea, select, label, summary, [contenteditable]:not([contenteditable=false])",
+  "[role=slider], [role=separator], [role=listbox], [role=menu], [role=menubar], [role=grid], [role=tooltip], [role=dialog]",
+  ".fold-slider, .fold-switch-grip, .fold-scroll-bar, .fold-carousel-stage, [data-no-fold-drag]",
+].join(", ");
+
+/** A drag ends in a click on whatever was pressed; that click is not one. */
+function swallowNextClick() {
+  const swallow = (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  window.addEventListener("click", swallow, true);
+  window.setTimeout(() => window.removeEventListener("click", swallow, true));
+}
 
 export type FoldSheetSide = "top" | "right" | "bottom" | "left";
 
@@ -346,12 +364,77 @@ export const FoldSheetContent = React.forwardRef<HTMLDivElement, FoldSheetConten
       spring.set(spring.get());
     }, [mounted, spring]);
 
-    const dragRef = React.useRef<{ x: number; y: number } | null>(null);
-    const releaseDrag = () => {
-      if (!dragRef.current) return;
-      dragRef.current = null;
-      if (spring.get() < 0.62) setOpen(false);
-      else spring.to(1);
+    // Ends the drag in progress, if any: its window listeners and its capture.
+    const endDragRef = React.useRef<(() => void) | null>(null);
+    React.useEffect(() => () => endDragRef.current?.(), [open]);
+
+    // A press is only a drag once the pointer has travelled along the sheet's
+    // axis. Capturing on pointerdown sent every click to the flap instead of to
+    // what was pressed.
+    const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+      if (reduced || e.button !== 0) return;
+      const flap = e.currentTarget;
+      const target = e.target as Element;
+      // React also delivers events from layers portaled out of the flap.
+      if (!flap.contains(target)) return;
+      const own = target.closest(OWN_POINTER);
+      if (own && flap.contains(own)) return;
+      endDragRef.current?.();
+
+      const { pointerId, clientX: x, clientY: y } = e;
+      const axis = side === "left" || side === "right" ? "x" : "y";
+      const closing = side === "right" || side === "bottom" ? -1 : 1;
+      let dragging = false;
+
+      const end = () => {
+        endDragRef.current = null;
+        flap.style.userSelect = "";
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", cancel);
+      };
+      const move = (event: PointerEvent) => {
+        if (event.pointerId !== pointerId) return;
+        // The button was let go somewhere that never told us.
+        if (event.buttons === 0) return cancel(event);
+        const dx = event.clientX - x;
+        const dy = event.clientY - y;
+        if (!dragging) {
+          const lock = resolveDragLock(dx, dy, axis);
+          if (lock === "scroll") end();
+          if (lock !== "drag") return;
+          dragging = true;
+          flap.style.userSelect = "none";
+          window.getSelection?.()?.removeAllRanges();
+          try {
+            flap.setPointerCapture?.(pointerId);
+          } catch {
+            // The pointer is already gone; the window listeners still see it end.
+          }
+        }
+        spring.set(clamp(1 + ((axis === "x" ? dx : dy) * closing) / 240));
+      };
+      const up = (event: PointerEvent) => {
+        if (event.pointerId !== pointerId) return;
+        end();
+        if (!dragging) return;
+        swallowNextClick();
+        if (spring.get() < 0.62) setOpen(false);
+        else spring.to(1);
+      };
+      const cancel = (event: PointerEvent) => {
+        if (event.pointerId !== pointerId) return;
+        end();
+        if (dragging) spring.to(1);
+      };
+
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", cancel);
+      endDragRef.current = () => {
+        end();
+        if (dragging) spring.to(1);
+      };
     };
 
     const overlayStyle: React.CSSProperties = {
@@ -407,26 +490,7 @@ export const FoldSheetContent = React.forwardRef<HTMLDivElement, FoldSheetConten
             data-fold-flap=""
             data-side={side}
             className="fold-sidesheet-flap"
-            onPointerDown={(e) => {
-              if (reduced) return;
-              const target = e.target as HTMLElement;
-              if (target.closest("button, a, input, textarea, select")) return;
-              dragRef.current = { x: e.clientX, y: e.clientY };
-              e.currentTarget.setPointerCapture?.(e.pointerId);
-            }}
-            onPointerMove={(e) => {
-              const start = dragRef.current;
-              if (!start) return;
-              const range = 240;
-              let delta = 0;
-              if (side === "right") delta = -(e.clientX - start.x);
-              else if (side === "left") delta = e.clientX - start.x;
-              else if (side === "top") delta = e.clientY - start.y;
-              else delta = -(e.clientY - start.y);
-              spring.set(clamp(1 + delta / range));
-            }}
-            onPointerUp={releaseDrag}
-            onPointerCancel={releaseDrag}
+            onPointerDown={startDrag}
           >
             <Sheet tone={tone} grain={effGrain} className="fold-sidesheet-face fold-overlay-scroll">
               {showCloseButton && (

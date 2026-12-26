@@ -6,7 +6,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Leaves, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { claimEscape, readCssSpeed, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, readCssSpeed, useLayerStyle, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import type { SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 
 const subscribeNever = () => () => {};
@@ -32,6 +32,7 @@ type ContextMenuCtxValue = {
   getContentEl: () => HTMLDivElement | null;
   registerSubContent: (node: HTMLElement, active: boolean) => void;
   closeAll: (restoreFocus?: boolean) => void;
+  layerStyle?: { zIndex: number };
 };
 
 const ContextMenuCtx = React.createContext<ContextMenuCtxValue | null>(null);
@@ -104,6 +105,7 @@ export const FoldContextMenu = React.forwardRef<HTMLDivElement, FoldContextMenuP
     const menuId = React.useId();
     const triggerId = React.useId();
     const isTopOverlay = useOverlayTop(menuId, open);
+    const layerStyle = useLayerStyle(menuId, open);
 
     const setOpen = React.useCallback(
       (next: boolean, at?: Point, focusFirst = false) => {
@@ -178,6 +180,7 @@ export const FoldContextMenu = React.forwardRef<HTMLDivElement, FoldContextMenuP
         getContentEl,
         registerSubContent,
         closeAll,
+        layerStyle,
       }),
       [
         open,
@@ -196,6 +199,7 @@ export const FoldContextMenu = React.forwardRef<HTMLDivElement, FoldContextMenuP
         getContentEl,
         registerSubContent,
         closeAll,
+        layerStyle,
       ],
     );
 
@@ -873,6 +877,7 @@ export const FoldContextMenuSubContent = React.forwardRef<HTMLDivElement, FoldCo
         data-dir={pos.dir}
         className={cn("fold-ctx-list fold-overlay-scroll", className)}
         style={{
+          ...ctx.layerStyle,
           ...foldVars(ctx.grain, ctx.speed, {
             "--fold-leaves": rows.length,
             left: `${pos.x}px`,
@@ -1002,6 +1007,7 @@ export const FoldContextMenuContent = React.forwardRef<HTMLDivElement, FoldConte
           className,
         )}
         style={{
+          ...ctx.layerStyle,
           ...foldVars(ctx.grain, ctx.speed, {
             "--fold-leaves": rows.length,
             left: `${pos.x}px`,

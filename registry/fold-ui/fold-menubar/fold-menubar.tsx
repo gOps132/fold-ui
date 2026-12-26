@@ -6,7 +6,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Leaves, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { claimEscape, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useLayerStyle, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import type { SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 
 const subscribeNever = () => () => {};
@@ -32,6 +32,7 @@ type MenubarCtxValue = {
   moveMenu: (currentValue: string, delta: number, openAndFocus: boolean) => void;
   moveToEdgeMenu: (edge: "first" | "last", openAndFocus: boolean) => void;
   closeAll: (restoreFocusTo?: string) => void;
+  layerStyle?: { zIndex: number };
 };
 
 const MenubarCtx = React.createContext<MenubarCtxValue | null>(null);
@@ -134,6 +135,7 @@ export const FoldMenubar = React.forwardRef<HTMLDivElement, FoldMenubarProps>(
     const contentNodesRef = React.useRef<Set<HTMLElement>>(new Set());
     const overlayId = React.useId();
     const isTopOverlay = useOverlayTop(overlayId, activeValue !== "");
+    const layerStyle = useLayerStyle(overlayId, activeValue !== "");
 
     const setBarRef = React.useCallback(
       (node: HTMLDivElement | null) => {
@@ -275,6 +277,7 @@ export const FoldMenubar = React.forwardRef<HTMLDivElement, FoldMenubarProps>(
         moveMenu,
         moveToEdgeMenu,
         closeAll,
+        layerStyle,
       }),
       [
         activeValue,
@@ -293,6 +296,7 @@ export const FoldMenubar = React.forwardRef<HTMLDivElement, FoldMenubarProps>(
         moveMenu,
         moveToEdgeMenu,
         closeAll,
+        layerStyle,
       ],
     );
 
@@ -644,6 +648,7 @@ export const FoldMenubarContent = React.forwardRef<HTMLDivElement, FoldMenubarCo
         aria-hidden={!menu.open || undefined}
         className={cn("fold-menubar-list fold-overlay-scroll", !menu.open && "pointer-events-none", className)}
         style={{
+          ...bar.layerStyle,
           ...foldVars(effGrain, effSpeed, { "--fold-leaves": Math.max(1, entries.length) } as React.CSSProperties),
           ...(reduced
             ? {
@@ -1054,7 +1059,7 @@ export const FoldMenubarSubContent = React.forwardRef<HTMLDivElement, FoldMenuba
         aria-hidden={!open || undefined}
         className={cn("fold-menubar-list fold-overlay-scroll", !open && "pointer-events-none", className)}
         style={{
-          zIndex: 62,
+          zIndex: (bar.layerStyle?.zIndex ?? 60) + 2,
           ...foldVars(effGrain, effSpeed, { "--fold-leaves": Math.max(1, entries.length) } as React.CSSProperties),
           ...(reduced
             ? {

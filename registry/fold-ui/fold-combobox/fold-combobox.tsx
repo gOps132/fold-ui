@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Leaves, clamp, still, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
-import { claimEscape, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useLayerStyle, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
 
 export type FoldComboboxOption = {
@@ -100,6 +100,7 @@ export function FoldCombobox({
   const [activeValue, setActiveValue] = React.useState<string | null>(null);
 
   const isTop = useOverlayTop(id, open);
+  const layerStyle = useLayerStyle(id, open);
   const fieldRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const panelRef = React.useRef<HTMLDivElement>(null);
@@ -331,6 +332,7 @@ export function FoldCombobox({
           data-side="bottom"
           inert={!open}
           style={foldVars(grain, fast, {
+            ...layerStyle,
             visibility: open ? "visible" : "hidden",
             "--fold-leaves": String(leafCount),
           } as React.CSSProperties)}

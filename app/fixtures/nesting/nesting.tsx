@@ -31,6 +31,12 @@ const OPTIONS = [
   { value: "gampi", label: "Gampi" },
 ];
 
+// What the last pick was, for a test to read.
+const picked = (value: string) => {
+  const main = document.querySelector("main");
+  if (main) main.dataset.picked = value;
+};
+
 function Inner({ kind }: { kind: string }) {
   switch (kind) {
     case "popover":
@@ -54,13 +60,13 @@ function Inner({ kind }: { kind: string }) {
     case "date-picker":
       return <FoldDatePicker label="Inner date" today={new Date(2026, 4, 14)} />;
     case "menu":
-      return <FoldMenu label="Open menu" items={[{ id: "a", label: "Duplicate", onSelect: () => {} }]} />;
+      return <FoldMenu label="Open menu" items={[{ id: "a", label: "Duplicate", onSelect: () => picked("menu") }]} />;
     case "context-menu":
       return (
         <FoldContextMenu>
           <FoldContextMenuTrigger data-inner-trigger="">Context area</FoldContextMenuTrigger>
           <FoldContextMenuContent>
-            <FoldContextMenuItem>Duplicate</FoldContextMenuItem>
+            <FoldContextMenuItem onSelect={() => picked("context-menu")}>Duplicate</FoldContextMenuItem>
           </FoldContextMenuContent>
         </FoldContextMenu>
       );
@@ -70,7 +76,7 @@ function Inner({ kind }: { kind: string }) {
           <FoldMenubarMenu value="file">
             <FoldMenubarTrigger>File</FoldMenubarTrigger>
             <FoldMenubarContent>
-              <FoldMenubarItem>New sheet</FoldMenubarItem>
+              <FoldMenubarItem onSelect={() => picked("menubar")}>New sheet</FoldMenubarItem>
             </FoldMenubarContent>
           </FoldMenubarMenu>
         </FoldMenubar>
@@ -176,6 +182,16 @@ function Outer({ outer, inner }: { outer: string; inner: string }) {
         <>
           <button type="button" data-outer-trigger="" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>Open drawer</button>
           <FoldDrawer open={drawer}>
+            <Body inner={inner} />
+          </FoldDrawer>
+        </>
+      );
+    // The grip that drags a drawer only comes with pleats.
+    case "drawer-pull":
+      return (
+        <>
+          <button type="button" data-outer-trigger="" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>Open drawer</button>
+          <FoldDrawer open={drawer} onOpenChange={setDrawer} pleats pull>
             <Body inner={inner} />
           </FoldDrawer>
         </>

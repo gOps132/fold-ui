@@ -94,3 +94,47 @@ test("select inside popover inside dialog: three Escapes close one layer each", 
   await wait(30);
   assert.ok(!outerOpen(), "the dialog closes third");
 });
+
+test("popover inside a navigation menu panel: the first Escape closes the popover, the second the menu", async () => {
+  const nav = await import("@/registry/fold-ui/fold-navigation-menu/fold-navigation-menu");
+  const pop = await import("@/registry/fold-ui/fold-popover/fold-popover");
+  const h = React.createElement;
+  await render(
+    h(nav.FoldNavigationMenu, null,
+      h(nav.FoldNavigationMenuList, null,
+        h(nav.FoldNavigationMenuItem, { value: "docs" },
+          h(nav.FoldNavigationMenuTrigger, null, "Docs"),
+          h(nav.FoldNavigationMenuContent, null,
+            h(pop.FoldPopover, null,
+              h(pop.FoldPopoverTrigger, null, "More"),
+              h(pop.FoldPopoverContent, null, h("input", { "aria-label": "Note" })),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  const menuTrigger = $('[data-slot="navigation-menu-trigger"]');
+  const menuOpen = () => menuTrigger.getAttribute("aria-expanded") === "true";
+  await focus(menuTrigger);
+  await key(menuTrigger, "ArrowDown");
+  await wait(60);
+  const more = [...document.querySelectorAll('[data-slot="navigation-menu-content"] button')].find((b) => b.textContent === "More");
+  const popoverOpen = () => more.getAttribute("aria-expanded") === "true";
+  await focus(more);
+  await click(more);
+  await wait(60);
+  await focus($('[data-slot="popover-content"] input'));
+  assert.ok(menuOpen() && popoverOpen());
+  document.addEventListener("keydown", checkpoint);
+
+  await key(document.activeElement, "Escape");
+  await wait(30);
+  assert.ok(!popoverOpen(), "the first Escape closes the popover");
+  assert.ok(menuOpen(), "the menu stays open");
+  assertFocus(more);
+  await key(document.activeElement, "Escape");
+  await wait(30);
+  assert.ok(!menuOpen(), "the second Escape closes the menu");
+  assertFocus(menuTrigger);
+});

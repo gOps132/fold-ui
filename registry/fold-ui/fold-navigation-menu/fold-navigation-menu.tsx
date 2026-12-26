@@ -30,6 +30,7 @@ type NavMenuCtxValue = {
   registerContent: (node: HTMLElement, active: boolean) => void;
   moveTopFocus: (current: HTMLElement, dir: 1 | -1 | "first" | "last") => void;
   closeAndRestore: (value?: string) => void;
+  isTopOverlay: () => boolean;
 };
 
 const NavMenuCtx = React.createContext<NavMenuCtxValue | null>(null);
@@ -254,6 +255,7 @@ export const FoldNavigationMenu = React.forwardRef<HTMLElement, FoldNavigationMe
         registerContent,
         moveTopFocus,
         closeAndRestore,
+        isTopOverlay,
       }),
       [
         activeValue,
@@ -272,6 +274,7 @@ export const FoldNavigationMenu = React.forwardRef<HTMLElement, FoldNavigationMe
         registerContent,
         moveTopFocus,
         closeAndRestore,
+        isTopOverlay,
       ],
     );
 
@@ -564,7 +567,8 @@ export const FoldNavigationMenuContent = React.forwardRef<HTMLDivElement, FoldNa
         }}
         onKeyDown={(e) => {
           onKeyDown?.(e);
-          if (claimEscape(e)) {
+          // A layer opened from this panel bubbles its Escape through here.
+          if (nav.isTopOverlay() && claimEscape(e)) {
             nav.closeAndRestore(item.value);
           }
         }}

@@ -13091,6 +13091,12 @@
             "transform-style": "preserve-3d",
             "transform-origin": "right center"
           },
+          ".fold-sidesheet-flap:is([data-side=\"left\"], [data-side=\"right\"]) :is(.fold-sidesheet-face, .fold-sidesheet-header)": {
+            "touch-action": "pan-y pinch-zoom"
+          },
+          ".fold-sidesheet-flap:is([data-side=\"top\"], [data-side=\"bottom\"]) .fold-sidesheet-header": {
+            "touch-action": "pan-x pinch-zoom"
+          },
           ".fold-sidesheet-flap[data-side=\"left\"]": {
             "transform-origin": "left center"
           },
@@ -26136,6 +26142,12 @@
             "transform-style": "preserve-3d",
             "transform-origin": "right center"
           },
+          ".fold-sidesheet-flap:is([data-side=\"left\"], [data-side=\"right\"]) :is(.fold-sidesheet-face, .fold-sidesheet-header)": {
+            "touch-action": "pan-y pinch-zoom"
+          },
+          ".fold-sidesheet-flap:is([data-side=\"top\"], [data-side=\"bottom\"]) .fold-sidesheet-header": {
+            "touch-action": "pan-x pinch-zoom"
+          },
           ".fold-sidesheet-flap[data-side=\"left\"]": {
             "transform-origin": "left center"
           },
@@ -33096,6 +33108,12 @@
             "height": "100%",
             "transform-style": "preserve-3d",
             "transform-origin": "right center"
+          },
+          ".fold-sidesheet-flap:is([data-side=\"left\"], [data-side=\"right\"]) :is(.fold-sidesheet-face, .fold-sidesheet-header)": {
+            "touch-action": "pan-y pinch-zoom"
+          },
+          ".fold-sidesheet-flap:is([data-side=\"top\"], [data-side=\"bottom\"]) .fold-sidesheet-header": {
+            "touch-action": "pan-x pinch-zoom"
           },
           ".fold-sidesheet-flap[data-side=\"left\"]": {
             "transform-origin": "left center"

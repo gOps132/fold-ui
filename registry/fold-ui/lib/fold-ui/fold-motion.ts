@@ -292,6 +292,18 @@ export function useOverlayDepth(id: string): number {
 }
 
 /**
+ * z-index for a floating layer (popover, list, menu) that is portaled to the
+ * body. It tied with the modal overlays at 60 and could paint beneath the one it
+ * was opened from, so it takes its stack position, and keeps it while closing.
+ */
+export function useLayerStyle(id: string, open: boolean, lift = 0): { zIndex: number } | undefined {
+  const depth = useOverlayDepth(id);
+  const [latched, setLatched] = React.useState(0);
+  if (open && depth >= 0 && depth !== latched) setLatched(depth);
+  return latched > 0 ? { zIndex: 60 + latched + lift } : undefined;
+}
+
+/**
  * Resolve an overlay's stacking layer index so a closing nested dialog keeps
  * its z-index above its parent until its closing fold finishes.
  */
