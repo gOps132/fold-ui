@@ -10,6 +10,7 @@
  */
 import { checkOrigami, closest } from "./check";
 import { cssProperty, readSetting } from "./css-style";
+import type { FoldTiming } from "./fold-timing";
 import { textTarget } from "./morph";
 import { enclosing } from "./scroll";
 import { createOrigami, type OrigamiController, type OrigamiOptions } from "./sdk";
@@ -316,6 +317,12 @@ export function defineFoldOrigami(name = "fold-origami") {
         problems.push(`scroll is ${JSON.stringify(read.scroll)}, which matches no ancestor; use a CSS selector of one.`);
       }
       return [...problems, ...checkOrigami(read)];
+    }
+    folds(target?: number) {
+      return this.#ready()?.folds(target) ?? [];
+    }
+    limit(target: number, fold: string, wanted: FoldTiming) {
+      return this.#ready()?.limit(target, fold, wanted) ?? wanted;
     }
     play() {
       this.#ready()?.play();

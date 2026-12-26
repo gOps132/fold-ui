@@ -348,15 +348,16 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-function CollapsibleGroup({ title, defaultOpen = false, children }: {
+function CollapsibleGroup({ title, defaultOpen = false, onOpenChange, children }: {
   title: string;
   defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
   children: React.ReactNode;
 }) {
   const headingId = React.useId();
   return (
     <section aria-labelledby={headingId} className="c-fold-group">
-      <FoldCollapsible defaultOpen={defaultOpen}>
+      <FoldCollapsible defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
         <h2 className="c-fold-heading">
           <FoldCollapsibleTrigger className="c-fold-trigger">
             <span id={headingId}>{title}</span>
@@ -1313,7 +1314,7 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
           )}
         </CollapsibleGroup>
       )}
-      <CollapsibleGroup title="Folds">
+      <CollapsibleGroup title="Folds" onOpenChange={(open) => { if (!open) setChosen(undefined); }}>
         <FoldsEditor item={item} handle={handle} chosen={chosen} onChoose={setChosen} onChange={onChange} />
       </CollapsibleGroup>
       {!plain && (

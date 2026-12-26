@@ -361,6 +361,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/fold-timing.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/letters.ts",
           "type": "registry:lib"
         },
@@ -520,6 +524,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/fold-timing.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/letters.ts",
           "type": "registry:lib"
         },
@@ -672,6 +680,10 @@
       "files": [
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/chain.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/fold-timing.ts",
           "type": "registry:lib"
         },
         {
@@ -22539,6 +22551,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/fold-timing.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/letters.ts",
           "type": "registry:lib"
         },
@@ -29809,6 +29825,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/chain.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/fold-timing.ts",
           "type": "registry:lib"
         },
         {
