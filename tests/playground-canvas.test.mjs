@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { runOracle } from "./helpers/final-pose-oracle.mjs";
 import ts from "typescript";
 import {
-  SAMPLES, addItem, applyPreset, duplicateItem, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
+  SAMPLES, addItem, applyPreset, duplicateItem, effectiveStyleParams, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
 import { PRESETS } from "../app/playground/editor/presets.ts";
 
@@ -323,4 +323,81 @@ test("presets apply to the selected piece, clear prior preset overrides, keep co
   assert.equal(styledShape.items[0].kind, "shape");
   assert.equal(styledShape.items[0].shape, shapeBoard.items[0].shape);
   assert.equal(sceneOf(styledShape.items[0]).overlay, true);
+});
+
+test("effectiveStyleParams lists only the settings that change each piece and mode", () => {
+  const textBoard = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const wordStrip = textBoard.items[0];
+  const stripSet = effectiveStyleParams(wordStrip, sceneOf(wordStrip));
+  assert.equal(stripSet.has("lineWidth"), true, "lineWidth active when lines is true");
+  assert.equal(stripSet.has("thickness"), true);
+  assert.equal(stripSet.has("grain"), true);
+  assert.equal(stripSet.has("stripWidth"), false, "stripWidth does nothing in strip mode");
+  assert.equal(stripSet.has("panelStagger"), false, "panelStagger does nothing when hinged along-strip");
+  assert.equal(stripSet.has("stagger"), true);
+  assert.equal(stripSet.has("order"), true, "order active on multi-letter word with stagger > 0");
+
+  // Turn off lines and overlay -> lineWidth does nothing.
+  const noLines = updateItem(textBoard, wordStrip.id, { style: { lines: false, overlay: false } }).items[0];
+  assert.equal(effectiveStyleParams(noLines, sceneOf(noLines)).has("lineWidth"), false);
+  // Turn overlay on with lines off -> lineWidth works again.
+  const overlayOnly = updateItem(textBoard, wordStrip.id, { style: { lines: false, overlay: true } }).items[0];
+  assert.equal(effectiveStyleParams(overlayOnly, sceneOf(overlayOnly)).has("lineWidth"), true);
+
+  // panelStagger activates when loose or panelOrder !== along-strip.
+  const looseStrip = updateItem(textBoard, wordStrip.id, { style: { connection: "loose" } }).items[0];
+  assert.equal(effectiveStyleParams(looseStrip, sceneOf(looseStrip)).has("panelStagger"), true);
+  const centerOutStrip = updateItem(textBoard, wordStrip.id, { style: { panelOrder: "center-out" } }).items[0];
+  assert.equal(effectiveStyleParams(centerOutStrip, sceneOf(centerOutStrip)).has("panelStagger"), true);
+
+  // Word-sheet: stripWidth works, strip-only params hidden.
+  const wordSheet = updateItem(textBoard, wordStrip.id, { method: "sheet" }).items[0];
+  const sheetSet = effectiveStyleParams(wordSheet, sceneOf(wordSheet));
+  assert.equal(sheetSet.has("stripWidth"), true);
+  assert.equal(sheetSet.has("squash"), true);
+  assert.equal(sheetSet.has("stretch"), true);
+  for (const k of ["start", "connection", "envelope", "panelOrder", "panelStagger"]) {
+    assert.equal(sheetSet.has(k), false, `${k} does nothing on word-sheet`);
+  }
+
+  // Word-morph (uncut / cut): stagger & order work on multi-letter words, strip/sheet params hidden.
+  const wordMorph = updateItem(textBoard, wordStrip.id, { method: "morph", morphMode: "fold" }).items[0];
+  const morphSet = effectiveStyleParams(wordMorph, sceneOf(wordMorph));
+  assert.equal(morphSet.has("stagger"), true);
+  assert.equal(morphSet.has("order"), true);
+  assert.equal(morphSet.has("squash"), false);
+  assert.equal(morphSet.has("stretch"), false);
+  assert.equal(morphSet.has("stripWidth"), false);
+  assert.equal(morphSet.has("panelStagger"), false);
+  // Single-letter word hides order, and stagger=0 hides order.
+  const oneLetter = updateItem(textBoard, wordStrip.id, { text: "A", method: "morph" }).items[0];
+  assert.equal(effectiveStyleParams(oneLetter, sceneOf(oneLetter)).has("order"), false);
+  const zeroStagger = updateItem(textBoard, wordStrip.id, { style: { stagger: 0 } }).items[0];
+  assert.equal(effectiveStyleParams(zeroStagger, sceneOf(zeroStagger)).has("order"), false);
+
+  // SVG shape (fold and cut): lineWidth, thickness, grain work; stagger, order, panelStagger, stripWidth, squash, stretch do NOT.
+  const shapeBoard = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  for (const morphMode of ["fold", "cut"]) {
+    const sh = updateItem(shapeBoard, shapeBoard.items[0].id, { morphMode }).items[0];
+    const set = effectiveStyleParams(sh, sceneOf(sh));
+    for (const k of ["shading", "light", "ambient", "shadow", "lines", "lineWidth", "overlay", "angle", "thickness", "grain", "damping", "response"]) {
+      assert.equal(set.has(k), true, `${k} works on shape-${morphMode}`);
+    }
+    for (const k of ["stagger", "order", "panelStagger", "stripWidth", "squash", "stretch", "start", "connection", "envelope", "panelOrder"]) {
+      assert.equal(set.has(k), false, `${k} does nothing on shape-${morphMode}`);
+    }
+  }
+
+  // Default sequence (fold and cut): same as SVG shape — no stagger/order/panelStagger.
+  const chainBoard = addItem(emptyBoard(), "chain", { x: 0, y: 0 });
+  for (const morphMode of ["fold", "cut"]) {
+    const ch = updateItem(chainBoard, chainBoard.items[0].id, { morphMode }).items[0];
+    const set = effectiveStyleParams(ch, sceneOf(ch));
+    assert.equal(set.has("thickness"), true);
+    assert.equal(set.has("grain"), true);
+    assert.equal(set.has("lineWidth"), true);
+    assert.equal(set.has("stagger"), false, `stagger does nothing on default chain-${morphMode}`);
+    assert.equal(set.has("order"), false, `order does nothing on default chain-${morphMode}`);
+    assert.equal(set.has("panelStagger"), false, `panelStagger does nothing on chain-${morphMode}`);
+  }
 });

@@ -8,7 +8,10 @@ import {
   FoldAlertDialogFooter, FoldAlertDialogHeader, FoldAlertDialogTitle, FoldAlertDialogTrigger,
 } from "@/registry/fold-ui/fold-alert-dialog/fold-alert-dialog";
 import {
-  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STYLE_PARAMS, isWords, itemConfig, presetChange, sceneOf, sceneSnippet,
+  FoldCollapsible, FoldCollapsibleContent, FoldCollapsibleTrigger,
+} from "@/registry/fold-ui/fold-collapsible/fold-collapsible";
+import {
+  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STYLE_PARAMS, effectiveStyleParams, isWords, itemConfig, presetChange, sceneOf, sceneSnippet,
   type Board, type Colours, type Item,
 } from "@/lib/playground-canvas";
 import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
@@ -31,11 +34,13 @@ const NAMES: Record<string, string> = {
   order: "Letter order", start: "Flat shape", connection: "Panels held", envelope: "Margin",
   panelOrder: "Panel order", panelStagger: "Panel stagger",
 };
-/** The settings a shape or a chain answers to. The rest only shape lettering. */
-const PAPER = new Set([
-  "shading", "light", "ambient", "shadow", "lines", "lineWidth", "overlay", "angle",
-  "thickness", "grain", "damping", "response", "stagger",
-]);
+const PAPER_KEYS = ["lines", "lineWidth", "overlay", "thickness", "grain"] as const;
+const LIGHT_KEYS = ["shading", "light", "ambient", "shadow"] as const;
+const MOTION_KEYS = [
+  "angle", "damping", "response", "stagger", "order",
+  "squash", "stretch", "stripWidth", "start", "connection", "envelope", "panelOrder", "panelStagger",
+] as const;
+const STYLE_RULES = new Map(STYLE_PARAMS);
 /** Every way a line of text can fold, as one choice. */
 const WAYS = { strip: "Strips", sheet: "Sheet", fold: "Uncut paper", cut: "Cut paper" } as const;
 const GROUND_NAMES = { washi: "Textured", sheet: "Plain", stage: "Tinted" } as const;
@@ -314,6 +319,26 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
+function CollapsibleGroup({ title, defaultOpen = false, children }: {
+  title: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <FoldCollapsible defaultOpen={defaultOpen} className="c-fold-group">
+      <h2 className="c-fold-heading">
+        <FoldCollapsibleTrigger className="c-fold-trigger">
+          <span>{title}</span>
+          <span className="c-fold-mark" aria-hidden="true" />
+        </FoldCollapsibleTrigger>
+      </h2>
+      <FoldCollapsibleContent>
+        <div className="c-fold-body">{children}</div>
+      </FoldCollapsibleContent>
+    </FoldCollapsible>
+  );
+}
+
 export function CanvasSettings({ board, printed, onChange, onClear }: {
   board: Board; printed: Printed; onChange: (board: Board) => void; onClear: () => void;
 }) {
@@ -461,8 +486,25 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
   const id = React.useId();
   const text = item.kind === "text";
   const plain = isWords(item);
-  const scene = sceneOf(item, printed) as unknown as Record<string, unknown>;
+  const fullScene = sceneOf(item, printed);
+  const scene = fullScene as unknown as Record<string, unknown>;
+  const effective = effectiveStyleParams(item, fullScene);
   const restyle = (key: string, value: unknown) => onChange({ style: { ...item.style, [key]: value } });
+  const renderStyleKeys = (keys: readonly string[]) =>
+    keys
+      .filter((key) => effective.has(key))
+      .map((key) => {
+        const rule = STYLE_RULES.get(key);
+        if (!rule) return null;
+        const label = NAMES[key] ?? words(key);
+        const value = scene[key];
+        if (rule.type === "boolean") return <Toggle key={key} label={label} checked={value === true} onChange={(v) => restyle(key, v)} />;
+        if (rule.enum)
+          return <Choice key={key} label={label} value={value as string} options={rule.enum.filter((o) => o !== "custom")} onChange={(v) => restyle(key, v)} />;
+        const [min, max] = [rule.minimum!, rule.maximum!];
+        const step = rule.type === "integer" || max - min >= 20 ? 1 : max - min > 2 ? 0.1 : 0.01;
+        return <Range key={key} label={label} min={min} max={max} step={step} value={value as number} onChange={(v) => restyle(key, v)} />;
+      });
   const handleRef = React.useRef(handle);
   handleRef.current = handle;
   const [meta, setMeta] = React.useState<{ ready: boolean; report: ChainReport | undefined }>(() => ({
@@ -541,7 +583,6 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
               ) : (
                 <p>{WORKING}</p>
               )}
-              <DecompositionReport markup={item.shape} />
               {warnings.length ? (
                 <ul data-slot="svg-warnings" className="grid gap-1 border-l-2 border-rule-strong pl-3 text-ink">
                   {warnings.map((warning) => <li key={warning}>{warning}.</li>)}
@@ -579,28 +620,10 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
               name={(shape) => listStandardShapes().find((s) => s.id === shape)!.label}
               onChange={(startShape) => onChange({ startShape })}
             />
-            {item.morphMode === "fold" && (
-              <Toggle label="On a table" checked={item.table} onChange={(table) => onChange({ table })} />
-            )}
-            <Toggle label="Keep the drawing's colours" checked={item.preserveColors} onChange={(preserveColors) => onChange({ preserveColors })} />
-            <Range label="Tolerance" min={0.0005} max={0.02} step={0.0005} value={item.tolerance} onChange={(tolerance) => onChange({ tolerance })} />
-            <Range label="Most panels" min={8} max={600} step={1} value={item.maxPanels} onChange={(maxPanels) => onChange({ maxPanels })} />
-            <Range label="Tilt" min={0} max={MAX_TILT} step={1} value={Math.round(item.tilt)} onChange={(tilt) => onChange({ tilt })} />
-            <Range label="Turn" min={-180} max={180} step={1} value={Math.round(item.turn)} onChange={(turn) => onChange({ turn })} />
-            <div className="flex flex-wrap items-center gap-2">
-              <Toggle label="Drag to look around" checked={Boolean(item.orbit)} onChange={(orbit) => onChange({ orbit })} />
-              <Act
-                data-line=""
-                disabled={Math.round(item.tilt) === 0 && Math.round(item.turn) === 0}
-                onClick={() => onChange({ tilt: 0, turn: 0 })}
-              >
-                Straight above
-              </Act>
-            </div>
           </>
         )}
       </Group>
-      <Group title="Presets">
+      <CollapsibleGroup title="Presets" defaultOpen>
         <ul className="flex flex-wrap gap-1.5">
           {PRESETS.map(({ name, scene: preset }) => (
             <li key={name}>
@@ -608,8 +631,8 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
             </li>
           ))}
         </ul>
-      </Group>
-      <Group title="Paper">
+      </CollapsibleGroup>
+      <CollapsibleGroup title="Paper" defaultOpen>
         <Toggle
           label="Its own colours"
           checked={Boolean(item.colours)}
@@ -623,20 +646,43 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
         ))}
         <Range label="Width" min={SIZE.min} max={SIZE.max} step={1} value={Math.round(item.w)} onChange={(w) => onChange({ w })} />
         <Range label="Height" min={SIZE.min} max={SIZE.max} step={1} value={Math.round(item.h)} onChange={(h) => onChange({ h })} />
-        {STYLE_PARAMS.filter(([key]) => plain || PAPER.has(key)).map(([key, rule]) => {
-          const label = NAMES[key] ?? words(key);
-          const value = scene[key];
-          if (rule.type === "boolean") return <Toggle key={key} label={label} checked={value === true} onChange={(v) => restyle(key, v)} />;
-          if (rule.enum)
-            return <Choice key={key} label={label} value={value as string} options={rule.enum.filter((o) => o !== "custom")} onChange={(v) => restyle(key, v)} />;
-          const [min, max] = [rule.minimum!, rule.maximum!];
-          const step = rule.type === "integer" || max - min >= 20 ? 1 : max - min > 2 ? 0.1 : 0.01;
-          if (key === "seed") return null;
-          return <Range key={key} label={label} min={min} max={max} step={step} value={value as number} onChange={(v) => restyle(key, v)} />;
-        })}
+        {renderStyleKeys(PAPER_KEYS)}
         <Act data-line="" disabled={!Object.keys(item.style).length} onClick={() => onChange({ style: {} })}>Reset the paper</Act>
-      </Group>
-      <Group title="Take it with you">
+      </CollapsibleGroup>
+      <CollapsibleGroup title="Light">
+        {renderStyleKeys(LIGHT_KEYS)}
+      </CollapsibleGroup>
+      <CollapsibleGroup title="Motion">
+        {renderStyleKeys(MOTION_KEYS)}
+      </CollapsibleGroup>
+      {!plain && (
+        <CollapsibleGroup title="View">
+          <Range label="Tilt" min={0} max={MAX_TILT} step={1} value={Math.round(item.tilt)} onChange={(tilt) => onChange({ tilt })} />
+          <Range label="Turn" min={-180} max={180} step={1} value={Math.round(item.turn)} onChange={(turn) => onChange({ turn })} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Toggle label="Drag to look around" checked={Boolean(item.orbit)} onChange={(orbit) => onChange({ orbit })} />
+            <Act
+              data-line=""
+              disabled={Math.round(item.tilt) === 0 && Math.round(item.turn) === 0}
+              onClick={() => onChange({ tilt: 0, turn: 0 })}
+            >
+              Straight above
+            </Act>
+          </div>
+          {item.morphMode === "fold" && (
+            <Toggle label="On a table" checked={item.table} onChange={(table) => onChange({ table })} />
+          )}
+        </CollapsibleGroup>
+      )}
+      {!plain && (
+        <CollapsibleGroup title="Detail">
+          <Toggle label="Keep the drawing's colours" checked={item.preserveColors} onChange={(preserveColors) => onChange({ preserveColors })} />
+          <Range label="Tolerance" min={0.0005} max={0.02} step={0.0005} value={item.tolerance} onChange={(tolerance) => onChange({ tolerance })} />
+          <Range label="Most panels" min={8} max={600} step={1} value={item.maxPanels} onChange={(maxPanels) => onChange({ maxPanels })} />
+          {item.kind === "shape" && <DecompositionReport markup={item.shape} />}
+        </CollapsibleGroup>
+      )}
+      <CollapsibleGroup title="Take it with you" defaultOpen>
         <Copy
           label="This piece"
           sources={[
@@ -650,7 +696,7 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
           ready={meta.ready}
           player={() => handle()?.player() ?? null}
         />
-      </Group>
+      </CollapsibleGroup>
     </>
   );
 }

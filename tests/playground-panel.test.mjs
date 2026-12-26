@@ -333,3 +333,73 @@ test("canvas panel offers Save picture and Save video with editor messages, plus
     globalThis.MediaRecorder = prevMR;
   }
 });
+
+test("panel groups rarely used settings closed and hides paper settings that do nothing for the piece", async () => {
+  const shapeBoard = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const box = await render(h(FoldSettings, {
+    item: shapeBoard.items[0],
+    printed,
+    handle: () => undefined,
+    onChange: () => {},
+    onDuplicate: () => {},
+    onDelete: () => {},
+  }));
+
+  const triggerByName = (name) =>
+    [...box.querySelectorAll('button[data-slot="collapsible-trigger"]')].find((b) => b.textContent?.includes(name));
+
+  // Rarely used groups start closed, core Paper group starts open.
+  for (const closed of ["Light", "Motion", "View", "Detail"]) {
+    const btn = triggerByName(closed);
+    assert.ok(btn, `${closed} collapsible group exists`);
+    assert.equal(btn.getAttribute("aria-expanded"), "false", `${closed} starts closed`);
+  }
+  assert.equal(triggerByName("Paper")?.getAttribute("aria-expanded"), "true", "Paper starts open");
+
+  // Clicking a closed group opens it.
+  await click(triggerByName("Motion"));
+  assert.equal(triggerByName("Motion")?.getAttribute("aria-expanded"), "true", "Motion opens on click");
+
+  // Shape shows Line width, Edge highlight and Paper grain, and hides Stagger / Band height / Panel stagger.
+  assert.ok(rangeByLabel(box, "Line width"), "shape shows Line width when Crease lines is on");
+  assert.ok(rangeByLabel(box, "Edge highlight"), "shape shows Edge highlight");
+  assert.ok(rangeByLabel(box, "Paper grain"), "shape shows Paper grain");
+  assert.equal(rangeByLabel(box, "Stagger"), null, "shape hides Stagger");
+  assert.equal(rangeByLabel(box, "Band height"), null, "shape hides Band height");
+  assert.equal(rangeByLabel(box, "Panel stagger"), null, "shape hides Panel stagger");
+  await cleanup();
+
+  // Strip text hides Band height and Panel stagger (by default), and hides View & Detail groups.
+  const textBoard = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const stripBox = await render(h(FoldSettings, {
+    item: textBoard.items[0],
+    printed,
+    handle: () => undefined,
+    onChange: () => {},
+    onDuplicate: () => {},
+    onDelete: () => {},
+  }));
+  assert.equal(rangeByLabel(stripBox, "Band height"), null, "word-strip hides Band height");
+  assert.equal(rangeByLabel(stripBox, "Panel stagger"), null, "word-strip hides Panel stagger when hinged along-strip");
+  assert.ok(rangeByLabel(stripBox, "Stagger"), "word-strip shows Stagger");
+  assert.equal(
+    [...stripBox.querySelectorAll('button[data-slot="collapsible-trigger"]')].some((b) => b.textContent?.includes("View")),
+    false,
+    "word-strip hides View group",
+  );
+  await cleanup();
+
+  // Sheet text shows Band height and hides Flat shape / Margin / Panel stagger.
+  const sheetItem = updateItem(textBoard, textBoard.items[0].id, { method: "sheet" }).items[0];
+  const sheetBox = await render(h(FoldSettings, {
+    item: sheetItem,
+    printed,
+    handle: () => undefined,
+    onChange: () => {},
+    onDuplicate: () => {},
+    onDelete: () => {},
+  }));
+  assert.ok(rangeByLabel(sheetBox, "Band height"), "word-sheet shows Band height");
+  assert.equal(rangeByLabel(sheetBox, "Margin"), null, "word-sheet hides Margin");
+  assert.equal(rangeByLabel(sheetBox, "Panel stagger"), null, "word-sheet hides Panel stagger");
+});

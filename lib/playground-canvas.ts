@@ -4,6 +4,7 @@
  */
 import { presets, schema, type MorphMode, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
+import { lanesOf } from "@/registry/fold-ui/lib/fold-ui/origami/letters";
 import {
   listStandardShapes, standardTarget, svgTarget, textTarget, type OrigamiTarget, type StandardShapeId,
 } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
@@ -276,6 +277,45 @@ export const STYLE_PARAMS = Object.entries(schema.properties as Record<string, R
   ([key, rule]) =>
     !["text", "paper", "back", "mode", "morphMode", "font"].includes(key) && rule.type !== "array",
 );
+
+const graphemeCount = (text: string) =>
+  Array.from(new Intl.Segmenter().segment(text), ({ segment }) => segment).filter((c) => c.trim()).length;
+
+/**
+ * The style keys that change the rendered picture or spring for this piece in its current mode.
+ * Measured empirically across words (strip, sheet, morph), shapes and sequences (fold, cut).
+ */
+export function effectiveStyleParams(item: Item, scene: Scene): Set<string> {
+  const keys = new Set<string>([
+    "shading", "light", "ambient", "shadow", "lines", "overlay",
+    "angle", "thickness", "grain", "damping", "response",
+  ]);
+  if (scene.lines || scene.overlay) keys.add("lineWidth");
+
+  if (isWords(item)) {
+    keys.add("squash");
+    keys.add("stretch");
+    keys.add("stagger");
+    if (graphemeCount(item.text) >= 2 && scene.stagger > 0) keys.add("order");
+    if (item.method === "sheet") {
+      keys.add("stripWidth");
+    } else {
+      keys.add("start");
+      keys.add("connection");
+      keys.add("envelope");
+      keys.add("panelOrder");
+      if (scene.connection === "loose" || scene.panelOrder !== "along-strip") keys.add("panelStagger");
+    }
+    return keys;
+  }
+
+  const lanes = lanesOf(targetsOf(item), item.startShape);
+  if (lanes && lanes.length >= 1) {
+    keys.add("stagger");
+    if (lanes.length >= 2 && scene.stagger > 0) keys.add("order");
+  }
+  return keys;
+}
 
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
