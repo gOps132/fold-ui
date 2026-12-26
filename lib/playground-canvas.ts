@@ -223,6 +223,14 @@ export function duplicateItem(board: Board, id: string): Board {
   return { ...board, items: [...board.items, copy] };
 }
 
+/**
+ * What picking a font changes. The first font on a word made from strips moves it to uncut paper, which
+ * has the font's real outlines; strips only follow the middle of each stroke. Strips can be picked again.
+ */
+export function fontChange(item: Item, font?: FontSpec): Partial<Omit<Item, "id" | "kind">> {
+  return font && !item.font && item.method === "strip" ? { font, method: "morph", morphMode: "fold" } : { font };
+}
+
 export const removeItem = (board: Board, id: string): Board => ({ ...board, items: board.items.filter((i) => i.id !== id) });
 
 /** The change a preset makes to one piece: replaces style overrides without touching content or colours. */
