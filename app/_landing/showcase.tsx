@@ -13,7 +13,7 @@ import {
   type DemoComponent,
   type ShowcaseGroup,
   type Side,
-} from "./entries";
+} from "./entries/index";
 import { Pleats } from "./pleats";
 import { ShowcaseIndex } from "./showcase-index";
 
@@ -221,7 +221,8 @@ export function ShowcaseSection({
   const ActiveDemo = shownDemo;
 
   return (
-    <section id="components" aria-label="Components" className="d-show d-wrap">
+    <section id="components" aria-labelledby="s-components" className="d-show d-wrap">
+      <h2 id="s-components" className="s-h2 d-m d-show-head">Components</h2>
       <ShowcaseIndex
         groups={groups}
         entries={entries}
@@ -270,6 +271,15 @@ export function Showcase({ children }: { children?: React.ReactNode }) {
             <p className="d-lead">
               For React and shadcn/ui. Each one is a sheet with two sides, and every movement is a fold.
             </p>
+            <div className="d-actions">
+              <a href="#components" className="fold-btn" data-variant="primary">
+                Browse components
+              </a>
+              <a href="#install" className="fold-btn" data-variant="secondary">
+                Install
+              </a>
+            </div>
+            <p className="d-hint">Press the paper to turn it over.</p>
           </div>
         </section>
         <ShowcaseSection />

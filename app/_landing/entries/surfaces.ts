@@ -8,6 +8,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-card",
       name: "Card",
+      aliases: ["panel", "tile", "box", "flip card"],
       line: "Two sides of one sheet. It leans toward you; drag to turn it over.",
       fold: { kind: "turn", axis: "y", dir: -1 },
       load: () => import("../demos/card"),
@@ -15,6 +16,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-dialog",
       name: "Dialog",
+      aliases: ["modal", "popup", "lightbox", "overlay"],
       line: "A letter in thirds. It opens from the button and folds back into it.",
       fold: { kind: "envelope" },
       load: () => import("../demos/dialog"),
@@ -22,6 +24,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-alert-dialog",
       name: "Alert Dialog",
+      aliases: ["confirm", "confirmation", "modal", "popup", "prompt"],
       line: "A confirmation sheet that unfolds to the middle and waits for a clear choice.",
       fold: { kind: "envelope" },
       load: () => import("../demos/alert-dialog"),
@@ -29,6 +32,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-drawer",
       name: "Drawer",
+      aliases: ["disclosure", "pull down", "expandable", "slide out", "tray"],
       line: "Four pleats. Press the row, or pull the edge down.",
       fold: { kind: "crease", angle: 180 },
       load: () => import("../demos/drawer"),
@@ -36,6 +40,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-sheet",
       name: "Sheet",
+      aliases: ["side drawer", "slide over", "side panel", "flyout", "modal"],
       line: "A side panel that turns open from the edge of the screen.",
       fold: { kind: "book", from: "right" },
       load: () => import("../demos/sheet"),
@@ -43,6 +48,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-sidebar",
       name: "Sidebar",
+      aliases: ["side nav", "navigation rail", "drawer nav", "left menu"],
       line: "A collapsible navigation column that folds flat against the margin.",
       fold: { kind: "gate", axis: "y" },
       load: () => import("../demos/sidebar"),
@@ -50,6 +56,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-popover",
       name: "Popover",
+      aliases: ["popup", "floating panel", "flyout", "dropdown"],
       line: "A small anchored sheet that hinges open beside its trigger.",
       fold: { kind: "book", from: "top" },
       load: () => import("../demos/popover"),
@@ -57,6 +64,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-hover-card",
       name: "Hover Card",
+      aliases: ["preview card", "popup", "popover", "tooltip card"],
       line: "A preview card that folds out when you rest on a reference.",
       fold: { kind: "crease", angle: -45 },
       load: () => import("../demos/hover-card"),
@@ -64,6 +72,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-alert",
       name: "Alert",
+      aliases: ["banner", "notice", "notification", "warning", "status message"],
       line: "A ruled status strip on paper with an optional dismiss fold.",
       fold: { kind: "slats", axis: "x", count: 3, order: "first" },
       load: () => import("../demos/alert"),
@@ -71,6 +80,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-toast",
       name: "Toast",
+      aliases: ["notification", "snackbar", "flash message", "alert"],
       line: "The sheet folds away in quarters. Undo opens it again.",
       fold: { kind: "crease", angle: -90 },
       load: () => import("../demos/toast"),
@@ -78,6 +88,7 @@ export const surfacesGroup: ShowcaseGroup = {
     {
       id: "fold-sonner",
       name: "Sonner",
+      aliases: ["toast", "notification", "snackbar", "toaster"],
       line: "Stacked notifications that fold into view and tuck away in order.",
       fold: { kind: "slats", axis: "x", count: 4, order: "first", zigzag: true },
       load: () => import("../demos/sonner"),

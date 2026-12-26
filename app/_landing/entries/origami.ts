@@ -9,6 +9,7 @@ export const origamiGroup: ShowcaseGroup = {
     {
       id: "origami-text",
       name: "Text",
+      aliases: ["word", "letters", "folded text", "heading"],
       line: "Any word, each letter folded from strips of paper. Try yours.",
       fold: { kind: "gate", axis: "y" },
       load: () =>
@@ -31,6 +32,7 @@ export const origamiGroup: ShowcaseGroup = {
     {
       id: "origami-figure",
       name: "Figure",
+      aliases: ["svg", "shape", "illustration", "icon", "drawing"],
       line: "Any drawing, folded from one uncut sheet.",
       fold: { kind: "tiles", cols: 4, rows: 3 },
       load: () =>
