@@ -4,9 +4,10 @@
  * Each letter is compiled as a chain by itself, a lane. The lanes are then laid side by side: equal
  * sheets in a row while flat, and the letters of the word where the font puts them once folded.
  */
-import { magnify, type ChainFrame, type ChainOptions, type CompiledChain } from "./chain";
+import { magnify, type ChainFrame, type ChainOptions, type ChainScene, type CompiledChain } from "./chain";
 import { delays, type Scene } from "./engine";
-import type { Point, Pose } from "./geometry";
+import type { Fold, FoldMark, FoldTiming } from "./fold-timing";
+import type { Joint, Point, Pose } from "./geometry";
 import { map } from "./geometry";
 import { drawText, simplifyClosed, type Drawing } from "./glyph";
 import { EM, GAP } from "./layout";
@@ -62,9 +63,19 @@ export function lanesOf(
   if (words.some((w, i) => (w ? w.length !== count : !isStart(targets[i])))) return undefined;
   return Array.from({ length: count }, (_, i) =>
     targets.map((t, k) =>
-      isLetters(t) ? { ...t, text: words[k]![i], label: words[k]![i], perLetter: undefined } : t,
+      isLetters(t)
+        ? { ...t, text: words[k]![i], label: words[k]![i], perLetter: undefined, folds: foldsOf(t, i) }
+        : t,
     ),
   );
+}
+
+/** What was changed about the folds of one letter. Their ids start with the number of the letter. */
+function foldsOf({ folds = {} }: OrigamiTarget, letter: number): OrigamiTarget["folds"] {
+  const own = Object.entries(folds).flatMap(([id, timing]) =>
+    id.startsWith(`${letter}.`) ? [[id.slice(id.indexOf(".") + 1), timing] as const] : [],
+  );
+  return own.length ? Object.fromEntries(own) : undefined;
 }
 
 /** Where the font puts each letter of the word, around the word's own middle. */
@@ -135,6 +146,10 @@ function seenBox(frame: ChainFrame, eye?: Point): Box {
 /** How far letter `delay` is when the step is at `u`, as in `OrigamiEngine`. */
 const lag = (u: number, delay: number, stagger: number) =>
   u >= 1 || stagger >= 1 ? u : Math.min(1, Math.max(0, (u - delay * stagger) / (1 - stagger)));
+
+/** When the step is so far that letter `delay` is at `own`. */
+const unlag = (own: number, delay: number, stagger: number) =>
+  stagger >= 1 ? own : own * (1 - stagger) + delay * stagger;
 
 /**
  * How far the outline of a letter may stray in a word of `count` letters. Letters get smaller as the
@@ -228,18 +243,49 @@ export function compileLetters(
     to: middle(space),
   });
 
+  const lateBy = (scene?: Partial<Scene>) =>
+    delays(
+      { order: scene?.order ?? "left-to-right", seed: scene?.seed ?? 0, custom: scene?.custom ?? [] },
+      lanes.length,
+    );
+  const letterOf = (id: string) => {
+    const dot = id.indexOf(".");
+    return { lane: dot > 0 ? Number(id.slice(0, dot)) : -1, fold: id.slice(dot + 1) };
+  };
+
+  const folds = (target: number, scene?: Partial<Scene>): Fold[] => {
+    const late = lateBy(scene);
+    const stagger = scene?.stagger ?? 0;
+    /** When the whole word is, at the time letter `i` is at `own`. */
+    const wordAt = (own: number, i: number) => {
+      const step = Math.max(0, target - 1);
+      return maxProgress ? step + unlag(own - step, late[i], stagger) : 0;
+    };
+    return chains.flatMap((chain, i) =>
+      chain.folds(target).map((fold) => ({
+        ...fold,
+        id: `${i}.${fold.id}`,
+        letter: lanes[i][target].label,
+        from: wordAt(fold.from, i),
+        to: wordAt(fold.to, i),
+      })),
+    );
+  };
+  const limit = (target: number, id: string, wanted: FoldTiming) => {
+    const { lane, fold } = letterOf(id);
+    return chains[lane]?.limit(target, fold, wanted) ?? wanted;
+  };
+
   const evaluate = (
     progress: number,
-    scene?: Pick<Scene, "angle" | "panelStagger"> & Partial<Scene>,
+    scene?: ChainScene,
     shownOnly = false,
   ): ChainFrame => {
     const p = Math.min(maxProgress, Math.max(0, Number.isFinite(progress) ? progress : 0));
     const step = Math.min(Math.max(0, maxProgress - 1), Math.floor(p));
     const u = maxProgress ? p - step : 1;
-    const late = delays(
-      { order: scene?.order ?? "left-to-right", seed: scene?.seed ?? 0, custom: scene?.custom ?? [] },
-      lanes.length,
-    );
+    const late = lateBy(scene);
+    const pointed = scene?.mark && letterOf(scene.mark.fold);
     const spaces: Box[] = [];
     const merged: ChainFrame = {
       panels: [],
@@ -254,15 +300,16 @@ export function compileLetters(
       progress: p,
     };
     // Letters that come twice are folded once, unless one of them is late.
-    const folded = new Map<CompiledChain, { own: number; frame: ChainFrame; look: Point; seen: Box }>();
+    const folded = new Map<CompiledChain, { own: number; mark?: FoldMark; frame: ChainFrame; look: Point; seen: Box }>();
     chains.forEach((chain, i) => {
       const own = maxProgress ? lag(u, late[i], scene?.stagger ?? 0) : 1;
       let twin = folded.get(chain);
-      if (twin?.own !== own) {
-        const frame = chain.evaluate(maxProgress ? step + own : 0, scene, shownOnly);
+      const mark = pointed?.lane === i ? { target: scene!.mark!.target, fold: pointed.fold } : undefined;
+      if (twin?.own !== own || twin.mark !== mark) {
+        const frame = chain.evaluate(maxProgress ? step + own : 0, pointed ? { ...scene!, mark } : scene, shownOnly);
         // Every sheet is seen from right above, so that paper standing up never leans over the next.
         const look = middle(seenBox(frame));
-        twin = { own, frame, look, seen: seenBox(frame, look) };
+        twin = { own, mark, frame, look, seen: seenBox(frame, look) };
         folded.set(chain, twin);
       }
       const { frame, look, seen } = twin;
@@ -312,6 +359,7 @@ export function compileLetters(
           outward: panel.outward,
           pleat: panel.pleat,
           sheet: lookOf(panel.sheet ?? frame),
+          marked: panel.marked?.map((crease) => crease.map(([x, y]) => [x * k, y * k]) as Joint),
         });
       }
       merged.totalArea += frame.totalArea * k * k;
@@ -355,6 +403,8 @@ export function compileLetters(
       }),
     },
     evaluate,
+    folds,
+    limit,
   };
 }
 

@@ -21,7 +21,7 @@ type Rule = {
   minLength?: number;
   properties?: Readonly<Record<string, Rule>>;
   required?: readonly string[];
-  additionalProperties?: false;
+  additionalProperties?: false | Rule;
   minProperties?: number;
   items?: Rule;
   minItems?: number;
@@ -78,6 +78,16 @@ const fidelity = {
 } satisfies Record<string, Rule>;
 
 const label = text("Name of the shape, for people");
+const share = { type: "number", maximum: 1 };
+const folds: Rule = {
+  type: "object",
+  description: "When single folds happen, by the ids folds() gives; all others keep their own time",
+  additionalProperties: object({
+    start: { ...share, minimum: 0, description: "Share of the whole fold at which it begins" },
+    length: { ...share, exclusiveMinimum: 0, description: "Share of the whole fold it takes" },
+  }, ["start", "length"]),
+};
+
 const target: Rule = {
   description: "A shape: SVG markup, any other text to fold as letters, or an object with settings",
   anyOf: [
@@ -87,6 +97,7 @@ const target: Rule = {
       svg: text("SVG markup"),
       options: object({ ...fidelity, preserveColors: flag("Print the drawing's own colours on the paper") }),
       label,
+      folds,
     }, ["type", "svg"], "A drawing"),
     object({
       type: { type: "string", const: "text" },
@@ -98,14 +109,21 @@ const target: Rule = {
       preserveColors: flag("Keep the colours of emoji and colour fonts (default true)"),
       perLetter: flag("Fold every letter and emoji from a sheet of its own"),
       label,
+      folds,
     }, ["type", "text"], "Text"),
     object({
       type: { type: "string", const: "standard" },
       shape: text("square, strip, diamond or a registered shape"),
       label,
+      folds,
     }, ["type", "shape"], "A plain sheet"),
   ],
 };
+
+const mark = object({
+  target: { type: "integer", minimum: 0, description: "The number of the shape" },
+  fold: text("The id of the fold, from folds()"),
+}, ["target", "fold"], "Points out the creases of one fold on the paper");
 
 const step = object({
   at: {
@@ -131,6 +149,7 @@ export const optionsSchema = {
     surface: choice(["none", "table"], "table folds on a flat table the paper never passes through; needs morphMode fold"),
     fidelity: object(fidelity, [], "How closely drawings are followed"),
     preserveColors: flag("Print a drawing's own colours on the paper that shows (default false)"),
+    mark,
     preset: choice(Object.keys(presets), "Style to start from (default crisp)"),
     scene: object(pick([...STYLE, ...MOTION]), [], "Style on top of the preset"),
     themed: flag("Read the --fold-* custom properties, which win over scene (default true)"),
@@ -246,6 +265,10 @@ function walk(value: unknown, rule: Rule, path: string, problems: string[]) {
     if (rule.items) value.forEach((item, i) => walk(item, rule.items!, `${path}[${i}]`, problems));
   } else if (rule.properties) {
     fields(value as Record<string, unknown>, rule, path, problems);
+  } else if (rule.additionalProperties) {
+    for (const [key, item] of Object.entries(value as object)) {
+      if (item !== undefined) walk(item, rule.additionalProperties, `${path}["${key}"]`, problems);
+    }
   }
 }
 
@@ -290,6 +313,10 @@ function together(options: OrigamiOptions, problems: string[]) {
   if (surface === "table" && cut) {
     problems.push('surface "table" does nothing with morphMode "cut"; leave one of them out.');
   }
+  const retimed = (Array.isArray(targets) ? targets : [targets]).some((item) => typeOf(item) === "object" && item.folds);
+  if (cut && (retimed || options.mark)) {
+    problems.push(`${retimed ? "folds" : "mark"} does nothing with morphMode "cut", which has no separate folds; leave one of them out.`);
+  }
   const shapes = listStandardShapes().map(({ id }) => id);
   const named: [string, unknown][] = [["startShape", startShape]];
   const list = Array.isArray(targets) ? targets : [targets];
@@ -308,6 +335,10 @@ function together(options: OrigamiOptions, problems: string[]) {
   if (end < 0) return;
   for (const [path, at] of [["progress", progress], ["start", start]] as const) {
     if (typeof at === "number" && at > end) problems.push(`${path} is ${at}, but the last shape is at ${end}.`);
+  }
+  const marked = (options.mark as { target?: unknown } | undefined)?.target;
+  if (typeof marked === "number" && marked > end) {
+    problems.push(`mark.target is ${marked}, but the last shape is number ${end}.`);
   }
   const isSheet = Array.isArray(targets)
     ? targets.map((item) => item?.type === "standard" && item.shape === startShape)

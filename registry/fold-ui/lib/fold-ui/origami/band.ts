@@ -15,7 +15,10 @@
  */
 import { answer } from "./answers";
 import { flat, map, rotateAboutEdge, type Joint, type Point, type Pose } from "./geometry";
+import { SPECK, pierces, sheetOf } from "./fold-order";
+import type { PaperTime, SheetFold } from "./fold-timing";
 import type { PolygonRegion } from "./mesh";
+import { signedArea } from "./paint-order";
 import { fanPairs, fanSectors, fillWalk, silhouette } from "./fill";
 import { label, median, simplify, strokeGraph, thin, type Edge } from "./skeleton";
 import type { Strip } from "./strip";
@@ -763,6 +766,10 @@ export class BandSheet extends FoldableSheet {
   private readonly heading: number;
   /** True when parts of the figure are joined by vertical walls. */
   readonly walls: boolean;
+  /** Which of `folds()` turns each crease between pieces. */
+  readonly turnOf: number[];
+  /** The turns on each side of the piece that stays put, from there outwards. */
+  readonly arms: number[][];
   private readonly start: Point;
   private readonly finish: Point;
 
@@ -846,6 +853,10 @@ export class BandSheet extends FoldableSheet {
     });
     this.settled = settled;
     this.walls = plan.wall.some(Boolean);
+    // A wall is folded up and back down in one go, unless it is the piece everything hangs from.
+    let fold = this.plies > 1 ? 0 : -1;
+    this.turnOf = this.flatCreases.map((_, k) => (k && plan.wall[k] && k !== this.root ? fold : ++fold));
+    this.arms = [this.turnOf.slice(this.root), this.turnOf.slice(0, this.root).reverse()].map((arm) => [...new Set(arm)]);
     this.steps = [0, 1].map((k) => ({
       line: k ? this.flatCreases[0] ?? [[0, 0], [0, w]] : [[0, w], [side, w]],
       angle: Math.PI,
@@ -964,8 +975,41 @@ export class BandSheet extends FoldableSheet {
     // Timing is analytic: pleat first, then every turn together.
   }
 
+  /** The pleats all at once, then every turn along the strip. */
+  override folds(): SheetFold[] {
+    const across = (y: number): Joint => [this.onSheet([0, y]), this.onSheet([this.side, y])];
+    const folds: SheetFold[] = [];
+    if (this.plies > 1)
+      folds.push({ kind: "pleat", creases: this.rows.slice(1, -1).map(across), start: 0, length: PLEAT_SHARE });
+    this.turnOf.forEach((at, k) => {
+      const wall = this.plan.wall[k] || this.plan.wall[k + 1];
+      folds[at] ??= { kind: wall ? "wall" : "turn", creases: [], start: PLEAT_SHARE, length: 1 - PLEAT_SHARE };
+      for (let j = 0; j < this.plies; j++) folds[at].creases.push(this.rail(k + 1, j));
+    });
+    return folds;
+  }
+
+  /** Whether no piece of the strip passes through another at this moment. */
+  isClear({ t, turns }: PaperTime): boolean {
+    const [p, q] = progress(t);
+    if (q <= 0) return true;
+    const { plies, pieces } = this.motion(p, q, 1, turns);
+    const poses = pieces.map((piece) => mulPose(piece, plies[0]));
+    const panels = this.shell.flatMap(({ ply, piece, sheetPoly }) => {
+      const area = Math.abs(signedArea(sheetPoly));
+      return ply || area < SPECK ? [] : [sheetOf(sheetPoly, poses[piece], Math.sqrt(2 * area))];
+    });
+    return panels.every((a, i) => panels.slice(0, i).every((b) => !pierces(a, b)));
+  }
+
+  /** How far a piece has turned over the crease that leads to it. */
+  private turnedBy(piece: number, q: number, turns?: number[]) {
+    if (piece === this.root) return 0;
+    return turns ? turns[piece > this.root ? piece - 1 : piece] : q;
+  }
+
   /** The fold angle setting opens the turns only: the pleats are what makes the band, so they always press flat. */
-  override evaluatePoses(t: number, angleScale = 1) {
+  override evaluatePoses(t: number, angleScale = 1, turns?: number[]) {
     const u = Math.min(1, Math.max(0, t));
     const faces = this.all();
     if (u <= 0)
@@ -977,11 +1021,11 @@ export class BandSheet extends FoldableSheet {
     const [p, q] = progress(u);
     const layers = faces.map((f) => (q > 0 ? f.layer : -f.ply));
     const foldAmounts = faces.map(({ ply, piece }) =>
-      Math.max(ply ? p : 0, piece !== this.root ? q * angleScale : 0),
+      Math.max(ply ? p : 0, this.turnedBy(piece, q, turns) * angleScale),
     );
     if (u >= 1 && Math.abs(angleScale - 1) < 1e-9)
       return { poses: faces.map((f) => f.pose), foldAmounts, layers };
-    const { plies, pieces } = this.motion(p, q, angleScale);
+    const { plies, pieces } = this.motion(p, q, angleScale, turns);
     return {
       poses: faces.map(({ ply, piece }) => mulPose(pieces[piece], plies[ply])),
       foldAmounts,
@@ -993,7 +1037,7 @@ export class BandSheet extends FoldableSheet {
    * The paper a viewer can see at `t`. While pleating every ply is one flat rectangle; once the
    * band is pressed flat only its two outer plies show.
    */
-  override evaluateShown(t: number, angleScale = 1): ShownFace[] {
+  override evaluateShown(t: number, angleScale = 1, turns?: number[]): ShownFace[] {
     const u = Math.min(1, Math.max(0, t));
     const [p, q] = progress(u);
     if (q <= 0) {
@@ -1014,7 +1058,7 @@ export class BandSheet extends FoldableSheet {
       }));
     }
     const still = u >= 1 && Math.abs(angleScale - 1) < 1e-9;
-    const { plies, pieces } = still ? { plies: [], pieces: [] } : this.motion(p, q, angleScale);
+    const { plies, pieces } = still ? { plies: [], pieces: [] } : this.motion(p, q, angleScale, turns);
     // A pressed piece is a closed packet: its top ply shows from above only, its bottom ply from
     // below only. They lie in one plane, so painting both would let the wrong one through.
     const last = this.plies - 1;
@@ -1024,14 +1068,17 @@ export class BandSheet extends FoldableSheet {
       face,
       poly: sheetPoly,
       pose: still ? pose : mulPose(pieces[piece], plies[ply]),
-      foldAmount: Math.max(ply ? 1 : 0, piece !== this.root ? q * angleScale : 0),
+      foldAmount: Math.max(ply ? 1 : 0, this.turnedBy(piece, q, turns) * angleScale),
       layer,
       outward: outward(ply),
     }));
   }
 
-  /** Poses of every ply in the strip and of every piece of the strip on the table. */
-  private motion(p: number, q: number, angleScale: number): { plies: Pose[]; pieces: Pose[] } {
+  /**
+   * Poses of every ply in the strip and of every piece of the strip on the table. `turns` says how
+   * far each crease has turned when they do not all turn together.
+   */
+  private motion(p: number, q: number, angleScale: number, turns?: number[]): { plies: Pose[]; pieces: Pose[] } {
     // Accordion: even plies stay parallel to the table, odd plies swing over.
     const swing = Math.PI * p;
     const plies: Pose[] = [];
@@ -1048,7 +1095,7 @@ export class BandSheet extends FoldableSheet {
 
     // Turns: each piece folds down behind the one before it.
     // Chained outward from the root so rounding never builds up along the whole band.
-    const share = q * angleScale;
+    const share = (k: number) => (turns ? turns[k] : q) * angleScale;
     const a = this.tilt + this.heading * q;
     const pieces: Pose[] = [];
     pieces[this.root] = [
@@ -1058,9 +1105,9 @@ export class BandSheet extends FoldableSheet {
       [0, 0, 0],
     ];
     for (let k = this.root; k < this.flatCreases.length; k++)
-      pieces[k + 1] = rotateAboutEdge(pieces[k], this.flatCreases[k], this.bends[k] * share);
+      pieces[k + 1] = rotateAboutEdge(pieces[k], this.flatCreases[k], this.bends[k] * share(k));
     for (let k = this.root - 1; k >= 0; k--)
-      pieces[k] = rotateAboutEdge(pieces[k + 1], this.flatCreases[k], -this.bends[k] * share);
+      pieces[k] = rotateAboutEdge(pieces[k + 1], this.flatCreases[k], -this.bends[k] * share(k));
 
     // Keep the paper centred and under the table top. The turns start once the band is pressed
     // flat, so before that every ply is one rectangle and after it all plies coincide.

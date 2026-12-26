@@ -37,6 +37,7 @@ import {
   type PathsD,
 } from "clipper2-ts";
 import type { MorphMode, Scene } from "./engine";
+import type { FoldTiming } from "./fold-timing";
 import { flat, map, rotateAboutEdge, type Joint, type Point, type Pose } from "./geometry";
 import { drawText, type DrawText, type FontSpec } from "./glyph";
 import { EM, GAP, STRIP } from "./layout";
@@ -199,7 +200,7 @@ export function adoptStandardShapes(shapes: readonly StandardShapeDef[]) {
 }
 
 /** Unified target for both letters, SVGs, and standard shapes. */
-export type OrigamiTarget =
+export type OrigamiTarget = (
   | { type: "standard"; shape: StandardShapeId; label?: string }
   | {
       type: "text";
@@ -212,7 +213,11 @@ export type OrigamiTarget =
       perLetter?: boolean;
       label?: string;
     }
-  | { type: "svg"; svg: string; options?: SvgOptions; label?: string };
+  | { type: "svg"; svg: string; options?: SvgOptions; label?: string }
+) & {
+  /** When single folds happen, by the ids `folds()` gives. Every other fold keeps its own time. */
+  folds?: Record<string, FoldTiming>;
+};
 
 export const standardTarget = (shape: StandardShapeId, label?: string): OrigamiTarget => ({
   type: "standard",
@@ -351,6 +356,8 @@ export type EvaluatedPanel = {
   pleat?: boolean;
   /** How its own sheet is printed and seen, where that is not the same for the whole frame. */
   sheet?: SheetLook;
+  /** Creases to point out, in the panel's own coordinates. */
+  marked?: Joint[];
 };
 
 /** Colours and perspective of one sheet of paper. */
@@ -4022,6 +4029,8 @@ export function evaluateSheet(
   scene?: Pick<Scene, "angle" | "panelStagger">,
   /** Leave out paper that nobody can see at `t`. For painting only: the areas then cover what is left. */
   shownOnly = false,
+  /** How far each crease of a strip has turned, when they do not all turn together. */
+  turns?: number[],
 ): EvaluatedFrame {
   const clamped = Math.min(1, Math.max(0, t));
   const angleScale = (scene?.angle ?? 180) / 180;
@@ -4029,10 +4038,10 @@ export function evaluateSheet(
   // Fast, strictly uncut 2-manifold evaluation path (FoldableSheet).
   if (sheet.uncutSheet) {
     const sh = sheet.uncutSheet;
-    const shown = shownOnly ? sh.evaluateShown(clamped, angleScale) : null;
+    const shown = shownOnly ? sh.evaluateShown(clamped, angleScale, turns) : null;
     const { poses, foldAmounts, layers } = shown
       ? { poses: [], foldAmounts: [], layers: [] }
-      : sh.evaluatePoses(clamped, angleScale);
+      : sh.evaluatePoses(clamped, angleScale, turns);
     const shownPanels = sheet.shownPanels ?? sheet.panels;
     const faceCount = sheet.uncutFaceCount ?? sh.faceCount;
     const out: EvaluatedPanel[] = [];
@@ -4219,26 +4228,26 @@ function zoomedBox(sheet: FoldableSheet, k: number): Box4 {
   return from.map((v, i) => v + (to[i] - v) * k) as Box4;
 }
 
+/** The sheet a FoldProgram folds at `t`, and how far that one is. */
+export function phaseAt(program: FoldProgram, t: number): { phase: FoldPhase; index: number; local: number } {
+  const clamped = Math.min(1, Math.max(0, t));
+  const found = program.phases.findIndex((phase) => clamped <= phase.to);
+  const index = found < 0 ? program.phases.length - 1 : found;
+  const phase = program.phases[index];
+  const share = Math.min(1, Math.max(0, (clamped - phase.from) / Math.max(1e-9, phase.to - phase.from)));
+  return { phase, index, local: phase.reverse ? 1 - share : share };
+}
+
 /** Evaluate a multi-phase FoldProgram at `t ∈ [0, 1]`. */
 export function evaluateProgram(
   program: FoldProgram,
   t: number,
   scene?: Pick<Scene, "angle" | "panelStagger">,
   shownOnly = false,
+  turns?: number[],
 ): EvaluatedFrame {
-  const clamped = Math.min(1, Math.max(0, t));
-  let phase = program.phases[0];
-  for (let i = 0; i < program.phases.length; i++) {
-    const cand = program.phases[i];
-    if (clamped <= cand.to || i === program.phases.length - 1) {
-      phase = cand;
-      break;
-    }
-  }
-  const span = Math.max(1e-9, phase.to - phase.from);
-  const rawLocal = Math.min(1, Math.max(0, (clamped - phase.from) / span));
-  const localT = phase.reverse ? 1 - rawLocal : rawLocal;
-  const frame = evaluateSheet(phase.sheet, localT, scene, shownOnly);
+  const { phase, local } = phaseAt(program, t);
+  const frame = evaluateSheet(phase.sheet, local, scene, shownOnly, turns);
   return { ...frame, bounds: program.bounds };
 }
 

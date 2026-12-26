@@ -13,6 +13,7 @@ import {
 } from "./chain";
 import { cssStyle } from "./css-style";
 import { presets, type MorphMode, type Scene } from "./engine";
+import type { Fold, FoldMark, FoldTiming } from "./fold-timing";
 import { fontReady, loadFont } from "./glyph";
 import { standardTarget, svgTarget, textTarget, type OrigamiTarget, type StandardShapeId } from "./morph";
 import { bindOrbit, lookAround, orbitProps } from "./orbit";
@@ -37,6 +38,8 @@ export type OrigamiOptions = {
   morphMode?: MorphMode;
   /** "table" folds on a flat table the paper never passes through (default "none"). Fold mode only. */
   surface?: Surface;
+  /** Points out the creases of one fold on the paper, by the `id` that `folds()` gives. */
+  mark?: FoldMark;
   /** How closely drawings are followed. */
   fidelity?: Omit<SvgOptions, "preserveColors">;
   /** Prints a drawing's own colours on the paper that shows (default false). */
@@ -91,6 +94,14 @@ export type OrigamiController = {
   readonly ready: boolean;
   /** How well the shapes on show could be folded. Undefined while the first are being worked out. */
   readonly report: ChainReport | undefined;
+  /**
+   * The folds that make a shape, in order, each with its creases and when it happens. Without a
+   * number they are those of the last shape. Empty while shapes are worked out, and for shapes
+   * without separate folds. Give a target `folds` to change when they happen.
+   */
+  folds(target?: number): Fold[];
+  /** The timing nearest to `wanted` that a fold can have without paper running into paper. */
+  limit(target: number, fold: string, wanted: FoldTiming): FoldTiming;
   /** Changes the options named; one set to undefined goes back to its default. Motion carries on. */
   update(change: Partial<OrigamiOptions>): void;
   /** Folds to the last shape. */
@@ -197,7 +208,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
     const at = scrolledTo();
     if (at !== engine.progress) engine.seek(at);
   };
-  const paint = () => draw(shown[0], shown[1], look.home(), look.dragged());
+  const paint = () => draw(shown[0], shown[1], look.home(), look.dragged(), options.mark);
   /** Shows a change of style, view or size; while the paper moves, its next frame does that. */
   const redraw = () => {
     if (!engine.animating) paint();
@@ -455,6 +466,12 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
     get report() {
       return blank ? undefined : compiled.report;
     },
+    folds(target = compiled.maxProgress) {
+      return blank ? [] : compiled.folds(target, scene);
+    },
+    limit(target, fold, wanted) {
+      return blank ? wanted : compiled.limit(target, fold, wanted);
+    },
     update(change) {
       if (gone) return;
       const before = options;
@@ -476,7 +493,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
       } else {
         if (restyled) restyle();
         if (differs("progress") && Number.isFinite(options.progress)) engine.seek(options.progress!);
-        else if (restyled || placed) redraw();
+        else if (restyled || placed || differs("mark")) redraw();
       }
       if ((rebuilt && held()) || differs("orbit", "label", "scroll") || (before.progress === undefined) !== (options.progress === undefined)) {
         bind();

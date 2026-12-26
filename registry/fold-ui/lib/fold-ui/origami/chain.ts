@@ -29,8 +29,10 @@ import {
   type Scene,
   type Spring,
 } from "./engine";
+import { PLEAT_SHARE } from "./band";
 import { compileLetters } from "./letters";
-import { flat, map, type Point, type Pose } from "./geometry";
+import { creaseOn, scheduleOf, type Fold, type FoldMark, type FoldTiming, type PaperTime, type Schedule } from "./fold-timing";
+import { flat, map, type Joint, type Point, type Pose } from "./geometry";
 import { EM } from "./layout";
 import { faceLight, materialsFor, room, turnedToViewer } from "./material";
 import {
@@ -42,6 +44,7 @@ import {
   evaluateSheet,
   getStandardShape,
   normalizeRegionsToBox,
+  phaseAt,
   resolveTarget,
   standardTarget,
   type CreaseSheet,
@@ -119,6 +122,9 @@ type CompiledCutStep = {
 
 type CompiledStep = CompiledFoldStep | CompiledCutStep;
 
+/** What the paper looks like at a moment also depends on these. */
+export type ChainScene = Pick<Scene, "angle" | "panelStagger"> & Partial<Scene> & { mark?: FoldMark };
+
 export type CompiledChain = {
   targets: OrigamiTarget[];
   startShape: StandardShapeId;
@@ -136,10 +142,14 @@ export type CompiledChain = {
   evaluate: (
     progress: number,
     /** Letters that fold one by one also follow its order and stagger. */
-    scene?: Pick<Scene, "angle" | "panelStagger"> & Partial<Scene>,
+    scene?: ChainScene,
     /** Leave out paper nobody can see. For painting only. */
     shownOnly?: boolean,
   ) => ChainFrame;
+  /** The folds that make a target, in order. Empty when it has no separate folds. */
+  folds: (target: number, scene?: Partial<Scene>) => Fold[];
+  /** The timing nearest to `wanted` that this fold can have without paper running into paper. */
+  limit: (target: number, fold: string, wanted: FoldTiming) => FoldTiming;
 };
 
 const unionBox = (
@@ -226,7 +236,7 @@ export function compileChain(
 
   if (morphMode === "fold") {
     // Compile every target once from the shared standard start shape!
-    const programs = targets.map((t) =>
+    const programs = targets.map(({ folds: _, ...t }) =>
       compileFromStandardStart(t, { ...options, startShape: def.id, morphMode: "fold" }),
     );
     const resolvedLabels = targets.map((t, i) => t.label ?? (t.type === "text" ? t.text : t.type === "standard" ? getStandardShape(t.shape).label : `Shape ${i + 1}`));
@@ -262,34 +272,81 @@ export function compileChain(
       });
     }
 
+    const schedules = new Map<number, Schedule | undefined>();
+    const scheduleAt = (k: number) => {
+      if (!schedules.has(k)) schedules.set(k, isStart[k] || !programs[k] ? undefined : scheduleOf(programs[k]));
+      return schedules.get(k);
+    };
+    /** The targets somebody retimed. All others fold exactly as solved. */
+    const timed = targets.map(({ folds }, k) => {
+      const schedule = folds && Object.keys(folds).length ? scheduleAt(k) : undefined;
+      const pins = schedule?.fit(folds!);
+      if (!schedule || !pins?.size) return undefined;
+      const times = schedule.settle(pins);
+      return { pins, times, at: schedule.timeOf(times) };
+    });
+    const paperAt = (k: number, t: number): PaperTime => timed[k]?.at(t) ?? { t };
+
     const axis = turnAxis(def.polygon);
     const onTable = options.surface === "table";
     // Every fold on the table finds its own way to turn the sheet over.
+    const first = axis ? faceDown(axis.across) : undefined;
     const holds = new Map(
       onTable
         ? programs.map((program) => [
             program,
-            holdOnTable(
-              (t) => evaluateProgram(program, t, undefined, true),
-              axis ? faceDown(axis.across) : undefined,
-              program.fold,
-            ),
+            holdOnTable((t) => evaluateProgram(program, t, undefined, true), first, program.fold),
           ])
         : [],
     );
-    const pose = (program: FoldProgram, t: number, frame: EvaluatedFrame) =>
-      holds.get(program)?.(frame, t) ?? turnOver(frame, t, axis);
+    /** Folds that no longer turn together put the paper down in new ways. */
+    const ownHolds = programs.map((program, k) => {
+      const own = timed[k];
+      const apart = own && Array.from({ length: 65 }, (_, i) => own.at(i / 64)).some((now) => now.turns);
+      if (!onTable || !apart) return undefined;
+      const key = program.fold === undefined ? undefined : [program.fold, own.times];
+      return holdOnTable(
+        (t) => {
+          const now = own.at(t);
+          return evaluateProgram(program, now.t, undefined, true, now.turns);
+        },
+        first,
+        key,
+      );
+    });
+    /** Target `k` when `t` of its fold is done. */
+    const foldedTo = (k: number, t: number, scene?: ChainScene, shownOnly = false): EvaluatedFrame => {
+      const program = programs[k];
+      const now = paperAt(k, t);
+      const paper = evaluateProgram(program, now.t, scene, shownOnly, now.turns);
+      const frame = ownHolds[k]?.(paper, t) ?? holds.get(program)?.(paper, now.t) ?? turnOver(paper, now.t, axis);
+      const mark = scene?.mark;
+      const fold = mark?.target === k ? scheduleAt(k)?.folds[Number(mark.fold)] : undefined;
+      if (!fold) return frame;
+      const { phase, index, local } = phaseAt(program, now.t);
+      if (index !== fold.phase) return frame;
+      const growth = phase.sheet.stretch ? 1 + (phase.sheet.stretch.factor - 1) * local : 1;
+      const creases = fold.creases.map((crease) => crease.map(([x, y]) => [x * growth, y * growth]) as Joint);
+      return {
+        ...frame,
+        panels: frame.panels.map((panel) => {
+          const marked = creases.flatMap((crease) => {
+            const part = creaseOn(panel.poly, crease);
+            return part ? [part] : [];
+          });
+          return marked.length ? { ...panel, marked } : panel;
+        }),
+      };
+    };
     // Single-target degenerate chain: evaluate that target at t = 1.
-    const singleProg = programs[0];
-
     const evaluate = (
       progress: number,
-      scene?: Pick<Scene, "angle" | "panelStagger">,
+      scene?: ChainScene,
       shownOnly = false,
     ): ChainFrame => {
       const p = Math.min(maxProgress, Math.max(0, Number.isFinite(progress) ? progress : 0));
       if (!steps.length) {
-        const frame = pose(singleProg, 1, evaluateProgram(singleProg, 1, scene, shownOnly));
+        const frame = foldedTo(0, 1, scene, shownOnly);
         return { ...frame, step: 0, stepProgress: 1, progress: 0 };
       }
       const stepIdx = p >= maxProgress ? steps.length - 1 : Math.floor(p);
@@ -298,21 +355,55 @@ export function compileChain(
 
       // Every fold starts from the same whole sheet, so a step folds one target back into it and
       // then folds the next one out of it.
-      let [program, t] = [st.to, 0];
+      let [k, t] = [stepIdx + 1, 0];
       if (st.fromIsStart && !st.toIsStart) t = u;
-      else if (st.toIsStart && !st.fromIsStart) [program, t] = [st.from, 1 - u];
-      else if (!st.fromIsStart) [program, t] = u <= 0.5 ? [st.from, 1 - u * 2] : [st.to, u * 2 - 1];
-      const frame = pose(program, t, evaluateProgram(program, t, scene, shownOnly));
+      else if (st.toIsStart && !st.fromIsStart) [k, t] = [stepIdx, 1 - u];
+      else if (!st.fromIsStart) [k, t] = u <= 0.5 ? [stepIdx, 1 - u * 2] : [stepIdx + 1, u * 2 - 1];
+      const frame = foldedTo(k, t, scene, shownOnly);
       return { ...frame, step: stepIdx, stepProgress: u, progress: p };
+    };
+
+    /** Where on the chain `t` of the fold of target `k` is. */
+    const progressAt = (k: number, t: number) => {
+      if (!maxProgress) return 0;
+      if (k) return isStart[k - 1] ? k - 1 + t : k - 1 + (1 + t) / 2;
+      return isStart[1] ? 1 - t : (1 - t) / 2;
+    };
+    const folds = (k: number): Fold[] => {
+      const schedule = scheduleAt(k);
+      return (schedule?.folds ?? []).map(({ kind, creases, start, length }, i) => {
+        const now = timed[k]?.times[i] ?? { start, length };
+        return {
+          id: String(i),
+          kind,
+          creases,
+          ...now,
+          usual: { start, length },
+          from: progressAt(k, now.start),
+          to: progressAt(k, now.start + now.length),
+        };
+      });
+    };
+    const limit = (k: number, id: string, wanted: FoldTiming): FoldTiming => {
+      const schedule = scheduleAt(k);
+      return schedule?.folds[Number(id)] ? schedule.limit(Number(id), wanted, timed[k]?.pins ?? new Map()) : wanted;
+    };
+    /** How much of its fold target `k` takes to become a strip. */
+    const pressed = (k: number) => {
+      const own = timed[k];
+      const pleat = own ? scheduleAt(k)!.folds.findIndex((fold) => fold.kind === "pleat") : -1;
+      return pleat < 0 ? PLEAT_SHARE : own!.times[pleat].start + own!.times[pleat].length;
     };
 
     return {
       targets,
+      folds,
+      limit,
       startShape: def.id,
       morphMode,
       surface: onTable ? "table" : "none",
       maxProgress,
-      moments: momentsOf(isStart),
+      moments: momentsOf(isStart, false, pressed),
       bounds: globalBounds,
       report: {
         startShape: def.id,
@@ -407,6 +498,9 @@ export function compileChain(
     surface: "none",
     maxProgress,
     moments: momentsOf(isStart, true),
+    // Cut pieces all move at once.
+    folds: () => [],
+    limit: (_target, _fold, wanted) => wanted,
     bounds: globalBounds,
     report: {
       startShape: def.id,
@@ -828,6 +922,12 @@ function mixHex(aHex: string, bHex: string, ratio: number): number {
   return (mix(16) << 16) | (mix(8) << 8) | mix(0);
 }
 
+/** How a crease is pointed out: a light line with a dark edge. */
+const MARK = [
+  [2.4, "rgba(0,0,0,0.8)"],
+  [1.1, "#fff"],
+] as const;
+
 function strokeLine(ctx: CanvasRenderingContext2D, a: Point, b: Point, w: number, color: string) {
   if (!w) return;
   ctx.strokeStyle = color;
@@ -856,10 +956,10 @@ export function chainRenderer(
   const materialOf = materialsFor(ctx, base, style.grain);
   let corners = new Float64Array(0);
 
-  function paintFrame(progress: number, stretch: number, alpha: number, from: View) {
+  function paintFrame(progress: number, stretch: number, alpha: number, from: View, mark?: FoldMark) {
     const scene = style.at(progress);
     const material = materialOf(scene);
-    const frame = compiled.evaluate(progress, scene, true);
+    const frame = compiled.evaluate(progress, mark ? { ...scene, mark } : scene, true);
     const active = frame.panels.filter((p) => p.opacity > 0);
     if (!active.length) return;
 
@@ -1170,6 +1270,10 @@ export function chainRenderer(
         }
         ctx.restore();
       }
+      // Drawn with its panel, so paper that lies over the crease hides it. Light on dark shows on any paper.
+      for (const [width, colour] of panel.marked ? MARK : [])
+        for (const [a, b] of panel.marked!)
+          strokeLine(ctx, lens(map(pose, a)), lens(map(pose, b)), width * zoom, colour);
     }
     material.falloff(cx, cy, Math.hypot(bw, bh) / 2);
     if (compiled.surface === "table") {
@@ -1191,7 +1295,14 @@ export function chainRenderer(
     ctx.restore();
   }
 
-  return (progress: number, fade?: ChainFade, view?: Partial<View>, dragged?: Partial<View>) => {
+  return (
+    progress: number,
+    fade?: ChainFade,
+    view?: Partial<View>,
+    dragged?: Partial<View>,
+    /** A fold whose creases are pointed out on the paper. */
+    mark?: FoldMark,
+  ) => {
     const from = (at: number) => addView(viewAt(at, view), dragged);
     const clamped = Math.min(compiled.maxProgress, Math.max(0, progress));
     const over = progress - clamped;
@@ -1199,10 +1310,10 @@ export function chainRenderer(
     ctx.resetTransform();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (fade) {
-      paintFrame(fade.from, stretch, 1 - fade.amount, from(fade.from));
-      paintFrame(clamped, stretch, fade.amount, from(clamped));
+      paintFrame(fade.from, stretch, 1 - fade.amount, from(fade.from), mark);
+      paintFrame(clamped, stretch, fade.amount, from(clamped), mark);
     } else {
-      paintFrame(clamped, stretch, 1, from(clamped));
+      paintFrame(clamped, stretch, 1, from(clamped), mark);
     }
   };
 }
