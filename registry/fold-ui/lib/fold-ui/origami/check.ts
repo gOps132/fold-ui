@@ -167,7 +167,7 @@ export const optionsSchema = {
   }, ["targets"]),
 };
 
-const CALLBACKS = ["onStep", "onProgress", "onReport", "onViewChange"];
+const CALLBACKS = ["onStep", "onProgress", "onReport", "onViewChange", "onBaseViewChange"];
 /** Taken as they are: only tests need them. */
 const INTERNAL = ["clock", "reducedMotion"];
 

@@ -105,7 +105,7 @@ export function record(
   const paint = () => {
     ctx.fillStyle = ground;
     ctx.fillRect(0, 0, copy.width, copy.height);
-    ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
+    if (canvas.width > 0 && canvas.height > 0) ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
   };
   paint();
 
@@ -117,6 +117,8 @@ export function record(
   let last: number | undefined;
   let still: number | undefined;
   const stop = () => {
+    cancelAnimationFrame(frame);
+    clearInterval(watch);
     if (recorder.state !== "inactive") recorder.stop();
   };
   /** Holds the video and the fold. The next frame lets both go on. */
@@ -132,6 +134,7 @@ export function record(
   let looks = 0;
   const watch = setInterval(() => ++looks >= LOOKS && wait(), LOOK);
   const next = (now: number) => {
+    if (recorder.state === "inactive") return;
     frame = requestAnimationFrame(next);
     looks = 0;
     if (document.hidden) return;
@@ -166,5 +169,6 @@ export function download(blob: Blob, name: string) {
   link.href = URL.createObjectURL(blob);
   link.download = name;
   link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+  const revoke = setTimeout(() => URL.revokeObjectURL(link.href), 60_000) as unknown as { unref?: () => void };
+  revoke.unref?.();
 }

@@ -580,3 +580,44 @@ test("shape pieces route invalid non-SVG text to svgTarget (square fallback) whi
   assert.equal(targetsOf(emoji)[1].type, "text");
   assert.equal(effectiveStarts(emoji), "press");
 });
+
+test("sequence word stop fonts travel through targetsOf, saved boards, undo, and every export while old boards still load", () => {
+  const withColors = { ...theme, face: "#111111", back: "#eeeeee" };
+  const board = addItem(emptyBoard(), "chain", { x: 0, y: 0 });
+  const { id } = board.items[0];
+  const serif = { family: 'Georgia, "Times New Roman", serif', weight: 700 };
+
+  // Old boards without chainFonts load as before.
+  const loadedOld = parseBoard(JSON.stringify(board));
+  assert.equal(loadedOld.items[0].chainFonts, undefined);
+  assert.equal(targetsOf(loadedOld.items[0])[2].font, undefined);
+
+  // Set font on stop 2 ("A") and verify non-word stops ignore fonts.
+  const updated = updateItem(board, id, { chainFonts: [serif, serif, serif] });
+  const item = updated.items[0];
+  assert.deepEqual(item.chainFonts, [null, null, serif]);
+  assert.deepEqual(targetsOf(item)[2].font, serif);
+  assert.equal(targetsOf(item)[0].type, "standard");
+  assert.equal(targetsOf(item)[1].type, "svg");
+
+  // Saved board round-trip.
+  const loaded = parseBoard(JSON.stringify(updated));
+  assert.deepEqual(loaded, updated);
+  assert.deepEqual(targetsOf(loaded.items[0])[2].font, serif);
+
+  // Undo reverts font change.
+  const afterUndo = undo(commit({ now: board, past: [] }, updated, "font"));
+  assert.equal(afterUndo.now.items[0].chainFonts, undefined);
+  assert.equal(targetsOf(afterUndo.now.items[0])[2].font, undefined);
+
+  // Canvas options, JSON, one-piece React, and whole-canvas React all carry the stop font.
+  assert.deepEqual(canvasFoldOptions(item, withColors).targets[2].font, serif);
+  const { json, react } = itemConfig(item, withColors);
+  assert.deepEqual(JSON.parse(json).targets[2].font, serif);
+  assert.deepEqual(rendered(react)[0].targets[2].font, serif);
+  assert.deepEqual(rendered(sceneSnippet(updated, withColors))[0].targets[2].font, serif);
+
+  // Clearing all stop fonts removes chainFonts cleanly.
+  const cleared = updateItem(updated, id, { chainFonts: [null, null, null] });
+  assert.equal(cleared.items[0].chainFonts, undefined);
+});

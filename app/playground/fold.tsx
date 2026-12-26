@@ -218,7 +218,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
     const made = createOrigami(el, {
       ...latest.current,
       start: rest.current ?? (fresh ? 0 : ends.current),
-      onViewChange: (view) => onViewRef.current?.(view),
+      onBaseViewChange: (view) => onViewRef.current?.(view),
       onProgress: notify,
       onReport: (report) => notifyReport(report),
     });
@@ -231,25 +231,26 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
     // Paper left mid-fold goes on to where it was going.
     if (goal.current !== undefined) head(goal.current);
     else if (rest.current === undefined && fresh) head(true);
+    const player: Player = {
+      get progress() { return made.progress; },
+      get animating() { return made.animating; },
+      seek: (progress) => {
+        goal.current = undefined;
+        made.seek(progress);
+      },
+      setProgress: (progress) => made.seek(progress),
+      play: () => head(true),
+      pause: () => {
+        goal.current = undefined;
+        made.pause();
+      },
+    };
     register(item.id, {
       canvas: el,
       at: () => ({ progress: made.progress, max: made.maxProgress || 1, animating: made.animating }),
       ready: () => made.ready,
       report: () => made.report,
-      player: () => ({
-        get progress() { return made.progress; },
-        get animating() { return made.animating; },
-        seek: (progress) => {
-          goal.current = undefined;
-          made.seek(progress);
-        },
-        setProgress: (progress) => made.seek(progress),
-        play: () => head(true),
-        pause: () => {
-          goal.current = undefined;
-          made.pause();
-        },
-      }),
+      player: () => player,
       seek: (progress) => {
         goal.current = undefined;
         const max = made.maxProgress || 1;
@@ -311,7 +312,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
     if (!active) return;
     fold.current?.update({
       ...latest.current,
-      onViewChange: (view) => onViewRef.current?.(view),
+      onBaseViewChange: (view) => onViewRef.current?.(view),
       onProgress: (progress) => {
         const max = fold.current?.maxProgress || ends.current || 1;
         const clamped = Math.min(max, Math.max(0, progress));

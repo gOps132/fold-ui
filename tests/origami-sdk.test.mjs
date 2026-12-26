@@ -212,6 +212,41 @@ test("importing and defining the element on a server does nothing", () => {
   assert.doesNotThrow(() => defineFoldOrigami());
 });
 
+test("onBaseViewChange reports base view plus drag while onViewChange keeps the on-screen view", () => {
+  const shown = [];
+  const bases = [];
+  const { fold, send } = made({
+    targets: SQUARE,
+    orbit: true,
+    view: { tilt: 0, turn: 0 },
+    steps: [{ at: 1, view: { tilt: 40 } }],
+    start: 1,
+    onViewChange: (v) => shown.push(v),
+    onBaseViewChange: (v) => bases.push(v),
+  });
+  send("pointerdown", { pointerId: 1, pointerType: "mouse", button: 0, clientX: 100, clientY: 100, timeStamp: 0 });
+  send("pointermove", { pointerId: 1, pointerType: "mouse", button: 0, clientX: 130, clientY: 100, timeStamp: 40 });
+  send("pointerup", { pointerId: 1, pointerType: "mouse", button: 0, clientX: 130, clientY: 100, timeStamp: 200 });
+
+  assert.equal(shown.length, 1);
+  assert.equal(bases.length, 1);
+  assert.equal(shown[0].tilt, 40, "onViewChange keeps the stepped on-screen tilt");
+  assert.equal(bases[0].tilt, 0, "onBaseViewChange keeps the base tilt of 0");
+  assert.equal(bases[0].turn, shown[0].turn);
+  assert.notEqual(bases[0].turn, 0);
+
+  // Echoing the base view back via update() must not reset the drag on a subsequent move.
+  fold.update({ view: bases[0] });
+  send("pointerdown", { pointerId: 2, pointerType: "mouse", button: 0, clientX: 130, clientY: 100, timeStamp: 300 });
+  send("pointermove", { pointerId: 2, pointerType: "mouse", button: 0, clientX: 160, clientY: 100, timeStamp: 340 });
+  send("pointerup", { pointerId: 2, pointerType: "mouse", button: 0, clientX: 160, clientY: 100, timeStamp: 500 });
+  assert.equal(bases.length, 2);
+  assert.equal(bases[1].tilt, 0);
+  assert.ok(Math.abs(bases[1].turn) > Math.abs(bases[0].turn) * 1.5, "second drag continues smoothly from first");
+  assert.deepEqual(checkOrigami({ targets: SQUARE, onBaseViewChange() {} }), []);
+  assert.deepEqual(checkOrigami({ targets: SQUARE, onBaseViewChange: "bad" }), ['onBaseViewChange is "bad"; use a function.']);
+});
+
 const GUIDE = "docs/origami-sdk.md";
 test("the guide names every option, property and attribute, and its examples are right", () => {
   const guide = readFileSync(GUIDE, "utf8");

@@ -126,9 +126,14 @@ test("dragging adds to the steps' view until a new view is passed", () => {
   const at = stepView(chain("SF"), [{ at: "figure", view: { turn: 90 } }]);
   let progress = 0;
   const seen = [];
-  const { view, home, onView } = look.steer((from) => at(progress, from), (v) => seen.push(v));
+  const bases = [];
+  const { view, home, onView } = look.steer((from) => at(progress, from), (v, base) => {
+    seen.push(v);
+    bases.push(base);
+  });
   onView({ tilt: 30, turn: 40 });
   assert.deepEqual(view(), { tilt: 30, turn: 40 });
+  assert.deepEqual(bases[0], { tilt: 30, turn: 40 });
   progress = 1;
   assert.deepEqual(view(), { tilt: 30, turn: 130 });
   assert.equal(look.place(seen[0]), false);
@@ -136,6 +141,32 @@ test("dragging adds to the steps' view until a new view is passed", () => {
   assert.deepEqual(look.dragged(), { tilt: 0, turn: 0 });
   assert.equal(look.place({ tilt: 5 }), true);
   assert.deepEqual(view(), { tilt: 5, turn: 90 });
+});
+
+test("lookAround reports base plus drag separately and ignores echoed base views without jumping", () => {
+  const look = lookAround({ tilt: 0, turn: 0 });
+  const at = stepView(chain("SF"), [{ at: "figure", view: { tilt: 40 } }]);
+  let progress = 1;
+  const seen = [];
+  const bases = [];
+  const { view, onView } = look.steer((from) => at(progress, from), (v, base) => {
+    seen.push(v);
+    bases.push(base);
+  });
+  // Drag sideways (turn -20) and slightly up (+5 tilt) while on the tilt:40 step.
+  onView({ tilt: 45, turn: -20 });
+  assert.deepEqual(seen[0], { tilt: 45, turn: -20 });
+  assert.deepEqual(bases[0], { tilt: 5, turn: -20 });
+  // Echoing the base view back must not reset the drag or jump the view.
+  assert.equal(look.place(bases[0], true), false);
+  assert.deepEqual(view(), { tilt: 45, turn: -20 });
+  // At progress 0 the unfolded view matches the base view.
+  progress = 0;
+  assert.deepEqual(view(), { tilt: 5, turn: -20 });
+  // Passing a genuinely new base view (even one that equals the step's tilt) updates home.
+  assert.equal(look.place({ tilt: 45, turn: -20 }, true), true);
+  assert.deepEqual(look.home(), { tilt: 45, turn: -20 });
+  assert.deepEqual(look.dragged(), { tilt: 0, turn: 0 });
 });
 
 // ---- Painting ----------------------------------------------------------------

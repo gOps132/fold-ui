@@ -37,6 +37,8 @@ export type Item = {
   shape: string;
   /** The stops of a chain: SVG markup, "@" and a sheet shape, or words. */
   chain: string[];
+  /** Optional font for each word stop in `chain`, aligned by index. */
+  chainFonts?: (FontSpec | null)[];
   startShape: StandardShapeId;
   morphMode: MorphMode;
   table: boolean;
@@ -194,6 +196,9 @@ export function updateItem(board: Board, id: string, change: Partial<Omit<Item, 
       next.tilt = between(next.tilt, 0, MAX_TILT, item.tilt);
       next.turn = between(next.turn, -180, 180, item.turn);
       if (!next.orbit) delete next.orbit;
+      const chainFonts = readChainFonts(next.chainFonts, next.chain);
+      if (chainFonts) next.chainFonts = chainFonts;
+      else delete next.chainFonts;
       const maxProgress = next.kind === "chain" ? Math.max(1, next.chain.length - 1) : 1;
       const steps = readSteps(next.steps, maxProgress);
       if (steps) next.steps = steps;
@@ -355,6 +360,21 @@ function readStyle(value: unknown): Partial<Scene> {
 const hex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 const MOMENTS: readonly Moment[] = ["sheet", "strip", "figure"];
 
+function readFont(value: unknown): FontSpec | undefined {
+  const font = record(value);
+  if (typeof font.family !== "string" || !font.family.trim()) return undefined;
+  return {
+    family: font.family,
+    ...(typeof font.weight === "number" || typeof font.weight === "string" ? { weight: font.weight } : {}),
+  };
+}
+
+function readChainFonts(value: unknown, chain: readonly string[]): (FontSpec | null)[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out = chain.map((entry, i) => (isWordStop(entry) ? (readFont(value[i]) ?? null) : null));
+  return out.some(Boolean) ? out : undefined;
+}
+
 function readSteps(value: unknown, maxProgress: number): FoldStep[] | undefined {
   if (!Array.isArray(value)) return undefined;
   const out: FoldStep[] = [];
@@ -491,13 +511,10 @@ function readItem(value: unknown, taken: Item[]): Item | undefined {
   item.tolerance = between(given.tolerance, 0.0005, 0.02, item.tolerance);
   item.maxPanels = Math.round(between(given.maxPanels, 8, 600, item.maxPanels));
   item.style = readStyle(given.style);
-  const font = record(given.font);
-  if (typeof font.family === "string" && font.family.trim()) {
-    item.font = {
-      family: font.family,
-      ...(typeof font.weight === "number" || typeof font.weight === "string" ? { weight: font.weight } : {}),
-    };
-  }
+  const font = readFont(given.font);
+  if (font) item.font = font;
+  const chainFonts = readChainFonts(given.chainFonts, item.chain);
+  if (chainFonts) item.chainFonts = chainFonts;
   const colours = record(given.colours);
   if (hex(colours.face) && hex(colours.back)) item.colours = { face: colours.face, back: colours.back };
   item.tilt = between(given.tilt, 0, MAX_TILT, 0);
@@ -551,10 +568,10 @@ export function sceneOf(item: Item, paper?: Colours): Scene {
   };
 }
 
-const stop = (value: string): OrigamiTarget => {
+const stop = (value: string, font?: FontSpec | null): OrigamiTarget => {
   if (value.trimStart().startsWith("<")) return svgTarget(value);
   const sheet = listStandardShapes().find((s) => `@${s.id}` === value);
-  return sheet ? standardTarget(sheet.id, sheet.label) : textTarget(value, undefined, { perLetter: true });
+  return sheet ? standardTarget(sheet.id, sheet.label) : textTarget(value, undefined, { ...(font ? { font } : {}), perLetter: true });
 };
 
 const emojiShape = (value: string) => {
@@ -564,6 +581,12 @@ const emojiShape = (value: string) => {
   return segments.length > 0 && segments.every((s) => /\p{Extended_Pictographic}/u.test(s.segment));
 };
 
+/** Whether a sequence stop is text that can take a font (not an SVG, sheet shape, or emoji). */
+export const isWordStop = (value: string) =>
+  !value.trimStart().startsWith("<") &&
+  !listStandardShapes().some((s) => `@${s.id}` === value) &&
+  !emojiShape(value);
+
 const drawing = (value: string) => !emojiShape(value);
 
 /** Whether the text engine folds it. Everything else goes through the SDK. */
@@ -571,7 +594,7 @@ export const isWords = (item: Item) => item.kind === "text" && item.method !== "
 
 /** What a fold of the SDK goes through, in order. */
 export function targetsOf(item: Item): OrigamiTarget[] {
-  if (item.kind === "chain") return item.chain.map(stop);
+  if (item.kind === "chain") return item.chain.map((value, i) => stop(value, item.chainFonts?.[i]));
   if (item.kind === "text") {
     return [
       standardTarget(item.startShape),

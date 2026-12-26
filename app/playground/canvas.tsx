@@ -8,6 +8,7 @@ import {
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import { Paper, type Handle } from "./fold";
 import { CanvasSettings, FoldSettings, type Printed } from "./panel";
+import { useRecorders } from "./save";
 
 const STORAGE = "fold-ui:canvas";
 const WIDE = "(min-width: 52rem)";
@@ -96,6 +97,7 @@ function Sheet({ active }: { active: boolean }) {
   const stage = React.useRef<HTMLDivElement>(null);
   const side = React.useRef<HTMLElement>(null);
   const handles = React.useRef(new Map<string, Handle>());
+  const recorders = useRecorders(active);
   const register = React.useCallback((id: string, handle: Handle | null) => {
     if (handle) handles.current.set(id, handle);
     else handles.current.delete(id);
@@ -103,6 +105,13 @@ function Sheet({ active }: { active: boolean }) {
 
   const { view, items } = board;
   const selected = items.find((item) => item.id === picked);
+  const { discard: discardRecording, running: activeRecordings } = recorders;
+  React.useEffect(() => {
+    const present = new Set(items.map((item) => item.id));
+    for (const id of [...activeRecordings.current.keys()]) {
+      if (!present.has(id)) discardRecording(id);
+    }
+  }, [items, discardRecording, activeRecordings]);
   const setView = (next: (view: View) => View) =>
     setHistory((h) => ({ ...h, now: { ...h.now, view: next(h.now.view) } }));
 
@@ -233,6 +242,7 @@ function Sheet({ active }: { active: boolean }) {
 
   const change = (id: string, next: Partial<Item>) => edit((b) => updateItem(b, id, next), `${id} ${Object.keys(next).join()}`);
   const remove = (id: string) => {
+    recorders.discard(id);
     newGesture();
     edit((b) => removeItem(b, id), "remove");
     setPicked(undefined);
@@ -344,6 +354,7 @@ function Sheet({ active }: { active: boolean }) {
               item={selected}
               printed={printed}
               handle={() => handles.current.get(selected.id)}
+              recorder={recorders.forPiece(selected.id)}
               onChange={(next) => change(selected.id, next)}
               onDuplicate={() => duplicate(selected.id)}
               onDelete={() => remove(selected.id)}
@@ -354,6 +365,7 @@ function Sheet({ active }: { active: boolean }) {
               printed={printed}
               onChange={(next) => edit(() => next, "canvas")}
               onClear={() => {
+                recorders.discardAll();
                 newGesture();
                 edit((b) => ({ ...b, items: [] }), "clear");
                 // The button that asked is off now, so the sheet takes the focus.
@@ -448,6 +460,11 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
           onPointerUp={end}
           onPointerCancel={end}
           onKeyDown={keys}
+          onClick={() => {
+            onSelect();
+            if (!dragged.current) onToggle();
+            dragged.current = false;
+          }}
         >
           Move
         </button>

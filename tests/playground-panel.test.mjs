@@ -678,3 +678,325 @@ test("Starts lets the user pick When pressed, On load, or While scrolling, previ
     globalThis.matchMedia = prevMatchMedia;
   }
 });
+
+test("looking around sideways on a tilted step keeps base tilt at 0 in state, saved board and exports", async () => {
+  const { act } = React;
+  const { itemConfig } = await import("@/lib/playground-canvas");
+  let board = addItem(emptyBoard(), "shape", { x: 100, y: 100 });
+  const id = board.items[0].id;
+  board = updateItem(board, id, {
+    tilt: 0,
+    turn: 0,
+    orbit: true,
+    steps: [{ at: 1, view: { tilt: 40 } }],
+  });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await click(box.querySelector(".c-grab"));
+  if (!box.querySelector(".c-panel")) {
+    const settingsBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings");
+    await click(settingsBtn);
+  }
+
+  // Scrub to the end (100% where the step sets tilt 40).
+  const progressSlider = rangeByLabel(box, "Progress");
+  assert.ok(progressSlider, "Progress slider is shown");
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(progressSlider, "1");
+    progressSlider.dispatchEvent(new window.Event("input", { bubbles: true }));
+    progressSlider.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+
+  const canvas = box.querySelector(".c-fold canvas");
+  await pointer(canvas, "pointerdown", { pointerId: 1, button: 0, clientX: 100, clientY: 120, timeStamp: 10 });
+  await pointer(canvas, "pointermove", { pointerId: 1, button: 0, clientX: 130, clientY: 120, timeStamp: 40 });
+  await pointer(canvas, "pointerup", { pointerId: 1, button: 0, clientX: 130, clientY: 120, timeStamp: 200 });
+
+  const tilt = rangeByLabel(box, "Tilt");
+  const turn = rangeByLabel(box, "Turn");
+  assert.equal(Number(tilt.value), 0, `base tilt must stay 0, got ${tilt.value}`);
+  assert.notEqual(Number(turn.value), 0, `turn must change after sideways drag, got ${turn.value}`);
+
+  // Wait for debounced localStorage save (250ms) and verify persisted item + exported code.
+  await new Promise((r) => setTimeout(r, 320));
+  const saved = JSON.parse(window.localStorage.getItem("fold-ui:canvas"));
+  const savedItem = saved.items[0];
+  assert.equal(savedItem.tilt, 0, "persisted base tilt is 0");
+  assert.notEqual(savedItem.turn, 0, "persisted base turn changed");
+  const exported = itemConfig(savedItem, printed);
+  const parsedJson = JSON.parse(exported.json);
+  assert.equal(parsedJson.view.tilt, 0, "exported JSON base view tilt is 0");
+  assert.equal(parsedJson.steps[0].view.tilt, 40, "step tilt 40 stays intact");
+  assert.match(exported.react, /"tilt":0/, "exported React has base tilt 0");
+});
+
+function installFakeRecorder(t) {
+  const downloads = [];
+  const recorders = [];
+  const prevCapture = window.HTMLCanvasElement.prototype.captureStream;
+  const prevMR = globalThis.MediaRecorder;
+  const prevCreate = URL.createObjectURL;
+  const prevRevoke = URL.revokeObjectURL;
+  const prevClick = window.HTMLAnchorElement.prototype.click;
+
+  window.HTMLCanvasElement.prototype.captureStream = () => ({ getTracks: () => [{ stop() {} }] });
+  globalThis.MediaRecorder = class FakeMediaRecorder {
+    static isTypeSupported(type) {
+      return type.startsWith("video/webm");
+    }
+    constructor(_stream, opts) {
+      this.state = "inactive";
+      this.mimeType = opts?.mimeType ?? "video/webm";
+      recorders.push(this);
+    }
+    start() {
+      this.state = "recording";
+    }
+    pause() {
+      if (this.state === "recording") this.state = "paused";
+    }
+    resume() {
+      if (this.state === "paused") this.state = "recording";
+    }
+    stop() {
+      if (this.state === "inactive") return;
+      this.state = "inactive";
+      queueMicrotask(() => {
+        this.ondataavailable?.({ data: new Blob(["film"], { type: this.mimeType }) });
+        this.onstop?.();
+      });
+    }
+  };
+  URL.createObjectURL = () => "blob:fake-video";
+  URL.revokeObjectURL = () => {};
+  window.HTMLAnchorElement.prototype.click = function () {
+    if (this.download) downloads.push({ href: this.href, download: this.download });
+  };
+
+  t.after(() => {
+    window.HTMLCanvasElement.prototype.captureStream = prevCapture;
+    globalThis.MediaRecorder = prevMR;
+    URL.createObjectURL = prevCreate;
+    URL.revokeObjectURL = prevRevoke;
+    window.HTMLAnchorElement.prototype.click = prevClick;
+  });
+
+  return { downloads, recorders };
+}
+
+async function waitFor(fn, ms = 4000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (fn()) return true;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return false;
+}
+
+async function startRecordingOnFirstPiece(box) {
+  await click(box.querySelector(".c-grab"));
+  if (!box.querySelector(".c-panel")) {
+    const settingsBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings");
+    await click(settingsBtn);
+  }
+  const saveVideoBtn = () => [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save video");
+  const ok = await waitFor(() => {
+    const btn = saveVideoBtn();
+    return Boolean(btn && !btn.disabled);
+  });
+  assert.ok(ok, "Save video button became enabled");
+  await click(saveVideoBtn());
+}
+
+test("clicking the bare sheet while recording still downloads the video", async (t) => {
+  const { downloads, recorders } = installFakeRecorder(t);
+  let board = addItem(emptyBoard(), "shape", { x: 100, y: 100 });
+  board = updateItem(board, board.items[0].id, { style: { response: 0.05 } });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await startRecordingOnFirstPiece(box);
+  assert.equal(recorders.length, 1, "recording started");
+
+  const stage = box.querySelector(".c-stage");
+  await pointer(stage, "pointerdown", { pointerId: 1, button: 0, clientX: 5, clientY: 5 });
+  await pointer(stage, "pointerup", { pointerId: 1, button: 0, clientX: 5, clientY: 5 });
+
+  const got = await waitFor(() => downloads.length > 0);
+  assert.ok(got, "video still downloads after clicking bare sheet");
+  assert.equal(downloads[0].download, "fold.webm");
+});
+
+test("choosing another piece while recording still downloads the video", async (t) => {
+  const { downloads, recorders } = installFakeRecorder(t);
+  let board = addItem(emptyBoard(), "shape", { x: 80, y: 100 });
+  board = updateItem(board, board.items[0].id, { style: { response: 0.05 } });
+  board = addItem(board, "text", { x: 420, y: 100 });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await startRecordingOnFirstPiece(box);
+  assert.equal(recorders.length, 1, "recording started");
+
+  const grabs = box.querySelectorAll(".c-grab");
+  assert.equal(grabs.length, 2);
+  await click(grabs[1]);
+
+  const got = await waitFor(() => downloads.length > 0);
+  assert.ok(got, "video still downloads after selecting another piece");
+  assert.equal(downloads[0].download, "fold.webm");
+});
+
+test("closing Settings while recording still downloads the video", async (t) => {
+  const { downloads, recorders } = installFakeRecorder(t);
+  let board = addItem(emptyBoard(), "shape", { x: 100, y: 100 });
+  board = updateItem(board, board.items[0].id, { style: { response: 0.05 } });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await startRecordingOnFirstPiece(box);
+  assert.equal(recorders.length, 1, "recording started");
+
+  const settingsBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings");
+  await click(settingsBtn);
+  assert.equal(box.querySelector(".c-panel"), null, "Settings panel closed");
+
+  const got = await waitFor(() => downloads.length > 0);
+  assert.ok(got, "video still downloads after closing Settings");
+  assert.equal(downloads[0].download, "fold.webm");
+});
+
+test("deleting the recorded piece stops cleanly without throwing", async (t) => {
+  const { recorders } = installFakeRecorder(t);
+  const errors = [];
+  const onReject = (err) => errors.push(err);
+  process.on("unhandledRejection", onReject);
+  t.after(() => process.off("unhandledRejection", onReject));
+
+  let board = addItem(emptyBoard(), "shape", { x: 100, y: 100 });
+  board = updateItem(board, board.items[0].id, { style: { response: 0.05 } });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await startRecordingOnFirstPiece(box);
+  assert.equal(recorders.length, 1, "recording started");
+
+  const deleteBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Delete");
+  assert.ok(deleteBtn, "Delete button is shown");
+  await click(deleteBtn);
+
+  // Let any pending frames/microtasks flush.
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(recorders[0].state, "inactive", "recorder stopped when piece was deleted");
+  assert.equal(errors.length, 0, `unexpected unhandled rejections: ${errors.map(String).join(", ")}`);
+});
+
+test("sequence word stops have a FontPicker that persists across reorder, undo, saved board and exports", async () => {
+  const { act } = React;
+  const { itemConfig, targetsOf } = await import("@/lib/playground-canvas");
+  const board = addItem(emptyBoard(), "chain", { x: 100, y: 100 });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await click(box.querySelector(".c-grab"));
+  if (!box.querySelector(".c-panel")) {
+    const settingsBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings");
+    await click(settingsBtn);
+  }
+
+  const list = box.querySelector('[data-slot="chain-list"]');
+  assert.ok(list, "chain list is shown");
+  const rows = [...list.children];
+  assert.equal(rows.length, 3, "default sequence has 3 stops");
+  // Stops 0 (Square) and 1 (Heart) have no font picker; stop 2 ("A") has FontPicker.
+  assert.equal(rows[0].querySelectorAll("fieldset").length, 0, "standard sheet stop has no FontPicker");
+  assert.equal(rows[1].querySelectorAll("fieldset").length, 0, "SVG stop has no FontPicker");
+  const fontFieldset = rows[2].querySelector("fieldset");
+  assert.ok(fontFieldset, "word stop has FontPicker");
+  assert.equal(fontFieldset.querySelector("legend")?.textContent?.trim(), "Font");
+
+  // Pick Serif on stop 2 ("A").
+  const serifBtn = [...fontFieldset.querySelectorAll("button")].find((b) => b.querySelector("span > span")?.textContent?.trim() === "Serif");
+  assert.ok(serifBtn, "Serif font option exists on word stop");
+  await click(serifBtn);
+  assert.equal(serifBtn.getAttribute("aria-pressed"), "true", "Serif becomes pressed");
+
+  // Move stop 3 ("A") up to position 2 and check its font moves with it.
+  const moveUp = list.querySelector('button[aria-label="Move stop 3 up"]');
+  await click(moveUp);
+  const rowsAfterMove = [...box.querySelector('[data-slot="chain-list"]').children];
+  const movedSerif = [...rowsAfterMove[1].querySelectorAll("button")].find((b) => b.querySelector("span > span")?.textContent?.trim() === "Serif");
+  assert.ok(movedSerif, "FontPicker moved with the word stop");
+  assert.equal(movedSerif.getAttribute("aria-pressed"), "true", "Serif stayed attached to the moved word stop");
+
+  // Wait for debounced localStorage save and verify persisted item + targets + exports.
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 320));
+  });
+  const saved = JSON.parse(window.localStorage.getItem("fold-ui:canvas"));
+  const savedItem = saved.items[0];
+  assert.equal(savedItem.chain[1], "A");
+  assert.match(savedItem.chainFonts[1].family, /Georgia/);
+  assert.match(targetsOf(savedItem)[1].font.family, /Georgia/);
+  const exported = itemConfig(savedItem, printed);
+  assert.match(JSON.parse(exported.json).targets[1].font.family, /Georgia/);
+  assert.match(exported.react, /Georgia/);
+
+  // Undo moves stop back, second undo removes the Serif font.
+  const undoBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo");
+  await click(undoBtn);
+  await click(undoBtn);
+  const rowsAfterUndo = [...box.querySelector('[data-slot="chain-list"]').children];
+  const paperStrips = [...rowsAfterUndo[2].querySelectorAll("button")].find((b) => b.querySelector("span > span")?.textContent?.trim() === "Paper strips");
+  assert.equal(paperStrips.getAttribute("aria-pressed"), "true", "Undo reverts stop font back to Paper strips");
+});
+
+test("Move handle on an orbiting piece toggles fold on click and moves on drag or arrow keys", async () => {
+  const { act } = React;
+  let board = addItem(emptyBoard(), "shape", { x: 100, y: 120 });
+  board = updateItem(board, board.items[0].id, { orbit: true, style: { response: 0.05 } });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await click(box.querySelector(".c-grab"));
+  const moveBtn = box.querySelector(".c-move");
+  assert.ok(moveBtn, "Move button appears when orbiting piece is selected");
+  assert.equal(moveBtn.textContent?.trim(), "Move", "no extra visible text added");
+
+  const progress = () => parseFloat(box.querySelector("aside output")?.textContent ?? "100");
+  assert.equal(progress(), 100, "starts folded");
+
+  // Click without dragging toggles the fold.
+  await click(moveBtn);
+  const unfolded = await waitFor(() => progress() < 50);
+  assert.ok(unfolded, "clicking Move without dragging unfolds the piece");
+
+  // Keyboard ArrowRight moves the piece.
+  const wrap = box.querySelector(".c-fold");
+  const leftBefore = parseFloat(wrap.style.left);
+  await act(async () => {
+    moveBtn.dispatchEvent(new window.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
+  });
+  assert.ok(parseFloat(wrap.style.left) > leftBefore, "ArrowRight on Move button moves the piece");
+
+  // Keyboard Enter folds it back (and preventDefault stops a duplicate click).
+  await act(async () => {
+    const ev = new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    moveBtn.dispatchEvent(ev);
+    assert.equal(ev.defaultPrevented, true, "Enter prevents default synthetic click");
+  });
+  const refolded = await waitFor(() => progress() > 50);
+  assert.ok(refolded, "Enter on Move button folds the piece back");
+
+  // Dragging Move moves the piece without toggling on the trailing click.
+  const startLeft = parseFloat(wrap.style.left);
+  await pointer(moveBtn, "pointerdown", { pointerId: 1, button: 0, clientX: 10, clientY: 10 });
+  await pointer(moveBtn, "pointermove", { pointerId: 1, button: 0, clientX: 50, clientY: 10 });
+  await pointer(moveBtn, "pointerup", { pointerId: 1, button: 0, clientX: 50, clientY: 10 });
+  await click(moveBtn);
+  assert.ok(parseFloat(wrap.style.left) > startLeft, "dragging Move repositions the piece");
+  await new Promise((r) => setTimeout(r, 80));
+  assert.ok(progress() > 50, "trailing click after drag does not toggle the fold");
+});
