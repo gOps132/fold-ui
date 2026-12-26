@@ -689,7 +689,7 @@ async function parked(page, label) {
 }
 
 // The parked logo stays clear of the name, and the name of the links. 356 and 357 are either side of where the logo moves.
-for (const width of [320, 340, 356, 357, 360, 375, 390, 430]) {
+for (const width of [320, 340, 356, 357, 360, 361, 367, 375, 390, 430]) {
   for (const colorScheme of ["light", "dark"]) {
     const { page, context } = await open(width);
     await page.emulateMedia({ colorScheme });
