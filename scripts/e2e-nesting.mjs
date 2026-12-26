@@ -23,6 +23,7 @@ const INNERS = {
   select: { trigger: "[data-inner] button[aria-expanded]", key: "ArrowDown", open: expanded },
   combobox: { trigger: '[data-inner] input[role="combobox"]', key: "ArrowDown", open: expanded },
   "hover-card": { trigger: "[data-inner-trigger]", key: null, open: expanded },
+  breadcrumb: { trigger: "[data-inner] button[aria-expanded]", key: "Enter", open: expanded },
   tooltip: { trigger: "[data-inner-trigger]", key: null, open: '[data-state="open"] > [role="tooltip"], [role="tooltip"][data-state="open"]' },
 };
 
@@ -193,6 +194,52 @@ for (const outer of OUTERS.filter((o) => !onlyOuter || o === onlyOuter)) {
     await mouse.close();
 
   }
+}
+
+// Panels portaled to the body must be drawn above the layer they were opened from.
+const STACKED = {
+  "hover-card": { open: (t) => t.hover(), item: '[data-slot="hover-card-content"] .fold-hovercard-face' },
+  "navigation-menu": { open: (t) => t.click(), item: '[data-slot="navigation-menu-content"] a' },
+  breadcrumb: { open: (t) => t.click(), item: '[data-slot="breadcrumb-ellipsis-menu"] [role="menuitem"]', trigger: "[data-inner] button[aria-expanded]" },
+};
+
+async function onTop(page, outer, inner) {
+  const spec = STACKED[inner];
+  await page.goto(`${BASE}/fixtures/nesting?outer=${outer}&inner=${inner}`);
+  await page.locator("main[data-ready]").waitFor();
+  await page.locator("[data-outer-trigger]").click();
+  if (outer === "popover-in-alert-dialog") {
+    await page.waitForTimeout(700);
+    await page.locator("[data-middle-trigger]").click();
+  }
+  await shown(page, "[data-outer-field]").waitFor();
+  await page.waitForTimeout(700);
+  await spec.open(shown(page, spec.trigger ?? INNERS[inner].trigger));
+  const item = shown(page, spec.item);
+  await item.waitFor({ timeout: 3000 });
+  await page.waitForTimeout(900);
+  // The middle and near each corner, as far as they are on screen.
+  const hit = await item.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    for (const [x, y] of [[0.5, 0.5], [0.05, 0.1], [0.95, 0.1], [0.05, 0.9], [0.95, 0.9]]) {
+      const top = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+      if (top && !el.contains(top)) return (top.getAttribute("class") ?? top.tagName).slice(0, 60);
+    }
+    return "";
+  });
+  return hit ? [`painted under ${hit}`] : [];
+}
+
+const STACK_OUTERS = ["popover", "popover-in-alert-dialog", "alert-dialog", "command-dialog", "dialog", "sheet"];
+for (const motion of ["no-preference", "reduce"]) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: motion });
+  const page = await context.newPage();
+  for (const outer of STACK_OUTERS.filter((o) => !onlyOuter || o === onlyOuter)) {
+    for (const inner of Object.keys(STACKED).filter((i) => !onlyInner || i === onlyInner)) {
+      await report(`${inner} on top of ${outer} (${motion === "reduce" ? "reduced" : "motion"})`, () => onTop(page, outer, inner));
+    }
+  }
+  await context.close();
 }
 
 for (const [outer, spec] of Object.entries(DRAGS)) {

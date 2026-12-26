@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { FoldBreadcrumb, FoldBreadcrumbEllipsis, FoldBreadcrumbItem, FoldBreadcrumbList } from "@/registry/fold-ui/fold-breadcrumb/fold-breadcrumb";
 import { FoldAlertDialog, FoldAlertDialogContent, FoldAlertDialogTitle, FoldAlertDialogTrigger } from "@/registry/fold-ui/fold-alert-dialog/fold-alert-dialog";
 import { FoldCombobox } from "@/registry/fold-ui/fold-combobox/fold-combobox";
 import { FoldCommandDialog } from "@/registry/fold-ui/fold-command/fold-command";
@@ -105,6 +106,16 @@ function Inner({ kind }: { kind: string }) {
           <FoldHoverCardContent>About this sheet</FoldHoverCardContent>
         </FoldHoverCard>
       );
+    case "breadcrumb":
+      return (
+        <FoldBreadcrumb>
+          <FoldBreadcrumbList>
+            <FoldBreadcrumbItem>
+              <FoldBreadcrumbEllipsis items={[{ label: "Archive", onSelect: () => picked("breadcrumb") }]} />
+            </FoldBreadcrumbItem>
+          </FoldBreadcrumbList>
+        </FoldBreadcrumb>
+      );
     case "tooltip":
       return (
         <FoldTooltip content="A short note">
@@ -203,6 +214,31 @@ function Outer({ outer, inner }: { outer: string; inner: string }) {
           <FoldAlertDialogContent>
             <FoldAlertDialogTitle>Outer alert</FoldAlertDialogTitle>
             <Body inner={inner} />
+          </FoldAlertDialogContent>
+        </FoldAlertDialog>
+      );
+    case "popover":
+      return (
+        <FoldPopover>
+          <FoldPopoverTrigger data-outer-trigger="">Open popover</FoldPopoverTrigger>
+          <FoldPopoverContent aria-label="Outer popover">
+            <Body inner={inner} />
+          </FoldPopoverContent>
+        </FoldPopover>
+      );
+    // A popover that already sits above its dialog: the inner panel has to clear it too.
+    case "popover-in-alert-dialog":
+      return (
+        <FoldAlertDialog>
+          <FoldAlertDialogTrigger data-outer-trigger="">Open alert dialog</FoldAlertDialogTrigger>
+          <FoldAlertDialogContent>
+            <FoldAlertDialogTitle>Outer alert</FoldAlertDialogTitle>
+            <FoldPopover>
+              <FoldPopoverTrigger data-middle-trigger="">Open popover</FoldPopoverTrigger>
+              <FoldPopoverContent aria-label="Middle popover">
+                <Body inner={inner} />
+              </FoldPopoverContent>
+            </FoldPopover>
           </FoldAlertDialogContent>
         </FoldAlertDialog>
       );

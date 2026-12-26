@@ -6,7 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 import { clamp, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
-import { claimEscape, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useLayerStyle, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { shade } from "@/registry/fold-ui/lib/fold-ui/paper";
 
 const subscribeNever = () => () => {};
@@ -31,6 +31,7 @@ type NavMenuCtxValue = {
   moveTopFocus: (current: HTMLElement, dir: 1 | -1 | "first" | "last") => void;
   closeAndRestore: (value?: string) => void;
   isTopOverlay: () => boolean;
+  layerStyle?: { zIndex: number };
 };
 
 const NavMenuCtx = React.createContext<NavMenuCtxValue | null>(null);
@@ -117,6 +118,7 @@ export const FoldNavigationMenu = React.forwardRef<HTMLElement, FoldNavigationMe
 
     const overlayId = React.useId();
     const isTopOverlay = useOverlayTop(overlayId, activeValue !== "");
+    const layerStyle = useLayerStyle(overlayId, activeValue !== "");
 
     const setNavRef = React.useCallback(
       (node: HTMLElement | null) => {
@@ -256,6 +258,7 @@ export const FoldNavigationMenu = React.forwardRef<HTMLElement, FoldNavigationMe
         moveTopFocus,
         closeAndRestore,
         isTopOverlay,
+        layerStyle,
       }),
       [
         activeValue,
@@ -275,6 +278,7 @@ export const FoldNavigationMenu = React.forwardRef<HTMLElement, FoldNavigationMe
         moveTopFocus,
         closeAndRestore,
         isTopOverlay,
+        layerStyle,
       ],
     );
 
@@ -555,6 +559,7 @@ export const FoldNavigationMenuContent = React.forwardRef<HTMLDivElement, FoldNa
                 transition: item.open ? "opacity 180ms" : "opacity 180ms, visibility 0s linear 180ms",
               }
             : { visibility: item.open ? "visible" : "hidden" }),
+          ...nav.layerStyle,
           ...style,
         }}
         onPointerEnter={(e) => {

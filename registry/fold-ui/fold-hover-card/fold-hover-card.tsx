@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { clamp, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { claimEscape, readCssSpeed, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, readCssSpeed, useLayerStyle, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { Sheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
 
 const subscribeNever = () => () => {};
@@ -422,6 +422,8 @@ export const FoldHoverCardContent = React.forwardRef<HTMLDivElement, FoldHoverCa
       }
     }, [open, reduced, getContentEl]);
 
+    const layerStyle = useLayerStyle(contentId, open);
+
     if (!everOpened) return null;
 
     const cardNode = (
@@ -448,6 +450,7 @@ export const FoldHoverCardContent = React.forwardRef<HTMLDivElement, FoldHoverCa
                 : "opacity 180ms ease, visibility 0s linear 180ms"
               : undefined,
           } as React.CSSProperties),
+          ...layerStyle,
           ...style,
         }}
         onPointerEnter={(e) => {

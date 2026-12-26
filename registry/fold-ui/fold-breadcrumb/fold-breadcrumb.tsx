@@ -6,7 +6,7 @@ import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Leaves, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { claimEscape, readCssSpeed, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, readCssSpeed, useLayerStyle, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 const subscribeNever = () => () => {};
 const EDGE = 12;
@@ -205,6 +205,7 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
     const reduced = useReducedMotion();
     const mounted = React.useSyncExternalStore(subscribeNever, () => true, () => false);
     const isTopOverlay = useOverlayTop(menuId, open);
+    const layerStyle = useLayerStyle(menuId, open);
 
     const setOpen = React.useCallback(
       (next: boolean, focusTarget: "first" | "last" | null = null) => {
@@ -402,6 +403,7 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
     const portalStyle: React.CSSProperties = {
       ...foldVars(grain, speed),
       ["--fold-leaves" as string]: leafCount,
+      ...layerStyle,
       ...(reduced
         ? {
             opacity: open ? 1 : 0,
