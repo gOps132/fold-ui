@@ -1,6 +1,7 @@
 // Real-browser verification of the playground's Folds group: stepping, marking and retiming folds.
 //
 //   BASE_URL=http://localhost:3456 node scripts/e2e-folds.mjs
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const BASE = (process.env.BASE_URL ?? "http://127.0.0.1:3456").replace(/\/$/, "");
@@ -68,6 +69,16 @@ async function stepping() {
   check(await eventually(() => paper(page), (now) => now !== marked), "shape: closing the group takes the mark off the paper");
   await group.click();
   await ready(rows);
+
+  const picture = async () => {
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save picture" }).click()]);
+    return (await readFile(await file.path())).toString("base64");
+  };
+  await rows.nth(1).click();
+  await page.waitForTimeout(300);
+  const chosen = await picture();
+  check((await rows.nth(1).getAttribute("aria-current")) === null, "shape: saving a picture lets go of the chosen fold");
+  check(chosen === (await picture()), "shape: a saved picture leaves the mark out");
 
   await rows.nth(1).click();
   const start = page.getByLabel("Starts at");
