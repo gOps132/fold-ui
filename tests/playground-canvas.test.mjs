@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { runOracle } from "./helpers/final-pose-oracle.mjs";
 import ts from "typescript";
 import {
-  SAMPLES, addItem, applyPreset, availableMoments, canvasFoldOptions, duplicateItem, effectiveStarts, effectiveStyleParams, emptyBoard, fitView, fontChange, itemConfig, commit, parseBoard, removeItem, reveal, stepProgress, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
+  SAMPLES, addItem, applyPreset, availableMoments, canvasFoldOptions, duplicateItem, effectiveStarts, effectiveStyleParams, emptyBoard, fitView, fontChange, isSimplified, itemConfig, commit, parseBoard, removeItem, reveal, stepProgress, undo, sceneOf, sceneSnippet, simplifiedChange, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
 import { PRESETS } from "../app/playground/presets.ts";
 
@@ -726,4 +726,17 @@ test("the first font on a word shows its real outlines, and strips stay a choice
   assert.deepEqual([item.font, item.method], [other, "strip"], "strips picked by hand stay");
   item = change(fontChange(change({ method: "sheet", font: undefined }), font));
   assert.equal(item.method, "sheet", "a sheet already has the outlines");
+});
+
+test("Simplified draws a font as strips, and turning it off brings the real outlines back", () => {
+  const font = { family: "Georgia, serif" };
+  let board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const id = board.items[0].id;
+  const change = (next) => (board = updateItem(board, id, next)).items[0];
+  let item = change(fontChange(board.items[0], font));
+  assert.equal(isSimplified(item), false);
+  item = change(simplifiedChange(true));
+  assert.deepEqual([item.font, item.method, isSimplified(item)], [font, "strip", true]);
+  item = change(simplifiedChange(false));
+  assert.deepEqual([item.font, item.method, item.morphMode, isSimplified(item)], [font, "morph", "fold", false]);
 });

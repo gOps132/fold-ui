@@ -231,6 +231,14 @@ export function fontChange(item: Item, font?: FontSpec): Partial<Omit<Item, "id"
   return font && !item.font && item.method === "strip" ? { font, method: "morph", morphMode: "fold" } : { font };
 }
 
+/** Whether a word is drawn as simple strips instead of its font's real outlines. */
+export const isSimplified = (item: Item) => item.kind === "text" && item.method === "strip";
+
+/** Turns the simple strip look on, or goes back to the font's real outlines on uncut paper. */
+export function simplifiedChange(on: boolean): Partial<Omit<Item, "id" | "kind">> {
+  return on ? { method: "strip" } : { method: "morph", morphMode: "fold" };
+}
+
 export const removeItem = (board: Board, id: string): Board => ({ ...board, items: board.items.filter((i) => i.id !== id) });
 
 /** The change a preset makes to one piece: replaces style overrides without touching content or colours. */
