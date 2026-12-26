@@ -53,6 +53,8 @@
 .c-step-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9375rem; border-top: 1px solid var(--rule); padding-top: 0.9375rem; }
 .c-step-sub { border-top: 1px solid var(--rule); }
 .c-color-row { display: flex; align-items: center; gap: 0.5rem; }
+.c-scroll-preview { height: 5.5rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--rule-strong); background: var(--sheet); }
+.c-scroll-track { display: flex; flex-direction: column; justify-content: space-between; min-height: 18rem; padding: 0.5rem 0.75rem; }
 .c-code { max-height: 18rem; overflow: auto; padding: 0.875rem; background: var(--sheet); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.6; }
 
 @media (max-width: 51.99rem) {

@@ -11,8 +11,8 @@ import {
   FoldCollapsible, FoldCollapsibleContent, FoldCollapsibleTrigger,
 } from "@/registry/fold-ui/fold-collapsible/fold-collapsible";
 import {
-  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STYLE_PARAMS, availableMoments, effectiveStyleParams, isWords, itemConfig, presetChange, sceneOf, sceneSnippet, stepProgress,
-  type Board, type Colours, type Item,
+  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STARTS, STYLE_PARAMS, availableMoments, effectiveStarts, effectiveStyleParams, isWords, itemConfig, presetChange, sceneOf, sceneSnippet, stepProgress,
+  type Board, type Colours, type Item, type Starts,
 } from "@/lib/playground-canvas";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
@@ -46,6 +46,7 @@ const STYLE_RULES = new Map(STYLE_PARAMS);
 /** Every way a line of text can fold, as one choice. */
 const WAYS = { strip: "Strips", sheet: "Sheet", fold: "Uncut paper", cut: "Cut paper" } as const;
 const GROUND_NAMES = { washi: "Textured", sheet: "Plain", stage: "Tinted" } as const;
+const START_NAMES: Record<Starts, string> = { press: "When pressed", load: "On load", scroll: "While scrolling" };
 const MOMENT_NAMES: Record<Moment, string> = { sheet: "Sheet", strip: "Strip", figure: "Figure" };
 const STEP_MORE_KEYS: readonly { key: StyleKey; label: string }[] = [
   { key: "ambient", label: "Step ambient" },
@@ -866,6 +867,26 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
     handle()?.replay();
     onChange(presetChange(item, preset));
   };
+  const starts = effectiveStarts(item);
+  const scrollPreviewRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (scrollPreviewRef.current) scrollPreviewRef.current.scrollTop = 0;
+  }, [item.id, starts]);
+  const pickStarts = (next: Starts) => {
+    onChange({ starts: next });
+    if (next === "load") handle()?.replay();
+    else handle()?.seek(0);
+    if (scrollPreviewRef.current) scrollPreviewRef.current.scrollTop = 0;
+  };
+  const onScrollPreview = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const span = el.scrollHeight - el.clientHeight;
+    const ratio = span > 0 ? Math.min(1, Math.max(0, el.scrollTop / span)) : 0;
+    const max = handle()?.at().max ?? (item.kind === "chain" ? Math.max(1, item.chain.length - 1) : 1);
+    const raw = ratio * max;
+    const reduced = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    handle()?.seek(reduced ? Math.round(raw) : raw);
+  };
   const warnings = meta.ready ? (meta.report?.warnings ?? []) : [];
 
   return (
@@ -952,6 +973,28 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
               name={(shape) => listStandardShapes().find((s) => s.id === shape)!.label}
               onChange={(startShape) => onChange({ startShape })}
             />
+            <Choice
+              label="Starts"
+              value={starts}
+              options={STARTS}
+              name={(opt) => START_NAMES[opt]}
+              onChange={pickStarts}
+            />
+            {starts === "scroll" && (
+              <div
+                ref={scrollPreviewRef}
+                role="region"
+                aria-label="Scroll preview"
+                tabIndex={0}
+                className="c-scroll-preview"
+                onScroll={onScrollPreview}
+              >
+                <div className="c-scroll-track">
+                  <span className="t-small text-ink-2">Scroll here to fold</span>
+                  <span className="t-small text-ink-2">Folded</span>
+                </div>
+              </div>
+            )}
           </>
         )}
       </Group>

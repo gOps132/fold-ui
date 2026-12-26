@@ -19,6 +19,7 @@ import { configJSON, customFidelity, reactSnippet, type Printed } from "./playgr
 export type Kind = "text" | "shape" | "chain";
 /** How words fold: from strips, from one sheet a line, or every letter like a picture. */
 export type Method = "strip" | "sheet" | "morph";
+export type Starts = "press" | "load" | "scroll";
 export type Colours = { face: string; back: string };
 export type Ground = "washi" | "sheet" | "stage";
 export type View = { x: number; y: number; zoom: number };
@@ -52,6 +53,8 @@ export type Item = {
   orbit?: boolean;
   /** Style and view overrides at named moments or exact progress points of the fold. */
   steps?: FoldStep[];
+  /** What starts the piece in exported code and preview: press, load or scroll. */
+  starts?: Starts;
 };
 
 export type Board = { version: 1; ground: Ground; view: View; items: Item[] };
@@ -59,6 +62,7 @@ export type Board = { version: 1; ground: Ground; view: View; items: Item[] };
 export const ZOOM = { min: 0.25, max: 4 } as const;
 export const SIZE = { min: 80, max: 1600 } as const;
 export const GROUNDS: readonly Ground[] = ["washi", "sheet", "stage"];
+export const STARTS: readonly Starts[] = ["press", "load", "scroll"];
 export const STAR = `<svg viewBox="0 0 100 100"><path d="M50 8 L60.3 39.8 L93.7 39.8 L66.7 59.4 L77 91.2 L50 71.6 L23 91.2 L33.3 59.4 L6.3 39.8 L39.7 39.8 Z"/></svg>`;
 export const HEART = `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 88 C22 68 8 52 8 34 C8 20 19 10 32 10 C40 10 46 14 50 21 C54 14 60 10 68 10 C81 10 92 20 92 34 C92 52 78 68 50 88 Z"/></svg>`;
 export const SAMPLES = [
@@ -194,6 +198,7 @@ export function updateItem(board: Board, id: string, change: Partial<Omit<Item, 
       const steps = readSteps(next.steps, maxProgress);
       if (steps) next.steps = steps;
       else delete next.steps;
+      if (next.starts !== "press" && next.starts !== "load" && next.starts !== "scroll") delete next.starts;
       return foldable(next);
     }),
   };
@@ -430,12 +435,19 @@ export function stepProgress(item: Item, step: FoldStep): number {
   return hit?.at ?? 0;
 }
 
+/** What starts this piece when exported: SVG shapes default to load; chains and text default to press. */
+export function effectiveStarts(item: Item): Starts {
+  if (item.starts) return item.starts;
+  return item.kind === "shape" && drawing(item.shape) ? "load" : "press";
+}
+
 /** The exact SDK options used on the canvas for any non-strip piece. */
 export function canvasFoldOptions(item: Item, paper?: Colours): OrigamiOptions {
   const style: Partial<Scene> = sceneOf(item, paper);
   delete style.text;
   delete style.mode;
   const steps = activeSteps(item);
+  const starts = effectiveStarts(item);
   return {
     targets: targetsOf(item),
     startShape: item.startShape,
@@ -447,6 +459,8 @@ export function canvasFoldOptions(item: Item, paper?: Colours): OrigamiOptions {
     themed: false,
     view: { tilt: item.tilt, turn: item.turn },
     ...(steps ? { steps } : {}),
+    ...(starts === "load" ? { autoplay: true } : {}),
+    ...(starts === "scroll" ? { scroll: true } : {}),
   };
 }
 
@@ -492,6 +506,7 @@ function readItem(value: unknown, taken: Item[]): Item | undefined {
   const maxProgress = item.kind === "chain" ? Math.max(1, item.chain.length - 1) : 1;
   const steps = readSteps(given.steps, maxProgress);
   if (steps) item.steps = steps;
+  if (given.starts === "press" || given.starts === "load" || given.starts === "scroll") item.starts = given.starts;
   return foldable(item);
 }
 
@@ -569,12 +584,16 @@ function source(item: Item, theme: Printed & Partial<Colours>) {
   const view = { tilt: item.tilt, turn: item.turn };
   const svg = item.kind === "shape" && drawing(item.shape) ? item.shape : undefined;
   const steps = activeSteps(item);
+  const starts = effectiveStarts(item);
   return {
     scene,
     theme,
     view,
     ...(item.orbit ? { orbit: true } : {}),
     ...(steps ? { steps } : {}),
+    ...(starts === "load" ? { autoplay: true } : {}),
+    ...(starts === "scroll" ? { scroll: true } : {}),
+    ...(starts === "press" && svg ? { autoplay: false } : {}),
     ...(svg ? { svg } : { chain: targetsOf(item) }),
     svgOptions: { tolerance: item.tolerance, maxPanels: item.maxPanels, preserveColors: item.preserveColors },
     startShape: item.startShape,
@@ -593,6 +612,7 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
   const left = items.length ? Math.min(...items.map((i) => i.x)) : 0;
   const top = items.length ? Math.min(...items.map((i) => i.y)) : 0;
   const used = new Map<string, string>();
+  let usesFold = false;
   const folds = items.map((item) => {
     const scene = sceneOf(item, theme);
     const { text, ...style } = scene;
@@ -607,23 +627,47 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
       used.set("OrigamiText", "origami-text");
       element = `<OrigamiText text={${JSON.stringify(text)}}${props.join("")} />`;
     } else {
-      if (item.morphMode !== "fold") props.push(` morphMode="${item.morphMode}"`);
-      if (item.table) props.push(` surface="table"`);
-      if (item.preserveColors) props.push(" preserveColors");
-      if (item.startShape !== "square") props.push(` startShape="${item.startShape}"`);
+      const starts = effectiveStarts(item);
+      const isSvg = item.kind === "shape" && drawing(item.shape);
       const fidelity = customFidelity({ tolerance: item.tolerance, maxPanels: item.maxPanels });
-      if (fidelity) props.push(` fidelity={${JSON.stringify(fidelity)}}`);
       const view = { tilt: Math.round(item.tilt), turn: Math.round(item.turn) };
-      if (view.tilt || view.turn) props.push(` view={${JSON.stringify(view)}}`);
-      if (item.orbit) props.push(" orbit");
       const steps = activeSteps(item);
-      if (steps) props.push(` steps={${JSON.stringify(steps)}}`);
-      if (item.kind === "shape" && drawing(item.shape)) {
-        used.set("OrigamiSvg", "origami-svg");
-        element = `<OrigamiSvg svg={${JSON.stringify(item.shape)}} label="Folded drawing"${props.join("")} />`;
+      const needsHook = (isSvg && starts === "press") || (!isSvg && starts === "load");
+      if (needsHook) {
+        usesFold = true;
+        const opts: Record<string, unknown> = {
+          targets: isSvg ? item.shape : targetsOf(item),
+          label: isSvg ? "Folded drawing" : item.kind === "text" ? text : "Folded chain",
+          scene: style,
+          themed: false,
+          ...(item.startShape !== "square" ? { startShape: item.startShape } : {}),
+          ...(item.morphMode !== "fold" ? { morphMode: item.morphMode } : {}),
+          ...(item.table ? { surface: "table" } : {}),
+          ...(fidelity ? { fidelity } : {}),
+          ...(item.preserveColors ? { preserveColors: true } : {}),
+          ...(view.tilt || view.turn ? { view } : {}),
+          ...(item.orbit ? { orbit: true } : {}),
+          ...(steps ? { steps } : {}),
+          ...(starts === "load" ? { autoplay: true } : {}),
+        };
+        element = `<FoldCanvas options={${JSON.stringify(opts)}} className="block h-[${Math.round(item.h)}px] w-full cursor-grab touch-pan-y select-none active:cursor-grabbing" />`;
       } else {
-        used.set("OrigamiChain", "origami-chain");
-        element = `<OrigamiChain targets={${JSON.stringify(targetsOf(item))}} label={${JSON.stringify(item.kind === "text" ? text : "Folded chain")}}${props.join("")} />`;
+        if (item.morphMode !== "fold") props.push(` morphMode="${item.morphMode}"`);
+        if (item.table) props.push(` surface="table"`);
+        if (item.preserveColors) props.push(" preserveColors");
+        if (item.startShape !== "square") props.push(` startShape="${item.startShape}"`);
+        if (fidelity) props.push(` fidelity={${JSON.stringify(fidelity)}}`);
+        if (view.tilt || view.turn) props.push(` view={${JSON.stringify(view)}}`);
+        if (item.orbit) props.push(" orbit");
+        if (steps) props.push(` steps={${JSON.stringify(steps)}}`);
+        if (starts === "scroll") props.push(" scroll");
+        if (isSvg) {
+          used.set("OrigamiSvg", "origami-svg");
+          element = `<OrigamiSvg svg={${JSON.stringify(item.shape)}} label="Folded drawing"${props.join("")} />`;
+        } else {
+          used.set("OrigamiChain", "origami-chain");
+          element = `<OrigamiChain targets={${JSON.stringify(targetsOf(item))}} label={${JSON.stringify(item.kind === "text" ? text : "Folded chain")}}${props.join("")} />`;
+        }
       }
     }
     const place = `position: "absolute", left: ${Math.round(item.x - left)}, top: ${Math.round(item.y - top)}, width: ${Math.round(item.w)}`;
@@ -631,10 +675,17 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
   });
   const height = items.length ? Math.round(Math.max(...items.map((i) => i.y + i.h)) - top) : 0;
   const imports = [...used].map(([name, file]) => `import { ${name} } from "@/components/ui/${file}";`);
+  if (usesFold) {
+    imports.push(`import { useFold } from "@/lib/fold-ui/origami/use-fold";`);
+    imports.push(`import type { OrigamiOptions } from "@/lib/fold-ui/origami/sdk";`);
+  }
+  const helper = usesFold
+    ? `\nfunction FoldCanvas({ options, className }: { options: OrigamiOptions; className: string }) {\n  const { canvas } = useFold(options);\n  return <canvas ref={canvas} className={className} />;\n}\n`
+    : "";
   return `"use client";
 
 ${imports.join("\n")}
-
+${helper}
 // Wada No. ${theme.id}, ${theme.name}.
 export function Scene() {
   return (

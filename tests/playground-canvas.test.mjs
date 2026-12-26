@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { runOracle } from "./helpers/final-pose-oracle.mjs";
 import ts from "typescript";
 import {
-  SAMPLES, addItem, applyPreset, availableMoments, canvasFoldOptions, duplicateItem, effectiveStyleParams, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, stepProgress, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
+  SAMPLES, addItem, applyPreset, availableMoments, canvasFoldOptions, duplicateItem, effectiveStarts, effectiveStyleParams, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, stepProgress, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
 import { PRESETS } from "../app/playground/editor/presets.ts";
 
@@ -144,10 +144,21 @@ function rendered(code) {
   assert.deepEqual(diagnostics.map((d) => d.messageText), []);
   const seen = [];
   const React = { createElement: (type, props) => void (type !== "div" && seen.push({ type, ...props })) };
-  const parts = { OrigamiText: "OrigamiText", OrigamiSvg: "OrigamiSvg", OrigamiChain: "OrigamiChain" };
+  const parts = {
+    OrigamiText: "OrigamiText",
+    OrigamiSvg: "OrigamiSvg",
+    OrigamiChain: "OrigamiChain",
+    useFold: (options) => {
+      seen.push({ type: "useFold", ...options });
+      return { canvas: { current: null }, fold: { current: null }, step: 0 };
+    },
+  };
   const exports = {};
   new Function("React", "require", "exports", outputText)(React, () => parts, exports);
   (exports.Scene ?? exports.Folded)();
+  for (const entry of [...seen]) {
+    if (typeof entry.type === "function") entry.type(entry);
+  }
   return seen;
 }
 
@@ -477,4 +488,84 @@ test("steps validate, survive saved boards and undo, resolve progress, and match
   const textBoard = updateItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "fold-1", { steps: shapeSteps });
   assert.equal(JSON.parse(itemConfig(textBoard.items[0], withColors).json).steps, undefined);
   assert.ok(!itemConfig(textBoard.items[0], withColors).react.includes("steps="));
+});
+
+test("starts (press, load, scroll) defaults sensibly, travels through saved boards and undo, and exports cleanly for one piece and whole canvas", () => {
+  const withColors = { ...theme, face: "#111111", back: "#eeeeee" };
+  const board = addItem(addItem(emptyBoard(), "shape", { x: 0, y: 0 }), "chain", { x: 400, y: 0 });
+  const [shape, chain] = board.items;
+
+  // Defaults match component behavior: SVG shapes start on load, chains start on press.
+  assert.equal(effectiveStarts(shape), "load");
+  assert.equal(effectiveStarts(chain), "press");
+
+  // Saved board round-trips starts, drops invalid starts, and loads old boards without starts.
+  const withStarts = updateItem(updateItem(board, shape.id, { starts: "press" }), chain.id, { starts: "scroll" });
+  assert.deepEqual(parseBoard(JSON.stringify(withStarts)), withStarts);
+  const bad = JSON.parse(JSON.stringify(withStarts));
+  bad.items[0].starts = "hover";
+  assert.equal(parseBoard(JSON.stringify(bad)).items[0].starts, undefined);
+  assert.equal(parseBoard(JSON.stringify(board)).items[0].starts, undefined);
+
+  // Undo restores starts and duplicate keeps it.
+  const h1 = commit({ now: board, past: [] }, withStarts, "starts");
+  assert.equal(undo(h1).now.items[0].starts, undefined);
+  assert.equal(duplicateItem(withStarts, shape.id).items.at(-1).starts, "press");
+
+  // All 6 combinations of (shape, chain) x (press, load, scroll) export cleanly in JSON, one-piece React, and whole-canvas React.
+  for (const [kind, itemId] of [["shape", shape.id], ["chain", chain.id]]) {
+    for (const starts of ["press", "load", "scroll"]) {
+      const next = updateItem(board, itemId, { starts });
+      const item = next.items.find((i) => i.id === itemId);
+      const opts = canvasFoldOptions(item, withColors);
+      assert.equal(Boolean(opts.autoplay), starts === "load", `${kind} ${starts} canvasFoldOptions.autoplay`);
+      assert.equal(Boolean(opts.scroll), starts === "scroll", `${kind} ${starts} canvasFoldOptions.scroll`);
+
+      const { json, react } = itemConfig(item, withColors);
+      const parsed = JSON.parse(json);
+      assert.equal(Boolean(parsed.autoplay), starts === "load", `${kind} ${starts} JSON autoplay`);
+      assert.equal(Boolean(parsed.scroll), starts === "scroll", `${kind} ${starts} JSON scroll`);
+
+      const oneRendered = rendered(react);
+      const oneMatch = oneRendered.find((e) => e.type === "OrigamiSvg" || e.type === "OrigamiChain" || e.type === "useFold");
+      assert.ok(oneMatch, `${kind} ${starts} one-piece React renders a fold`);
+      if (starts === "scroll") {
+        assert.equal(oneMatch.scroll, true, `${kind} scroll one-piece React sets scroll`);
+      } else if (kind === "shape" && starts === "press") {
+        assert.equal(oneMatch.type, "useFold", "SVG press uses useFold");
+        assert.equal(Boolean(oneMatch.autoplay), false);
+        assert.equal(Boolean(oneMatch.scroll), false);
+      } else if (kind === "chain" && starts === "load") {
+        assert.equal(oneMatch.type, "useFold", "chain load uses useFold");
+        assert.equal(oneMatch.autoplay, true);
+        assert.equal(Boolean(oneMatch.scroll), false);
+      } else if (kind === "shape" && starts === "load") {
+        assert.equal(oneMatch.type, "OrigamiSvg", "SVG load uses OrigamiSvg");
+        assert.equal(Boolean(oneMatch.scroll), false);
+      } else if (kind === "chain" && starts === "press") {
+        assert.equal(oneMatch.type, "OrigamiChain", "chain press uses OrigamiChain");
+        assert.equal(Boolean(oneMatch.scroll), false);
+      }
+
+      const wholeCode = sceneSnippet({ ...next, items: [item] }, withColors);
+      const wholeRendered = rendered(wholeCode);
+      const wholeMatch = wholeRendered.find((e) => e.type === "OrigamiSvg" || e.type === "OrigamiChain" || e.type === "useFold");
+      assert.ok(wholeMatch, `${kind} ${starts} whole-canvas React renders a fold`);
+      if (starts === "scroll") {
+        assert.equal(wholeMatch.scroll, true, `${kind} scroll whole-canvas React sets scroll`);
+      } else if (kind === "shape" && starts === "press") {
+        assert.equal(wholeMatch.type, "useFold");
+        assert.equal(Boolean(wholeMatch.autoplay), false);
+      } else if (kind === "chain" && starts === "load") {
+        assert.equal(wholeMatch.type, "useFold");
+        assert.equal(wholeMatch.autoplay, true);
+      }
+    }
+  }
+
+  // Strip text ignores starts in exports.
+  const textBoard = updateItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "fold-1", { starts: "scroll" });
+  const textJson = JSON.parse(itemConfig(textBoard.items[0], withColors).json);
+  assert.equal(textJson.autoplay, undefined);
+  assert.equal(textJson.scroll, undefined);
 });

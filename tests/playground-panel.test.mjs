@@ -560,3 +560,121 @@ test("Steps lets the user add at current progress or a named moment, scope to on
   assert.equal(current.steps?.length, 1);
   assert.equal(current.steps[0].at, "figure");
 });
+
+test("Starts lets the user pick When pressed, On load, or While scrolling, previews only the selected piece without looping, and snaps under reduced motion", async () => {
+  const { act } = React;
+
+  // Strip text hides Starts.
+  const textBoard = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const textBox = await render(h(FoldSettings, {
+    item: textBoard.items[0],
+    printed,
+    handle: () => undefined,
+    onChange: () => {},
+    onDuplicate: () => {},
+    onDelete: () => {},
+  }));
+  assert.equal(
+    [...textBox.querySelectorAll("fieldset legend")].some((el) => el.textContent?.trim() === "Starts"),
+    false,
+    "strip text hides Starts",
+  );
+  await cleanup();
+
+  // Sequence piece shows Starts and previews press, load, and scroll (normal + reduced motion).
+  let current = addItem(emptyBoard(), "chain", { x: 0, y: 0 }).items[0];
+  let progress = 1;
+  const events = [];
+  const otherEvents = [];
+  const fakeHandle = {
+    at: () => ({ progress, max: current.chain.length - 1, animating: false }),
+    ready: () => true,
+    report: () => undefined,
+    seek: (p) => {
+      progress = p;
+      events.push(["seek", p]);
+    },
+    replay: () => {
+      progress = 0;
+      events.push(["replay"]);
+    },
+    watch: (fn) => {
+      fn(progress, current.chain.length - 1);
+      return () => {};
+    },
+    watchReport: (fn) => {
+      fn(true, undefined);
+      return () => {};
+    },
+  };
+
+  function Harness() {
+    const [item, setItem] = React.useState(current);
+    current = item;
+    return h(FoldSettings, {
+      item,
+      printed,
+      handle: () => fakeHandle,
+      onChange: (change) => setItem((prev) => updateItem({ version: 1, ground: "washi", view: { x: 0, y: 0, zoom: 1 }, items: [prev] }, prev.id, change).items[0]),
+      onDuplicate: () => {},
+      onDelete: () => {},
+    });
+  }
+
+  const box = await render(h(Harness));
+  const startsFieldset = [...box.querySelectorAll("fieldset")].find((fs) => fs.querySelector("legend")?.textContent?.trim() === "Starts");
+  assert.ok(startsFieldset, "Starts fieldset exists on sequence");
+  const startsBtn = (name) =>
+    [...startsFieldset.querySelectorAll("button")].find((b) => b.querySelector("span > span")?.textContent?.trim() === name);
+
+  assert.ok(startsBtn("When pressed"), "When pressed option exists");
+  assert.ok(startsBtn("On load"), "On load option exists");
+  assert.ok(startsBtn("While scrolling"), "While scrolling option exists");
+
+  // Picking On load calls replay() once (no loop) and sets starts="load".
+  events.length = 0;
+  await click(startsBtn("On load"));
+  assert.equal(current.starts, "load");
+  assert.deepEqual(events, [["replay"]]);
+
+  // Picking When pressed seeks to 0 and sets starts="press".
+  events.length = 0;
+  await click(startsBtn("When pressed"));
+  assert.equal(current.starts, "press");
+  assert.deepEqual(events, [["seek", 0]]);
+
+  // Picking While scrolling seeks to 0 and reveals Scroll preview.
+  events.length = 0;
+  await click(startsBtn("While scrolling"));
+  assert.equal(current.starts, "scroll");
+  assert.deepEqual(events, [["seek", 0]]);
+
+  const scroller = box.querySelector('[role="region"][aria-label="Scroll preview"]');
+  assert.ok(scroller, "Scroll preview region appears for While scrolling");
+  Object.defineProperty(scroller, "scrollHeight", { value: 300, configurable: true });
+  Object.defineProperty(scroller, "clientHeight", { value: 100, configurable: true });
+
+  const prevMatchMedia = globalThis.matchMedia;
+  try {
+    // Normal motion: scrolling to 30% of max=2 seeks to 0.6.
+    globalThis.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    events.length = 0;
+    await act(async () => {
+      scroller.scrollTop = 60;
+      scroller.dispatchEvent(new window.Event("scroll", { bubbles: true }));
+    });
+    assert.ok(Math.abs(progress - 0.6) < 0.001, `expected smooth scroll progress 0.6, got ${progress}`);
+
+    // Reduced motion: scrolling to 30% of max=2 snaps to whole shape Math.round(0.6) = 1.
+    globalThis.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    events.length = 0;
+    await act(async () => {
+      scroller.scrollTop = 60;
+      scroller.dispatchEvent(new window.Event("scroll", { bubbles: true }));
+    });
+    assert.equal(progress, 1, "reduced motion snaps scroll preview to whole shapes");
+    assert.equal(otherEvents.length, 0);
+  } finally {
+    globalThis.matchMedia = prevMatchMedia;
+  }
+});

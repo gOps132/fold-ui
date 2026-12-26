@@ -23,6 +23,8 @@ type Source = {
   view?: View;
   orbit?: boolean;
   steps?: readonly FoldStep[];
+  autoplay?: boolean;
+  scroll?: boolean;
 };
 
 /** The scene without what the source supplies: text for words; mode and font for SVG/chain. */
@@ -58,7 +60,7 @@ export function customFidelity(opts?: SvgOptions) {
  * The config as pretty JSON: the Wada combination, the scene and, for a
  * shape or chain, the SVG markup / targets and morph options.
  */
-export function configJSON({ scene, theme, svg, svgOptions, startShape, morphMode, surface, chain, view, orbit, steps }: Source) {
+export function configJSON({ scene, theme, svg, svgOptions, startShape, morphMode, surface, chain, view, orbit, steps, autoplay, scroll }: Source) {
   const seen = customView(view);
   const { text, rest } = parts({ scene, svg, chain });
   const fidelity = svg || chain ? customFidelity(svgOptions) : undefined;
@@ -76,6 +78,8 @@ export function configJSON({ scene, theme, svg, svgOptions, startShape, morphMod
       ...(seen ? { view: seen } : {}),
       ...(orbit ? { orbit } : {}),
       ...(steps?.length ? { steps } : {}),
+      ...(autoplay ? { autoplay } : {}),
+      ...(scroll ? { scroll } : {}),
       scene: svg || chain ? rest : { ...rest, text },
     },
     null,
@@ -90,7 +94,7 @@ export const sceneJSON = (scene: Scene) => JSON.stringify(scene, null, 2);
  * A client component using `OrigamiText`, `OrigamiSvg`, or `OrigamiChain`,
  * with the combination's two faces set on the scene.
  */
-export function reactSnippet({ scene, theme, svg, svgOptions, startShape, morphMode, surface, chain, view, orbit, steps }: Source) {
+export function reactSnippet({ scene, theme, svg, svgOptions, startShape, morphMode, surface, chain, view, orbit, steps, autoplay, scroll }: Source) {
   const seen = customView(view);
   const { text, rest } = parts({ scene, svg, chain });
   const json = JSON.stringify(rest, null, 2);
@@ -104,9 +108,45 @@ export function reactSnippet({ scene, theme, svg, svgOptions, startShape, morphM
     seen ? ` view={${JSON.stringify(seen)}}` : "",
     orbit ? " orbit" : "",
     steps?.length ? ` steps={${JSON.stringify(steps)}}` : "",
+    scroll ? " scroll" : "",
   ].join("");
 
+  const foldEntries = [
+    startShape && startShape !== "square" ? `    startShape: ${JSON.stringify(startShape)},` : "",
+    morphMode && morphMode !== "fold" ? `    morphMode: ${JSON.stringify(morphMode)},` : "",
+    surface && surface !== "none" ? `    surface: ${JSON.stringify(surface)},` : "",
+    fidelity ? `    fidelity: ${JSON.stringify(fidelity)},` : "",
+    (svg || chain) && svgOptions?.preserveColors ? "    preserveColors: true," : "",
+    seen ? `    view: ${JSON.stringify(seen)},` : "",
+    orbit ? "    orbit: true," : "",
+    steps?.length ? `    steps: ${JSON.stringify(steps)},` : "",
+    autoplay ? "    autoplay: true," : "",
+  ].filter(Boolean);
+  const extraFields = foldEntries.length ? `\n${foldEntries.join("\n")}` : "";
+
   if (chain) {
+    if (autoplay && !scroll) {
+      return `"use client";
+
+import { useFold } from "@/lib/fold-ui/origami/use-fold";
+import type { OrigamiTarget } from "@/lib/fold-ui/origami/morph";
+
+// Wada No. ${theme.id}, ${theme.name}. The two faces are scene.paper and scene.back.
+const targets: OrigamiTarget[] = ${JSON.stringify(chain, null, 2)};
+
+const scene = ${json};
+
+export function Folded() {
+  const { canvas } = useFold({
+    targets,
+    label: "Folded origami chain",
+    scene,
+    themed: false,${extraFields}
+  });
+  return <canvas ref={canvas} className="block h-56 w-full cursor-grab touch-pan-y select-none active:cursor-grabbing" />;
+}
+`;
+    }
     return `"use client";
 
 import { OrigamiChain } from "@/components/ui/origami-chain";
@@ -119,6 +159,28 @@ const scene = ${json};
 
 export function Folded() {
   return <OrigamiChain targets={targets} label="Folded origami chain" scene={scene} themed={false}${extraProps} />;
+}
+`;
+  }
+
+  if (svg && autoplay === false && !scroll) {
+    return `"use client";
+
+import { useFold } from "@/lib/fold-ui/origami/use-fold";
+
+// Wada No. ${theme.id}, ${theme.name}. The two faces are scene.paper and scene.back.
+const svg = ${JSON.stringify(svg)};
+
+const scene = ${json};
+
+export function Folded() {
+  const { canvas } = useFold({
+    targets: svg,
+    label: "Folded drawing",
+    scene,
+    themed: false,${extraFields}
+  });
+  return <canvas ref={canvas} className="block h-56 w-full cursor-grab touch-pan-y select-none active:cursor-grabbing" />;
 }
 `;
   }

@@ -169,6 +169,8 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
     : undefined;
   const options: OrigamiOptions = {
     ...canvasFoldOptions(item, paper),
+    autoplay: undefined,
+    scroll: undefined,
     orbit: orbiting,
     label,
   };
