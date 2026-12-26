@@ -875,7 +875,9 @@ const watchName = (page) => page.evaluate(() => {
   const name = document.querySelector(".d-brand span"), link = document.querySelector('nav[aria-label="Main"] a');
   window.__room = Infinity;
   const look = () => {
-    window.__room = Math.min(window.__room, link.getBoundingClientRect().left - name.getBoundingClientRect().right);
+    const a = name.getBoundingClientRect(), b = link.getBoundingClientRect();
+    // The narrowest phones put the links on their own line, under the name.
+    window.__room = Math.min(window.__room, b.top >= a.bottom ? Infinity : b.left - a.right);
     requestAnimationFrame(look);
   };
   look();
@@ -890,8 +892,8 @@ async function parked(page, label) {
   check(apart && mark.x >= 0 && mark.y >= 0, `${label}: the docked logo is on screen and off the name`);
 }
 
-// The parked logo stays clear of the name, and the name of the links. 356 and 357 are either side of where the logo moves.
-for (const width of [320, 340, 356, 357, 360, 361, 367, 375, 390, 430]) {
+// The parked logo stays clear of the name, and the name of the links. 416 and 417 are either side of where the logo moves.
+for (const width of [320, 340, 356, 357, 360, 361, 367, 375, 390, 416, 417, 430]) {
   for (const colorScheme of ["light", "dark"]) {
     const { page, context } = await open(width);
     await page.emulateMedia({ colorScheme });
