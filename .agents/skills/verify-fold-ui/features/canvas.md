@@ -12,6 +12,8 @@ The playground at `/playground`: a full window sheet that holds as many folds as
 - Settings (`aside` named "Settings"): the selected fold's content, morph mode, start sheet, paper values, own colours, size, React and JSON code, and "Save picture". With nothing selected: background, remove all, and code for the whole scene.
 - The sheet is kept in this browser (`localStorage` key `fold-ui:canvas`).
 - On a narrow window the settings are a bottom sheet and start closed.
+- On a narrow window a tap on a fold selects it and opens its settings; dragging, panning and pinching do not. The view moves so the fold stays above the sheet. "Settings" closes it again.
+- The header keeps Install on a phone, with every link a 44 px target.
 
 ## How to get to it (user POV)
 

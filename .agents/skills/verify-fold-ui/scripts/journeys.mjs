@@ -130,6 +130,66 @@ async function replays(h, page, tag = "") {
   h.check(`${tag}quick preset choosing ends folded and still`, Boolean(after) && still.settled, `settled=${still.settled}`);
 }
 
+/** On a phone: Install in the nav, a tap opens a fold's settings, and no other gesture does. */
+async function phoneSettings(h) {
+  for (const path of ["/", "/playground", "/playground/editor"]) {
+    const { page } = await h.open(path, { width: 390, height: 844 });
+    const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
+    const boxes = await links.evaluateAll((els) => els.map((el) => [el.textContent.trim() || el.ariaLabel, el.getBoundingClientRect().toJSON()]));
+    h.check(`390px ${path}: every nav link, Install too, is a 44px target on screen`,
+      boxes.some(([name]) => name === "Install") && boxes.every(([, b]) => b.width >= 44 && b.height >= 44 && b.left >= 0 && b.right <= 390),
+      JSON.stringify(boxes.map(([n, b]) => [n, Math.round(b.left), Math.round(b.width), Math.round(b.height)])));
+    h.check(`390px ${path}: no sideways scroll with Install`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+
+  const { page, errors } = await h.open("/playground", { width: 390, height: 844, touch: true });
+  const folds = page.locator(".c-grab");
+  await folds.first().waitFor();
+  const settings = page.getByRole("complementary", { name: "Settings" });
+  const cdp = await page.context().newCDPSession(page);
+  const middle = async (locator) => {
+    const b = await locator.boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  /** Each finger goes from its first point to its second, all down together. */
+  const swipe = async (...fingers) => {
+    const at = (t) => fingers.map(([a, b], id) => ({ id, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+    for (let step = 1; step <= 6; step++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(step / 6) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(400);
+  };
+  const by = (p, dx, dy) => ({ x: p.x + dx, y: p.y + dy });
+
+  let at = await middle(folds.nth(1));
+  await swipe([at, by(at, 40, 30)]);
+  h.check("390px: dragging a fold leaves the settings closed", (await settings.count()) === 0);
+  const bare = { x: 30, y: 760 };
+  await swipe([bare, by(bare, 0, -30)]);
+  h.check("390px: panning leaves the settings closed", (await settings.count()) === 0);
+  at = await middle(folds.nth(1));
+  await swipe([at, at], [bare, by(bare, 60, -60)]);
+  h.check("390px: pinching leaves the settings closed", (await settings.count()) === 0);
+  await page.getByRole("button", { name: "Show all" }).tap();
+
+  await folds.nth(1).tap();
+  await page.waitForTimeout(500);
+  h.check("390px: tapping a fold opens its settings",
+    (await settings.count()) === 1 && (await settings.getByRole("heading", { name: "Shape" }).count()) === 1);
+  const inSight = async () => {
+    const fold = await folds.nth(1).boundingBox();
+    const sheet = await settings.boundingBox();
+    const bars = await page.locator(".c-zoom").boundingBox();
+    return [fold.y >= bars.y + bars.height - 1 && fold.y + fold.height <= sheet.y + 1 && fold.x >= -1 && fold.x + fold.width <= 391,
+      JSON.stringify({ fold, sheet: sheet.y, bars: bars.y + bars.height })];
+  };
+  if (await settings.count()) h.check("390px: the selected fold stays in sight above its settings", ...(await inSight()));
+  await h.shot(page, "phone-fold-settings");
+  await page.getByRole("button", { name: "Settings" }).tap();
+  h.check("390px: closing the settings returns to the canvas", (await settings.count()) === 0 && (await folds.count()) === 3);
+  noErrors(h, "canvas phone touch", errors);
+}
+
 export const FEATURES = [
   {
     slug: "landing-page",
@@ -534,6 +594,8 @@ export const FEATURES = [
       h.check("390px: the toolbar shows every button", await phone.page.locator(".c-tools").evaluate((el) => el.scrollWidth <= el.clientWidth));
       await h.shot(phone.page, "phone");
       noErrors(h, "canvas phone", phone.errors);
+
+      await phoneSettings(h);
     },
   },
 

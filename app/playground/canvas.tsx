@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import {
-  addItem, duplicateItem, emptyBoard, fitView, parseBoard, removeItem, updateItem, zoomAt,
+  addItem, duplicateItem, emptyBoard, fitView, parseBoard, removeItem, reveal, updateItem, zoomAt,
   type Board, type Item, type Kind, type View,
 } from "@/lib/playground-canvas";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
@@ -135,6 +135,24 @@ function Sheet({ active }: { active: boolean }) {
     return () => el.removeEventListener("wheel", wheel);
   }, [active]);
 
+  // On a phone the settings lie over the sheet, so a tap asks for them and the fold moves out from under.
+  const [opened, setOpened] = React.useState(0);
+  const several = React.useRef(false);
+  const open = () => {
+    if (matchMedia(WIDE).matches || several.current) return;
+    setPanel(true);
+    setOpened((n) => n + 1);
+  };
+  const showPicked = React.useEffectEvent(() => {
+    const item = board.items.find((i) => i.id === picked);
+    if (!item || matchMedia(WIDE).matches) return;
+    const box = room();
+    setView((v) => reveal(v, item, { left: 8, top: 120, right: box.width - 8, bottom: box.height - 8 }));
+  });
+  React.useLayoutEffect(() => {
+    if (panel) showPicked();
+  }, [panel, opened]);
+
   // Fingers or the mouse on the bare sheet: one pans, two pinch.
   const fingers = React.useRef(new Map<number, { x: number; y: number }>());
   const down = (e: React.PointerEvent) => {
@@ -221,6 +239,7 @@ function Sheet({ active }: { active: boolean }) {
         tabIndex={-1}
         role="region"
         aria-label={`Canvas with ${items.length} ${items.length === 1 ? "fold" : "folds"}`}
+        onPointerDownCapture={(e) => (several.current = !e.isPrimary)}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -234,6 +253,7 @@ function Sheet({ active }: { active: boolean }) {
             active={active}
             selected={item.id === picked}
             onSelect={() => setPicked(item.id)}
+            onTap={open}
             onClear={() => setPicked(undefined)}
             onChange={(next) => change(item.id, next)}
             onRemove={() => remove(item.id)}
@@ -300,13 +320,15 @@ const describe = (item: Item) =>
   item.kind === "text" ? `Text fold: ${item.text || "empty"}` : item.kind === "shape" ? "Shape fold" : `Chain of ${item.chain.length} shapes`;
 
 /** One fold's place on the sheet: it is selected, moved and sized here, above the paper. */
-function Frame({ item, view, active, selected, children, onSelect, onClear, onChange, onRemove, onDuplicate, onToggle }: {
+function Frame({ item, view, active, selected, children, onSelect, onTap, onClear, onChange, onRemove, onDuplicate, onToggle }: {
   item: Item;
   view: View;
   active: boolean;
   selected: boolean;
   children: React.ReactNode;
   onSelect: () => void;
+  /** A click or a tap that did not drag. */
+  onTap: () => void;
   onClear: () => void;
   onChange: (change: Partial<Item>) => void;
   onRemove: () => void;
@@ -314,17 +336,21 @@ function Frame({ item, view, active, selected, children, onSelect, onClear, onCh
   onToggle: () => void;
 }) {
   const drag = React.useRef<{ id: number; x: number; y: number; from: Item; size: boolean }>(null);
+  const dragged = React.useRef(false);
   const start = (e: React.PointerEvent<HTMLElement>, size: boolean) => {
     if (!active) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: item, size };
+    dragged.current = false;
     onSelect();
   };
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
+    // A finger is never quite still, so a few pixels are still a tap.
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) dragged.current = true;
     const dx = (e.clientX - d.x) / view.zoom;
     const dy = (e.clientY - d.y) / view.zoom;
     onChange(d.size ? { w: Math.round(d.from.w + dx), h: Math.round(d.from.h + dy) } : { x: Math.round(d.from.x + dx), y: Math.round(d.from.y + dy) });
@@ -365,7 +391,11 @@ function Frame({ item, view, active, selected, children, onSelect, onClear, onCh
         onPointerCancel={end}
         onDoubleClick={onToggle}
         onKeyDown={keys}
-        onClick={onSelect}
+        onClick={() => {
+          onSelect();
+          if (!dragged.current) onTap();
+          dragged.current = false;
+        }}
       />
       {selected && (
         <span

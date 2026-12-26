@@ -194,6 +194,15 @@ export function fitView({ items }: Board, window: { width: number; height: numbe
   };
 }
 
+/** The view moved no further than it takes to show all of one fold inside `room`, and smaller only if it cannot fit. */
+export function reveal(view: View, item: Pick<Item, "x" | "y" | "w" | "h">, room: Room): View {
+  const zoom = Math.max(ZOOM.min, Math.min(view.zoom, (room.right - room.left) / item.w, (room.bottom - room.top) / item.h));
+  const within = (at: number, size: number, from: number, to: number) => Math.max(from, Math.min(to - size, at));
+  const left = within(item.x * zoom + view.x, item.w * zoom, room.left, room.right);
+  const top = within(item.y * zoom + view.y, item.h * zoom, room.top, room.bottom);
+  return { x: left - item.x * zoom, y: top - item.y * zoom, zoom };
+}
+
 type Rule = { type: string; minimum?: number; maximum?: number; enum?: readonly string[] };
 /** The style settings a fold can carry. Text, colours and the folding method are set elsewhere. */
 export const STYLE_PARAMS = Object.entries(schema.properties as Record<string, Rule & { description?: string }>).filter(

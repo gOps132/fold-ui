@@ -27,8 +27,8 @@ test("home header keeps the docking wordmark, exact link order and GitHub mark",
     links.map((a) => a.getAttribute("href")),
     ["#components", "/playground", "#install", "https://github.com/gOps132/fold-ui"],
   );
-  // A phone has no room for every link: Install is the one that gives way.
-  assert.deepEqual(links.map((a) => a.hasAttribute("data-wide")), [false, false, true, false]);
+  // Every link stays on a phone too.
+  assert.ok(!links.some((a) => a.hasAttribute("data-wide")));
   assert.equal(links[1].getAttribute("aria-current"), null);
 
   const gh = links[3];
@@ -55,7 +55,6 @@ test("playground header uses the same links, GitHub mark, marks Playground curre
     links.map((a) => a.getAttribute("href")),
     ["/#components", "/playground", "/#install", "https://github.com/gOps132/fold-ui"],
   );
-  assert.deepEqual(links.map((a) => a.hasAttribute("data-wide")), [false, false, true, false]);
   assert.equal(links[1].getAttribute("aria-current"), "page");
 
   const gh = links[3];

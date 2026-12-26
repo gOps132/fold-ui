@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { runOracle } from "./helpers/final-pose-oracle.mjs";
 import ts from "typescript";
 import {
-  addItem, duplicateItem, emptyBoard, fitView, itemConfig, parseBoard, removeItem, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
+  addItem, duplicateItem, emptyBoard, fitView, itemConfig, parseBoard, removeItem, reveal, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
 
 const theme = { id: "221", name: "Test" };
@@ -197,4 +197,16 @@ test("a board saved with the old first sample loads with it unchanged", () => {
   const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
   const saved = JSON.stringify(updateItem(board, board.items[0].id, { shape: old }));
   assert.equal(parseBoard(saved).items[0].shape, old);
+});
+
+test("revealing a fold pans only as far as it takes, and shrinks only when it cannot fit", () => {
+  const room = { left: 0, top: 100, right: 400, bottom: 400 };
+  const item = { x: 0, y: 0, w: 200, h: 200 };
+  const seen = { x: 50, y: 150, zoom: 1 };
+  assert.deepEqual(reveal(seen, item, room), seen);
+  assert.deepEqual(reveal({ x: 300, y: 500, zoom: 1 }, item, room), { x: 200, y: 200, zoom: 1 });
+  assert.deepEqual(reveal({ x: -90, y: 0, zoom: 0.5 }, item, room), { x: 0, y: 100, zoom: 0.5 });
+  const big = reveal({ x: 0, y: 0, zoom: 1 }, { x: 0, y: 0, w: 800, h: 400 }, room);
+  assert.equal(big.zoom, 0.5);
+  assert.deepEqual([big.x, big.y], [0, 100]);
 });
