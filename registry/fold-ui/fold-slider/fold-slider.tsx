@@ -247,8 +247,8 @@ export function FoldSlider({
   const updateIndex = React.useCallback(
     (index: number, raw: number, final: boolean) => {
       const curr = latestRef.current;
-      const lo = index > 0 ? curr[index - 1] : min;
-      const hi = index < curr.length - 1 ? curr[index + 1] : max;
+      const lo = index > 0 ? (curr[index - 1] ?? min) : min;
+      const hi = index < curr.length - 1 ? (curr[index + 1] ?? max) : max;
       const clamped = snap(Math.min(hi, Math.max(lo, raw)), min, max, step);
       const next = curr.map((v, i) => (i === index ? clamped : v));
       commit(next, final);
@@ -318,8 +318,10 @@ export function FoldSlider({
   );
 
   const span = max - min || 1;
-  const startPct = values.length > 1 ? ((values[0] - min) / span) * 100 : 0;
-  const endPct = ((values[values.length - 1] - min) / span) * 100;
+  const firstVal = values[0] ?? min;
+  const lastVal = values[values.length - 1] ?? min;
+  const startPct = values.length > 1 ? ((firstVal - min) / span) * 100 : 0;
+  const endPct = ((lastVal - min) / span) * 100;
   const rangeStyle: React.CSSProperties =
     orientation === "vertical"
       ? { bottom: `${startPct}%`, height: `${Math.max(0, endPct - startPct)}%` }
@@ -368,8 +370,8 @@ export function FoldSlider({
             val={val}
             min={min}
             max={max}
-            lo={i > 0 ? values[i - 1] : min}
-            hi={i < values.length - 1 ? values[i + 1] : max}
+            lo={i > 0 ? (values[i - 1] ?? min) : min}
+            hi={i < values.length - 1 ? (values[i + 1] ?? max) : max}
             step={step}
             disabled={disabled}
             orientation={orientation}

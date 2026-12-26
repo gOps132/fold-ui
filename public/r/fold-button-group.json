@@ -3,11 +3,20 @@
   "name": "fold-button-group",
   "title": "Fold Button Group",
   "description": "A static paper container that joins related buttons, labels, and inputs along shared 1 px crease seams.",
+  "dependencies": [
+    "clsx",
+    "tailwind-merge"
+  ],
   "files": [
     {
       "path": "registry/fold-ui/fold-button-group/fold-button-group.tsx",
       "content": "\"use client\";\n\nimport * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldButtonGroupOrientation = \"horizontal\" | \"vertical\";\n\nexport interface FoldButtonGroupProps extends React.ComponentPropsWithRef<\"div\"> {\n  /** Axis along which buttons and controls are joined. */\n  orientation?: FoldButtonGroupOrientation;\n}\n\nexport interface FoldButtonGroupTextProps extends React.ComponentPropsWithRef<\"div\"> {\n  /** Render the single child element directly instead of a wrapper div. */\n  asChild?: boolean;\n}\n\nexport interface FoldButtonGroupSeparatorProps\n  extends React.ComponentPropsWithRef<\"div\"> {\n  /** Orientation of the crease divider. Defaults to vertical inside horizontal groups. */\n  orientation?: FoldButtonGroupOrientation;\n}\n\nfunction setRef<T>(ref: React.Ref<T> | undefined, node: T | null) {\n  if (!ref) return;\n  if (typeof ref === \"function\") ref(node);\n  else (ref as React.MutableRefObject<T | null>).current = node;\n}\n\n/**\n * Joins related buttons, toggles, or inputs along one shared 1 px paper crease.\n */\nexport function FoldButtonGroup({\n  className,\n  orientation = \"horizontal\",\n  ref,\n  ...props\n}: FoldButtonGroupProps) {\n  return (\n    <div\n      ref={ref}\n      role=\"group\"\n      data-slot=\"button-group\"\n      data-fold-component=\"button-group\"\n      data-orientation={orientation}\n      className={cn(\"fold-button-group\", className)}\n      {...props}\n    />\n  );\n}\n\nexport function FoldButtonGroupText({\n  className,\n  asChild = false,\n  children,\n  ref,\n  ...props\n}: FoldButtonGroupTextProps) {\n  const child = asChild && React.isValidElement<Record<string, unknown>>(children) ? children : null;\n  const childRef = child ? (child.props as { ref?: React.Ref<HTMLElement> }).ref : undefined;\n  const mergedRef = React.useCallback(\n    (node: HTMLElement | null) => {\n      setRef(ref as React.Ref<HTMLElement> | undefined, node);\n      setRef(childRef, node);\n    },\n    [ref, childRef],\n  );\n\n  if (child) {\n    const childProps = child.props as { className?: string };\n    return React.cloneElement(child, {\n      ...props,\n      \"data-slot\": \"button-group-text\",\n      className: cn(\"fold-button-group-text\", className, childProps.className),\n      ref: mergedRef,\n    });\n  }\n\n  return (\n    <div\n      ref={ref}\n      data-slot=\"button-group-text\"\n      className={cn(\"fold-button-group-text\", className)}\n      {...props}\n    >\n      {children}\n    </div>\n  );\n}\n\nexport function FoldButtonGroupSeparator({\n  className,\n  orientation = \"vertical\",\n  ref,\n  ...props\n}: FoldButtonGroupSeparatorProps) {\n  return (\n    <div\n      ref={ref}\n      role=\"separator\"\n      aria-orientation={orientation}\n      data-slot=\"button-group-separator\"\n      data-orientation={orientation}\n      className={cn(\"fold-button-group-separator\", className)}\n      {...props}\n    />\n  );\n}\n",
       "type": "registry:ui"
+    },
+    {
+      "path": "lib/utils.ts",
+      "content": "import { clsx, type ClassValue } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\nexport function cn(...inputs: ClassValue[]) {\n  return twMerge(clsx(inputs));\n}\n",
+      "type": "registry:lib"
     }
   ],
   "cssVars": {

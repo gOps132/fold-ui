@@ -3,11 +3,20 @@
   "name": "fold-badge",
   "title": "Fold Badge",
   "description": "Cut-paper status tag with six variants, asChild support, and a turning corner dog-ear on interactive badges.",
+  "dependencies": [
+    "clsx",
+    "tailwind-merge"
+  ],
   "files": [
     {
       "path": "registry/fold-ui/fold-badge/fold-badge.tsx",
       "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldBadgeVariant =\n  | \"default\"\n  | \"secondary\"\n  | \"destructive\"\n  | \"outline\"\n  | \"ghost\"\n  | \"link\";\n\nconst VARIANT_CLASS: Record<FoldBadgeVariant, string> = {\n  default: \"fold-badge-default\",\n  secondary: \"fold-badge-secondary\",\n  destructive: \"fold-badge-destructive\",\n  outline: \"fold-badge-outline\",\n  ghost: \"fold-badge-ghost\",\n  link: \"fold-badge-link\",\n};\n\nexport function foldBadgeVariants({\n  variant = \"default\",\n  className,\n}: {\n  variant?: FoldBadgeVariant;\n  className?: string;\n} = {}) {\n  return cn(\"fold-badge\", VARIANT_CLASS[variant], className);\n}\n\nfunction mergeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {\n  return (node: T | null) => {\n    for (const ref of refs) {\n      if (typeof ref === \"function\") ref(node);\n      else if (ref && typeof ref === \"object\") {\n        (ref as React.MutableRefObject<T | null>).current = node;\n      }\n    }\n  };\n}\n\nexport type FoldBadgeProps = React.ComponentPropsWithoutRef<\"span\"> & {\n  variant?: FoldBadgeVariant;\n  /** Render the badge styles and props onto the single child element (for links or buttons). */\n  asChild?: boolean;\n  /** Paper fibre grain opacity, 0 to 1. */\n  grain?: number;\n};\n\n/**\n * Cut-paper status tag. Static when used as text; when rendered as a link or\n * button via `asChild`, lifts a small corner dog-ear on hover or focus.\n */\nexport const FoldBadge = React.forwardRef<HTMLElement, FoldBadgeProps>(function FoldBadge(\n  { variant = \"default\", asChild = false, grain, className, style, children, ...rest },\n  ref,\n) {\n  const vars =\n    grain === undefined\n      ? style\n      : ({ \"--fold-grain\": Math.min(1, Math.max(0, grain)), ...style } as React.CSSProperties);\n\n  const classes = foldBadgeVariants({ variant, className });\n\n  if (asChild && React.isValidElement<Record<string, unknown>>(children)) {\n    const childProps = children.props;\n    const childRef = childProps.ref as React.Ref<HTMLElement> | undefined;\n    const childStyle = childProps.style as React.CSSProperties | undefined;\n    const childClassName = childProps.className as string | undefined;\n\n    const mergedHandlers: Record<string, unknown> = {};\n    for (const [key, val] of Object.entries(rest)) {\n      if (key.startsWith(\"on\") && typeof val === \"function\" && typeof childProps[key] === \"function\") {\n        const parentHandler = val as (...args: unknown[]) => void;\n        const childHandler = childProps[key] as (...args: unknown[]) => void;\n        mergedHandlers[key] = (...args: unknown[]) => {\n          childHandler(...args);\n          parentHandler(...args);\n        };\n      }\n    }\n\n    return React.cloneElement(children, {\n      ...rest,\n      ...childProps,\n      ...mergedHandlers,\n      ref: mergeRefs(ref, childRef),\n      \"data-slot\": \"badge\",\n      \"data-fold-component\": \"badge\",\n      \"data-variant\": variant,\n      className: cn(classes, childClassName),\n      style: { ...vars, ...childStyle },\n    });\n  }\n\n  return (\n    <span\n      ref={ref as React.Ref<HTMLSpanElement>}\n      data-slot=\"badge\"\n      data-fold-component=\"badge\"\n      data-variant={variant}\n      className={classes}\n      style={vars}\n      {...rest}\n    >\n      {children}\n    </span>\n  );\n});\n",
       "type": "registry:ui"
+    },
+    {
+      "path": "lib/utils.ts",
+      "content": "import { clsx, type ClassValue } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\nexport function cn(...inputs: ClassValue[]) {\n  return twMerge(clsx(inputs));\n}\n",
+      "type": "registry:lib"
     }
   ],
   "cssVars": {

@@ -90,6 +90,7 @@ export function FoldRadioGroup({
     if (idx < 0) return;
     e.preventDefault();
     const next = radios[(idx + delta + radios.length) % radios.length];
+    if (!next) return;
     next.focus();
     select(next.value);
   };

@@ -166,7 +166,10 @@ export const FoldResizable = React.forwardRef<HTMLDivElement, FoldResizableProps
         if (handleIndex < 0 || handleIndex + 1 >= current.length) return;
         const a = list[handleIndex];
         const b = list[handleIndex + 1];
-        const pairTotal = current[handleIndex] + current[handleIndex + 1];
+        const curA = current[handleIndex];
+        const curB = current[handleIndex + 1];
+        if (!a || !b || curA === undefined || curB === undefined) return;
+        const pairTotal = curA + curB;
 
         const floorA = a.collapsible ? a.collapsedSize : a.minSize;
         const minBefore = Math.max(floorA, pairTotal - b.maxSize);
@@ -178,7 +181,7 @@ export const FoldResizable = React.forwardRef<HTMLDivElement, FoldResizableProps
           nextA = nextA < mid ? a.collapsedSize : a.minSize;
         }
         const nextB = pairTotal - nextA;
-        if (Math.abs(nextA - current[handleIndex]) < 0.01) return;
+        if (Math.abs(nextA - curA) < 0.01) return;
 
         const next = current.slice();
         next[handleIndex] = Number(nextA.toFixed(2));
@@ -196,10 +199,12 @@ export const FoldResizable = React.forwardRef<HTMLDivElement, FoldResizableProps
         if (handleIndex < 0 || handleIndex + 1 >= current.length) return;
         const a = list[handleIndex];
         const b = list[handleIndex + 1];
-        const pairTotal = current[handleIndex] + current[handleIndex + 1];
+        const curA = current[handleIndex];
+        const curB = current[handleIndex + 1];
+        if (!a || !b || curA === undefined || curB === undefined) return;
+        const pairTotal = curA + curB;
         const floorA = a.collapsible ? a.collapsedSize : a.minSize;
         const minBefore = Math.max(floorA, pairTotal - b.maxSize);
-        const curA = current[handleIndex];
 
         if (curA <= minBefore + 0.5) {
           const target = restoreRef.current[handleIndex] ?? a.defaultSize ?? pairTotal / 2;

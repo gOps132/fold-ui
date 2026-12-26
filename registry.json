@@ -8,6 +8,10 @@
       "type": "registry:ui",
       "title": "Fold Drawer",
       "description": "A disclosure that hinges open from one edge. The flap's projected height tracks the layout height exactly, shading follows the angle, and it runs on an interruptible spring.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-drawer/fold-drawer.tsx",
@@ -19,6 +23,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -215,6 +223,10 @@
       "type": "registry:ui",
       "title": "Scroll Fold Stack",
       "description": "Sticky flaps that fold flat one after another as the page (or a scroll box) scrolls, 1:1 with the scroll distance.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/scroll-fold-stack/scroll-fold-stack.tsx",
@@ -222,6 +234,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -238,6 +254,10 @@
       "type": "registry:ui",
       "title": "Viewport Unfold",
       "description": "A sheet hinged at one edge that opens out flat as it scrolls into view.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/viewport-unfold/viewport-unfold.tsx",
@@ -245,6 +265,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -871,6 +895,10 @@
       "type": "registry:lib",
       "title": "Fold Primitives",
       "description": "The four plain-HTML folding building blocks: Sheet, Crease, Face, and useFoldMotion. Zero origami solver or canvas dependencies.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-primitives.tsx",
@@ -890,6 +918,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -1198,6 +1230,10 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
           "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -1488,7 +1524,9 @@
         }
       },
       "dependencies": [
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ]
     },
     {
@@ -1498,7 +1536,9 @@
       "description": "Masthead navigation bar with a hinged desktop index drawer and a hinged mobile menu flap. Opaque paper surfaces, unique ARIA IDs, Escape focus return.",
       "dependencies": [
         "lucide-react",
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -1528,6 +1568,10 @@
         {
           "path": "registry/fold-ui/fold-button/fold-button.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -1955,7 +1999,9 @@
       "description": "Two-sided reversible paper card that turns 180 degrees via pointer drag or explicit keyboard button, marking the away-facing side inert.",
       "dependencies": [
         "lucide-react",
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -1985,6 +2031,10 @@
         {
           "path": "registry/fold-ui/fold-button/fold-button.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -2419,7 +2469,9 @@
       "description": "Unfolding letter-folio modal dialog with reference-counted scroll locking, LIFO Escape stacking, focus trapping, focus return, and upward drag-to-close.",
       "dependencies": [
         "react-dom",
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -2444,6 +2496,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -2811,7 +2867,10 @@
       "type": "registry:ui",
       "title": "Fold Accordion",
       "description": "Pleated concertina disclosure stack with hinged CSS 3D leaves, ResizeObserver height tracking, controlled or uncontrolled state, and arrow-key navigation.",
-      "dependencies": [],
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-accordion/fold-accordion.tsx",
@@ -2839,6 +2898,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -3149,6 +3212,10 @@
       "type": "registry:ui",
       "title": "Fold Tabs",
       "description": "Paper index tabs whose active panel unfolds from the tab seam, with roving arrow/Home/End keyboard navigation and inert hidden panels.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-tabs/fold-tabs.tsx",
@@ -3176,6 +3243,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -3478,7 +3549,9 @@
       "description": "Hinged paper action menu with WAI-ARIA arrow/Home/End/Escape navigation, outside-click dismissal, and safe coexistence when multiple menus share a page.",
       "dependencies": [
         "lucide-react",
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -3511,6 +3584,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -3999,7 +4076,9 @@
       "title": "Fold Field",
       "description": "Accessible form field wrapper whose validation message unfolds beneath the input seam with aria-invalid, aria-describedby, and a live region.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -4024,6 +4103,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -4408,6 +4491,10 @@
       "type": "registry:ui",
       "title": "Fold Section",
       "description": "Scroll-driven section arrival that rotates gently from a top crease as it enters the viewport, strips its 3D transform once flat, and honours reduced motion.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-section/fold-section.tsx",
@@ -4427,6 +4514,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -4597,7 +4688,10 @@
       "type": "registry:ui",
       "title": "Fold Switch",
       "description": "A native switch drawn as one paper flap with two sides.",
-      "dependencies": [],
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-switch/fold-switch.tsx",
@@ -4621,6 +4715,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -4853,7 +4951,9 @@
       "title": "Fold Checkbox",
       "description": "A native checkbox whose square turns over corner to corner.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -4878,6 +4978,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -5165,7 +5269,9 @@
       "title": "Fold Number",
       "description": "A native number field with step buttons, where a new number folds over the old one.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -5190,6 +5296,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -5471,7 +5581,10 @@
       "type": "registry:ui",
       "title": "Fold Progress",
       "description": "A progress bar made of parts that turn over.",
-      "dependencies": [],
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-progress/fold-progress.tsx",
@@ -5495,6 +5608,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -5665,7 +5782,10 @@
       "type": "registry:ui",
       "title": "Fold Tooltip",
       "description": "A short label that unfolds above its control on hover and focus.",
-      "dependencies": [],
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-tooltip/fold-tooltip.tsx",
@@ -5693,6 +5813,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-foundation.css",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -5912,7 +6036,10 @@
       "type": "registry:ui",
       "title": "Fold Toast",
       "description": "A message on a slip that folds down, with an undo flap and a square for each second left. Read politely.",
-      "dependencies": [],
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-toast/fold-toast.tsx",
@@ -5936,6 +6063,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -6107,7 +6238,9 @@
       "title": "Fold Select",
       "description": "A listbox whose chosen row lies on the button while the others hinge away.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -6132,6 +6265,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -6413,7 +6550,9 @@
       "title": "Fold Calendar",
       "description": "A date grid where changing month folds the page over.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -6438,6 +6577,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -6706,6 +6849,10 @@
       "type": "registry:ui",
       "title": "Fold Alert",
       "description": "A flat paper notice with a thick left rule, title, description and optional action.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-alert/fold-alert.tsx",
@@ -6725,6 +6872,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -6954,6 +7105,10 @@
       "type": "registry:ui",
       "title": "Fold Textarea",
       "description": "Multi-line text field with a turning focus corner tab and a hinged error slip.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-textarea/fold-textarea.tsx",
@@ -6977,6 +7132,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -7275,6 +7434,10 @@
       "type": "registry:ui",
       "title": "Fold Radio Group",
       "description": "Native radio inputs whose square paper mark turns over along a crease when selected.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-radio-group/fold-radio-group.tsx",
@@ -7298,6 +7461,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -7589,6 +7756,10 @@
       "type": "registry:ui",
       "title": "Fold Toggle Group",
       "description": "A ruled strip of two-state paper tiles that turn over onto their ink face when pressed.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-toggle-group/fold-toggle-group.tsx",
@@ -7612,6 +7783,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -7881,6 +8056,10 @@
       "type": "registry:ui",
       "title": "Fold Slider",
       "description": "Single or dual-thumb range control with a hinged paper value tab above each thumb.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-slider/fold-slider.tsx",
@@ -7904,6 +8083,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -8243,10 +8426,16 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
           "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "cssVars": {
         "light": {
@@ -8549,10 +8738,16 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
           "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "dependencies": [
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "cssVars": {
         "light": {
@@ -8923,10 +9118,16 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
           "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "dependencies": [
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "cssVars": {
         "light": {
@@ -9336,11 +9537,17 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
           "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "dependencies": [
         "lucide-react",
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "cssVars": {
         "light": {
@@ -9796,11 +10003,17 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
           "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "dependencies": [
         "lucide-react",
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "cssVars": {
         "light": {
@@ -10249,10 +10462,16 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
           "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "cssVars": {
         "light": {
@@ -10702,11 +10921,17 @@
         {
           "path": "registry/fold-ui/fold-popover/fold-popover.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "dependencies": [
         "lucide-react",
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "cssVars": {
         "light": {
@@ -11240,7 +11465,9 @@
       "description": "A right-click and Shift+F10 context menu that unfolds as cascading paper leaves, with checkboxes, radio groups, and submenus.",
       "dependencies": [
         "lucide-react",
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -11269,6 +11496,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -11697,7 +11928,9 @@
       "title": "Fold Hover Card",
       "description": "A rich preview card that hinges open from its trigger edge on hover, focus, or tap.",
       "dependencies": [
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -11726,6 +11959,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -12133,6 +12370,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -12623,6 +12864,10 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
           "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -13102,6 +13347,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -13618,6 +13867,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -14338,6 +14591,10 @@
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
           "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -14677,6 +14934,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/paper.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -15061,10 +15322,18 @@
       "type": "registry:ui",
       "title": "Fold Label",
       "description": "A static paper label for form controls with square alignment and an optional required mark.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-label/fold-label.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -15164,10 +15433,18 @@
       "type": "registry:ui",
       "title": "Fold Input",
       "description": "A plain paper text input without a label wrapper, with square corners and a 44 px minimum height.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-input/fold-input.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -15288,12 +15565,18 @@
       "title": "Fold Native Select",
       "description": "A real HTML select element styled as a square paper strip with a creased chevron seam.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
           "path": "registry/fold-ui/fold-native-select/fold-native-select.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -15425,6 +15708,10 @@
       "type": "registry:ui",
       "title": "Fold Toggle",
       "description": "A two-state paper toggle button that flips its two-sided sheet on an interruptible spring.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-toggle/fold-toggle.tsx",
@@ -15444,6 +15731,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -15622,10 +15913,18 @@
       "type": "registry:ui",
       "title": "Fold Button Group",
       "description": "A static paper container that joins related buttons, labels, and inputs along shared 1 px crease seams.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-button-group/fold-button-group.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -15766,10 +16065,18 @@
       "type": "registry:ui",
       "title": "Fold Input Group",
       "description": "A square paper strip joining an input or textarea with prefix, suffix, header, footer, or inline action addons.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-input-group/fold-input-group.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -16002,6 +16309,10 @@
       "type": "registry:ui",
       "title": "Fold Input OTP",
       "description": "One-time code slots backed by one native input, where each digit folds its square paper tile over on an interruptible spring.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-input-otp/fold-input-otp.tsx",
@@ -16021,6 +16332,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -16216,10 +16531,18 @@
       "type": "registry:ui",
       "title": "Fold Item",
       "description": "A static square paper list slip with media, content, title, description, actions, header, footer, and crease separator parts.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-item/fold-item.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -16411,7 +16734,9 @@
       "title": "Fold Form",
       "description": "A native form that composes FoldField, validates fields on submit, unfolds red paper error slips beneath invalid controls, and focuses the first invalid input.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -16436,6 +16761,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -16740,10 +17069,18 @@
       "type": "registry:ui",
       "title": "Fold Avatar",
       "description": "Square cut-paper portrait with image loading state, turned-back fallback stock, corner badge, and overlapping group stack.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-avatar/fold-avatar.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -16939,10 +17276,18 @@
       "type": "registry:ui",
       "title": "Fold Badge",
       "description": "Cut-paper status tag with six variants, asChild support, and a turning corner dog-ear on interactive badges.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-badge/fold-badge.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -17144,10 +17489,18 @@
       "type": "registry:ui",
       "title": "Fold Kbd",
       "description": "Pressed cut-paper keyboard shortcut keycaps using semantic kbd elements and zero-blur base edges.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-kbd/fold-kbd.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -17263,10 +17616,18 @@
       "type": "registry:ui",
       "title": "Fold Empty",
       "description": "Blank cut-paper empty state sheet with dashed crease border, static turned corner, media slot, header, and actions.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-empty/fold-empty.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -17442,10 +17803,18 @@
       "type": "registry:ui",
       "title": "Fold Marker",
       "description": "Inline transcript marker, bordered status slip, or ruled paper separator with icon and content slots.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-marker/fold-marker.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -17587,6 +17956,10 @@
       "type": "registry:ui",
       "title": "Fold Collapsible",
       "description": "Expandable disclosure panel that hinges open along a single paper crease using layout-coupled 3D foreshortening.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-collapsible/fold-collapsible.tsx",
@@ -17606,6 +17979,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -17838,7 +18215,9 @@
       "title": "Fold Code Block",
       "description": "Cut-paper code sheet with header, line numbers, diff lines, horizontal scrolling, and a two-sided turning copy slip.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -17847,6 +18226,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -18226,6 +18609,10 @@
       "type": "registry:ui",
       "title": "Fold Chart",
       "description": "Folded-paper bar and faceted SVG line chart with baseline hinge folding, keyboard navigation, and a real data table for screen readers.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-chart/fold-chart.tsx",
@@ -18233,6 +18620,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -18682,10 +19073,18 @@
       "type": "registry:ui",
       "title": "Fold Direction",
       "description": "Sets left-to-right or right-to-left reading order for a subtree via HTML dir and React context.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-direction/fold-direction.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -18773,10 +19172,18 @@
       "type": "registry:ui",
       "title": "Fold Separator",
       "description": "Static paper crease line dividing content horizontally or vertically.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-separator/fold-separator.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -18929,10 +19336,18 @@
       "type": "registry:ui",
       "title": "Fold Aspect Ratio",
       "description": "Cut-paper frame that holds media or artwork at a fixed width-to-height ratio.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-aspect-ratio/fold-aspect-ratio.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -19038,6 +19453,10 @@
       "type": "registry:ui",
       "title": "Fold Skeleton",
       "description": "Still creased paper placeholder sheet that unfolds once into real content without looping.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-skeleton/fold-skeleton.tsx",
@@ -19061,6 +19480,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -19313,6 +19736,10 @@
       "type": "registry:ui",
       "title": "Fold Spinner",
       "description": "Non-looping four-flap paper indicator that advances folds only on real progress or status changes.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-spinner/fold-spinner.tsx",
@@ -19320,6 +19747,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -19596,10 +20027,18 @@
       "type": "registry:ui",
       "title": "Fold Table",
       "description": "Ruled paper ledger table with semantic parts, RTL-safe alignment, and responsive horizontal scroll.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-table/fold-table.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -19761,10 +20200,18 @@
       "type": "registry:ui",
       "title": "Fold Typography",
       "description": "Static paper type: headings, paragraph, lead, large, small, muted, blockquote, list and inline code.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-typography/fold-typography.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -19968,12 +20415,18 @@
         {
           "path": "registry/fold-ui/fold-pagination/fold-pagination.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "dependencies": [
         "@tanstack/react-table",
         "lucide-react",
-        "react-dom"
+        "react-dom",
+        "clsx",
+        "tailwind-merge"
       ],
       "cssVars": {
         "light": {
@@ -20857,6 +21310,10 @@
       "type": "registry:ui",
       "title": "Fold Scroll Area",
       "description": "Scrollable paper viewport with custom crease scrollbars and folded edge lips.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-scroll-area/fold-scroll-area.tsx",
@@ -20864,6 +21321,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -21161,6 +21622,10 @@
       "type": "registry:ui",
       "title": "Fold Resizable",
       "description": "Split panels separated by a draggable paper crease with a folding seam tab.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-resizable/fold-resizable.tsx",
@@ -21168,6 +21633,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -21480,6 +21949,10 @@
       "type": "registry:ui",
       "title": "Fold Attachment",
       "description": "File and image attachments on cut paper with a hinged error slip and folded upload progress.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-attachment/fold-attachment.tsx",
@@ -21503,6 +21976,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -21865,6 +22342,10 @@
       "type": "registry:ui",
       "title": "Fold Bubble",
       "description": "Framed cut-paper conversational surface with variants, reactions, and grouped alignment.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-bubble/fold-bubble.tsx",
@@ -21884,6 +22365,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -22117,10 +22602,18 @@
       "type": "registry:ui",
       "title": "Fold Message",
       "description": "Conversation turn row with square avatar stamp, header, content, footer, and action toolbar.",
+      "dependencies": [
+        "clsx",
+        "tailwind-merge"
+      ],
       "files": [
         {
           "path": "registry/fold-ui/fold-message/fold-message.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -22204,7 +22697,9 @@
       "title": "Fold Message Scroller",
       "description": "Chat scroll container that pins to streaming messages, pauses when scrolled up, and unfolds a jump-to-latest slip.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -22225,6 +22720,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -22413,7 +22912,9 @@
       "title": "Fold Questionnaire",
       "description": "Multi-step paper questionnaire with half-page fold transitions, hinged error slips, keyboard shortcuts, and native form submission.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -22442,6 +22943,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -22759,7 +23264,9 @@
       "title": "Fold Trace",
       "description": "Sequential execution log along a vertical paper crease with hinged collapsible steps.",
       "dependencies": [
-        "lucide-react"
+        "lucide-react",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -22780,6 +23287,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/scroll.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -23012,7 +23523,9 @@
       "description": "Uncut-sheet canvas origami figure wired to Sheet paper colours, scroll progress, and reduced-motion SVG fallback. Includes the origami engine and solver.",
       "dependencies": [
         "clipper2-ts",
-        "earcut"
+        "earcut",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -23157,6 +23670,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "lib/utils.ts",
           "type": "registry:lib"
         }
       ],
@@ -23370,7 +23887,9 @@
       "dependencies": [
         "react-dom",
         "lucide-react",
-        "@tanstack/react-table"
+        "@tanstack/react-table",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -23684,6 +24203,10 @@
         {
           "path": "registry/fold-ui/fold-typography/fold-typography.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {
@@ -30184,7 +30707,9 @@
         "clipper2-ts",
         "earcut",
         "lucide-react",
-        "@tanstack/react-table"
+        "@tanstack/react-table",
+        "clsx",
+        "tailwind-merge"
       ],
       "files": [
         {
@@ -30678,6 +31203,10 @@
         {
           "path": "registry/fold-ui/fold-typography/fold-typography.tsx",
           "type": "registry:ui"
+        },
+        {
+          "path": "lib/utils.ts",
+          "type": "registry:lib"
         }
       ],
       "cssVars": {

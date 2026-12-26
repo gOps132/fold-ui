@@ -265,7 +265,7 @@ export const FoldBreadcrumbEllipsis = React.forwardRef<HTMLElement, FoldBreadcru
       const list = enabledItems(panelRef.current);
       if (!list.length) return;
       const el = target === "last" ? list[list.length - 1] : list[0];
-      el.focus();
+      el?.focus();
     }, []);
 
     React.useEffect(() => {

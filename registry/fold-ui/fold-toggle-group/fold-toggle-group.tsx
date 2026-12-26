@@ -140,6 +140,7 @@ export function FoldToggleGroup(props: FoldToggleGroupProps) {
     if (nextIdx < 0) return;
     e.preventDefault();
     const target = buttons[nextIdx];
+    if (!target) return;
     const nextVal = target.getAttribute("data-value");
     if (nextVal) setTabStop(nextVal);
     target.focus();

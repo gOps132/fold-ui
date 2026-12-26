@@ -552,6 +552,7 @@ export const FoldQuestionnaireChoices = React.forwardRef<
     const delta = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
     const nextIndex = currentIndex < 0 ? 0 : (currentIndex + delta + radios.length) % radios.length;
     const target = radios[nextIndex];
+    if (!target) return;
     target.focus();
     const val = target.dataset.value;
     if (val !== undefined) q.setAnswer(item.meta.name, val);

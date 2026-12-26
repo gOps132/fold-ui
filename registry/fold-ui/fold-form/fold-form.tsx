@@ -281,13 +281,15 @@ export function FoldForm({
       onInvalidSubmit?.(nextErrors, event);
 
       const firstName = invalidNames[0];
-      const firstId = fieldsRef.current.get(firstName)?.id;
-      const target =
-        (firstId
-          ? formEl?.ownerDocument.getElementById(firstId)
-          : null) ??
-        formEl?.querySelector<HTMLElement>(`[name="${firstName}"]`);
-      target?.focus();
+      if (firstName !== undefined) {
+        const firstId = fieldsRef.current.get(firstName)?.id;
+        const target =
+          (firstId
+            ? formEl?.ownerDocument.getElementById(firstId)
+            : null) ??
+          formEl?.querySelector<HTMLElement>(`[name="${firstName}"]`);
+        target?.focus();
+      }
       return;
     }
 

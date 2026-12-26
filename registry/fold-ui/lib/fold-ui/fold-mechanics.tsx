@@ -47,7 +47,9 @@ type P = [number, number];
 /** The part of a polygon where `keep` is positive. */
 export const cut = (poly: P[], keep: (p: P) => number): P[] =>
   poly.flatMap((p, i) => {
-    const q = poly[(i + 1) % poly.length], a = keep(p), b = keep(q), out: P[] = a >= 0 ? [p] : [];
+    const q = poly[(i + 1) % poly.length];
+    if (!q) return [];
+    const a = keep(p), b = keep(q), out: P[] = a >= 0 ? [p] : [];
     if (a >= 0 !== b >= 0) out.push([p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]);
     return out;
   });
@@ -68,9 +70,9 @@ export function peeler(box: HTMLElement, under: HTMLElement, svg: SVGSVGElement)
     under.style.clipPath = `polygon(${str(cut(sheet, (p) => m - at(p)), "px") || "0 0"})`;
     const over = cut(sheet, (p) => m - at(p)).map((p): P => { const k = 2 * (m - at(p)); return [p[0] + k * n[0], p[1] + k * n[1]]; });
     svg.style.overflow = sweep ? "hidden" : "visible";
-    cast.setAttribute("points", str(over, "", 3 * n[0], 3 * n[1] + 3));
-    flap.setAttribute("points", str(over));
-    dim.setAttribute("points", str(over));
+    cast?.setAttribute("points", str(over, "", 3 * n[0], 3 * n[1] + 3));
+    flap?.setAttribute("points", str(over));
+    dim?.setAttribute("points", str(over));
   };
   const step = (now: number) => {
     const dt = Math.min(0.032, (now - last) / 1000) / 4;
@@ -82,7 +84,7 @@ export function peeler(box: HTMLElement, under: HTMLElement, svg: SVGSVGElement)
       d = [sweep.from[0] + (end[0] - sweep.from[0]) * e, sweep.from[1] + (end[1] - sweep.from[1]) * e];
       if (t === 1) { const { done } = sweep; sweep = null; done(); d = [0, 0]; v = [0, 0]; }
     } else {
-      const to = next ? [0, 0] : goal;
+      const to: P = next ? [0, 0] : goal;
       for (let i = 0; i < 4; i++) for (const a of [0, 1] as const) { v[a] += (260 * (to[a] - d[a]) - 24 * v[a]) * dt; d[a] += v[a] * dt; }
       // A sheet can't be pulled outward past its own corner.
       for (const a of [0, 1] as const) if (d[a] * (c[a] ? -1 : 1) < 0) { d[a] = 0; v[a] = 0; }
@@ -161,12 +163,12 @@ export function pleat(panels: (HTMLElement | null)[], sizes: number[], angles: n
   let at = 0, z = 0;
   panels.forEach((el, i) => {
     if (!el) return;
-    const away = (i % 2 === 0) !== raised, a = angles[i], r = a * rad;
+    const away = (i % 2 === 0) !== raised, a = angles[i] ?? 0, size = sizes[i] ?? 0, r = a * rad;
     const turn = axis === "x" ? `rotateY(${away ? a : -a}deg)` : `rotateX(${away ? -a : a}deg)`;
     el.style.transform = axis === "x" ? `translate3d(${at.toFixed(2)}px,0,${z.toFixed(2)}px) ${turn}` : `translate3d(0,${at.toFixed(2)}px,${z.toFixed(2)}px) ${turn}`;
     el.style.setProperty("--dim", (Math.sin(r) * (away ? 0.42 : 0.14)).toFixed(3));
-    z += (away ? -1 : 1) * sizes[i] * Math.sin(r);
-    at += sizes[i] * Math.cos(r);
+    z += (away ? -1 : 1) * size * Math.sin(r);
+    at += size * Math.cos(r);
   });
   return at;
 }

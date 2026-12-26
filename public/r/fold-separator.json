@@ -3,11 +3,20 @@
   "name": "fold-separator",
   "title": "Fold Separator",
   "description": "Static paper crease line dividing content horizontally or vertically.",
+  "dependencies": [
+    "clsx",
+    "tailwind-merge"
+  ],
   "files": [
     {
       "path": "registry/fold-ui/fold-separator/fold-separator.tsx",
       "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldSeparatorOrientation = \"horizontal\" | \"vertical\";\nexport type FoldSeparatorVariant = \"crease\" | \"valley\" | \"mountain\";\n\nexport type FoldSeparatorProps = React.HTMLAttributes<HTMLDivElement> & {\n  /** Axis of the paper crease. */\n  orientation?: FoldSeparatorOrientation;\n  /** When true, marks the divider decorative (`role=\"none\"`). */\n  decorative?: boolean;\n  /** Crease ridge style: valley (pressed in), mountain (lifted ridge), or default crease. */\n  variant?: FoldSeparatorVariant;\n  /** Optional short label resting along the crease. */\n  label?: React.ReactNode;\n  /** Mutes the crease visually. */\n  disabled?: boolean;\n};\n\n/**\n * Static paper crease line separating sections or inline actions.\n * Renders `role=\"none\"` when decorative and `role=\"separator\"` with\n * `aria-orientation` otherwise.\n */\nexport const FoldSeparator = React.forwardRef<HTMLDivElement, FoldSeparatorProps>(\n  function FoldSeparator(\n    {\n      orientation = \"horizontal\",\n      decorative = true,\n      variant = \"crease\",\n      label,\n      disabled = false,\n      className,\n      ...rest\n    },\n    ref,\n  ) {\n    const labelled = label !== undefined && label !== null && label !== \"\";\n    const ariaProps = decorative\n      ? { role: \"none\" as const }\n      : {\n          role: \"separator\" as const,\n          \"aria-orientation\": orientation,\n        };\n\n    return (\n      <div\n        ref={ref}\n        {...ariaProps}\n        data-fold-component=\"separator\"\n        data-orientation={orientation}\n        data-variant={variant}\n        data-labelled={labelled ? \"true\" : undefined}\n        data-disabled={disabled ? \"true\" : undefined}\n        aria-disabled={disabled ? \"true\" : undefined}\n        className={cn(\"fold-sep\", className)}\n        {...rest}\n      >\n        {labelled ? (\n          <>\n            <span className=\"fold-sep-line\" aria-hidden=\"true\" />\n            <span className=\"fold-sep-label\">{label}</span>\n            <span className=\"fold-sep-line\" aria-hidden=\"true\" />\n          </>\n        ) : null}\n      </div>\n    );\n  },\n);\n",
       "type": "registry:ui"
+    },
+    {
+      "path": "lib/utils.ts",
+      "content": "import { clsx, type ClassValue } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\nexport function cn(...inputs: ClassValue[]) {\n  return twMerge(clsx(inputs));\n}\n",
+      "type": "registry:lib"
     }
   ],
   "cssVars": {

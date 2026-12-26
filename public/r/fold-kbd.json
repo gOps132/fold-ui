@@ -3,11 +3,20 @@
   "name": "fold-kbd",
   "title": "Fold Kbd",
   "description": "Pressed cut-paper keyboard shortcut keycaps using semantic kbd elements and zero-blur base edges.",
+  "dependencies": [
+    "clsx",
+    "tailwind-merge"
+  ],
   "files": [
     {
       "path": "registry/fold-ui/fold-kbd/fold-kbd.tsx",
       "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldKbdProps = React.ComponentPropsWithoutRef<\"kbd\"> & {\n  /** Paper fibre grain opacity, 0 to 1. */\n  grain?: number;\n};\n\n/**\n * Pressed cut-paper keycap using semantic `<kbd>` with a crisp zero-blur edge.\n */\nexport const FoldKbd = React.forwardRef<HTMLElement, FoldKbdProps>(function FoldKbd(\n  { grain, className, style, children, ...rest },\n  ref,\n) {\n  const vars =\n    grain === undefined\n      ? style\n      : ({ \"--fold-grain\": Math.min(1, Math.max(0, grain)), ...style } as React.CSSProperties);\n\n  return (\n    <kbd\n      ref={ref}\n      data-slot=\"kbd\"\n      data-fold-component=\"kbd\"\n      className={cn(\"fold-kbd\", className)}\n      style={vars}\n      {...rest}\n    >\n      <span className=\"relative z-10 inline-flex items-center gap-1\">{children}</span>\n    </kbd>\n  );\n});\n\nexport type FoldKbdGroupProps = React.ComponentPropsWithoutRef<\"kbd\">;\n\nexport const FoldKbdGroup = React.forwardRef<HTMLElement, FoldKbdGroupProps>(function FoldKbdGroup(\n  { className, ...rest },\n  ref,\n) {\n  return (\n    <kbd\n      ref={ref}\n      data-slot=\"kbd-group\"\n      className={cn(\"fold-kbd-group\", className)}\n      {...rest}\n    />\n  );\n});\n",
       "type": "registry:ui"
+    },
+    {
+      "path": "lib/utils.ts",
+      "content": "import { clsx, type ClassValue } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\nexport function cn(...inputs: ClassValue[]) {\n  return twMerge(clsx(inputs));\n}\n",
+      "type": "registry:lib"
     }
   ],
   "cssVars": {

@@ -22,10 +22,15 @@ export function snapshot(live: HTMLElement) {
   const copy = live.cloneNode(true) as HTMLElement;
   const drawn = copy.querySelectorAll("canvas");
   live.querySelectorAll("canvas").forEach((c, i) => {
-    if (c.width && c.height) drawn[i].getContext("2d")?.drawImage(c, 0, 0);
+    if (c.width && c.height) drawn[i]?.getContext("2d")?.drawImage(c, 0, 0);
   });
   const fields = copy.querySelectorAll("input");
-  live.querySelectorAll("input").forEach((f, i) => { fields[i].value = f.value; fields[i].checked = f.checked; });
+  live.querySelectorAll("input").forEach((f, i) => {
+    const field = fields[i];
+    if (!field) return;
+    field.value = f.value;
+    field.checked = f.checked;
+  });
   [copy, ...copy.querySelectorAll("[id],[name]")].forEach((n) => { n.removeAttribute("id"); n.removeAttribute("name"); });
   copy.style.opacity = "";
   return copy;
@@ -33,7 +38,7 @@ export function snapshot(live: HTMLElement) {
 function again(copy: HTMLElement) {
   const next = copy.cloneNode(true) as HTMLElement;
   const to = next.querySelectorAll("canvas");
-  copy.querySelectorAll("canvas").forEach((c, i) => { if (c.width && c.height) to[i].getContext("2d")?.drawImage(c, 0, 0); });
+  copy.querySelectorAll("canvas").forEach((c, i) => { if (c.width && c.height) to[i]?.getContext("2d")?.drawImage(c, 0, 0); });
   return next;
 }
 
@@ -160,13 +165,16 @@ export function foldSwap(scene: HTMLElement, live: HTMLElement, old: HTMLElement
     }
     case "crease": {
       // One crease crosses the sheet; what it has passed lies mirrored on top, showing the back.
-      const n = [Math.cos((fold.angle * Math.PI) / 180), Math.sin((fold.angle * Math.PI) / 180)];
-      const dot = (p: number[]) => p[0] * n[0] + p[1] * n[1];
-      const sheet = [[0, 0], [W, 0], [W, H], [0, H]];
+      type Point = [number, number];
+      const n: Point = [Math.cos((fold.angle * Math.PI) / 180), Math.sin((fold.angle * Math.PI) / 180)];
+      const dot = (p: Point) => p[0] * n[0] + p[1] * n[1];
+      const sheet: Point[] = [[0, 0], [W, 0], [W, H], [0, H]];
       const lo = Math.min(...sheet.map(dot)), hi = Math.max(...sheet.map(dot));
-      const cut = (poly: number[][], keep: (p: number[]) => number) =>
+      const cut = (poly: Point[], keep: (p: Point) => number): Point[] =>
         poly.flatMap((p, i) => {
-          const q = poly[(i + 1) % poly.length], a = keep(p), b = keep(q), out = a >= 0 ? [p] : [];
+          const q = poly[(i + 1) % poly.length];
+          if (!q) return [];
+          const a = keep(p), b = keep(q), out: Point[] = a >= 0 ? [p] : [];
           if (a >= 0 !== b >= 0) out.push([p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]);
           return out;
         });
@@ -176,15 +184,18 @@ export function foldSwap(scene: HTMLElement, live: HTMLElement, old: HTMLElement
       const ns = "http://www.w3.org/2000/svg";
       const svg = document.createElementNS(ns, "svg");
       svg.setAttribute("style", `position:absolute;inset:0;width:${W}px;height:${H}px;overflow:hidden`);
-      const [cast, back, dim] = ["rgb(var(--fold-shade) / .14)", tint, "rgb(var(--fold-shade) / .07)"].map((fill) => {
+      const makePoly = (fill: string) => {
         const p = document.createElementNS(ns, "polygon");
         p.setAttribute("style", `fill:${fill}`);
         svg.append(p);
         return p;
-      });
+      };
+      const cast = makePoly("rgb(var(--fold-shade) / .14)");
+      const back = makePoly(tint);
+      const dim = makePoly("rgb(var(--fold-shade) / .07)");
       dim.style.stroke = "rgb(var(--fold-shade) / .35)";
       top.append(svg);
-      const str = (poly: number[][], dx = 0, dy = 0, unit = "") => poly.map((p) => `${(p[0] + dx).toFixed(1)}${unit} ${(p[1] + dy).toFixed(1)}${unit}`).join(",");
+      const str = (poly: Point[], dx = 0, dy = 0, unit = "") => poly.map((p) => `${(p[0] + dx).toFixed(1)}${unit} ${(p[1] + dy).toFixed(1)}${unit}`).join(",");
       const from = performance.now();
       const step = (now: number) => {
         const t = Math.min(1, Math.max(0, (now - from) / ms));
@@ -192,7 +203,7 @@ export function foldSwap(scene: HTMLElement, live: HTMLElement, old: HTMLElement
         const d = lo + (hi - lo) * e;
         if (t === 1) return end();
         rest.style.clipPath = `polygon(${str(cut(sheet, (p) => dot(p) - d), 0, 0, "px")})`;
-        const over = cut(sheet, (p) => d - dot(p)).map((p) => { const k = 2 * (d - dot(p)); return [p[0] + k * n[0], p[1] + k * n[1]]; });
+        const over = cut(sheet, (p) => d - dot(p)).map((p): Point => { const k = 2 * (d - dot(p)); return [p[0] + k * n[0], p[1] + k * n[1]]; });
         cast.setAttribute("points", str(over, 5 * n[0], 5 * n[1] + 3));
         back.setAttribute("points", str(over));
         dim.setAttribute("points", str(over));

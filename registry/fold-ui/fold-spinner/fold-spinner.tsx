@@ -104,7 +104,9 @@ export const FoldSpinner = React.forwardRef<HTMLDivElement, FoldSpinnerProps>(
             el.style.setProperty("--fold-flap-fade", local >= 0.5 ? "1" : "0");
           } else {
             const angle = local * 180;
-            const { axis, sign } = FLAP_AXES[i];
+            const flapAxis = FLAP_AXES[i];
+            if (!flapAxis) continue;
+            const { axis, sign } = flapAxis;
             el.style.transform =
               angle > 0.1 ? `rotate${axis}(${(sign * angle).toFixed(2)}deg)` : "";
             el.style.setProperty("--dim", (Math.sin(angle * RAD) * 0.3).toFixed(3));
