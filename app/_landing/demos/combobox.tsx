@@ -15,7 +15,7 @@ export default function ComboboxDemo() {
   const [value, setValue] = React.useState("kozo");
 
   return (
-    <div className="w-full max-w-xs">
+    <div className="w-full max-w-sm">
       <FoldCombobox
         label="Paper stock"
         name="paperStock"

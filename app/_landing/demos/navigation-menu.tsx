@@ -44,8 +44,8 @@ export function NavigationMenuDemo() {
                       setSelected(stock.title);
                     }}
                   >
-                    <span className="text-sm font-medium">{stock.title}</span>
-                    <span className="text-xs text-[var(--fold-ink-muted)]">{stock.note}</span>
+                    <span className="font-[family-name:var(--d-serif)] text-xl">{stock.title}</span>
+                    <span className="text-sm text-[var(--fold-ink-muted)]">{stock.note}</span>
                   </FoldNavigationMenuLink>
                 ))}
               </div>
@@ -66,8 +66,8 @@ export function NavigationMenuDemo() {
                       setSelected(guide.title);
                     }}
                   >
-                    <span className="text-sm font-medium">{guide.title}</span>
-                    <span className="text-xs text-[var(--fold-ink-muted)]">{guide.note}</span>
+                    <span className="font-[family-name:var(--d-serif)] text-xl">{guide.title}</span>
+                    <span className="text-sm text-[var(--fold-ink-muted)]">{guide.note}</span>
                   </FoldNavigationMenuLink>
                 ))}
               </div>

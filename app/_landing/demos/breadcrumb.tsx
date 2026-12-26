@@ -15,7 +15,7 @@ export function BreadcrumbDemo() {
   const [current, setCurrent] = React.useState("Breadcrumb");
 
   return (
-    <div className="mx-auto grid max-w-lg justify-items-center gap-4">
+    <div className="mx-auto grid w-full max-w-xl justify-items-center gap-4">
       <div className="w-full border border-[var(--fold-ink)] bg-[var(--fold-surface)] px-4 py-2">
         <FoldBreadcrumb>
           <FoldBreadcrumbList>
@@ -59,7 +59,7 @@ export function BreadcrumbDemo() {
           </FoldBreadcrumbList>
         </FoldBreadcrumb>
       </div>
-      <p className="text-sm text-[var(--fold-ink-muted)]">
+      <p className="d-note-line">
         Current page: <span className="font-medium text-[var(--fold-ink)]">{current}</span>
       </p>
     </div>

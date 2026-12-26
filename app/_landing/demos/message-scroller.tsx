@@ -81,7 +81,7 @@ export default function Demo() {
           type="button"
           disabled={streaming}
           onClick={streamReply}
-          className="inline-flex min-h-11 items-center border border-[var(--fold-rule-strong)] bg-[var(--fold-surface)] px-3 text-xs font-medium text-[var(--fold-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)] disabled:opacity-50"
+          className="d-act disabled:opacity-50"
         >
           {streaming ? "Streaming..." : "Stream reply"}
         </button>

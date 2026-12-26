@@ -29,12 +29,7 @@ export function SheetDemo() {
             type="button"
             aria-pressed={side === edge}
             onClick={() => setSide(edge)}
-            className="min-h-11 border border-[var(--fold-ink)] px-3 text-sm font-medium capitalize transition-colors"
-            style={
-              side === edge
-                ? { background: "var(--fold-ink)", color: "var(--fold-surface)" }
-                : { background: "var(--fold-surface)", color: "var(--fold-ink)" }
-            }
+            className="d-act capitalize"
           >
             {edge}
           </button>
@@ -49,13 +44,13 @@ export function SheetDemo() {
             <FoldSheetDescription>Choose paper stock for this batch.</FoldSheetDescription>
           </FoldSheetHeader>
 
-          <label className="grid gap-1.5 text-sm font-medium">
+          <label className="d-panel-label">
             <span>Paper stock</span>
             <input
               type="text"
               value={stock}
               onChange={(e) => setStock(e.target.value)}
-              className="min-h-11 border border-[var(--fold-ink)] bg-[var(--fold-surface)] px-3 text-sm text-[var(--fold-ink)]"
+              className="d-panel-input"
             />
           </label>
 
@@ -66,7 +61,7 @@ export function SheetDemo() {
       </FoldSheet>
 
       {saved && (
-        <p className="text-center text-sm text-[var(--fold-ink-muted)]" role="status">
+        <p className="d-note-line" role="status">
           Saved {saved}
         </p>
       )}

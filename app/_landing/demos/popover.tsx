@@ -16,25 +16,25 @@ export default function Demo() {
     <div className="grid justify-items-center gap-3">
       <FoldPopover grain={0}>
         <FoldPopoverTrigger>Sheet cut ({width} × {height} cm)</FoldPopoverTrigger>
-        <FoldPopoverContent aria-label="Sheet dimensions" className="w-64">
+        <FoldPopoverContent aria-label="Sheet dimensions" className="w-72">
           <div className="grid gap-3">
-            <div className="text-sm font-medium">Custom sheet trim</div>
-            <label className="grid grid-cols-[4rem_1fr] items-center gap-2 text-xs">
+            <div className="d-panel-title">Custom sheet trim</div>
+            <label className="d-panel-label grid-cols-[5rem_1fr] items-center">
               <span>Width</span>
               <input
                 type="number"
                 value={width}
                 onChange={(e) => setWidth(e.target.value)}
-                className="min-h-11 w-full min-w-0 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2 text-sm text-[var(--fold-ink)]"
+                className="d-panel-input"
               />
             </label>
-            <label className="grid grid-cols-[4rem_1fr] items-center gap-2 text-xs">
+            <label className="d-panel-label grid-cols-[5rem_1fr] items-center">
               <span>Height</span>
               <input
                 type="number"
                 value={height}
                 onChange={(e) => setHeight(e.target.value)}
-                className="min-h-11 w-full min-w-0 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2 text-sm text-[var(--fold-ink)]"
+                className="d-panel-input"
               />
             </label>
             <div className="flex justify-end">

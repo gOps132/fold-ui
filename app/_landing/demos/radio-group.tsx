@@ -9,7 +9,7 @@ import {
 export default function Demo() {
   const [fibre, setFibre] = React.useState("kozo");
   return (
-    <div className="w-full max-w-sm">
+    <div className="w-full max-w-md">
       <FoldRadioGroup
         name="fibre"
         aria-label="Paper fibre"

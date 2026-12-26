@@ -36,7 +36,7 @@ export default function Demo() {
               type="button"
               aria-pressed={endorsed}
               onClick={() => setEndorsed((v) => !v)}
-              className="inline-flex min-h-11 items-center gap-1.5 border border-[var(--sheet-rule,var(--fold-rule))] px-2.5 text-xs font-medium text-[var(--sheet-fg,var(--fold-on-ink))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)]"
+              className="inline-flex min-h-11 items-center gap-1.5 border border-[var(--fold-ink)] bg-[var(--fold-surface)] px-3 text-[0.9375rem] text-[var(--fold-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)]"
             >
               <span>Approved</span>
               <span>{endorsed ? 2 : 1}</span>

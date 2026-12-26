@@ -8,7 +8,7 @@ export default function Demo() {
   const [range, setRange] = React.useState([30, 80]);
 
   return (
-    <div className="grid w-full max-w-sm gap-6">
+    <div className="grid w-full max-w-md gap-8">
       <FoldSlider
         label="Paper weight"
         name="weight"

@@ -13,7 +13,7 @@ import {
 
 export default function Demo() {
   return (
-    <div className="mx-auto w-full max-w-md border border-[var(--fold-rule)] bg-[var(--fold-surface)] p-4">
+    <div className="mx-auto w-full max-w-lg border border-[var(--fold-ink)] bg-[var(--fold-surface)] p-5 shadow-[6px_6px_0_var(--fold-back)]">
       <FoldTrace aria-label="Build trace">
         <FoldTraceLine status="done">
           <FoldTraceIcon />

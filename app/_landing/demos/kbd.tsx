@@ -10,13 +10,13 @@ const SHORTCUTS = [
 
 export default function Demo() {
   return (
-    <div className="grid w-full max-w-xs gap-3">
+    <div className="grid w-full max-w-sm gap-4">
       {SHORTCUTS.map((item) => (
         <div
           key={item.label}
-          className="flex items-center justify-between gap-4 border-b border-[var(--fold-rule)] pb-2.5 text-sm"
+          className="flex items-center justify-between gap-4 border-b border-[var(--fold-rule)] pb-3.5 font-[family-name:var(--d-serif)] text-xl"
         >
-          <span className="text-[var(--fold-ink-muted)]">{item.label}</span>
+          <span className="">{item.label}</span>
           <FoldKbdGroup>
             {item.keys.map((k, idx) => (
               <span key={k} className="inline-flex items-center gap-1">

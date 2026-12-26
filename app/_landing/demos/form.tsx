@@ -22,7 +22,7 @@ export default function Demo() {
     >
       <FoldFormField
         name="recipient"
-        label={<span className="text-base">Recipient</span>}
+        label={<span className="font-[family-name:var(--d-serif)] text-[1.375rem]">Recipient</span>}
         required="Enter a name for the parcel."
       >
         {(field) => (
@@ -36,7 +36,7 @@ export default function Demo() {
       </FoldFormField>
       <FoldFormField
         name="email"
-        label={<span className="text-base">Email</span>}
+        label={<span className="font-[family-name:var(--d-serif)] text-[1.375rem]">Email</span>}
         required="Enter an email for tracking."
         validate={(value) =>
           isEmail(value) ? undefined : "Enter an email like name@example.com."

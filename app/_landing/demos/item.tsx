@@ -32,7 +32,6 @@ export default function Demo() {
         </FoldItemContent>
         <FoldItemActions>
           <FoldButton
-            size="sm"
             variant={added ? "ink" : "secondary"}
             onClick={() => setAdded((v) => !v)}
           >

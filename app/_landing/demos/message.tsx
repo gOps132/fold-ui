@@ -52,7 +52,7 @@ export default function Demo() {
             <button
               type="button"
               onClick={() => setCopied((v) => !v)}
-              className="inline-flex min-h-11 items-center gap-1.5 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2.5 text-xs font-medium text-[var(--fold-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)]"
+              className="d-act"
             >
               {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
               <span>{copied ? "Copied" : "Copy"}</span>
@@ -60,7 +60,7 @@ export default function Demo() {
             <button
               type="button"
               onClick={() => setRegenerated((v) => !v)}
-              className="inline-flex min-h-11 items-center gap-1.5 border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-2.5 text-xs font-medium text-[var(--fold-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)]"
+              className="d-act"
             >
               <RotateCcw size={14} aria-hidden="true" />
               <span>Retry</span>

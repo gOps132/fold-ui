@@ -16,8 +16,8 @@ const NOTES = [
 
 export function ScrollAreaDemo() {
   return (
-    <div className="w-full max-w-sm">
-      <FoldScrollArea label="Origami fold glossary" className="h-56 w-full">
+    <div className="w-full max-w-md">
+      <FoldScrollArea label="Origami fold glossary" className="h-72 w-full">
         <div className="grid gap-2.5 p-4 pe-6 text-start">
           <p className="m-0 text-xs font-semibold uppercase tracking-wider text-[var(--fold-ink-muted)]">
             Fold glossary
@@ -28,9 +28,9 @@ export function ScrollAreaDemo() {
               <div className="grid gap-0.5">
                 <div className="flex items-baseline gap-2">
                   <span className="font-mono text-xs text-[var(--fold-ink-muted)]">{item.id}</span>
-                  <span className="text-sm font-medium text-[var(--fold-ink)]">{item.title}</span>
+                  <span className="font-[family-name:var(--d-serif)] text-xl text-[var(--fold-ink)]">{item.title}</span>
                 </div>
-                <p className="m-0 text-xs text-[var(--fold-ink-muted)]">{item.detail}</p>
+                <p className="m-0 text-[0.9375rem] text-[var(--fold-ink-muted)]">{item.detail}</p>
               </div>
             </div>
           ))}

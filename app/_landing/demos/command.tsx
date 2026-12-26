@@ -48,12 +48,12 @@ export default function CommandDemo() {
         </FoldCommandList>
       </FoldCommand>
 
-      <div className="flex items-center justify-between gap-2 text-xs text-[var(--fold-ink-muted)]">
+      <div className="flex items-center justify-between gap-2 d-note-line">
         <span role="status">Last: {lastAction}</span>
         <button
           type="button"
           onClick={() => setDialogOpen(true)}
-          className="inline-flex min-h-11 cursor-pointer items-center border border-[var(--fold-rule-strong)] bg-[var(--fold-surface)] px-3 text-xs font-medium text-[var(--fold-ink)]"
+          className="d-act"
         >
           Open dialog
         </button>

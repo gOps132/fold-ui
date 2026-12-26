@@ -11,7 +11,7 @@ import {
 export default function Demo() {
   const [fibre, setFibre] = useState("kozo");
   return (
-    <div className="grid w-[min(20rem,100%)] gap-2">
+    <div className="grid w-[min(24rem,100%)] gap-2">
       <FoldNativeSelect
         name="fibre"
         aria-label="Paper fibre"
@@ -27,7 +27,7 @@ export default function Demo() {
           <FoldNativeSelectOption value="kozo-gampi">Kozo and gampi blend</FoldNativeSelectOption>
         </FoldNativeSelectOptGroup>
       </FoldNativeSelect>
-      <span className="text-sm text-[var(--fold-ink-muted)]">Selected: {fibre}</span>
+      <span className="d-note-line">Selected: {fibre}</span>
     </div>
   );
 }

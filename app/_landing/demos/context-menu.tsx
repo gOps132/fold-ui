@@ -25,9 +25,9 @@ export default function Demo() {
   return (
     <div className="grid w-full max-w-sm justify-items-center gap-3">
       <FoldContextMenu className="w-full">
-        <FoldContextMenuTrigger className="flex min-h-36 w-full flex-col items-center justify-center gap-1 px-6 py-8 text-center">
-          <span className="text-base font-medium">Specimen sheet</span>
-          <span className="text-sm text-[var(--fold-ink-muted)]">{status}</span>
+        <FoldContextMenuTrigger className="flex w-full flex-col items-center justify-center gap-1 px-6 py-8 text-center">
+          <span className="d-ctx-name">Specimen sheet</span>
+          <span className="d-note-line">{status}</span>
         </FoldContextMenuTrigger>
         <FoldContextMenuContent>
           <FoldContextMenuLabel>Sheet</FoldContextMenuLabel>

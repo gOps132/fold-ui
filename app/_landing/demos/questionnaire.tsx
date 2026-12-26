@@ -97,7 +97,7 @@ export default function Demo() {
       {result && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 border border-[var(--fold-rule)] bg-[var(--fold-stage)] px-3.5 py-2.5 text-xs text-[var(--fold-ink)]"
+          className="flex flex-wrap items-center justify-between gap-2 border border-[var(--fold-ink)] bg-[var(--fold-stage)] px-3.5 py-2.5 text-[0.9375rem] text-[var(--fold-ink)]"
         >
           <span>
             Recorded: {String(result.stock ?? "none")}

@@ -242,6 +242,7 @@ export function ShowcaseSection({
             ref={face}
             className="d-face"
             data-fold-boundary=""
+            data-show={shownEntry.id}
             data-side={side}
             style={{ "--tint": shownEntry.tint } as React.CSSProperties}
           >

@@ -1,0 +1,298 @@
+/*
+ * Stage styling for the component demos, matched to the reference set
+ * (menu, select, number, dialog): 4rem controls, serif names, sans detail,
+ * ink outline, one paper detail each. Unlayered on purpose so it beats the
+ * registry's component layer and utilities. Panels portal to <body>, so those
+ * rules are keyed on component classes; everything on the stage is keyed on
+ * the face so the reference demos are left alone.
+ */
+:root {
+  --d-serif: var(--font-mincho), "Hiragino Mincho ProN", serif;
+  --d-sans: var(--font-kaku), var(--font-sans), sans-serif;
+  --d-paper-2: color-mix(in srgb, var(--fold-back) 45%, var(--sheet));
+}
+.d-face { --d-under: var(--sheet); }
+.d-face[data-side="back"] { --d-under: var(--tint); }
+.d-face[data-show] { --fold-rule-strong: var(--ink); }
+
+/* ---- shared pieces ---- */
+
+/* Names: serif, reference size. */
+.d-face[data-show] :is(
+  .fold-toggle, .fold-toggle-item, .fold-button-group-text, .fold-button-group .fold-btn,
+  .d-ctx-name, .fold-menubar-trigger, .fold-navmenu-trigger, .fold-pagination-link,
+  .fold-pagination-label, .fold-combobox-input, .fold-native-select-control, .fold-date-picker-trigger,
+  .fold-radio-label, .fold-label, .fold-form-label, .fold-textarea-label, .fold-slider-label,
+  .fold-combobox-label, .fold-date-picker-label, .fold-alert-title, .fold-item-title,
+  .fold-empty-title, .fold-chart-title, .fold-code-block-title, .fold-sidesheet-trigger,
+  .fold-popover-trigger, .fold-alert-dialog-trigger, .fold-hovercard-trigger, .fold-sidebar-btn,
+  .fold-collapsible-trigger, .fold-table-wrap caption, .fold-questionnaire legend
+) { font-family: var(--d-serif); font-weight: 400; }
+
+.d-face[data-show] :is(.fold-label, .fold-form-label, .fold-textarea-label, .fold-slider-label,
+  .fold-combobox-label, .fold-date-picker-label) { font-size: 1.375rem; line-height: 1.25; }
+
+.d-face[data-show] :is(.fold-radio-detail, .fold-textarea-hint, .fold-date-picker-hint,
+  .fold-form-description, .fold-slider-readout) { font-family: var(--d-sans); font-size: 0.9375rem; }
+
+/* 4rem controls with an ink outline. */
+.d-face[data-show] :is(.fold-combobox-input, .fold-native-select-control, .fold-date-picker-trigger,
+  input.fold-input, .d-input, .fold-input-group-input) {
+  min-height: 4rem; font-family: var(--d-serif); font-size: 1.375rem; padding-inline: 1.25rem;
+}
+.d-face[data-show] :is(input.fold-input, .d-input) { border: 1px solid var(--ink); background: var(--sheet); }
+.d-face[data-show] :is(.fold-sidesheet-trigger, .fold-popover-trigger, .fold-alert-dialog-trigger) {
+  min-height: 4rem; min-width: min(18rem, 100%); padding-inline: 1.5rem; font-size: 1.375rem;
+  border: 1px solid var(--ink); box-shadow: 6px 6px 0 var(--fold-back);
+}
+
+/* The one stage button the hand-rolled demos share. */
+.d-act {
+  display: inline-flex; min-height: 3.5rem; align-items: center; justify-content: center; gap: 0.5rem;
+  padding-inline: 1.25rem; border: 1px solid var(--ink); background: var(--sheet); color: var(--ink);
+  font-family: var(--d-serif); font-size: 1.25rem; cursor: pointer;
+}
+.d-act:hover, .d-act[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+.d-act:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.d-note-line { font-family: var(--d-sans); font-size: 0.9375rem; color: var(--ink-2); text-align: center; }
+
+/* ---- actions ---- */
+
+/* button group: one strip, the text cell on the second paper */
+.d-face[data-show="fold-button-group"] .fold-button-group { min-height: 4rem; box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-button-group"] .fold-button-group > * { min-height: 4rem; font-size: 1.375rem; }
+.d-face[data-show="fold-button-group"] .fold-btn { min-width: 4rem; padding-inline: 1.125rem; }
+.d-face[data-show="fold-button-group"] .fold-button-group-text { padding-inline: 1.25rem; background: var(--d-paper-2); }
+
+/* toggle: second paper shows when a toggle is off */
+.d-face[data-show="fold-toggle"] .fold-toggle { min-height: 4rem; min-width: 4rem; font-size: 1.375rem; }
+.d-face[data-show="fold-toggle"] .fold-toggle { padding-inline: 1.5rem; }
+.d-face[data-show="fold-toggle"] .fold-toggle-face { border: 1px solid var(--ink); }
+.d-face[data-show="fold-toggle"] .fold-toggle { white-space: nowrap; }
+.d-face[data-show="fold-toggle"] .fold-toggle { box-shadow: 5px 5px 0 var(--fold-back); }
+.d-face[data-show="fold-toggle"] svg { width: 1.375rem; height: 1.375rem; }
+
+.d-face[data-show="fold-toggle-group"] .fold-toggle-group { border: 1px solid var(--ink); box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-toggle-group"] .fold-toggle-item { min-height: 4rem; min-width: 5rem; font-size: 1.375rem; padding-inline: 1.25rem; }
+.d-face[data-show="fold-toggle-group"] svg { width: 1.375rem; height: 1.375rem; }
+
+/* ---- menus and navigation ---- */
+
+/* context menu: a solid specimen sheet with a turned corner */
+.d-face[data-show="fold-context-menu"] .fold-ctx-trigger {
+  position: relative; min-height: 14rem; border: 1px solid var(--ink); background: var(--sheet) var(--washi);
+}
+.d-face[data-show="fold-context-menu"] .fold-ctx-trigger::after {
+  content: ""; position: absolute; top: -1px; right: -1px; width: 0; height: 0;
+  border-style: solid; border-width: 0 2.5rem 2.5rem 0;
+  border-color: transparent var(--d-under) transparent transparent;
+}
+.d-face[data-show="fold-context-menu"] .fold-ctx-trigger::before {
+  content: ""; position: absolute; top: -1px; right: -1px; width: 2.5rem; height: 2.5rem;
+  background: var(--fold-back); clip-path: polygon(0 0, 100% 100%, 0 100%);
+}
+.d-ctx-name { font-family: var(--d-serif); font-size: 1.75rem; }
+
+.fold-ctx-list { width: 17rem; max-width: calc(100vw - 1.5rem); --fold-leaf: 4rem; }
+.fold-ctx-item, .fold-menubar-item, .fold-crumb-menu-item { font-family: var(--d-serif); font-size: 1.25rem; }
+.fold-ctx-label, .fold-menubar-label, .fold-ctx-shortcut, .fold-menubar-shortcut { font-family: var(--d-sans); font-size: 0.875rem; }
+.fold-ctx-row:nth-child(even), .fold-menubar-row:nth-child(even) { --fold-surface: var(--d-paper-2); }
+.fold-menubar-list { width: 17rem; max-width: calc(100vw - 1.5rem); --fold-leaf: 4rem; }
+.fold-crumb-menu { --fold-leaf: 3.5rem; }
+
+.d-face[data-show="fold-menubar"] .fold-menubar { min-height: 4rem; box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-menubar"] .fold-menubar-trigger { min-height: 4rem; padding-inline: 1.5rem; font-size: 1.375rem; }
+
+.d-face[data-show="fold-navigation-menu"] .fold-navmenu { min-height: 4rem; box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-navigation-menu"] :is(.fold-navmenu-trigger, .fold-navmenu-list > li > a) {
+  min-height: 4rem; padding-inline: 1.25rem; font-family: var(--d-serif); font-size: 1.375rem;
+}
+.fold-navmenu-link { min-height: 4rem; font-family: var(--d-serif); font-size: 1.25rem; }
+.fold-navmenu-link :is(small, p, span + span) { font-family: var(--d-sans); font-size: 0.9375rem; }
+
+/* command: serif rows at the reference height */
+.fold-command { border-color: var(--ink); }
+.fold-command-input { min-height: 4rem; font-family: var(--d-serif); font-size: 1.375rem; }
+.fold-command-item { min-height: 3.5rem; font-family: var(--d-serif); font-size: 1.25rem; }
+.fold-command-group-heading, .fold-command-shortcut { font-family: var(--d-sans); font-size: 0.875rem; }
+.d-face[data-show="fold-command"] .fold-command { box-shadow: 6px 6px 0 var(--fold-back); }
+
+/* breadcrumb and pagination */
+.d-face[data-show="fold-breadcrumb"] .fold-crumb-list { font-family: var(--d-serif); font-size: 1.375rem; }
+.d-face[data-show="fold-breadcrumb"] :is(.fold-crumb-link, .fold-crumb-page, .fold-crumb-ellipsis-btn) { min-height: 3.5rem; }
+.d-face[data-show="fold-breadcrumb"] .fold-crumb-page { background: var(--d-paper-2); padding-inline: 0.75rem; }
+.d-face[data-show="fold-breadcrumb"] .fold-crumb-ellipsis-btn { min-width: 3.5rem; border-color: var(--ink); }
+
+.d-face[data-show="fold-pagination"] :is(.fold-pagination-link, .fold-pagination-nav) {
+  min-width: 3.5rem; min-height: 3.5rem; font-size: 1.375rem; border-color: var(--ink);
+}
+.d-face[data-show="fold-pagination"] .fold-pagination-link { box-shadow: 4px 4px 0 var(--fold-back); }
+
+/* ---- forms ---- */
+
+.d-face[data-show="fold-textarea"] .fold-textarea-field { font-family: var(--d-serif); font-size: 1.25rem; min-height: 9rem; }
+.d-face[data-show="fold-textarea"] .fold-textarea-box { border-color: var(--ink); }
+
+.d-face[data-show="fold-input"] .fold-input + .fold-input { box-shadow: none; }
+.d-face[data-show="fold-input"] input.fold-input:enabled, .d-face[data-show="fold-label"] .d-input { box-shadow: 6px 6px 0 var(--fold-back); }
+
+.d-face[data-show="fold-input-group"] .fold-input-group { border-color: var(--ink); box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-input-group"] .fold-input-group-textarea { font-family: var(--d-serif); font-size: 1.25rem; }
+.d-face[data-show="fold-input-group"] .fold-input-group-text { font-size: 0.9375rem; }
+.d-face[data-show="fold-input-group"] .fold-input-group-button { min-height: 3rem; min-width: 3rem; font-family: var(--d-serif); font-size: 1.125rem; }
+
+.d-face[data-show="fold-input-otp"] .fold-otp-slot { width: 3.5rem; height: 4.5rem; }
+.d-face[data-show="fold-input-otp"] .fold-otp-char { font-family: var(--d-serif); font-size: 1.75rem; }
+
+.d-face[data-show="fold-native-select"] .fold-native-select { box-shadow: 6px 6px 0 var(--ink); }
+.d-face[data-show="fold-native-select"] .fold-native-select-icon { width: 4rem; background: var(--fold-back); border-left: 1px solid var(--ink); }
+
+.d-face[data-show="fold-combobox"] .fold-combobox-field { border-color: var(--ink); box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-combobox"] .fold-combobox-btn { min-width: 3rem; min-height: 4rem; }
+.fold-combobox-panel { --fold-leaf: 3.5rem; border-color: var(--ink); }
+.fold-combobox-option { font-family: var(--d-serif); font-size: 1.25rem; border-color: var(--ink); }
+.fold-combobox-option-detail { font-family: var(--d-sans); font-size: 0.875rem; }
+
+.d-face[data-show="fold-radio-group"] .fold-radio-row { min-height: 4.5rem; border-color: var(--ink); }
+.d-face[data-show="fold-radio-group"] .fold-radio-row:nth-child(even) .fold-radio-front { background-color: var(--d-paper-2); }
+.d-face[data-show="fold-radio-group"] .fold-radio-label { font-size: 1.375rem; }
+
+.d-face[data-show="fold-slider"] .fold-slider-track { height: 0.75rem; border-color: var(--ink); }
+.d-face[data-show="fold-slider"] .fold-slider-square { width: 1.75rem; height: 1.75rem; }
+.d-face[data-show="fold-slider"] .fold-slider-readout { font-family: var(--d-serif); font-size: 1.375rem; color: var(--ink); }
+
+.d-face[data-show="fold-date-picker"] .fold-date-picker-field { border-color: var(--ink); box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-date-picker"] .fold-date-picker-clear { min-height: 4rem; min-width: 3.5rem; }
+
+.d-face[data-show="fold-label"] .fold-label { font-size: 1.375rem; }
+
+/* ---- overlays ---- */
+
+.fold-alert-dialog-title, .fold-sidesheet-title { font-family: var(--d-serif); font-size: 1.75rem; font-weight: 400; line-height: 1.2; }
+.fold-alert-dialog-description, .fold-sidesheet-desc { font-size: 1rem; }
+.fold-alert-dialog-content { border-color: var(--ink); max-width: 30rem; }
+:is(.fold-alert-dialog-cancel, .fold-alert-dialog-action, .fold-sidesheet-action, .fold-popover-close) {
+  min-height: 3.5rem; min-width: 7rem; font-family: var(--d-serif); font-size: 1.25rem;
+}
+.d-panel-label { display: grid; gap: 0.375rem; font-family: var(--d-serif); font-size: 1.25rem; }
+.d-panel-input {
+  min-height: 3.5rem; width: 100%; min-width: 0; border: 1px solid var(--ink); background: var(--sheet);
+  color: var(--ink); padding-inline: 0.875rem; font-family: var(--d-serif); font-size: 1.25rem;
+}
+.d-panel-title { font-family: var(--d-serif); font-size: 1.375rem; }
+.fold-popover-content, .fold-hovercard-face { border-color: var(--ink); }
+.fold-popover-close { border: 1px solid var(--ink); }
+
+/* hover card: the trigger is a specimen tag */
+.d-face[data-show="fold-hover-card"] .fold-hovercard-trigger {
+  display: inline-flex; min-height: 4rem; align-items: center; padding-inline: 1.5rem; font-size: 1.375rem;
+  border: 1px solid var(--ink); background: var(--sheet); box-shadow: 6px 6px 0 var(--fold-back); text-decoration: none;
+}
+
+.fold-sonner-title { font-family: var(--d-serif); font-size: 1.25rem; font-weight: 400; }
+.fold-sonner-desc { font-size: 0.9375rem; }
+
+/* ---- surfaces and display ---- */
+
+.d-face[data-show="fold-sidebar"] .fold-sidebar-btn { min-height: 3.5rem; font-size: 1.25rem; }
+
+.d-face[data-show="fold-alert"] .fold-alert { border: 1px solid var(--ink); background: var(--sheet); padding-block: 1.25rem; }
+.d-face[data-show="fold-alert"] .fold-alert + .fold-alert { background: var(--d-paper-2); }
+.d-face[data-show="fold-alert"] .fold-alert-title { font-size: 1.375rem; }
+.d-face[data-show="fold-alert"] .fold-alert-desc { font-size: 0.9375rem; }
+
+.d-face[data-show="fold-collapsible"] .fold-collapsible { border-color: var(--ink); box-shadow: 6px 6px 0 var(--fold-back); }
+
+.d-face[data-show="fold-carousel"] .fold-carousel-stage { border-color: var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+
+.d-face:is([data-show="fold-table"], [data-show="fold-data-table"]) .fold-table-wrap { border-color: var(--ink); background: var(--sheet); }
+.d-face:is([data-show="fold-table"], [data-show="fold-data-table"]) .fold-table { font-size: 1rem; }
+.d-face:is([data-show="fold-table"], [data-show="fold-data-table"]) .fold-table-th { font-family: var(--d-serif); font-size: 1.125rem; font-weight: 400; background: var(--d-paper-2); }
+.d-face:is([data-show="fold-table"], [data-show="fold-data-table"]) .fold-table-td { padding-block: 1rem; }
+.d-face[data-show="fold-data-table"] .fold-data-table-bar .fold-btn { min-height: 4rem; font-family: var(--d-serif); font-size: 1.25rem; }
+
+.d-face[data-show="fold-chart"] .fold-chart { border-color: var(--ink); box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-chart"] .fold-chart-title { font-size: 1.375rem; }
+
+.d-face[data-show="fold-code-block"] .fold-code-block { border-color: var(--ink); box-shadow: 6px 6px 0 var(--ink); }
+
+.d-face[data-show="fold-skeleton"] :is(.fold-skeleton-front, .fold-skeleton-back, .fold-skeleton-block) { border-color: var(--ink); }
+
+.d-face[data-show="fold-spinner"] .fold-spinner { --fold-spin-size: 5rem; gap: 1.25rem; font-family: var(--d-serif); font-size: 1.375rem; }
+
+.d-face[data-show="fold-avatar"] .fold-avatar { width: 4rem; height: 4rem; font-family: var(--d-serif); font-size: 1.25rem; }
+.d-face[data-show="fold-avatar"] .fold-avatar-group-count { width: 4rem; height: 4rem; font-family: var(--d-serif); font-size: 1.25rem; }
+
+.d-face[data-show="fold-badge"] .fold-badge { min-height: 2.75rem; padding-inline: 1rem; border: 1px solid var(--ink); font-family: var(--d-serif); font-size: 1.25rem; font-weight: 400; }
+
+.d-face[data-show="fold-kbd"] .fold-kbd { min-width: 3rem; height: 3rem; font-size: 1.125rem; box-shadow: 3px 3px 0 var(--fold-back); border: 1px solid var(--ink); }
+
+.d-face[data-show="fold-item"] .fold-item { min-height: 5.5rem; }
+.d-face[data-show="fold-item"] .fold-item-group { box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-item"] .fold-item-title { font-size: 1.375rem; }
+.d-face[data-show="fold-item"] .fold-item-description { font-size: 0.9375rem; }
+.d-face[data-show="fold-item"] .fold-item-media { width: 3.5rem; height: 3.5rem; background: var(--d-paper-2); border: 1px solid var(--ink); }
+
+.d-face[data-show="fold-empty"] .fold-empty { border: 1px solid var(--ink); background: var(--sheet); box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-empty"] .fold-empty-title { font-size: 1.75rem; }
+.d-face[data-show="fold-empty"] .fold-empty-description { font-size: 1rem; }
+.d-face[data-show="fold-empty"] .fold-btn { min-height: 3.5rem; font-size: 1.25rem; font-family: var(--d-serif); }
+
+.d-face[data-show="fold-marker"] .fold-marker { min-height: 4rem; font-family: var(--d-serif); font-size: 1.25rem; }
+.d-face[data-show="fold-marker"] .fold-marker[data-variant="border"] { border-color: var(--ink); }
+
+.d-face[data-show="fold-scroll-area"] .fold-scroll { border-color: var(--ink); background: var(--sheet); box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-resizable"] .fold-resize { border-color: var(--ink); box-shadow: 6px 6px 0 var(--fold-back); }
+
+.d-face[data-show="fold-attachment"] .fold-attachment-card { border-color: var(--ink); min-height: 5.5rem; }
+.d-face[data-show="fold-attachment"] [data-fold-attachment-title] { font-family: var(--d-serif); font-size: 1.25rem; font-weight: 400; }
+.d-face[data-show="fold-attachment"] [data-fold-attachment-description] { font-size: 0.9375rem; }
+
+.d-face:is([data-show="fold-bubble"], [data-show="fold-message"], [data-show="fold-message-scroller"]) .fold-bubble { font-family: var(--d-serif); font-size: 1.1875rem; }
+
+.d-face[data-show="fold-questionnaire"] .fold-questionnaire-sheet { border-color: var(--ink); box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-questionnaire"] .fold-questionnaire-choice { min-height: 4rem; font-family: var(--d-serif); font-size: 1.25rem; }
+.d-face[data-show="fold-trace"] .fold-trace-trigger { min-height: 4rem; font-family: var(--d-serif); font-size: 1.25rem; }
+
+/* textarea, questionnaire, trace: the parts that carry their own type utilities */
+.d-face[data-show="fold-textarea"] .fold-textarea { min-height: 9rem; border-color: var(--ink); font-size: 1.25rem; padding: 1rem 1.25rem; box-shadow: 6px 6px 0 var(--fold-back); }
+.d-face[data-show="fold-questionnaire"] h3 { font-family: var(--d-serif); font-size: 1.375rem; font-weight: 400; }
+.d-face[data-show="fold-questionnaire"] .fold-questionnaire-nav { min-height: 3.5rem; min-width: 6rem; font-family: var(--d-serif); font-size: 1.25rem; font-weight: 400; }
+.d-face[data-show="fold-trace"] :is(.fold-trace-line, .fold-trace-trigger) > span:not(.fold-trace-icon) { font-family: var(--d-serif); font-size: 1.125rem; line-height: 1.4; }
+
+.d-face:is([data-show="fold-skeleton"], [data-show="fold-spinner"], [data-show="fold-form"], [data-show="fold-item"]) .fold-btn {
+  min-height: 3.5rem; font-family: var(--d-serif); font-size: 1.25rem; font-weight: 400;
+}
+.d-face[data-show="fold-sidebar"] :is(.fold-sidebar-header, .fold-sidebar-inset > div:first-child > span) { font-family: var(--d-serif); font-size: 1.25rem; }
+.d-face[data-show="fold-sidebar"] .fold-sidebar-header * { font-family: inherit; font-size: inherit; font-weight: 400; }
+
+/* hover card: the sentence reads at the same size as the tooltip's */
+.d-face[data-show="fold-hover-card"] p.d-note-line { font-family: var(--d-serif); font-size: 1.75rem; line-height: 2.75; color: var(--ink); }
+
+.d-face[data-show="fold-combobox"] .fold-combobox, .d-face[data-show="fold-combobox"] .fold-combobox-field { min-width: 0; max-width: 100%; }
+.d-face[data-show="fold-combobox"] .fold-combobox-input { min-width: 0; width: 100%; }
+
+/* toasts and the table's column list are portaled or nested, so they are matched globally */
+.fold-sonner-slip { border-color: var(--ink); }
+.fold-sonner-title { font-family: var(--d-serif); font-size: 1.25rem; font-weight: 400; }
+.fold-sonner-desc { font-family: var(--d-sans); font-size: 0.875rem; }
+.d-face[data-show="fold-data-table"] .fold-menu-item, .d-face[data-show="fold-data-table"] .fold-menu-item span { font-family: var(--d-serif); font-size: 1.125rem; }
+
+@media (max-width: 51.99rem) {
+  .d-face[data-show="fold-menubar"] .fold-menubar-trigger,
+  .d-face[data-show="fold-navigation-menu"] :is(.fold-navmenu-trigger, .fold-navmenu-list > li > a) { padding-inline: 0.625rem; font-size: 1.125rem; }
+  .d-face[data-show="fold-toggle-group"] .fold-toggle-item { min-width: 3.5rem; padding-inline: 0.75rem; font-size: 1.125rem; }
+  .d-face[data-show="fold-button-group"] .fold-button-group > * { font-size: 1.125rem; }
+  .d-face[data-show="fold-button-group"] .fold-btn { min-width: 3rem; padding-inline: 0.75rem; }
+  .d-face[data-show="fold-button-group"] .fold-button-group-text { padding-inline: 0.75rem; }
+  .d-face[data-show="fold-pagination"] :is(.fold-pagination-link, .fold-pagination-nav) { min-width: 2.5rem; min-height: 2.75rem; font-size: 1.125rem; }
+  .d-face[data-show="fold-pagination"] .fold-pagination-list { gap: 0.25rem; }
+  .d-face[data-show="fold-native-select"] select.fold-native-select-control { padding-inline-start: 0.75rem; font-size: 1.125rem; }
+  .d-face[data-show="fold-native-select"] .fold-native-select-icon { width: 3rem; }
+  .d-face[data-show="fold-slider"] .fold-slider-readout { font-size: 1.125rem; white-space: nowrap; }
+  .d-face[data-show="fold-input-otp"] .fold-otp-slot { width: 2.5rem; height: 3.5rem; }
+  .d-face[data-show="fold-input-otp"] .fold-otp-char { font-size: 1.375rem; }
+  .d-face[data-show="fold-breadcrumb"] .fold-crumb-list { font-size: 1.125rem; column-gap: 0.25rem; }
+  .d-face[data-show="fold-breadcrumb"] :is(.fold-crumb-link, .fold-crumb-page, .fold-crumb-ellipsis-btn) { min-height: 2.75rem; }
+  .d-face[data-show="fold-breadcrumb"] .fold-crumb-ellipsis-btn { min-width: 2.75rem; }
+}

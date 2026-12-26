@@ -31,7 +31,7 @@ export default function CarouselDemo() {
   const [index, setIndex] = React.useState(0);
 
   return (
-    <div className="w-full max-w-sm">
+    <div className="w-full max-w-md">
       <FoldCarousel
         aria-label="Paper specimens"
         index={index}
@@ -40,12 +40,12 @@ export default function CarouselDemo() {
         <FoldCarouselContent>
           {SPECIMENS.map((item) => (
             <FoldCarouselItem key={item.code}>
-              <div className="grid gap-2 p-5">
+              <div className="grid gap-3 p-6">
                 <span className="text-xs font-medium tracking-widest text-[var(--fold-ink-muted)]">
                   SPECIMEN {item.code}
                 </span>
-                <p className="text-base font-semibold text-[var(--fold-ink)]">{item.name}</p>
-                <p className="text-sm leading-relaxed text-[var(--fold-ink-muted)]">{item.spec}</p>
+                <p className="font-[family-name:var(--d-serif)] text-2xl text-[var(--fold-ink)]">{item.name}</p>
+                <p className="text-[0.9375rem] leading-relaxed text-[var(--fold-ink-muted)]">{item.spec}</p>
               </div>
             </FoldCarouselItem>
           ))}

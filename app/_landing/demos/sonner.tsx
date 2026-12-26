@@ -22,7 +22,7 @@ export function SonnerDemo() {
       <div className="flex flex-wrap items-center justify-center gap-2">
         <button
           type="button"
-          className="min-h-11 cursor-pointer border border-[var(--fold-ink)] bg-[var(--fold-surface)] px-4 text-sm font-medium text-[var(--fold-ink)] hover:bg-[var(--fold-ink)] hover:text-[var(--fold-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)]"
+          className="d-act"
           onClick={() =>
             toast("Sheet archived", {
               description: "Kozo 30 gsm moved to storage.",
@@ -37,34 +37,34 @@ export function SonnerDemo() {
         </button>
         <button
           type="button"
-          className="min-h-11 cursor-pointer border border-[var(--fold-ink)] bg-[var(--fold-surface)] px-4 text-sm font-medium text-[var(--fold-ink)] hover:bg-[var(--fold-ink)] hover:text-[var(--fold-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)]"
+          className="d-act"
           onClick={() => toast.success("Crease saved", { description: "Pressing schedule updated." })}
         >
           Success
         </button>
         <button
           type="button"
-          className="min-h-11 cursor-pointer border border-[var(--fold-ink)] bg-[var(--fold-surface)] px-4 text-sm font-medium text-[var(--fold-ink)] hover:bg-[var(--fold-ink)] hover:text-[var(--fold-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)]"
+          className="d-act"
           onClick={() => toast.error("Margin too small", { description: "Minimum bleed is 4 mm." })}
         >
           Error
         </button>
         <button
           type="button"
-          className="min-h-11 cursor-pointer border border-[var(--fold-ink)] bg-[var(--fold-surface)] px-4 text-sm font-medium text-[var(--fold-ink)] hover:bg-[var(--fold-ink)] hover:text-[var(--fold-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)]"
+          className="d-act"
           onClick={runPromise}
         >
           Promise
         </button>
         <button
           type="button"
-          className="min-h-11 cursor-pointer border border-[var(--fold-rule-strong)] bg-transparent px-4 text-sm font-medium text-[var(--fold-ink-muted)] hover:border-[var(--fold-ink)] hover:text-[var(--fold-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--fold-accent)]"
+          className="d-act"
           onClick={() => toast.dismiss()}
         >
           Dismiss all
         </button>
       </div>
-      <p className="text-sm text-[var(--fold-ink-muted)]">
+      <p className="d-note-line">
         Last action: <span className="font-medium text-[var(--fold-ink)]">{lastAction}</span>
       </p>
       <FoldSonner closeButton position="bottom-right" />

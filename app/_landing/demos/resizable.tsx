@@ -16,16 +16,16 @@ export function ResizableDemo() {
       <FoldResizable
         layout={layout}
         onLayoutChange={setLayout}
-        className="h-44 w-full"
+        className="h-56 w-full"
       >
         <FoldResizablePanel minSize={24} maxSize={76} className="min-w-0 px-3.5 py-3 text-start sm:px-5 sm:py-4">
           <p className="m-0 break-words text-xs font-semibold uppercase tracking-wider text-[var(--fold-ink-muted)]">
             Front face
           </p>
-          <p className="mt-1.5 text-sm font-medium text-[var(--fold-ink)]">
+          <p className="mt-1.5 font-[family-name:var(--d-serif)] text-3xl text-[var(--fold-ink)]">
             {Math.round(layout[0])}%
           </p>
-          <p className="mt-1 text-xs text-[var(--fold-ink-muted)]">
+          <p className="mt-1 text-[0.9375rem] text-[var(--fold-ink-muted)]">
             Drag the crease or use arrow keys.
           </p>
         </FoldResizablePanel>
@@ -40,10 +40,10 @@ export function ResizableDemo() {
           <p className="m-0 break-words text-xs font-semibold uppercase tracking-wider text-[var(--fold-ink-muted)]">
             Reverse face
           </p>
-          <p className="mt-1.5 text-sm font-medium text-[var(--fold-ink)]">
+          <p className="mt-1.5 font-[family-name:var(--d-serif)] text-3xl text-[var(--fold-ink)]">
             {Math.round(layout[1])}%
           </p>
-          <p className="mt-1 text-xs text-[var(--fold-ink-muted)]">
+          <p className="mt-1 text-[0.9375rem] text-[var(--fold-ink-muted)]">
             Press Enter on the crease to fold down.
           </p>
         </FoldResizablePanel>

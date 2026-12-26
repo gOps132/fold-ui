@@ -6,6 +6,7 @@ import { AgentLetter, Editor, Install, Or, ScrollFold, StyleScreen } from "./_la
 import { Showcase } from "./_landing/showcase";
 import "./paper.css";
 import "./_landing/landing.css";
+import "./_landing/stage.css";
 
 export const metadata: Metadata = { title: "fold-ui: components that fold" };
 

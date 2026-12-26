@@ -17,8 +17,8 @@ export function SpinnerDemo() {
   const [step, setStep] = React.useState(1);
 
   return (
-    <div className="grid w-full max-w-sm justify-items-center gap-5">
-      <div className="flex w-full items-center justify-center border border-[var(--fold-rule)] bg-[var(--fold-surface)] px-5 py-4">
+    <div className="grid w-full max-w-md justify-items-center gap-5">
+      <div className="flex w-full items-center justify-center border border-[var(--fold-ink)] bg-[var(--fold-surface)] px-5 py-10 shadow-[6px_6px_0_var(--fold-back)]">
         <FoldSpinner
           step={step}
           steps={STEPS.length - 1}
@@ -28,6 +28,7 @@ export function SpinnerDemo() {
       </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <FoldButton
+          className="min-h-14 text-lg"
           variant="secondary"
           onClick={() => setStep((s) => (s >= STEPS.length - 1 ? 0 : s + 1))}
         >

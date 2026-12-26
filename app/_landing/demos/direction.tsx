@@ -15,6 +15,7 @@ export function DirectionDemo() {
     <div className="grid w-full max-w-md justify-items-center gap-4">
       <div className="flex flex-wrap items-center justify-center gap-2">
         <FoldButton
+          className="min-h-14 min-w-24 text-xl"
           variant={dir === "ltr" ? "primary" : "secondary"}
           aria-pressed={dir === "ltr"}
           onClick={() => setDir("ltr")}
@@ -22,6 +23,7 @@ export function DirectionDemo() {
           LTR
         </FoldButton>
         <FoldButton
+          className="min-h-14 min-w-24 text-xl"
           variant={dir === "rtl" ? "primary" : "secondary"}
           aria-pressed={dir === "rtl"}
           onClick={() => setDir("rtl")}
@@ -31,18 +33,18 @@ export function DirectionDemo() {
       </div>
 
       <FoldDirection dir={dir} className="w-full">
-        <div className="grid gap-3 border border-[var(--fold-rule)] bg-[var(--fold-surface)] p-4 text-[var(--fold-ink)]">
+        <div className="grid gap-4 shadow-[6px_6px_0_var(--fold-back)] border border-[var(--fold-ink)] bg-[var(--fold-surface)] p-4 text-[var(--fold-ink)]">
           <div className="flex items-baseline gap-3 text-start">
-            <span className="shrink-0 border border-[var(--fold-rule)] bg-[var(--fold-stage)] px-2 py-0.5 text-xs font-semibold tracking-wider">
+            <span className="shrink-0 border border-[var(--fold-ink)] bg-[var(--fold-stage)] px-2 py-1 text-sm font-semibold tracking-wider">
               {dir.toUpperCase()}
             </span>
-            <p className="m-0 text-sm leading-relaxed">
+            <p className="m-0 font-[family-name:var(--d-serif)] text-2xl leading-relaxed">
               {dir === "rtl"
                 ? "ورق كوزو مطوي بخط واضح وحواف مربعة."
                 : "Kozo paper folded along a clean crease with square edges."}
             </p>
           </div>
-          <div className="flex justify-between gap-3 border-t border-[var(--fold-rule)] pt-2.5 text-xs text-[var(--fold-ink-muted)]">
+          <div className="flex justify-between gap-3 border-t border-[var(--fold-rule)] pt-3 text-[0.9375rem] text-[var(--fold-ink-muted)]">
             <span>{dir === "rtl" ? "البداية" : "Start edge"}</span>
             <span>{dir === "rtl" ? "النهاية" : "End edge"}</span>
           </div>

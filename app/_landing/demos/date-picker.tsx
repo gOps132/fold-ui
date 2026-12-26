@@ -9,7 +9,7 @@ export default function DatePickerDemo() {
   const [date, setDate] = React.useState<Date | null>(new Date(2026, 4, 18));
 
   return (
-    <div className="w-full max-w-xs">
+    <div className="w-full max-w-sm">
       <FoldDatePicker
         label="Dispatch date"
         name="dispatchDate"

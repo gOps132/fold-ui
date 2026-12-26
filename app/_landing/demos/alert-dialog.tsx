@@ -38,7 +38,7 @@ export default function AlertDialogDemo() {
           </FoldAlertDialogFooter>
         </FoldAlertDialogContent>
       </FoldAlertDialog>
-      <p className="text-xs text-[var(--fold-ink-muted)]" role="status">
+      <p className="d-note-line" role="status">
         {status}
       </p>
     </div>

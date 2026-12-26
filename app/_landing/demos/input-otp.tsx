@@ -33,7 +33,7 @@ export default function Demo() {
           <FoldInputOTPSlot index={5} />
         </FoldInputOTPGroup>
       </FoldInputOTP>
-      <span role="status" className="text-sm text-[var(--fold-ink-muted)]">
+      <span role="status" className="d-note-line">
         {code.length === 6 ? `Code ${code} ready.` : `${code.length} of 6 digits entered.`}
       </span>
     </div>

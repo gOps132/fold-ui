@@ -93,7 +93,7 @@ export default function Demo() {
         </FoldAttachment>
       </FoldAttachmentGroup>
 
-      <div className="flex min-h-6 items-center justify-between text-xs text-[var(--fold-ink-muted)]">
+      <div className="flex d-note-line min-h-6 items-center justify-between">
         <span>{selected ? `Opened ${selected}` : "Select a file or retry the failed upload."}</span>
         {removed && (
           <button

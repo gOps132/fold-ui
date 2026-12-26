@@ -9,7 +9,7 @@ import {
 export default function Demo() {
   return (
     <div className="flex w-full max-w-sm flex-col items-center gap-2 text-center">
-      <p className="text-sm text-[var(--fold-ink-muted)]">
+      <p className="d-note-line">
         Inspect{" "}
         <FoldHoverCard>
           <FoldHoverCardTrigger href="#kozo-spec" onClick={(e) => e.preventDefault()}>
@@ -18,7 +18,7 @@ export default function Demo() {
           <FoldHoverCardContent side="bottom" align="center">
             <div className="grid gap-2 text-left">
               <div className="flex items-baseline justify-between gap-2 border-b border-[var(--fold-rule)] pb-2">
-                <strong className="text-base font-medium">Kozo natural</strong>
+                <strong className="font-[family-name:var(--d-serif)] text-2xl">Kozo natural</strong>
                 <span className="text-xs text-[var(--fold-ink-muted)]">30 gsm</span>
               </div>
               <p className="text-sm leading-relaxed text-[var(--fold-ink-muted)]">
