@@ -218,7 +218,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
     const made = createOrigami(el, {
       ...latest.current,
       start: rest.current ?? (fresh ? 0 : ends.current),
-      onViewChange: (view) => onViewRef.current?.(view),
+      onBaseViewChange: (view) => onViewRef.current?.(view),
       onProgress: notify,
       onReport: (report) => notifyReport(report),
     });
@@ -311,7 +311,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
     if (!active) return;
     fold.current?.update({
       ...latest.current,
-      onViewChange: (view) => onViewRef.current?.(view),
+      onBaseViewChange: (view) => onViewRef.current?.(view),
       onProgress: (progress) => {
         const max = fold.current?.maxProgress || ends.current || 1;
         const clamped = Math.min(max, Math.max(0, progress));

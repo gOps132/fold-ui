@@ -678,3 +678,56 @@ test("Starts lets the user pick When pressed, On load, or While scrolling, previ
     globalThis.matchMedia = prevMatchMedia;
   }
 });
+
+test("looking around sideways on a tilted step keeps base tilt at 0 in state, saved board and exports", async () => {
+  const { act } = React;
+  const { itemConfig } = await import("@/lib/playground-canvas");
+  let board = addItem(emptyBoard(), "shape", { x: 100, y: 100 });
+  const id = board.items[0].id;
+  board = updateItem(board, id, {
+    tilt: 0,
+    turn: 0,
+    orbit: true,
+    steps: [{ at: 1, view: { tilt: 40 } }],
+  });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await click(box.querySelector(".c-grab"));
+  if (!box.querySelector(".c-panel")) {
+    const settingsBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings");
+    await click(settingsBtn);
+  }
+
+  // Scrub to the end (100% where the step sets tilt 40).
+  const progressSlider = rangeByLabel(box, "Progress");
+  assert.ok(progressSlider, "Progress slider is shown");
+  await act(async () => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    setter.call(progressSlider, "1");
+    progressSlider.dispatchEvent(new window.Event("input", { bubbles: true }));
+    progressSlider.dispatchEvent(new window.Event("change", { bubbles: true }));
+  });
+
+  const canvas = box.querySelector(".c-fold canvas");
+  await pointer(canvas, "pointerdown", { pointerId: 1, button: 0, clientX: 100, clientY: 120, timeStamp: 10 });
+  await pointer(canvas, "pointermove", { pointerId: 1, button: 0, clientX: 130, clientY: 120, timeStamp: 40 });
+  await pointer(canvas, "pointerup", { pointerId: 1, button: 0, clientX: 130, clientY: 120, timeStamp: 200 });
+
+  const tilt = rangeByLabel(box, "Tilt");
+  const turn = rangeByLabel(box, "Turn");
+  assert.equal(Number(tilt.value), 0, `base tilt must stay 0, got ${tilt.value}`);
+  assert.notEqual(Number(turn.value), 0, `turn must change after sideways drag, got ${turn.value}`);
+
+  // Wait for debounced localStorage save (250ms) and verify persisted item + exported code.
+  await new Promise((r) => setTimeout(r, 320));
+  const saved = JSON.parse(window.localStorage.getItem("fold-ui:canvas"));
+  const savedItem = saved.items[0];
+  assert.equal(savedItem.tilt, 0, "persisted base tilt is 0");
+  assert.notEqual(savedItem.turn, 0, "persisted base turn changed");
+  const exported = itemConfig(savedItem, printed);
+  const parsedJson = JSON.parse(exported.json);
+  assert.equal(parsedJson.view.tilt, 0, "exported JSON base view tilt is 0");
+  assert.equal(parsedJson.steps[0].view.tilt, 40, "step tilt 40 stays intact");
+  assert.match(exported.react, /"tilt":0/, "exported React has base tilt 0");
+});

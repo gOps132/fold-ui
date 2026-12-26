@@ -96,7 +96,9 @@ For `createOrigami(canvas, options)`, and for the element's `options` property.
 | `progress` | number | Progress set from outside. Dragging and tapping then no longer fold. |
 | `label` | text | Accessible name. Always set it: it also gives the canvas its role and keyboard control. |
 
-Callbacks: `onStep(step)`, `onProgress(progress)`, `onReport(report)`, `onViewChange(view)`.
+Callbacks: `onStep(step)`, `onProgress(progress)`, `onReport(report)`, `onViewChange(view)`, `onBaseViewChange(view)`.
+
+`onViewChange` gives the view on screen, including any step. `onBaseViewChange` gives the base `view` plus what dragging or the arrow keys added, for controls that write `view` back without baking a step's angle into it.
 
 ### Shapes
 

@@ -36,33 +36,38 @@ export function lookAround(view?: Partial<View>) {
   let home = viewOf(view);
   let dragged = OVERHEAD;
   let last = home;
+  let lastBase = home;
   /** Asks for a new view and drops what was dragged. */
   const set = (next?: Partial<View>) => {
-    home = last = viewOf(next);
+    home = last = lastBase = viewOf(next);
     dragged = OVERHEAD;
   };
+  const same = (a: View, b: View) => a.tilt === b.tilt && a.turn === b.turn;
   return {
     /** The view asked for, before steps and dragging. */
     home: () => home,
     /** What dragging has added to it. */
     dragged: () => dragged,
     set,
-    /** Takes a view from a prop: the one just reported is already on screen and changes nothing. */
-    place(next?: Partial<View>) {
-      const { tilt, turn } = viewOf(next);
-      const fresh = tilt !== last.tilt || turn !== last.turn;
+    /**
+     * Takes a view from a prop: the one just reported is already on screen and changes nothing.
+     * Pass `base = true` when the prop holds the base view rather than the stepped on-screen view.
+     */
+    place(next?: Partial<View>, base = false) {
+      const fresh = !same(viewOf(next), base ? lastBase : last);
       if (fresh) set(next);
       return fresh;
     },
     /** Options for `bindOrbit`. `stepped` turns the view asked for into the one the fold has now. */
-    steer: (stepped: (home: View) => View, changed: (view: View) => void) => ({
+    steer: (stepped: (home: View) => View, changed: (view: View, base: View) => void) => ({
       view: () => addView(stepped(home), dragged),
       home: () => stepped(home),
       onView: (next: View) => {
         const from = stepped(home);
         dragged = { tilt: next.tilt - from.tilt, turn: next.turn - from.turn };
         last = next;
-        changed(next);
+        lastBase = addView(home, dragged);
+        changed(next, lastBase);
       },
     }),
   };

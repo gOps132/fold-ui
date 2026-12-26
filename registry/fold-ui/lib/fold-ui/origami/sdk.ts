@@ -77,6 +77,8 @@ export type OrigamiOptions = {
   onReport?: (report: ChainReport) => void;
   /** The view after each change made by dragging or with the arrow keys. */
   onViewChange?: (view: View) => void;
+  /** The base view (before steps) plus what dragging or the arrow keys added. */
+  onBaseViewChange?: (view: View) => void;
 } & Pick<ChainEngineOptions, "clock" | "reducedMotion">;
 
 export type OrigamiController = {
@@ -315,9 +317,10 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
         bindOrbit(canvas, {
           ...look.steer(
             (home) => viewAt(engine.progress, home),
-            (next) => {
+            (next, base) => {
               redraw();
               options.onViewChange?.(next);
+              options.onBaseViewChange?.(base);
             },
           ),
           onTap: () => {
@@ -469,7 +472,7 @@ export function createOrigami(canvas: HTMLCanvasElement, initial: OrigamiOptions
         rebuilt = key !== compileKey;
         compileKey = key;
       }
-      const placed = look.place(options.view);
+      const placed = look.place(options.view, Boolean(options.onBaseViewChange));
       if (rebuilt) {
         build();
         awaitFonts();
