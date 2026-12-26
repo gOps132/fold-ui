@@ -9,6 +9,7 @@ import {
   flattenGroups,
   formatResultCount,
   hashOf,
+  matchEntry,
   nextIndexForKey,
 } from "@/app/_landing/entries/index";
 
@@ -123,6 +124,99 @@ test("showcase filtering: matches by component name across groups and reports pl
   assert.equal(prefixOnly.matchedCount, 0);
   assert.equal(prefixOnly.groups.length, 0);
   assert.equal(formatResultCount(0, total, "fold-"), "No components match.");
+});
+
+test("showcase search matching: matchEntry ranks own name above aliases and ignores unmatched words", () => {
+  const dialog = { name: "Dialog", aliases: ["modal", "popup"] };
+  assert.equal(matchEntry(dialog, ""), 2);
+  assert.equal(matchEntry(dialog, "   "), 2);
+  assert.equal(matchEntry(dialog, "dia"), 2);
+  assert.equal(matchEntry(dialog, "DIALOG"), 2);
+  assert.equal(matchEntry(dialog, "modal"), 1);
+  assert.equal(matchEntry(dialog, "  POPUP  "), 1);
+  assert.equal(matchEntry(dialog, "zzzz"), 0);
+
+  const input = { name: "Input", aliases: ["text field", "textbox"] };
+  assert.equal(matchEntry(input, "text   field"), 1);
+  assert.equal(matchEntry({ name: "Button" }, "modal"), 0);
+});
+
+test("showcase search aliases: everyday words find fitting components and rank name matches first", () => {
+  const flat = flattenGroups(SHOWCASE_GROUPS);
+  const namesFor = (q) => filterGroups(SHOWCASE_GROUPS, q).groups.flatMap((g) => g.entries.map((e) => e.name));
+
+  // Every required everyday word from #49 finds the fitting components.
+  for (const [query, expected] of [
+    ["modal", ["Dialog", "Alert Dialog"]],
+    ["popup", ["Popover", "Dialog", "Alert Dialog", "Tooltip"]],
+    ["dropdown", ["Menu", "Select", "Native Select", "Combobox"]],
+    ["text field", ["Input", "Textarea", "Field"]],
+    ["notification", ["Toast", "Sonner", "Alert"]],
+    ["loading", ["Spinner", "Skeleton", "Progress"]],
+  ]) {
+    const found = namesFor(query);
+    for (const name of expected) {
+      assert.ok(found.includes(name), `searching "${query}" should include "${name}" (got: ${found.join(", ")})`);
+    }
+  }
+
+  // Name matches precede alias matches within a group.
+  const toastResults = namesFor("toast");
+  assert.equal(toastResults[0], "Toast", "direct name match Toast should come before alias matches");
+  assert.ok(toastResults.includes("Sonner"), "Sonner should still match toast via alias");
+
+  const alertResults = namesFor("alert");
+  const alertIdx = alertResults.indexOf("Alert");
+  const alertDialogIdx = alertResults.indexOf("Alert Dialog");
+  const toastIdx = alertResults.indexOf("Toast");
+  assert.ok(alertIdx >= 0 && alertDialogIdx >= 0 && toastIdx >= 0);
+  assert.ok(alertIdx < toastIdx && alertDialogIdx < toastIdx, "Alert and Alert Dialog must precede alias match Toast");
+
+  // Name matches also precede alias matches across groups, and visibleIndices follows display order.
+  const sliderResult = filterGroups(SHOWCASE_GROUPS, "slider");
+  const sliderNames = sliderResult.groups.flatMap((g) => g.entries.map((e) => e.name));
+  assert.equal(sliderNames[0], "Slider", "Slider (name match) must come before Carousel (alias match)");
+  assert.ok(sliderNames.includes("Carousel"));
+  assert.equal(flat[sliderResult.visibleIndices[0]].name, "Slider");
+
+  // Even when an earlier group only matches by alias and a later group matches by name, name wins.
+  const synthetic = [
+    {
+      id: "first",
+      name: "First",
+      tint: "#a5c8d1",
+      entries: [
+        { id: "fold-a", name: "Alpha", aliases: ["widget"], line: "A.", fold: { kind: "envelope" }, load: async () => ({ default: () => null }) },
+      ],
+    },
+    {
+      id: "second",
+      name: "Second",
+      tint: "#b9c9a8",
+      entries: [
+        { id: "fold-b", name: "Widget", aliases: ["gizmo"], line: "B.", fold: { kind: "envelope" }, load: async () => ({ default: () => null }) },
+      ],
+    },
+  ];
+  const ranked = filterGroups(synthetic, "widget");
+  assert.deepEqual(ranked.groups.map((g) => g.id), ["second", "first"]);
+  assert.deepEqual(ranked.groups.flatMap((g) => g.entries.map((e) => e.name)), ["Widget", "Alpha"]);
+  assert.deepEqual(ranked.visibleIndices, [1, 0]);
+
+  // Unmatched queries still return empty results and the empty message.
+  const miss = filterGroups(SHOWCASE_GROUPS, "not-a-real-component");
+  assert.equal(miss.matchedCount, 0);
+  assert.equal(miss.groups.length, 0);
+  assert.deepEqual(miss.visibleIndices, []);
+  assert.equal(formatResultCount(0, flat.length, "not-a-real-component"), "No components match.");
+
+  // Aliases stay plain and clean.
+  for (const entry of flat) {
+    for (const alias of entry.aliases ?? []) {
+      assert.ok(alias.trim().length > 0, `${entry.id} has an empty alias`);
+      assert.ok(!/[\u2014\u2013]|--/.test(alias), `${entry.id} alias contains an em/en dash`);
+    }
+  }
 });
 
 test("showcase keyboard navigation: Arrow keys, Home, and End traverse visible entries cleanly", () => {

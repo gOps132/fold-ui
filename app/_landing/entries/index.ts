@@ -67,42 +67,68 @@ export function findIndexByHash(entries: readonly Pick<ShowcaseEntry, "id" | "na
   );
 }
 
-/** Filter groups by component name (case-insensitive substring). */
+/**
+ * Match a component entry against a search query.
+ * Returns 2 when the component's own name matches, 1 when an alternative name
+ * matches, and 0 when nothing matches.
+ */
+export function matchEntry(
+  entry: Pick<ShowcaseEntry, "name" | "aliases">,
+  query: string,
+): 0 | 1 | 2 {
+  const q = query.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!q) return 2;
+  if (entry.name.toLowerCase().includes(q)) return 2;
+  if (entry.aliases?.some((alias) => alias.toLowerCase().includes(q))) return 1;
+  return 0;
+}
+
+/** Filter groups by component name and everyday aliases, ranking name matches first. */
 export function filterGroups(
   groups: readonly ShowcaseGroup[],
   query: string,
 ): { groups: FilteredGroup[]; matchedCount: number; visibleIndices: number[] } {
-  const q = query.trim().toLowerCase();
-  const filtered: FilteredGroup[] = [];
-  const visibleIndices: number[] = [];
+  const searching = query.trim().length > 0;
+  const matchedGroups: { group: FilteredGroup; bestRank: number }[] = [];
   let flatIndex = 0;
 
   for (const group of groups) {
-    const matches: IndexedEntry[] = [];
+    const ranked: { entry: IndexedEntry; rank: 1 | 2 }[] = [];
     for (const entry of group.entries) {
       const idx = flatIndex++;
-      if (!q || entry.name.toLowerCase().includes(q)) {
-        matches.push({
-          ...entry,
-          tint: group.tint,
-          groupId: group.id,
-          groupName: group.name,
-          index: idx,
+      const rank = matchEntry(entry, query);
+      if (rank !== 0) {
+        ranked.push({
+          rank,
+          entry: {
+            ...entry,
+            tint: group.tint,
+            groupId: group.id,
+            groupName: group.name,
+            index: idx,
+          },
         });
-        visibleIndices.push(idx);
       }
     }
-    if (matches.length > 0) {
-      filtered.push({
-        id: group.id,
-        name: group.name,
-        tint: group.tint,
-        totalCount: group.entries.length,
-        entries: matches,
+    if (ranked.length > 0) {
+      if (searching) ranked.sort((a, b) => b.rank - a.rank);
+      matchedGroups.push({
+        bestRank: ranked[0].rank,
+        group: {
+          id: group.id,
+          name: group.name,
+          tint: group.tint,
+          totalCount: group.entries.length,
+          entries: ranked.map((r) => r.entry),
+        },
       });
     }
   }
 
+  if (searching) matchedGroups.sort((a, b) => b.bestRank - a.bestRank);
+
+  const filtered = matchedGroups.map((m) => m.group);
+  const visibleIndices = filtered.flatMap((g) => g.entries.map((e) => e.index));
   return { groups: filtered, matchedCount: visibleIndices.length, visibleIndices };
 }
 

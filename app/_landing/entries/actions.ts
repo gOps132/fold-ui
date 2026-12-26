@@ -9,6 +9,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-button",
       name: "Button",
+      aliases: ["cta", "action", "submit"],
       line: "The corner follows your hand. Press, and the sheet turns over.",
       fold: { kind: "turn", axis: "x", dir: 1 },
       initial: ButtonDemo,
@@ -17,6 +18,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-button-group",
       name: "Button Group",
+      aliases: ["segmented control", "toolbar", "split button"],
       line: "Joined paper buttons divided by a scored crease instead of a gap.",
       fold: { kind: "gate", axis: "x" },
       load: () => import("../demos/button-group"),
@@ -24,6 +26,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-toggle",
       name: "Toggle",
+      aliases: ["toggle button", "press button", "on off"],
       line: "A single tab that folds down to ink when pressed and lifts back flat.",
       fold: { kind: "crease", angle: 120 },
       load: () => import("../demos/toggle"),
@@ -31,6 +34,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-toggle-group",
       name: "Toggle Group",
+      aliases: ["segmented control", "button bar", "multi toggle"],
       line: "Connected tabs sharing a creased seam, either one active or several.",
       fold: { kind: "book", from: "left" },
       load: () => import("../demos/toggle-group"),
@@ -38,6 +42,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-menu",
       name: "Menu",
+      aliases: ["dropdown", "dropdown menu", "action menu", "popup menu"],
       line: "A folded strip that drops open one panel at a time.",
       fold: { kind: "slats", axis: "x", count: 4, order: "first", zigzag: true },
       load: () => import("../demos/menu"),
@@ -45,6 +50,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-context-menu",
       name: "Context Menu",
+      aliases: ["right click menu", "dropdown", "popup menu"],
       line: "Right-click anywhere on the sheet to unfold actions at the pointer.",
       fold: { kind: "slats", axis: "x", count: 5, order: "first" },
       load: () => import("../demos/context-menu"),
@@ -52,6 +58,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-menubar",
       name: "Menubar",
+      aliases: ["app menu", "top menu", "dropdown menu"],
       line: "Top-level application menus that unfold in sequence as you move across.",
       fold: { kind: "slats", axis: "y", count: 4, order: "first", zigzag: true },
       load: () => import("../demos/menubar"),
@@ -59,6 +66,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-navigation-menu",
       name: "Navigation Menu",
+      aliases: ["navbar", "nav", "header menu", "dropdown", "mega menu"],
       line: "A hinged navigation strip whose content panel turns open below.",
       fold: { kind: "book", from: "top" },
       load: () => import("../demos/navigation-menu"),
@@ -66,6 +74,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-command",
       name: "Command",
+      aliases: ["command palette", "search", "quick open", "cmd k", "spotlight", "launcher"],
       line: "A keyboard palette that unfolds on demand and filters actions as you type.",
       fold: { kind: "envelope" },
       load: () => import("../demos/command"),
@@ -73,6 +82,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-breadcrumb",
       name: "Breadcrumb",
+      aliases: ["trail", "path", "navigation path"],
       line: "A quiet trail of pages separated by angled creases, with collapsed middle steps.",
       fold: { kind: "crease", angle: -35 },
       load: () => import("../demos/breadcrumb"),
@@ -80,6 +90,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-pagination",
       name: "Pagination",
+      aliases: ["pager", "page numbers", "next previous"],
       line: "Numbered leaves that turn forward and back across a multi-page set.",
       fold: { kind: "book", from: "right" },
       load: () => import("../demos/pagination"),
@@ -87,6 +98,7 @@ export const actionsGroup: ShowcaseGroup = {
     {
       id: "fold-tooltip",
       name: "Tooltip",
+      aliases: ["hint", "hover tip", "info tip", "popup"],
       line: "A paper tag stands up on the word it explains.",
       fold: { kind: "crease", angle: -40 },
       load: () => import("../demos/tooltip"),

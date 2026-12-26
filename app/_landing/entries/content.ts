@@ -8,6 +8,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-tabs",
       name: "Tabs",
+      aliases: ["tab bar", "tab list", "switcher"],
       line: "Each tab turns the page. Move across the paper to bend it.",
       fold: { kind: "book", from: "right" },
       load: () => import("../demos/tabs"),
@@ -15,6 +16,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-accordion",
       name: "Accordion",
+      aliases: ["faq", "expandable", "disclosure", "collapse"],
       line: "Each answer is pleated under its question.",
       fold: { kind: "slats", axis: "y", count: 6, order: "center", zigzag: true },
       load: () => import("../demos/accordion"),
@@ -22,6 +24,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-collapsible",
       name: "Collapsible",
+      aliases: ["disclosure", "expand", "show more", "toggle section"],
       line: "A single panel folded behind a rule that opens and shuts cleanly.",
       fold: { kind: "book", from: "top" },
       load: () => import("../demos/collapsible"),
@@ -29,6 +32,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-carousel",
       name: "Carousel",
+      aliases: ["slider", "slideshow", "gallery", "swiper"],
       line: "Sheets turned left and right in sequence by button, drag, or arrow keys.",
       fold: { kind: "turn", axis: "y", dir: 1 },
       load: () => import("../demos/carousel"),
@@ -36,6 +40,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-table",
       name: "Table",
+      aliases: ["grid", "ledger", "rows", "spreadsheet"],
       line: "A ruled paper ledger with aligned figures and a clean horizontal scroll wrap.",
       fold: { kind: "slats", axis: "x", count: 4, order: "first" },
       load: () => import("../demos/table"),
@@ -43,6 +48,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-data-table",
       name: "Data table",
+      aliases: ["data grid", "sortable table", "filterable table", "grid"],
       line: "Sort, filter, select and page through a paper ledger.",
       fold: { kind: "slats", axis: "x", count: 4, order: "first" },
       load: () => import("../demos/data-table"),
@@ -50,6 +56,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-typography",
       name: "Typography",
+      aliases: ["prose", "text styles", "headings", "article"],
       line: "Headings, running text, quotes, lists and code set on flat paper.",
       fold: { kind: "slats", axis: "y", count: 4, order: "first" },
       load: () => import("../demos/typography"),
@@ -57,6 +64,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-chart",
       name: "Chart",
+      aliases: ["graph", "bar chart", "line chart", "plot", "analytics"],
       line: "Paper bars and lines scored on a clean grid with a hinged value readout.",
       fold: { kind: "slats", axis: "y", count: 5, order: "first" },
       load: () => import("../demos/chart"),
@@ -64,6 +72,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-code-block",
       name: "Code Block",
+      aliases: ["snippet", "pre", "source code", "syntax"],
       line: "Monospace lines on tinted paper with a corner copy flap.",
       fold: { kind: "book", from: "left" },
       load: () => import("../demos/code-block"),
@@ -71,6 +80,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-progress",
       name: "Progress",
+      aliases: ["progress bar", "loading", "loader", "meter", "percentage"],
       line: "A pleated strip that opens as the work gets done.",
       fold: { kind: "slats", axis: "y", count: 9, order: "first" },
       load: () => import("../demos/progress"),
@@ -78,6 +88,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-skeleton",
       name: "Skeleton",
+      aliases: ["loading", "placeholder", "shimmer", "loading state"],
       line: "Quiet paper blocks that unfold away when the real content arrives.",
       fold: { kind: "gate", axis: "x" },
       load: () => import("../demos/skeleton"),
@@ -85,6 +96,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-spinner",
       name: "Spinner",
+      aliases: ["loading", "loader", "busy", "activity indicator", "throbber"],
       line: "Four paper flaps that turn one step at a time as status advances.",
       fold: { kind: "crease", angle: 90 },
       load: () => import("../demos/spinner"),
@@ -92,6 +104,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-avatar",
       name: "Avatar",
+      aliases: ["profile picture", "user icon", "initials", "monogram"],
       line: "A square paper portrait or ink monogram with crisp edges.",
       fold: { kind: "crease", angle: -45 },
       load: () => import("../demos/avatar"),
@@ -99,6 +112,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-badge",
       name: "Badge",
+      aliases: ["pill", "tag", "chip", "status label"],
       line: "A small square label printed on ink, accent, or plain paper.",
       fold: { kind: "crease", angle: 35 },
       load: () => import("../demos/badge"),
@@ -106,6 +120,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-kbd",
       name: "Kbd",
+      aliases: ["keyboard", "shortcut", "hotkey", "keycap"],
       line: "Square keycaps stamped in mono ink with a thin paper base.",
       fold: { kind: "crease", angle: -25 },
       load: () => import("../demos/kbd"),
@@ -113,6 +128,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-item",
       name: "Item",
+      aliases: ["list item", "row", "media object", "tile"],
       line: "A ruled list row pairing a mark, title, description, and trailing action.",
       fold: { kind: "slats", axis: "x", count: 3, order: "first" },
       load: () => import("../demos/item"),
@@ -120,6 +136,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-empty",
       name: "Empty",
+      aliases: ["empty state", "no results", "zero state", "blank slate"],
       line: "A calm paper sheet for an empty list, with one plain next step.",
       fold: { kind: "envelope" },
       load: () => import("../demos/empty"),
@@ -127,6 +144,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-marker",
       name: "Marker",
+      aliases: ["highlight", "annotation", "tag", "note"],
       line: "Inline ink highlights and numbered callout tags printed right on the line.",
       fold: { kind: "crease", angle: 40 },
       load: () => import("../demos/marker"),
@@ -134,6 +152,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-separator",
       name: "Separator",
+      aliases: ["divider", "hr", "horizontal rule", "line"],
       line: "A scored paper rule that divides horizontal or vertical sections.",
       fold: { kind: "gate", axis: "x" },
       load: () => import("../demos/separator"),
@@ -141,6 +160,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-aspect-ratio",
       name: "Aspect Ratio",
+      aliases: ["frame", "media box", "proportion", "16:9"],
       line: "A square paper frame that holds fixed proportions at any width.",
       fold: { kind: "gate", axis: "y" },
       load: () => import("../demos/aspect-ratio"),
@@ -148,6 +168,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-scroll-area",
       name: "Scroll Area",
+      aliases: ["scrollbar", "scroll box", "overflow", "viewport"],
       line: "A paper viewport with crease scrollbars and edge lips that fold flat at the ends.",
       fold: { kind: "book", from: "bottom" },
       load: () => import("../demos/scroll-area"),
@@ -155,6 +176,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-resizable",
       name: "Resizable",
+      aliases: ["split pane", "splitter", "drag handle", "panels"],
       line: "Two paper panes joined by a hinged crease you can drag or move with keys.",
       fold: { kind: "gate", axis: "y" },
       load: () => import("../demos/resizable"),
@@ -162,6 +184,7 @@ export const contentGroup: ShowcaseGroup = {
     {
       id: "fold-direction",
       name: "Direction",
+      aliases: ["rtl", "ltr", "bidi", "right to left"],
       line: "Switches a sheet cleanly between left-to-right and right-to-left reading order.",
       fold: { kind: "turn", axis: "y", dir: -1 },
       load: () => import("../demos/direction"),
