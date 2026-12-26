@@ -892,3 +892,63 @@ test("deleting the recorded piece stops cleanly without throwing", async (t) => 
   assert.equal(recorders[0].state, "inactive", "recorder stopped when piece was deleted");
   assert.equal(errors.length, 0, `unexpected unhandled rejections: ${errors.map(String).join(", ")}`);
 });
+
+test("sequence word stops have a FontPicker that persists across reorder, undo, saved board and exports", async () => {
+  const { act } = React;
+  const { itemConfig, targetsOf } = await import("@/lib/playground-canvas");
+  const board = addItem(emptyBoard(), "chain", { x: 100, y: 100 });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await click(box.querySelector(".c-grab"));
+  if (!box.querySelector(".c-panel")) {
+    const settingsBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings");
+    await click(settingsBtn);
+  }
+
+  const list = box.querySelector('[data-slot="chain-list"]');
+  assert.ok(list, "chain list is shown");
+  const rows = [...list.children];
+  assert.equal(rows.length, 3, "default sequence has 3 stops");
+  // Stops 0 (Square) and 1 (Heart) have no font picker; stop 2 ("A") has FontPicker.
+  assert.equal(rows[0].querySelectorAll("fieldset").length, 0, "standard sheet stop has no FontPicker");
+  assert.equal(rows[1].querySelectorAll("fieldset").length, 0, "SVG stop has no FontPicker");
+  const fontFieldset = rows[2].querySelector("fieldset");
+  assert.ok(fontFieldset, "word stop has FontPicker");
+  assert.equal(fontFieldset.querySelector("legend")?.textContent?.trim(), "Font");
+
+  // Pick Serif on stop 2 ("A").
+  const serifBtn = [...fontFieldset.querySelectorAll("button")].find((b) => b.querySelector("span > span")?.textContent?.trim() === "Serif");
+  assert.ok(serifBtn, "Serif font option exists on word stop");
+  await click(serifBtn);
+  assert.equal(serifBtn.getAttribute("aria-pressed"), "true", "Serif becomes pressed");
+
+  // Move stop 3 ("A") up to position 2 and check its font moves with it.
+  const moveUp = list.querySelector('button[aria-label="Move stop 3 up"]');
+  await click(moveUp);
+  const rowsAfterMove = [...box.querySelector('[data-slot="chain-list"]').children];
+  const movedSerif = [...rowsAfterMove[1].querySelectorAll("button")].find((b) => b.querySelector("span > span")?.textContent?.trim() === "Serif");
+  assert.ok(movedSerif, "FontPicker moved with the word stop");
+  assert.equal(movedSerif.getAttribute("aria-pressed"), "true", "Serif stayed attached to the moved word stop");
+
+  // Wait for debounced localStorage save and verify persisted item + targets + exports.
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 320));
+  });
+  const saved = JSON.parse(window.localStorage.getItem("fold-ui:canvas"));
+  const savedItem = saved.items[0];
+  assert.equal(savedItem.chain[1], "A");
+  assert.match(savedItem.chainFonts[1].family, /Georgia/);
+  assert.match(targetsOf(savedItem)[1].font.family, /Georgia/);
+  const exported = itemConfig(savedItem, printed);
+  assert.match(JSON.parse(exported.json).targets[1].font.family, /Georgia/);
+  assert.match(exported.react, /Georgia/);
+
+  // Undo moves stop back, second undo removes the Serif font.
+  const undoBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo");
+  await click(undoBtn);
+  await click(undoBtn);
+  const rowsAfterUndo = [...box.querySelector('[data-slot="chain-list"]').children];
+  const paperStrips = [...rowsAfterUndo[2].querySelectorAll("button")].find((b) => b.querySelector("span > span")?.textContent?.trim() === "Paper strips");
+  assert.equal(paperStrips.getAttribute("aria-pressed"), "true", "Undo reverts stop font back to Paper strips");
+});

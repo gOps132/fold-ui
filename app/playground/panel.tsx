@@ -11,12 +11,13 @@ import {
   FoldCollapsible, FoldCollapsibleContent, FoldCollapsibleTrigger,
 } from "@/registry/fold-ui/fold-collapsible/fold-collapsible";
 import {
-  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STARTS, STYLE_PARAMS, availableMoments, effectiveStarts, effectiveStyleParams, isWords, itemConfig, presetChange, sceneOf, sceneSnippet, stepProgress,
+  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STARTS, STYLE_PARAMS, availableMoments, effectiveStarts, effectiveStyleParams, isWordStop, isWords, itemConfig, presetChange, sceneOf, sceneSnippet, stepProgress,
   type Board, type Colours, type Item, type Starts,
 } from "@/lib/playground-canvas";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { decompose } from "@/registry/fold-ui/lib/fold-ui/origami/decompose";
+import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
 import { listStandardShapes } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import type { FoldStep, Moment, StepStyle, StyleKey } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import { MAX_TILT } from "@/registry/fold-ui/lib/fold-ui/origami/view";
@@ -411,14 +412,33 @@ function Stops({ item, handle, onChange }: {
   handle: () => Handle | undefined;
   onChange: (change: Partial<Item>) => void;
 }) {
+  const id = React.useId();
   const [next, setNext] = React.useState("");
   const [customSvg, setCustomSvg] = React.useState("");
-  const add = (value: string) => onChange({ chain: [...item.chain, value] });
+  const fonts = () => item.chain.map((_, i) => item.chainFonts?.[i] ?? null);
+  const add = (value: string) =>
+    onChange({
+      chain: [...item.chain, value],
+      ...(item.chainFonts ? { chainFonts: [...fonts(), null] } : {}),
+    });
   const sheets = listStandardShapes();
   const move = (i: number, by: -1 | 1) => {
     const chain = [...item.chain];
     [chain[i], chain[i + by]] = [chain[i + by], chain[i]];
-    onChange({ chain });
+    if (!item.chainFonts) return onChange({ chain });
+    const nextFonts = fonts();
+    [nextFonts[i], nextFonts[i + by]] = [nextFonts[i + by], nextFonts[i]];
+    onChange({ chain, chainFonts: nextFonts });
+  };
+  const removeStop = (i: number) => {
+    const chain = item.chain.filter((_, at) => at !== i);
+    const nextFonts = item.chainFonts ? fonts().filter((_, at) => at !== i) : undefined;
+    onChange({ chain, chainFonts: nextFonts });
+  };
+  const setStopFont = (i: number, font?: FontSpec) => {
+    const nextFonts = fonts();
+    nextFonts[i] = font ?? null;
+    onChange({ chainFonts: nextFonts });
   };
   return (
     <div className="grid gap-3">
@@ -426,21 +446,32 @@ function Stops({ item, handle, onChange }: {
         <span className="t-small text-ink-2">
           Stops ({item.chain.length}, progress 0..{Math.max(0, item.chain.length - 1)})
         </span>
-        <Act onClick={() => onChange({ chain: [...DEFAULT_CHAIN] })}>Reset sequence</Act>
+        <Act onClick={() => onChange({ chain: [...DEFAULT_CHAIN], chainFonts: undefined })}>Reset sequence</Act>
       </div>
       <ol data-slot="chain-list" className="grid border-t border-rule">
         {item.chain.map((value, i) => (
-          <li key={`${i}-${value}`} className="p-stop">
-            <button
-              type="button"
-              onClick={() => handle()?.stepTo(i)}
-              className="min-h-8 min-w-0 flex-1 truncate text-left t-small font-medium text-ink"
-            >
-              {i}. {stopName(value)}
-            </button>
-            <Act aria-label={`Move stop ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</Act>
-            <Act aria-label={`Move stop ${i + 1} down`} disabled={i === item.chain.length - 1} onClick={() => move(i, 1)}>↓</Act>
-            <Act aria-label={`Remove stop ${i + 1}`} disabled={item.chain.length <= 2} onClick={() => onChange({ chain: item.chain.filter((_, at) => at !== i) })}>×</Act>
+          <li key={`${i}-${value}`} className="p-stop-item">
+            <div className="p-stop">
+              <button
+                type="button"
+                onClick={() => handle()?.stepTo(i)}
+                className="min-h-8 min-w-0 flex-1 truncate text-left t-small font-medium text-ink"
+              >
+                {i}. {stopName(value)}
+              </button>
+              <Act aria-label={`Move stop ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</Act>
+              <Act aria-label={`Move stop ${i + 1} down`} disabled={i === item.chain.length - 1} onClick={() => move(i, 1)}>↓</Act>
+              <Act aria-label={`Remove stop ${i + 1}`} disabled={item.chain.length <= 2} onClick={() => removeStop(i)}>×</Act>
+            </div>
+            {isWordStop(value) && (
+              <div className="pb-3 pt-1">
+                <FontPicker
+                  id={`${id}-stop-${i}-font`}
+                  value={item.chainFonts?.[i] ?? undefined}
+                  onChange={(font) => setStopFont(i, font)}
+                />
+              </div>
+            )}
           </li>
         ))}
       </ol>
