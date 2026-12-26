@@ -37,7 +37,8 @@
 
 .c-panel { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; width: 23rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 1.25rem 0; background: var(--paper); border-left: 1px solid var(--rule-strong); }
 .c-panel .p-group:first-child { border-top: 0; }
-.c-panel .p-range { grid-template-columns: 7.5rem minmax(0, 1fr) 3rem; }
+.c-panel .p-range { grid-template-columns: 7.5rem minmax(0, 1fr) 3.75rem; }
+@media (pointer: coarse) { .c-panel input[type="range"] { height: 2.75rem; } }
 .c-panel input[type="color"] { width: 2.75rem; height: 2rem; border: 1px solid var(--rule-strong); padding: 0; background: none; }
 .c-code { max-height: 18rem; overflow: auto; padding: 0.875rem; background: var(--sheet); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.6; }
 

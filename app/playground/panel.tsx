@@ -40,6 +40,110 @@ const SHAPES = [{ name: "Star", svg: STAR }, { name: "Heart", svg: HEART }];
 
 const words = (value: string) => value.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
+function stopName(value: string) {
+  if (value.trimStart().startsWith("<")) return SHAPES.find((s) => s.svg === value)?.name ?? "Drawing";
+  return listStandardShapes().find((s) => `@${s.id}` === value)?.label ?? value;
+}
+
+/** Progress slider, Play and Fold/Unfold, plus clickable stops for sequences. Updates via DOM refs so frames never re-render the canvas. */
+function Scrub({ item, handle }: { item: Item; handle: () => Handle | undefined }) {
+  const id = React.useId();
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const outputRef = React.useRef<HTMLOutputElement>(null);
+  const isChain = item.kind === "chain";
+  const maxDefault = isChain ? Math.max(1, item.chain.length - 1) : 1;
+  const [activeStop, setActiveStop] = React.useState(() => Math.round(handle()?.at().progress ?? maxDefault));
+  const lastStop = React.useRef(activeStop);
+  const handleRef = React.useRef(handle);
+  handleRef.current = handle;
+
+  const formatOut = (progress: number, max: number) =>
+    max > 1 ? `${progress.toFixed(2)} / ${max}` : `${Math.round(progress * 100)}%`;
+  const formatAria = React.useCallback(
+    (progress: number, max: number) => {
+      if (max <= 1) return `${Math.round(progress * 100)}%`;
+      const idx = Math.min(item.chain.length - 1, Math.max(0, Math.round(progress)));
+      return `${progress.toFixed(2)} of ${max}, ${stopName(item.chain[idx] ?? "")}`;
+    },
+    [item.chain],
+  );
+
+  const sync = React.useCallback(
+    (progress: number, max: number) => {
+      const clamped = Math.min(max, Math.max(0, progress));
+      if (inputRef.current) {
+        inputRef.current.max = String(max);
+        inputRef.current.value = String(clamped);
+        inputRef.current.setAttribute("aria-valuetext", formatAria(clamped, max));
+      }
+      if (outputRef.current) {
+        outputRef.current.value = formatOut(clamped, max);
+      }
+      if (isChain) {
+        const nearest = Math.round(clamped);
+        if (nearest !== lastStop.current) {
+          lastStop.current = nearest;
+          setActiveStop(nearest);
+        }
+      }
+    },
+    [formatAria, isChain],
+  );
+
+  React.useEffect(() => {
+    let stopWatch: (() => void) | undefined;
+    let frame = 0;
+    const attach = () => {
+      const current = handleRef.current();
+      if (current) {
+        stopWatch = current.watch(sync);
+      } else {
+        frame = requestAnimationFrame(attach);
+      }
+    };
+    attach();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      stopWatch?.();
+    };
+  }, [sync, item.id, item.kind, item.method, item.chain.length]);
+
+  const initial = Math.min(maxDefault, Math.max(0, handle()?.at().progress ?? maxDefault));
+  return (
+    <div className="grid gap-2">
+      <div className="p-range">
+        <label htmlFor={id}>Progress</label>
+        <input
+          ref={inputRef}
+          id={id}
+          type="range"
+          min={0}
+          max={maxDefault}
+          step={0.01}
+          defaultValue={initial}
+          aria-valuetext={formatAria(initial, maxDefault)}
+          onChange={(e) => {
+            const max = handle()?.at().max ?? maxDefault;
+            const value = Number(e.target.value);
+            handle()?.seek(value);
+            sync(value, max);
+          }}
+        />
+        <output ref={outputRef} htmlFor={id}>{formatOut(initial, maxDefault)}</output>
+      </div>
+      {isChain && (
+        <div className="flex flex-wrap gap-1.5" data-stops="" role="group" aria-label="Sequence stops">
+          {item.chain.map((value, i) => (
+            <Slip key={`${i}-${value}`} on={activeStop === i} onClick={() => handle()?.stepTo(i)}>
+              {stopName(value)}
+            </Slip>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Range({ label, min, max, step, value, onChange }: {
   label: string; min: number; max: number; step: number; value: number; onChange: (value: number) => void;
 }) {
@@ -166,9 +270,6 @@ function Stops({ item, onChange }: { item: Item; onChange: (change: Partial<Item
   const [next, setNext] = React.useState("");
   const add = (value: string) => onChange({ chain: [...item.chain, value] });
   const sheets = listStandardShapes();
-  const name = (value: string) =>
-    value.trimStart().startsWith("<") ? (SHAPES.find((s) => s.svg === value)?.name ?? "Drawing")
-      : (sheets.find((s) => `@${s.id}` === value)?.label ?? value);
   const move = (i: number, by: -1 | 1) => {
     const chain = [...item.chain];
     [chain[i], chain[i + by]] = [chain[i + by], chain[i]];
@@ -179,7 +280,7 @@ function Stops({ item, onChange }: { item: Item; onChange: (change: Partial<Item
       <ol className="grid">
         {item.chain.map((value, i) => (
           <li key={`${i}-${value}`} className="p-stop">
-            <span className="min-w-0 flex-1 truncate">{name(value)}</span>
+            <span className="min-w-0 flex-1 truncate">{stopName(value)}</span>
             <Act aria-label={`Move stop ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</Act>
             <Act aria-label={`Move stop ${i + 1} down`} disabled={i === item.chain.length - 1} onClick={() => move(i, 1)}>↓</Act>
             <Act aria-label={`Remove stop ${i + 1}`} disabled={item.chain.length <= 2} onClick={() => onChange({ chain: item.chain.filter((_, at) => at !== i) })}>×</Act>
@@ -234,12 +335,14 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
     <>
       <Group title={text ? "Text" : item.kind === "shape" ? "Shape" : "Sequence"}>
         <div className="flex flex-wrap gap-2">
+          <Act data-line="" onClick={() => handle()?.play()}>Play</Act>
           <Act data-line="" onClick={() => handle()?.toggle()}>
             <FoldWord read={() => handle()?.at()} />
           </Act>
           <Act data-line="" onClick={onDuplicate}>Duplicate</Act>
           <Act data-line="" onClick={onDelete}>Delete</Act>
         </div>
+        <Scrub item={item} handle={handle} />
         {text && (
           <>
             <label htmlFor={id} className="t-small text-ink-2">Text</label>

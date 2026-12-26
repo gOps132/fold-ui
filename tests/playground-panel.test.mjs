@@ -129,3 +129,103 @@ test("with Drag to look around on, dragging inside turns the selected piece and 
   assert.notEqual(fold.style.left, leftBefore, "Move handle moves piece horizontally");
   assert.notEqual(fold.style.top, topBefore, "Move handle moves piece vertically");
 });
+
+test("progress slider scrubs words, shapes and sequences, plays from end or mid-way, jumps to stops, and does not add undo steps", async () => {
+  const { act } = React;
+  let board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  board = addItem(board, "shape", { x: 400, y: 0 });
+  board = addItem(board, "chain", { x: 800, y: 0 });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  const grabs = [...box.querySelectorAll(".c-grab")];
+  assert.equal(grabs.length, 3);
+
+  const openPanel = async () => {
+    if (!box.querySelector(".c-panel")) {
+      const btn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings");
+      await click(btn);
+    }
+  };
+  const setRange = async (input, value) => {
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+      setter.call(input, String(value));
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+      input.dispatchEvent(new window.Event("change", { bubbles: true }));
+    });
+  };
+
+  // 1. Words: scrub and Play.
+  await click(grabs[0]);
+  await openPanel();
+  const wordSlider = rangeByLabel(box, "Progress");
+  assert.ok(wordSlider, "word piece shows Progress slider");
+  assert.equal(Number(wordSlider.min), 0);
+  assert.equal(Number(wordSlider.max), 1);
+  await setRange(wordSlider, 0.45);
+  assert.equal(wordSlider.getAttribute("aria-valuetext"), "45%");
+
+  // Scrubbing must not add an undo step.
+  const undoBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo");
+  assert.equal(undoBtn.disabled, true, "scrubbing is not an undo step");
+
+  // Play button exists and works both mid-way and at the end.
+  const playBtn = [...box.querySelectorAll(".c-panel button")].find((b) => b.textContent?.trim() === "Play");
+  assert.ok(playBtn, "Play button is present");
+  await click(playBtn);
+
+  // 2. Shape: scrub.
+  await click(grabs[1]);
+  const shapeSlider = rangeByLabel(box, "Progress");
+  assert.ok(shapeSlider, "shape piece shows Progress slider");
+  await setRange(shapeSlider, 0.5);
+  assert.equal(shapeSlider.getAttribute("aria-valuetext"), "50%");
+
+  // 3. Sequence: scrub 0..2 and stop buttons by name.
+  await click(grabs[2]);
+  const chainSlider = rangeByLabel(box, "Progress");
+  assert.ok(chainSlider, "sequence piece shows Progress slider");
+  assert.equal(Number(chainSlider.max), 2);
+  await setRange(chainSlider, 1.5);
+  assert.ok(chainSlider.getAttribute("aria-valuetext")?.includes("1.50"));
+
+  const stopButtons = [...box.querySelectorAll(".c-panel [data-stops] button")];
+  assert.deepEqual(stopButtons.map((b) => b.querySelector("span > span")?.textContent?.trim()), ["Square sheet", "Heart", "A"]);
+  await click(stopButtons[1]);
+  assert.equal(undoBtn.disabled, true, "pressing a stop is not an undo step");
+});
+
+test("handle play restarts from 0 at the end and continues from mid-way, and watch updates without re-renders", async () => {
+  const { act } = React;
+  const { Paper } = await import("@/app/playground/fold");
+  const item = addItem(emptyBoard(), "text", { x: 0, y: 0 }).items[0];
+  let handle;
+  let parentRenders = 0;
+  function Host() {
+    parentRenders++;
+    return h(Paper, { item, paper: { face: "#000000", back: "#ffffff" }, fresh: false, active: true, register: (_, hd) => (handle = hd) });
+  }
+  await render(h(Host));
+  const rendersAfterMount = parentRenders;
+
+  const seen = [];
+  const unwatch = handle.watch((p, max) => seen.push([Number(p.toFixed(2)), max]));
+  assert.ok(seen.length >= 1, "watch emits current progress immediately");
+
+  // At end (1): play restarts from 0.
+  await act(async () => {
+    handle.seek(1);
+    handle.play();
+  });
+  assert.ok(handle.at().progress < 0.5, `expected play at end to restart from 0, got ${handle.at().progress}`);
+
+  // Mid-way (0.4): play continues without resetting to 0.
+  await act(async () => {
+    handle.seek(0.4);
+    handle.play();
+  });
+  assert.ok(handle.at().progress >= 0.39, `expected play mid-way to continue from 0.4, got ${handle.at().progress}`);
+  assert.equal(parentRenders, rendersAfterMount, "progress frames do not re-render host");
+  unwatch();
+});

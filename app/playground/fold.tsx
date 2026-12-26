@@ -12,13 +12,20 @@ import { isWords, sceneOf, targetsOf, type Colours, type Item } from "@/lib/play
 export type Handle = {
   canvas: HTMLCanvasElement;
   at(): Fold;
+  ready(): boolean;
+  seek(progress: number): void;
+  play(): void;
+  pause(): void;
   fold(): void;
   flatten(): void;
   toggle(): void;
+  stepTo(step: number): void;
   /** Shows either end at once, for paper nobody can see. */
   jump(folded: boolean): void;
   /** Draws the present frame again, as a saved picture needs it. */
   repaint(): void;
+  /** Follows progress changes without re-rendering the canvas. */
+  watch(fn: (progress: number, max: number) => void): () => void;
 };
 
 type Props = {
@@ -49,6 +56,7 @@ function Words({ item, paper, fresh, active, register }: Props) {
   const at = React.useRef(fresh ? 0 : 1);
   const started = React.useRef(!fresh);
   const goal = React.useRef<number | undefined>(undefined);
+  const watchers = React.useRef(new Set<(progress: number, max: number) => void>());
   const scene = React.useMemo(() => sceneOf(item, paper), [item, paper]);
   const key = JSON.stringify(scene);
   const fonts = useFonts([scene]);
@@ -61,8 +69,10 @@ function Words({ item, paper, fresh, active, register }: Props) {
     const engine = new OrigamiEngine(words);
     const draw = renderer(el, engine.glyphs, words, 0.45);
     engine.onFrame = (values, progress, fade) => {
-      at.current = Math.min(1, Math.max(0, progress));
+      const p = Math.min(1, Math.max(0, progress));
+      at.current = p;
       draw(values, progress, fade);
+      watchers.current.forEach((fn) => fn(p, 1));
     };
     const size = () => {
       if (!fit(el)) return;
@@ -81,11 +91,32 @@ function Words({ item, paper, fresh, active, register }: Props) {
     register(item.id, {
       canvas: el,
       at: () => ({ progress: engine.progress, max: 1, animating: engine.animating }),
+      ready: () => true,
+      seek: (progress) => {
+        goal.current = undefined;
+        engine.seek(Math.min(1, Math.max(0, progress)));
+      },
+      play: () => {
+        if (engine.progress >= 0.995) engine.seek(0);
+        engine.animateTo(1);
+      },
+      pause: () => {
+        goal.current = undefined;
+        engine.pause();
+      },
       fold: () => engine.animateTo(1),
       flatten: () => engine.animateTo(0),
       toggle: () => engine.animateTo((engine.goal ?? engine.progress) >= 0.5 ? 0 : 1),
+      stepTo: (step) => engine.animateTo(step <= 0 ? 0 : 1),
       jump: (folded) => engine.seek(folded ? 1 : 0),
       repaint: () => engine.setProgress(engine.progress),
+      watch: (fn) => {
+        watchers.current.add(fn);
+        fn(at.current, 1);
+        return () => {
+          watchers.current.delete(fn);
+        };
+      },
     });
     return () => {
       observer.disconnect();
@@ -107,6 +138,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
   // The end a fold under way is heading for, true when folded: the SDK does not tell.
   const goal = React.useRef<boolean | undefined>(undefined);
   const onViewRef = React.useRef(onViewChange);
+  const watchers = React.useRef(new Set<(progress: number, max: number) => void>());
   const style: Partial<ReturnType<typeof sceneOf>> = sceneOf(item, paper);
   delete style.text;
   delete style.mode;
@@ -143,10 +175,16 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
   React.useEffect(() => {
     if (!active) return;
     const el = ref.current!;
+    const notify = (progress: number) => {
+      const max = fold.current?.maxProgress || ends.current || 1;
+      const clamped = Math.min(max, Math.max(0, progress));
+      watchers.current.forEach((fn) => fn(clamped, max));
+    };
     const made = createOrigami(el, {
       ...latest.current,
       start: rest.current ?? (fresh ? 0 : ends.current),
       onViewChange: (view) => onViewRef.current?.(view),
+      onProgress: notify,
     });
     fold.current = made;
     const head = (folded: boolean) => {
@@ -160,14 +198,41 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
     register(item.id, {
       canvas: el,
       at: () => ({ progress: made.progress, max: made.maxProgress || 1, animating: made.animating }),
+      ready: () => made.ready,
+      seek: (progress) => {
+        goal.current = undefined;
+        const max = made.maxProgress || 1;
+        made.seek(Math.min(max, Math.max(0, progress)));
+      },
+      play: () => {
+        const max = made.maxProgress || 1;
+        if (made.progress >= max - 0.005) made.seek(0);
+        head(true);
+      },
+      pause: () => {
+        goal.current = undefined;
+        made.pause();
+      },
       fold: () => head(true),
       flatten: () => head(false),
       toggle: () => head(made.animating && goal.current !== undefined ? !goal.current : Math.round(made.progress) < made.maxProgress),
+      stepTo: (step) => {
+        goal.current = undefined;
+        made.stepTo(step);
+      },
       jump: (folded) => {
         goal.current = undefined;
         made.seek(folded ? made.maxProgress : 0);
       },
       repaint: () => made.seek(made.progress),
+      watch: (fn) => {
+        watchers.current.add(fn);
+        const max = made.maxProgress || ends.current || 1;
+        fn(Math.min(max, Math.max(0, made.progress)), max);
+        return () => {
+          watchers.current.delete(fn);
+        };
+      },
     });
     return () => {
       rest.current = made.progress;
@@ -180,7 +245,16 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
   }, [item.id, fresh, register, active]);
 
   React.useEffect(() => {
-    if (active) fold.current?.update({ ...latest.current, onViewChange: (view) => onViewRef.current?.(view) });
+    if (!active) return;
+    fold.current?.update({
+      ...latest.current,
+      onViewChange: (view) => onViewRef.current?.(view),
+      onProgress: (progress) => {
+        const max = fold.current?.maxProgress || ends.current || 1;
+        const clamped = Math.min(max, Math.max(0, progress));
+        watchers.current.forEach((fn) => fn(clamped, max));
+      },
+    });
   }, [key, active]);
 
   return <canvas ref={ref} aria-hidden={!orbiting || undefined} />;
