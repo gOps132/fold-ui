@@ -14,7 +14,7 @@ const WIDE = "(min-width: 52rem)";
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: "text", label: "Text" },
   { kind: "shape", label: "Shape" },
-  { kind: "chain", label: "Chain" },
+  { kind: "chain", label: "Sequence" },
 ];
 
 function subscribe(change: () => void) {
@@ -275,7 +275,7 @@ function Sheet({ active }: { active: boolean }) {
         className="c-stage"
         tabIndex={-1}
         role="region"
-        aria-label={`Canvas with ${items.length} ${items.length === 1 ? "fold" : "folds"}`}
+        aria-label={`Canvas with ${items.length} ${items.length === 1 ? "piece" : "pieces"}`}
         onPointerDownCapture={(e) => (several.current = !e.isPrimary)}
         onPointerDown={down}
         onPointerMove={move}
@@ -300,7 +300,7 @@ function Sheet({ active }: { active: boolean }) {
             <Paper item={item} paper={paper} fresh={added.has(item.id)} active={active} register={register} />
           </Frame>
         ))}
-        {!items.length && <p className="c-empty">The sheet is bare. Add text, a shape or a chain.</p>}
+        {!items.length && <p className="c-empty">The sheet is bare. Add text, a shape or a sequence.</p>}
       </div>
 
       <div className="c-bar c-tools" role="toolbar" aria-label="Add and fold">
@@ -362,7 +362,7 @@ const typing = (target: EventTarget | null) =>
   target instanceof HTMLElement && target.matches("textarea, [contenteditable], input:not([type=range], [type=checkbox], [type=color])");
 
 const describe = (item: Item) =>
-  item.kind === "text" ? `Text fold: ${item.text || "empty"}` : item.kind === "shape" ? "Shape fold" : `Chain of ${item.chain.length} shapes`;
+  item.kind === "text" ? `Text piece: ${item.text || "empty"}` : item.kind === "shape" ? "Shape piece" : `Sequence of ${item.chain.length} shapes`;
 
 /** One fold's place on the sheet: it is selected, moved and sized here, above the paper. */
 function Frame({ item, view, active, selected, children, onSelect, onTap, onClear, onChange, onRemove, onDuplicate, onToggle }: {

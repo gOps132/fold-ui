@@ -46,7 +46,7 @@ const SAMPLES = [
   { name: "Word", markup: `<fold-origami text="fold"\n  font="Georgia, serif" font-weight="700"\n  autoplay>\n</fold-origami>` },
   { name: "Emoji", markup: `<fold-origami label="Fox" text="🦊"\n  tilt="35" turn="15"\n  orbit autoplay>\n</fold-origami>` },
   {
-    name: "Every step",
+    name: "Colours per step",
     markup: `<fold-origami label="Star"\n  surface="table" autoplay>\n${STAR}
   <fold-step at="sheet" back="#f3e9d2"
     tilt="50" turn="-30"></fold-step>
@@ -56,8 +56,8 @@ const SAMPLES = [
     tilt="0" turn="0"></fold-step>
 </fold-origami>`,
   },
-  { name: "Two shapes", markup: `<fold-origami label="Star, then ring"\n  autoplay>\n${STAR}\n  <svg viewBox="0 0 100 100">\n    <circle cx="50" cy="50" r="34" fill="none"\n      stroke="#000" stroke-width="20"/>\n  </svg>\n</fold-origami>` },
-  { name: "Mistakes", markup: `<fold-origami label="Star"\n  surfaces="table" preset="crips"\n  autoplay>\n${STAR}\n</fold-origami>` },
+  { name: "Star to ring", markup: `<fold-origami label="Star, then ring"\n  autoplay>\n${STAR}\n  <svg viewBox="0 0 100 100">\n    <circle cx="50" cy="50" r="34" fill="none"\n      stroke="#000" stroke-width="20"/>\n  </svg>\n</fold-origami>` },
+  { name: "Typo warnings", markup: `<fold-origami label="Star"\n  surfaces="table" preset="crips"\n  autoplay>\n${STAR}\n</fold-origami>` },
 ];
 
 export function Editor() {
@@ -236,7 +236,7 @@ export function Install({ settings }: { settings: { css: string; step: string; v
           <Command command={`npx shadcn@latest add ${SITE}/r/fold-ui.json`} />
         </div>
         <div className="s-words">
-          <h3 className="d-m">The element</h3>
+          <h3 className="d-m">The HTML element</h3>
           <p className="d-lead">Plain HTML. It needs a bundler, but not React.</p>
           <Command command={`npx shadcn@latest add ${SITE}/r/origami-sdk.json`} />
           <Code code={SETUP} file="main.ts" />

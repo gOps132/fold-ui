@@ -10,7 +10,7 @@ export type PlaygroundTab = "canvas" | "editor";
 
 export const PLAYGROUND_TABS = [
   { id: "canvas", label: "Canvas" },
-  { id: "editor", label: "Single fold" },
+  { id: "editor", label: "One piece" },
 ] as const;
 
 export function tabFromPath(pathname: string | null | undefined): PlaygroundTab {
@@ -28,7 +28,7 @@ const LazyCanvas = dynamic(() => import("./canvas").then((m) => m.Canvas), {
 });
 
 const LazyEditor = dynamic(() => import("./editor/playground").then((m) => m.Playground), {
-  loading: () => <div className="p-loading t-small text-ink-2" role="status">Loading single fold editor…</div>,
+  loading: () => <div className="p-loading t-small text-ink-2" role="status">Loading the editor…</div>,
 });
 
 export type PlaygroundViewProps = { active?: boolean };

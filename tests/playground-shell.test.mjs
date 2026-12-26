@@ -51,10 +51,10 @@ test("/playground loads only Canvas initially, preserves state and syncs URL and
     EditorComponent: Editor,
   }));
 
-  // Single h1 for screen readers, FoldTabs tablist with Canvas + Single fold.
+  // Single h1 for screen readers, FoldTabs tablist with Canvas + One piece.
   assert.equal(box.querySelectorAll("h1").length, 1);
   const tabs = [...box.querySelectorAll('[role="tab"]')];
-  assert.deepEqual(tabs.map((t) => t.textContent), ["Canvas", "Single fold"]);
+  assert.deepEqual(tabs.map((t) => t.textContent), ["Canvas", "One piece"]);
   assert.equal(tabs[0].getAttribute("aria-selected"), "true");
 
   // Initial URL query and hash preserved; Editor has NOT mounted yet.
@@ -69,7 +69,7 @@ test("/playground loads only Canvas initially, preserves state and syncs URL and
   assert.equal(window.location.search, "?keep=1");
   assert.equal(window.location.hash, "#sec");
 
-  // Mutate Canvas state, then switch to Single fold by keyboard.
+  // Mutate Canvas state, then switch to One piece by keyboard.
   await click(box.querySelector('[data-testid="canvas-inc"]'));
   assert.equal(box.querySelector('[data-testid="canvas-count"]').textContent, "1");
 
@@ -107,7 +107,7 @@ test("/playground loads only Canvas initially, preserves state and syncs URL and
   assert.deepEqual(mounts, ["canvas", "editor"]);
 });
 
-test("/playground/editor loads only Single fold initially until Canvas tab is opened", async () => {
+test("/playground/editor loads only One piece initially until Canvas tab is opened", async () => {
   window.history.replaceState(null, "", "/playground/editor?mode=svg#config");
   const mounts = [];
   const activeLog = [];
