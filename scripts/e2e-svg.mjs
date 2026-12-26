@@ -89,6 +89,10 @@ for (const width of [375, 1280]) {
   const textarea = settings.getByLabel("SVG markup or an emoji");
   const slider = settings.getByLabel("Progress");
   const preview = page.locator(".c-fold[data-selected]");
+  // Size the piece up from the 240x240 starter box so rasterized silhouette IoU has full pixel resolution.
+  await settings.getByRole("slider", { name: "Width", exact: true }).fill("480");
+  await settings.getByRole("slider", { name: "Height", exact: true }).fill("480");
+  await settled(page, 200);
 
   const seekTo = async (val) => {
     await slider.fill(String(val));
