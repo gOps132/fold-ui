@@ -39,6 +39,8 @@ import {
   AREA_NORMALIZATION_RULE,
   STANDARD_AREA,
   compileCutMorph,
+  cutBox,
+  cutVerts,
   compileFromStandardStart,
   evaluateProgram,
   evaluateSheet,
@@ -423,10 +425,8 @@ export function compileChain(
     24,
     Math.min(72, Math.round((options.fidelity?.maxPanels ?? DEFAULT_FIDELITY.maxPanels) * 0.36)),
   );
-  const targetBox: [number, number, number, number] =
-    def.kind === "strip" ? [10, 10, 90, 90] : def.safeBox;
-
   const resolvedList = targets.map((t) => resolveTarget(t, options));
+  const targetBox = cutBox(def, resolvedList);
   const normRegions: PolygonRegion[][] = [];
   const visAreas: number[] = [];
   const prints: (Print[] | undefined)[] = [];
@@ -441,7 +441,7 @@ export function compileChain(
       // With several colours the outline alone is cut, and the colours are printed on the pieces.
       const inked = res.preserveColors && manyColours(res.regions);
       const shape = inked ? outlineOf(res.regions) : res.regions;
-      const norm = normalizeRegionsToBox(shape, targetBox, maxVerts);
+      const norm = normalizeRegionsToBox(shape, targetBox, cutVerts(shape, maxVerts));
       prints.push(inked ? printed(movedTo(res.regions, placement(shape, norm.regions))) : undefined);
       if (norm.simplified) {
         allWarnings.add("Simplified complex target outline to stay smooth at 60fps");

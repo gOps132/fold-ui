@@ -18,7 +18,7 @@ import { MAX_TILT } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { configJSON, customFidelity, reactSnippet, type Printed } from "./playground-export";
 
 export type Kind = "text" | "shape" | "chain";
-/** How words fold: from strips, from one sheet a line, or every letter like a picture. */
+/** How a piece folds: from strips, from printed sheets, or as one shape through the SDK. A sequence is always the last. */
 export type Method = "strip" | "sheet" | "morph";
 export type Starts = "press" | "load" | "scroll";
 export type Colours = { face: string; back: string };
@@ -34,6 +34,8 @@ export type Item = {
   text: string;
   font?: FontSpec;
   method: Method;
+  /** Uncut and cut paper: every letter from its own sheet, instead of the whole word from one. */
+  perLetter?: boolean;
   /** What a shape folds into: SVG markup, or a character such as an emoji. */
   shape: string;
   /** The stops of a chain: SVG markup, "@" and a sheet shape, or words. */
@@ -62,7 +64,8 @@ export type Item = {
   starts?: Starts;
 };
 
-export type Board = { version: 1; ground: Ground; view: View; items: Item[] };
+/** Version 1 folded shapes only through the SDK, and words there letter by letter. */
+export type Board = { version: 2; ground: Ground; view: View; items: Item[] };
 
 export const ZOOM = { min: 0.25, max: 4 } as const;
 export const SIZE = { min: 80, max: 1600 } as const;
@@ -100,7 +103,7 @@ const SIZES: Record<Kind, { w: number; h: number }> = {
 
 const BASE: Scene = { ...presets.crisp, stagger: 0.22 };
 
-export const emptyBoard = (): Board => ({ version: 1, ground: "washi", view: { x: 0, y: 0, zoom: 1 }, items: [] });
+export const emptyBoard = (): Board => ({ version: 2, ground: "washi", view: { x: 0, y: 0, zoom: 1 }, items: [] });
 
 const between = (value: unknown, min: number, max: number, or: number) =>
   typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : or;
@@ -116,10 +119,10 @@ const fresh = (id: string, kind: Kind): Item => ({
   y: 0,
   ...SIZES[kind],
   text: "Fold",
-  method: "strip",
+  method: kind === "text" ? "strip" : "morph",
   shape: STAR,
   chain: [...DEFAULT_CHAIN],
-  startShape: "square",
+  startShape: kind === "text" ? "strip" : "square",
   morphMode: "fold",
   table: false,
   preserveColors: false,
@@ -182,10 +185,6 @@ export function addItem(board: Board, kind: Kind, at: Point, room?: Room): Board
   return { ...board, items: [...board.items, item] };
 }
 
-/** Strips and the letter sheet only suit the letters fold-ui draws itself. A typeface crumples there, so it folds letter by letter. */
-const foldable = (item: Item): Item =>
-  item.kind === "text" && item.font && item.method !== "morph" ? { ...item, method: "morph", morphMode: "fold" } : item;
-
 export function updateItem(board: Board, id: string, change: Partial<Omit<Item, "id" | "kind">>): Board {
   return {
     ...board,
@@ -210,7 +209,9 @@ export function updateItem(board: Board, id: string, change: Partial<Omit<Item, 
       if (folds) next.folds = folds;
       else delete next.folds;
       if (next.starts !== "press" && next.starts !== "load" && next.starts !== "scroll") delete next.starts;
-      return foldable(next);
+      if (next.kind === "chain") next.method = "morph";
+      if (!next.perLetter) delete next.perLetter;
+      return next;
     }),
   };
 }
@@ -232,7 +233,7 @@ export function presetChange(item: Item, preset: Partial<Scene>): Partial<Omit<I
     Object.entries(valid).filter(([key, value]) => value !== base[key]),
   ) as Partial<Scene>;
   const next: Partial<Omit<Item, "id" | "kind">> = { style };
-  if (item.kind === "text" && !item.font && item.method !== "morph" && (preset.mode === "strip" || preset.mode === "sheet")) {
+  if (isWords(item) && (preset.mode === "strip" || preset.mode === "sheet")) {
     next.method = preset.mode;
   }
   return next;
@@ -322,7 +323,7 @@ export function effectiveStyleParams(item: Item, scene: Scene): Set<string> {
     keys.add("squash");
     keys.add("stretch");
     keys.add("stagger");
-    if (graphemeCount(item.text) >= 2 && scene.stagger > 0) keys.add("order");
+    if (graphemeCount(piecesOf(item)) >= 2 && scene.stagger > 0) keys.add("order");
     if (item.method === "sheet") {
       keys.add("stripWidth");
     } else {
@@ -402,9 +403,9 @@ function readFolds(value: unknown, item: Item): Item["folds"] {
 
 /** What decides the folds of one target: with any of it changed, timings set for them mean nothing. */
 function foldsFrom(item: Item, target: number) {
-  const way = [item.startShape, item.morphMode, item.tolerance, item.maxPanels];
+  const way = [item.startShape, item.morphMode, item.tolerance, item.maxPanels, item.perLetter ?? false];
   if (item.kind === "chain") return JSON.stringify([...way, item.chain[target], item.chainFonts?.[target] ?? null]);
-  return JSON.stringify(item.kind === "text" ? [...way, item.method, item.text, item.font ?? null] : [...way, item.shape]);
+  return JSON.stringify(item.kind === "text" ? [...way, item.method, item.text, item.font ?? null] : [...way, item.method, item.shape]);
 }
 
 const keptFolds = (before: Item, after: Item) =>
@@ -520,7 +521,7 @@ export function canvasFoldOptions(item: Item, paper?: Colours): OrigamiOptions {
   };
 }
 
-function readItem(value: unknown, taken: Item[]): Item | undefined {
+function readItem(value: unknown, taken: Item[], version: 1 | 2): Item | undefined {
   const given = record(value);
   const kind = given.kind;
   if (kind !== "text" && kind !== "shape" && kind !== "chain") return;
@@ -534,7 +535,6 @@ function readItem(value: unknown, taken: Item[]): Item | undefined {
   item.w = between(given.w, SIZE.min, SIZE.max, item.w);
   item.h = between(given.h, SIZE.min, SIZE.max, item.h);
   item.text = string(given.text, item.text).slice(0, 24);
-  item.method = given.method === "sheet" || given.method === "morph" ? given.method : "strip";
   item.shape = string(given.shape, item.shape);
   if (Array.isArray(given.chain)) {
     const chain = given.chain.filter((v): v is string => typeof v === "string" && v !== "");
@@ -549,6 +549,15 @@ function readItem(value: unknown, taken: Item[]): Item | undefined {
   item.style = readStyle(given.style);
   const font = readFont(given.font);
   if (font) item.font = font;
+  if (kind !== "chain" && (given.method === "strip" || given.method === "sheet" || given.method === "morph")) item.method = given.method;
+  if (version === 1) {
+    if (kind === "shape") item.method = "morph";
+    if (kind === "text" && font && item.method !== "morph") {
+      item.method = "morph";
+      item.morphMode = "fold";
+    }
+    if (kind !== "shape" && item.method === "morph") item.perLetter = true;
+  } else if (given.perLetter === true) item.perLetter = true;
   const chainFonts = readChainFonts(given.chainFonts, item.chain);
   if (chainFonts) item.chainFonts = chainFonts;
   const colours = record(given.colours);
@@ -562,7 +571,7 @@ function readItem(value: unknown, taken: Item[]): Item | undefined {
   const folds = readFolds(given.folds, item);
   if (folds) item.folds = folds;
   if (given.starts === "press" || given.starts === "load" || given.starts === "scroll") item.starts = given.starts;
-  return foldable(item);
+  return item;
 }
 
 /** Reads a saved board. Anything that cannot be used is left out; null when there is nothing to read. */
@@ -573,15 +582,15 @@ export function parseBoard(saved: string | null): Board | null {
   } catch {
     return null;
   }
-  if (data.version !== 1 || !Array.isArray(data.items)) return null;
+  if ((data.version !== 1 && data.version !== 2) || !Array.isArray(data.items)) return null;
   const items: Item[] = [];
   for (const value of data.items) {
-    const item = readItem(value, items);
+    const item = readItem(value, items, data.version);
     if (item) items.push(item);
   }
   const view = record(data.view);
   return {
-    version: 1,
+    version: 2,
     ground: GROUNDS.find((g) => g === data.ground) ?? "washi",
     view: {
       x: between(view.x, -1e6, 1e6, 0),
@@ -592,6 +601,8 @@ export function parseBoard(saved: string | null): Board | null {
   };
 }
 
+const DRAWING_NAME = "Folded drawing";
+
 /** The scene of a fold. `paper` is the palette's, unless the fold has its own two faces. */
 export function sceneOf(item: Item, paper?: Colours): Scene {
   const faces = item.colours ?? paper;
@@ -599,17 +610,20 @@ export function sceneOf(item: Item, paper?: Colours): Scene {
     ...BASE,
     ...item.style,
     ...(faces ? { paper: faces.face, back: faces.back } : {}),
-    text: item.text,
+    text: item.kind === "text" || !isWords(item) ? item.text : drawing(item.shape) ? DRAWING_NAME : item.shape.trim() || " ",
     mode: item.method === "sheet" ? "sheet" : "strip",
     morphMode: item.morphMode,
-    ...(item.font ? { font: item.font } : {}),
+    ...(item.kind === "text" && item.font ? { font: item.font } : {}),
+    ...(isWords(item) && item.kind === "shape" && drawing(item.shape)
+      ? { drawing: { svg: item.shape, ...(item.preserveColors ? { preserveColors: true } : {}) } }
+      : {}),
   };
 }
 
-const stop = (value: string, font?: FontSpec | null): OrigamiTarget => {
+const stop = (value: string, font: FontSpec | null | undefined, perLetter: boolean): OrigamiTarget => {
   if (value.trimStart().startsWith("<")) return svgTarget(value);
   const sheet = listStandardShapes().find((s) => `@${s.id}` === value);
-  return sheet ? standardTarget(sheet.id, sheet.label) : textTarget(value, undefined, { ...(font ? { font } : {}), perLetter: true });
+  return sheet ? standardTarget(sheet.id, sheet.label) : textTarget(value, undefined, { ...(font ? { font } : {}), ...(perLetter ? { perLetter } : {}) });
 };
 
 const emojiShape = (value: string) => {
@@ -627,8 +641,11 @@ export const isWordStop = (value: string) =>
 
 const drawing = (value: string) => !emojiShape(value);
 
-/** Whether the text engine folds it. Everything else goes through the SDK. */
-export const isWords = (item: Item) => item.kind === "text" && item.method !== "morph";
+/** Whether strips or printed sheets fold it. Everything else goes through the SDK. */
+export const isWords = (item: Item) => item.kind !== "chain" && item.method !== "morph";
+
+/** What strips fold one after another: the letters, or a drawing as a single one. */
+const piecesOf = (item: Item) => (item.kind === "text" ? item.text : drawing(item.shape) ? "x" : item.shape.trim());
 
 /** What a fold of the SDK goes through, in order, with the timings set by hand. */
 export function targetsOf(item: Item): OrigamiTarget[] {
@@ -643,11 +660,11 @@ const markupOf = (item: Item) =>
   item.kind === "shape" && drawing(item.shape) && !item.folds ? item.shape : undefined;
 
 function shapesOf(item: Item): OrigamiTarget[] {
-  if (item.kind === "chain") return item.chain.map((value, i) => stop(value, item.chainFonts?.[i]));
+  if (item.kind === "chain") return item.chain.map((value, i) => stop(value, item.chainFonts?.[i], item.perLetter ?? false));
   if (item.kind === "text") {
     return [
       standardTarget(item.startShape),
-      textTarget(item.text.trim() || " ", undefined, { font: item.font, perLetter: true }),
+      textTarget(item.text.trim() || " ", undefined, { ...(item.font ? { font: item.font } : {}), ...(item.perLetter ? { perLetter: true } : {}) }),
     ];
   }
   return [

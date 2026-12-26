@@ -17,6 +17,7 @@ import {
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { decompose } from "@/registry/fold-ui/lib/fold-ui/origami/decompose";
+import { drawingRegions } from "@/registry/fold-ui/lib/fold-ui/origami/drawing";
 import type { Fold, FoldTiming } from "@/registry/fold-ui/lib/fold-ui/origami/fold-timing";
 import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
 import { listStandardShapes } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
@@ -47,6 +48,12 @@ const MOTION_KEYS = [
 const STYLE_RULES = new Map(STYLE_PARAMS);
 /** Every way a line of text can fold, as one choice. */
 const WAYS = { strip: "Strips", sheet: "Sheet", fold: "Uncut paper", cut: "Cut paper" } as const;
+const WAY_NOTES = {
+  strip: "Strips start as flat tape and fold along the lines.",
+  sheet: "Sheet prints the shape on paper strips that fold up flat.",
+  fold: "Uncut paper keeps the whole sheet and tucks the spare behind.",
+  cut: "Cut paper may be cut apart to reach the next shape.",
+} as const;
 const GROUND_NAMES = { washi: "Textured", sheet: "Plain", stage: "Tinted" } as const;
 const START_NAMES: Record<Starts, string> = { press: "When pressed", load: "On load", scroll: "While scrolling" };
 const MOMENT_NAMES: Record<Moment, string> = { sheet: "Sheet", strip: "Strip", figure: "Figure" };
@@ -423,12 +430,71 @@ export function CanvasSettings({ board, printed, onChange, onClear }: {
   );
 }
 
+/** What one stop of a sequence folds into: words, a ready shape, a sheet or any SVG. */
+function StopEditor({ value, font, onValue, onFont }: {
+  value: string;
+  font?: FontSpec;
+  onValue: (value: string) => void;
+  onFont: (font?: FontSpec) => void;
+}) {
+  const id = React.useId();
+  const drawing = value.trimStart().startsWith("<");
+  const words = drawing || value.startsWith("@") ? "" : value;
+  // Unfinished text stays here: a stop is never blank, so the last whole one keeps showing.
+  const [draft, setDraft] = React.useState({ of: value, words, svg: drawing ? value : "" });
+  const now = draft.of === value ? draft : { of: value, words, svg: drawing ? value : "" };
+  const write = (words: string) => {
+    const next = words.trim();
+    const markup = next.startsWith("<") || next.startsWith("@");
+    setDraft({ of: next && !markup ? words : value, words, svg: "" });
+    if (next && !markup) onValue(words);
+  };
+  const paste = (svg: string) => {
+    const whole = /^\s*<[\s\S]*<\/svg>\s*$|^\s*<svg[^>]*\/>\s*$/i.test(svg);
+    setDraft({ of: whole ? svg : value, words: whole ? "" : now.words, svg });
+    if (whole) onValue(svg);
+  };
+  return (
+    <div data-slot="stop-editor" className="grid gap-3 pb-4 pt-1">
+      <label htmlFor={`${id}-words`} className="t-small text-ink-2">Words or emoji</label>
+      <input
+        id={`${id}-words`}
+        className="p-line"
+        maxLength={24}
+        autoComplete="off"
+        value={now.words}
+        onChange={(e) => write(e.target.value)}
+      />
+      {isWordStop(value) && <FontPicker id={`${id}-font`} value={font} onChange={onFont} />}
+      <div role="group" aria-label="Shapes and sheets" className="flex flex-wrap gap-1.5">
+        {SAMPLES.map((s) => (
+          <Slip key={s.name} on={value === s.svg} onClick={() => onValue(s.svg)}>{s.name}</Slip>
+        ))}
+        {listStandardShapes().slice(0, 4).map((s) => (
+          <Slip key={s.id} on={value === `@${s.id}`} onClick={() => onValue(`@${s.id}`)}>{s.label}</Slip>
+        ))}
+      </div>
+      <label htmlFor={`${id}-svg`} className="t-small text-ink-2">SVG markup</label>
+      <textarea
+        id={`${id}-svg`}
+        className="p-area"
+        rows={3}
+        spellCheck={false}
+        value={now.svg}
+        onChange={(e) => paste(e.target.value)}
+      />
+      <SvgFileButton onOpen={onValue} />
+    </div>
+  );
+}
+
 function Stops({ item, handle, onChange }: {
   item: Item;
   handle: () => Handle | undefined;
   onChange: (change: Partial<Item>) => void;
 }) {
   const id = React.useId();
+  const [editing, setEditing] = React.useState(-1);
   const [next, setNext] = React.useState("");
   const [customSvg, setCustomSvg] = React.useState("");
   const fonts = () => item.chain.map((_, i) => item.chainFonts?.[i] ?? null);
@@ -439,6 +505,7 @@ function Stops({ item, handle, onChange }: {
     });
   const sheets = listStandardShapes();
   const move = (i: number, by: -1 | 1) => {
+    setEditing(editing === i ? i + by : editing === i + by ? i : editing);
     const chain = [...item.chain];
     [chain[i], chain[i + by]] = [chain[i + by], chain[i]];
     if (!item.chainFonts) return onChange({ chain });
@@ -447,6 +514,7 @@ function Stops({ item, handle, onChange }: {
     onChange({ chain, chainFonts: nextFonts });
   };
   const removeStop = (i: number) => {
+    setEditing(editing === i ? -1 : editing > i ? editing - 1 : editing);
     const chain = item.chain.filter((_, at) => at !== i);
     const nextFonts = item.chainFonts ? fonts().filter((_, at) => at !== i) : undefined;
     onChange({ chain, chainFonts: nextFonts });
@@ -462,11 +530,18 @@ function Stops({ item, handle, onChange }: {
         <span className="t-small text-ink-2">
           Stops ({item.chain.length}, progress 0..{Math.max(0, item.chain.length - 1)})
         </span>
-        <Act onClick={() => onChange({ chain: [...DEFAULT_CHAIN], chainFonts: undefined })}>Reset sequence</Act>
+        <Act
+          onClick={() => {
+            setEditing(-1);
+            onChange({ chain: [...DEFAULT_CHAIN], chainFonts: undefined });
+          }}
+        >
+          Reset sequence
+        </Act>
       </div>
       <ol data-slot="chain-list" className="grid border-t border-rule">
         {item.chain.map((value, i) => (
-          <li key={`${i}-${value}`} className="p-stop-item">
+          <li key={i} className="p-stop-item">
             <div className="p-stop">
               <button
                 type="button"
@@ -475,16 +550,28 @@ function Stops({ item, handle, onChange }: {
               >
                 {i}. {stopName(value)}
               </button>
+              <Act
+                aria-label={`Edit stop ${i + 1}`}
+                aria-expanded={editing === i}
+                aria-controls={editing === i ? `${id}-stop-${i}` : undefined}
+                onClick={() => {
+                  setEditing(editing === i ? -1 : i);
+                  if (editing !== i) handle()?.stepTo(i);
+                }}
+              >
+                {editing === i ? "Done" : "Edit"}
+              </Act>
               <Act aria-label={`Move stop ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</Act>
               <Act aria-label={`Move stop ${i + 1} down`} disabled={i === item.chain.length - 1} onClick={() => move(i, 1)}>↓</Act>
               <Act aria-label={`Remove stop ${i + 1}`} disabled={item.chain.length <= 2} onClick={() => removeStop(i)}>×</Act>
             </div>
-            {isWordStop(value) && (
-              <div className="pb-3 pt-1">
-                <FontPicker
-                  id={`${id}-stop-${i}-font`}
-                  value={item.chainFonts?.[i] ?? undefined}
-                  onChange={(font) => setStopFont(i, font)}
+            {editing === i && (
+              <div id={`${id}-stop-${i}`}>
+                <StopEditor
+                  value={value}
+                  font={item.chainFonts?.[i] ?? undefined}
+                  onValue={(to) => onChange({ chain: item.chain.map((was, at) => (at === i ? to : was)) })}
+                  onFont={(font) => setStopFont(i, font)}
                 />
               </div>
             )}
@@ -1145,7 +1232,9 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
     const reduced = Boolean(globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
     handle()?.seek(reduced ? Math.round(raw) : raw);
   };
-  const warnings = meta.ready ? (meta.report?.warnings ?? []) : [];
+  const drawn = React.useDeferredValue(plain && item.kind === "shape" && item.shape.trimStart().startsWith("<") ? item.shape : "");
+  const unread = React.useMemo(() => (drawn ? drawingRegions({ svg: drawn }).warnings : []), [drawn]);
+  const warnings = plain ? unread : meta.ready ? (meta.report?.warnings ?? []) : [];
 
   return (
     <>
@@ -1170,13 +1259,6 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
               }}
             />
             <FontPicker id={`${id}-font`} value={item.font} onChange={(font) => onChange({ font })} />
-            <Choice
-              label="Made from"
-              value={item.method === "morph" ? item.morphMode : item.method}
-              options={item.font ? (["fold", "cut"] as const) : (["strip", "sheet", "fold", "cut"] as const)}
-              name={(way) => WAYS[way]}
-              onChange={(way) => onChange(way === "fold" || way === "cut" ? { method: "morph", morphMode: way } : { method: way })}
-            />
           </>
         )}
         {item.kind === "shape" && (
@@ -1194,7 +1276,7 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
             <textarea id={id} className="p-area" rows={4} spellCheck={false} value={item.shape} onChange={(e) => onChange({ shape: e.target.value })} />
             <div aria-live="polite" className="grid gap-1.5 t-small text-ink-2">
               {meta.ready ? (
-                meta.report ? <p>{describeChain(meta.report, true)}</p> : null
+                meta.report && !plain ? <p>{describeChain(meta.report, true)}</p> : null
               ) : (
                 <p>{WORKING}</p>
               )}
@@ -1223,14 +1305,22 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
             </div>
           </>
         )}
+        <Choice
+          label="Made from"
+          value={plain ? (item.method as "strip" | "sheet") : item.morphMode}
+          options={item.kind === "chain" ? (["fold", "cut"] as const) : (["strip", "sheet", "fold", "cut"] as const)}
+          name={(way) => WAYS[way]}
+          onChange={(way) => onChange(way === "fold" || way === "cut" ? { method: "morph", morphMode: way } : { method: way })}
+        />
+        <p className="t-small text-ink-2">{WAY_NOTES[plain ? (item.method as "strip" | "sheet") : item.morphMode]}</p>
+        {plain && item.kind === "shape" && (
+          <Toggle label="Keep the drawing's colours" checked={item.preserveColors} onChange={(preserveColors) => onChange({ preserveColors })} />
+        )}
         {!plain && (
           <>
-            {!text && <Choice label="Made from" value={item.morphMode} options={["fold", "cut"] as const} name={(way) => WAYS[way]} onChange={(morphMode) => onChange({ morphMode })} />}
-            <p className="t-small text-ink-2">
-              {item.morphMode === "fold"
-                ? "Uncut paper keeps the whole sheet and tucks the spare behind."
-                : "Cut paper may be cut apart to reach the next shape."}
-            </p>
+            {(text || item.kind === "chain") && (
+              <Toggle label="A sheet for every letter" checked={Boolean(item.perLetter)} onChange={(perLetter) => onChange({ perLetter })} />
+            )}
             <Choice
               label="Start sheet"
               value={item.startShape}

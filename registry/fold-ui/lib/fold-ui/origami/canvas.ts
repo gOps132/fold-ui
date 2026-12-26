@@ -1,6 +1,7 @@
+import { drawingRegions, drawingStrips } from "./drawing";
 import { type Fade, type Scene } from "./engine";
 import { map, type Pose, type Joint, type Point } from "./geometry";
-import { drawText, fontReady, type FontSpec } from "./glyph";
+import { cssFont, drawText, fontReady, type FontSpec } from "./glyph";
 import {
   EM,
   GAP,
@@ -65,9 +66,10 @@ export function defineShape(glyph: StripGlyph): string {
   return key;
 }
 
-function traced(char: string): StripGlyph {
+/** Strips along the middle of a character's strokes, as flat tape folds into it. */
+function traced(char: string, font?: FontSpec): StripGlyph {
   const ctx = surface(RASTER.width, RASTER.height);
-  ctx.font = RASTER.font;
+  ctx.font = font ? cssFont(ctx, font, RASTER.size) : RASTER.font;
   const room = RASTER.width - 20;
   ctx.fillText(char, 10, RASTER.baseline, room);
   const pixels = ctx.getImageData(0, 0, RASTER.width, RASTER.height).data;
@@ -92,10 +94,14 @@ function unscale(layers: PaintLayer[]) {
   return ([x, y]: Point): Point => [left + x * k, top + y * k];
 }
 
-/** A character as the browser draws it, in the font's own colours if it has any. */
+/** A character in a font: strips along its strokes, or its own colours if it has any. */
 function drawn(char: string, font?: FontSpec): StripGlyph | undefined {
   const drawing = drawText(char, font);
   if (!drawing) return undefined;
+  if (!drawing.coloured) {
+    const tape = traced(char, font);
+    if (tape.strips.length) return tape;
+  }
   const rows = drawing.coloured && rowStrips(resolveLayers(drawing.layers).regions);
   const strips = rows ? rows.strips : buildMesh(drawing.layers, { maxPanels: GLYPH_PANELS }).strips;
   if (!strips.length) return undefined;
@@ -116,7 +122,13 @@ function drawn(char: string, font?: FontSpec): StripGlyph | undefined {
 }
 
 /** One letter, or the strips of a whole word run as one piece of paper. */
-function layout(chars: string[], font?: FontSpec) {
+function layout(chars: string[], { font, drawing }: Scene) {
+  if (drawing) {
+    const key = JSON.stringify(drawing);
+    const known = layouts.get(key) ?? plan(drawingStrips(drawing));
+    layouts.set(key, known);
+    return known;
+  }
   const text = chars.join("\u0000");
   const key = font ? `${JSON.stringify(font)}\u0000${text}` : text;
   let l = shapes.get(text) ?? layouts.get(key);
@@ -142,7 +154,7 @@ function mixHex(aHex: string, bHex: string, ratio: number): number {
 }
 
 function folded(chars: string[], s: Scene, material: Material): Glyph {
-  const l = layout(chars, s.font);
+  const l = layout(chars, s);
   const preserveColors = Boolean(l.glyph.preserveColors);
   const ys = l.glyph.strips.flatMap((st) => st.panels.flat().map((p) => p[1]));
   function panel(ctx: Context, piece: Placed, view: Lens, seamWidth: number, unit: number, lift: number) {
@@ -283,7 +295,8 @@ function surface(width: number, height: number) {
   return el.getContext("2d", { willReadFrequently: true })!;
 }
 /** The outline of a character, and its colours if the font has any. */
-function outlined(char: string, font?: FontSpec) {
+function outlined(char: string, { font, drawing: picture }: Scene) {
+  if (picture) return { ...drawingRegions(picture), printed: !!picture.preserveColors };
   const plain = font || PICTURE.test(char) ? undefined : designed(char, EM);
   const drawing = plain ? undefined : drawText(char, font);
   if (drawing) {
@@ -301,7 +314,7 @@ function outlined(char: string, font?: FontSpec) {
 }
 
 function sheet(letter: string, s: Scene, material: Material): Glyph {
-  const { regions, width, printed } = outlined(letter, s.font);
+  const { regions, width, printed } = outlined(letter, s);
   const paper = creaseSheet(regions, s.stripWidth, printed);
   const { x0, x1, y0, y1 } = paper.box;
   function paint(ctx: Context, cell: SheetCell, pose: Pose, view: Lens, unit: number) {

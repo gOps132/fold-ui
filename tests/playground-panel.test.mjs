@@ -920,8 +920,13 @@ test("sequence word stops have a FontPicker that persists across reorder, undo, 
   const rows = [...list.children];
   assert.equal(rows.length, 3, "default sequence has 3 stops");
   // Stops 0 (Square) and 1 (Heart) have no font picker; stop 2 ("A") has FontPicker.
+  const edit = (n) => click(box.querySelector(`button[aria-label="Edit stop ${n}"]`));
+  await edit(1);
   assert.equal(rows[0].querySelectorAll("fieldset").length, 0, "standard sheet stop has no FontPicker");
+  await edit(2);
   assert.equal(rows[1].querySelectorAll("fieldset").length, 0, "SVG stop has no FontPicker");
+  assert.equal(box.querySelectorAll('[data-slot="stop-editor"]').length, 1, "one stop is edited at a time");
+  await edit(3);
   const fontFieldset = rows[2].querySelector("fieldset");
   assert.ok(fontFieldset, "word stop has FontPicker");
   assert.equal(fontFieldset.querySelector("legend")?.textContent?.trim(), "Font");
@@ -958,8 +963,50 @@ test("sequence word stops have a FontPicker that persists across reorder, undo, 
   await click(undoBtn);
   await click(undoBtn);
   const rowsAfterUndo = [...box.querySelector('[data-slot="chain-list"]').children];
+  await edit(2);
+  await edit(3);
   const paperStrips = [...rowsAfterUndo[2].querySelectorAll("button")].find((b) => b.querySelector("span > span")?.textContent?.trim() === "Paper strips");
   assert.equal(paperStrips.getAttribute("aria-pressed"), "true", "Undo reverts stop font back to Paper strips");
+});
+
+test("a stop of a sequence can be changed in place: words, a ready shape and SVG markup", async () => {
+  const { act } = React;
+  const board = addItem(emptyBoard(), "chain", { x: 100, y: 100 });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+  await click(box.querySelector(".c-grab"));
+  if (!box.querySelector(".c-panel")) {
+    await click([...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings"));
+  }
+  const type = (el, value) =>
+    act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set.call(el, value);
+      el.dispatchEvent(new window.Event("input", { bubbles: true }));
+    });
+  const names = () => [...box.querySelectorAll('[data-slot="chain-list"] .p-stop > button:first-child')].map((b) => b.textContent);
+  await click(box.querySelector('button[aria-label="Edit stop 3"]'));
+  const words = box.querySelector('[data-slot="stop-editor"] input');
+  assert.equal(words.value, "A");
+
+  await type(words, "Crane");
+  assert.deepEqual(names(), ["0. Square sheet", "1. Heart", "2. Crane"]);
+  assert.equal(box.querySelector('[data-slot="stop-editor"] input'), words, "typing keeps the field");
+  await type(words, "");
+  assert.equal(words.value, "", "the field can be emptied");
+  assert.equal(names()[2], "2. Crane", "a stop is never blank");
+  await type(words, "Fox");
+  assert.equal(names()[2], "2. Fox");
+
+  const area = box.querySelector('[data-slot="stop-editor"] textarea');
+  await type(area, "<svg viewBox='0 0 9 9'><path d='M0 0h9");
+  assert.equal(names()[2], "2. Fox", "unfinished markup waits");
+  await type(area, "<svg viewBox='0 0 9 9'><path d='M0 0h9v9z'/></svg>");
+  assert.equal(names()[2], "2. Drawing");
+  assert.equal(words.value, "");
+
+  const star = [...box.querySelectorAll('[data-slot="stop-editor"] [role="group"] button')].find((b) => /Star/.test(b.textContent));
+  await click(star);
+  assert.equal(names()[2], "2. Star");
 });
 
 test("Move handle on an orbiting piece toggles fold on click and moves on drag or arrow keys", async () => {

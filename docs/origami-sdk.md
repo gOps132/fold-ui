@@ -79,7 +79,7 @@ For `createOrigami(canvas, options)`, and for the element's `options` property.
 | Option | Values | Meaning |
 | :-- | :-- | :-- |
 | `targets` | a shape or a list | Required. One shape folds from the start sheet. A list folds from each shape into the next, beginning at the first. |
-| `startShape` | `"square"` (default), `"strip"`, `"diamond"`, or one you registered | The sheet a fold starts from. |
+| `startShape` | `"square"` (default), `"strip"`, `"diamond"`, or one you registered | The sheet a fold starts from. A word, or any other long figure, folds from one long `"strip"` in a single go. |
 | `morphMode` | `"fold"` (default), `"cut"` | `"fold"` keeps one uncut sheet. `"cut"` may cut it; use it only when cuts are wanted. |
 | `surface` | `"none"` (default), `"table"` | A flat table the paper never passes through. Needs `morphMode` `"fold"`. |
 | `fidelity` | `{ tolerance, maxPanels }` | `tolerance`: how far a curve may stray, above `0` up to `0.05` (default `0.0025`). `maxPanels`: panels before a drawing is simplified (default `180`). |
@@ -114,7 +114,7 @@ A string that starts with `<` is SVG markup. Any other string is text, emoji inc
 - An SVG or text shape can also have [`folds`](#timing-each-fold), which sets when its single folds happen.
 - A font must already be on the page, through `@font-face` or the system. The fold is redrawn when it arrives.
 - Text without a `font` uses the built-in letters where they exist.
-- `"perLetter": true` gives every letter and emoji a sheet of its own.
+- Text is one uncut sheet for the whole word. `"perLetter": true` gives every letter and emoji a sheet of its own.
 - Emoji and colour fonts keep their colours unless the text target says `"preserveColors": false`.
 
 ### Progress

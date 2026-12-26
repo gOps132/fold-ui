@@ -107,7 +107,7 @@ test("a new fold takes a free spot inside the room, and with none it still cover
     for (const b of board.items.slice(i + 1)) assert.ok(apart(a, b), `${a.id} covers ${b.id}`);
 });
 
-test("words fold from strips, a sheet, or letter by letter", () => {
+test("words fold from strips, a sheet, one uncut piece, or letter by letter", () => {
   const board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
   const { id } = board.items[0];
   const as = (change) => updateItem(board, id, { text: "Hi", ...change }).items[0];
@@ -115,24 +115,69 @@ test("words fold from strips, a sheet, or letter by letter", () => {
   assert.equal(sceneOf(as({ method: "sheet" })).mode, "sheet");
   const [start, words] = targetsOf(as({ method: "morph", startShape: "circle" }));
   assert.equal(start.shape ?? start.id, "circle");
-  assert.equal(words.perLetter, true);
-  const code = sceneSnippet({ ...board, items: [as({ method: "morph" })] }, { ...theme, face: "#000000", back: "#ffffff" });
-  assert.match(code, /<OrigamiChain targets=.*"perLetter":true.*label=\{"Hi"\}/);
-  assert.doesNotMatch(code, /"mode"/);
+  assert.ok(!words.perLetter, "the whole word comes from one sheet");
+  assert.equal(targetsOf(as({ method: "morph", perLetter: true }))[1].perLetter, true);
+  const code = (change) =>
+    sceneSnippet({ ...board, items: [as({ method: "morph", ...change })] }, { ...theme, face: "#000000", back: "#ffffff" });
+  assert.match(code({ perLetter: true }), /<OrigamiChain targets=.*"perLetter":true.*label=\{"Hi"\}/);
+  assert.match(code({}), /<OrigamiChain targets=.*label=\{"Hi"\}/);
+  assert.doesNotMatch(code({}), /"mode"|perLetter/);
 });
 
-test("a typeface moves words off strips and the sheet, on a saved board too", () => {
-  const board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
-  const { id } = board.items[0];
+const WAYS = [
+  { method: "strip" },
+  { method: "sheet" },
+  { method: "morph", morphMode: "fold" },
+  { method: "morph", morphMode: "cut" },
+];
+const asWay = (item) => (item.method === "morph" ? { method: item.method, morphMode: item.morphMode } : { method: item.method });
+
+test("words in any typeface, and shapes, can be made every way, and keep it when saved", () => {
+  for (const kind of ["text", "shape"]) {
+    const board = addItem(emptyBoard(), kind, { x: 0, y: 0 });
+    const { id } = board.items[0];
+    for (const font of kind === "text" ? [undefined, { family: "Georgia" }] : [undefined]) {
+      for (const way of WAYS) {
+        const next = updateItem(board, id, { ...(font && { font }), ...way });
+        assert.deepEqual(asWay(next.items[0]), way);
+        assert.deepEqual(parseBoard(JSON.stringify(next)).items, next.items);
+        if (way.method !== "morph") assert.equal(sceneOf(next.items[0]).mode, way.method);
+      }
+    }
+  }
+});
+
+test("a sequence is always uncut or cut paper", () => {
+  const board = addItem(emptyBoard(), "chain", { x: 0, y: 0 });
+  assert.equal(updateItem(board, board.items[0].id, { method: "strip" }).items[0].method, "morph");
+});
+
+test("a drawing hands its own artwork to the strip engine", () => {
+  const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const item = updateItem(board, board.items[0].id, { method: "strip" }).items[0];
+  const scene = sceneOf(item);
+  assert.equal(scene.text, "Folded drawing");
+  assert.match(scene.drawing.svg, /<svg/);
+  assert.equal(scene.font, undefined);
+});
+
+test("a board saved before version 2 opens looking the way it did", () => {
+  const v1 = (kind, change) => {
+    const board = JSON.parse(JSON.stringify(addItem(emptyBoard(), kind, { x: 0, y: 0 })));
+    Object.assign(board, { version: 1 });
+    for (const [k, v] of Object.entries(change)) if (v === undefined) delete board.items[0][k]; else board.items[0][k] = v;
+    const opened = parseBoard(JSON.stringify(board));
+    assert.equal(opened.version, 2);
+    return opened.items[0];
+  };
   const font = { family: "Georgia" };
-  const [picked] = updateItem(board, id, { font }).items;
-  assert.equal(picked.method, "morph");
-  assert.equal(picked.morphMode, "fold");
-  assert.equal(updateItem(board, id, { font, method: "sheet" }).items[0].method, "morph");
-  const old = JSON.parse(JSON.stringify(board));
-  old.items[0].font = font;
-  delete old.items[0].method;
-  assert.equal(parseBoard(JSON.stringify(old)).items[0].method, "morph");
+  const typed = v1("text", { font, method: undefined });
+  assert.deepEqual([typed.method, typed.morphMode, typed.perLetter], ["morph", "fold", true]);
+  assert.equal(v1("text", { method: "strip" }).method, "strip");
+  assert.equal(v1("text", { method: "morph" }).perLetter, true);
+  assert.equal(v1("shape", { method: undefined }).method, "morph");
+  assert.equal(v1("shape", { method: "strip" }).method, "morph");
+  assert.equal(v1("chain", {}).perLetter, true);
 });
 
 /** The props every fold gets when the copied component runs. */
@@ -372,7 +417,7 @@ test("effectiveStyleParams lists only the settings that change each piece and mo
   }
 
   // Word-morph (uncut / cut): stagger & order work on multi-letter words, strip/sheet params hidden.
-  const wordMorph = updateItem(textBoard, wordStrip.id, { method: "morph", morphMode: "fold" }).items[0];
+  const wordMorph = updateItem(textBoard, wordStrip.id, { method: "morph", morphMode: "fold", perLetter: true }).items[0];
   const morphSet = effectiveStyleParams(wordMorph, sceneOf(wordMorph));
   assert.equal(morphSet.has("stagger"), true);
   assert.equal(morphSet.has("order"), true);
@@ -380,6 +425,9 @@ test("effectiveStyleParams lists only the settings that change each piece and mo
   assert.equal(morphSet.has("stretch"), false);
   assert.equal(morphSet.has("stripWidth"), false);
   assert.equal(morphSet.has("panelStagger"), false);
+  // One sheet for the whole word has nothing to stagger.
+  const whole = updateItem(textBoard, wordStrip.id, { method: "morph", morphMode: "fold" }).items[0];
+  assert.equal(effectiveStyleParams(whole, sceneOf(whole)).has("stagger"), false);
   // Single-letter word hides order, and stagger=0 hides order.
   const oneLetter = updateItem(textBoard, wordStrip.id, { text: "A", method: "morph" }).items[0];
   assert.equal(effectiveStyleParams(oneLetter, sceneOf(oneLetter)).has("order"), false);

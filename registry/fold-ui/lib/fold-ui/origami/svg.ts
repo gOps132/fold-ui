@@ -1831,6 +1831,18 @@ function square(): StripGlyph {
   return { strips: [strip], width: EM, height: EM };
 }
 
+/** Shapes as painter's-order layers: each fill, then its stroke on top. */
+export function paintLayers(shapes: SvgShape[]): PaintLayer[] {
+  const layers: PaintLayer[] = [];
+  for (const s of shapes) {
+    if (s.fill && s.rings.length)
+      layers.push({ rings: s.rings, evenodd: s.evenodd, color: s.fillColor });
+    if (s.strokeRings?.length)
+      layers.push({ rings: s.strokeRings, evenodd: false, color: s.strokeColor });
+  }
+  return layers;
+}
+
 /**
  * Turn SVG markup into a hinged origami panel-tree glyph EM units tall, with a
  * report of what was read, simplified or ignored. Never throws.
@@ -1866,24 +1878,7 @@ export function foldSvg(
     report.shapes = shapes.length;
     if (!shapes.length) return fallback("No filled or stroked shapes");
 
-    // Assemble painter's-order paint layers (fill first, then stroke on top).
-    const layers: PaintLayer[] = [];
-    for (const s of shapes) {
-      if (s.fill && s.rings.length) {
-        layers.push({
-          rings: s.rings,
-          evenodd: s.evenodd,
-          color: s.fillColor,
-        });
-      }
-      if (s.strokeRings?.length) {
-        layers.push({
-          rings: s.strokeRings,
-          evenodd: false,
-          color: s.strokeColor,
-        });
-      }
-    }
+    const layers = paintLayers(shapes);
     if (!layers.length) return fallback("Shapes cover no area");
 
     const maxPanels = options.maxPanels ?? DEFAULT_FIDELITY.maxPanels;

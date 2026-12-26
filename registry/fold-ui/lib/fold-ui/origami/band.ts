@@ -871,6 +871,11 @@ export class BandSheet extends FoldableSheet {
     );
   }
 
+  /** Whether the paper reaches across the whole band. A short, wide route asks for more than a slim strip has. */
+  get full(): boolean {
+    return this.height >= this.band * (1 - 1e-6);
+  }
+
   private onSheet(p: Point): Point {
     return applyIso(this.frame, p);
   }
@@ -1568,6 +1573,12 @@ export function solveBand(sheetPoly: Point[], regions: PolygonRegion[]): BandSol
       holes: r.holes.map(place),
     })),
   };
+}
+
+/** Whether a rectangular sheet is wide enough for the band that makes this figure from its whole length. */
+export function fitsBand(sheetPoly: Point[], regions: PolygonRegion[]): boolean {
+  const band = solveBand(sheetPoly, regions);
+  return !!band && band.sheet.full;
 }
 
 /**

@@ -33,6 +33,7 @@ import {
   stepSpring,
   unband,
 } from "../paper";
+import type { DrawingSpec } from "./drawing";
 import type { FontSpec } from "./glyph";
 
 const num = (minimum: number, maximum: number, description: string) =>
@@ -120,6 +121,8 @@ export type Scene = {
 } & {
   /** Font to fold, as in CSS. Left out, letters use the built-in strip alphabet. */
   font?: FontSpec;
+  /** An SVG to fold in place of the text. */
+  drawing?: DrawingSpec;
 };
 const font = {
   type: "object",
@@ -143,10 +146,32 @@ const isFont = (v: unknown): v is FontSpec => {
     (style === undefined || font.properties.style.enum.some((s) => s === style))
   );
 };
+const drawing = {
+  type: "object",
+  description: "An SVG to fold in place of the text",
+  properties: {
+    svg: { type: "string", minLength: 1, description: "SVG markup" },
+    preserveColors: { type: "boolean", description: "Print the drawing's own colours" },
+  },
+  required: ["svg"],
+  additionalProperties: false,
+} as const;
+const isDrawing = (v: unknown): v is DrawingSpec => {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return false;
+  const { svg, preserveColors, ...rest } = v as Record<string, unknown>;
+  return (
+    Object.keys(rest).length === 0 &&
+    typeof svg === "string" &&
+    svg !== "" &&
+    (preserveColors === undefined || typeof preserveColors === "boolean")
+  );
+};
+/** Stands in `glyphs` for the one item a drawing is. */
+export const DRAWING = "\ufffc";
 export const schema = {
   $schema: "https://json-schema.org/draft/2020-12/schema",
   type: "object",
-  properties: { ...params, font },
+  properties: { ...params, font, drawing },
   required: Object.keys(params),
   additionalProperties: false,
 } as const;
@@ -157,8 +182,9 @@ export function validate(input: unknown): input is Scene {
     Array.isArray(input)
   )
     return false;
-  const { font: wanted, ...rest } = input as Record<string, unknown>;
+  const { font: wanted, drawing: picture, ...rest } = input as Record<string, unknown>;
   if (wanted !== undefined && !isFont(wanted)) return false;
+  if (picture !== undefined && !isDrawing(picture)) return false;
   if (Object.keys(rest).length !== schema.required.length) return false;
   return Object.entries(params).every(([key, p]) => {
     if (!Object.hasOwn(input, key)) return false;
@@ -363,10 +389,9 @@ export class OrigamiEngine {
     if (!validate(scene)) throw new TypeError("Invalid origami scene");
     this.config = structuredClone(scene);
     this.morphMode = options.morphMode ?? this.config.morphMode;
-    this.glyphs = Array.from(
-      new Intl.Segmenter().segment(scene.text),
-      (s) => s.segment,
-    );
+    this.glyphs = scene.drawing
+      ? [DRAWING]
+      : Array.from(new Intl.Segmenter().segment(scene.text), (s) => s.segment);
     this.offsets = delays(scene, this.glyphs.length);
     this.clock = options.clock ?? frameClock();
     this.reduced =

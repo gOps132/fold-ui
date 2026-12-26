@@ -78,6 +78,7 @@ fieldset:disabled .p-slip[aria-pressed="true"] > span { transform: rotateX(180de
 .p-stop-item { display: grid; border-bottom: 1px solid var(--rule); }
 .p-stop { display: flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; }
 .p-stop .p-act { min-width: 2.25rem; padding-inline: 0; background: none; }
+.p-stop .p-act[aria-expanded] { min-width: 3rem; }
 .p-swatch { width: 2.25rem; height: 2.25rem; cursor: pointer; box-shadow: inset 0 0 0 1px rgb(var(--shade) / 0.3); transition: clip-path 260ms cubic-bezier(.3, .1, .2, 1); }
 .p-swatch[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 3px; }
 
