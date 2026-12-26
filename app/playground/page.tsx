@@ -1,8 +1,4 @@
 import type { Metadata } from "next";
-import { Canvas } from "./canvas";
-import "../paper.css";
-import "./editor/playground.css";
-import "./canvas.css";
 
 export const metadata: Metadata = {
   title: "Playground: fold-ui",
@@ -10,5 +6,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <Canvas />;
+  return null;
 }

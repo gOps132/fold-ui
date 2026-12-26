@@ -1,7 +1,4 @@
 import type { Metadata } from "next";
-import { Playground } from "./playground";
-import "../../paper.css";
-import "./playground.css";
 
 export const metadata: Metadata = {
   title: "Playground: fold-ui",
@@ -10,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <Playground />;
+  return null;
 }

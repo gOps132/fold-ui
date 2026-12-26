@@ -19,28 +19,32 @@ export type Handle = {
   repaint(): void;
 };
 
-type Props = { item: Item; paper: Colours; fresh: boolean; register: (id: string, handle: Handle | null) => void };
+type Props = { item: Item; paper: Colours; fresh: boolean; active: boolean; register: (id: string, handle: Handle | null) => void };
 
 /** Keeps the canvas at the size it is shown at, so the paper stays sharp at any zoom. */
 function fit(el: HTMLCanvasElement) {
   const w = Math.round(el.clientWidth * devicePixelRatio);
   const h = Math.round(el.clientHeight * devicePixelRatio);
+  if (w <= 0 || h <= 0) return false;
   if (el.width !== w || el.height !== h) {
     el.width = w;
     el.height = h;
   }
+  return true;
 }
 
 /** Words, folded from strips or a sheet by the text engine. */
-function Words({ item, paper, fresh, register }: Props) {
+function Words({ item, paper, fresh, active, register }: Props) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const at = React.useRef(fresh ? 0 : 1);
+  const started = React.useRef(!fresh);
   const goal = React.useRef<number | undefined>(undefined);
   const scene = React.useMemo(() => sceneOf(item, paper), [item, paper]);
   const key = JSON.stringify(scene);
   const fonts = useFonts([scene]);
 
   React.useEffect(() => {
+    if (!active) return;
     const el = ref.current!;
     const made = sceneOf(item, paper);
     const words = { ...made, text: made.text.trim() || " " };
@@ -51,7 +55,7 @@ function Words({ item, paper, fresh, register }: Props) {
       draw(values, progress, fade);
     };
     const size = () => {
-      fit(el);
+      if (!fit(el)) return;
       if (!engine.animating) engine.setProgress(engine.progress);
     };
     const observer = new ResizeObserver(size);
@@ -60,7 +64,10 @@ function Words({ item, paper, fresh, register }: Props) {
     observer.observe(el);
     // A rebuild (new words, a loaded font) finishes the fold it interrupts.
     if (goal.current !== undefined) engine.animateTo(goal.current);
-    else if (at.current === 0) engine.play();
+    else if (!started.current && at.current === 0) {
+      started.current = true;
+      engine.play();
+    }
     register(item.id, {
       canvas: el,
       fold: () => engine.animateTo(1),
@@ -76,16 +83,18 @@ function Words({ item, paper, fresh, register }: Props) {
       register(item.id, null);
     };
     // The scene is compared by value: moving a fold must not rebuild its paper.
-  }, [key, fonts, register]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, fonts, register, active]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <canvas ref={ref} aria-hidden="true" />;
 }
 
 /** A shape, a chain or words that fold like pictures, by the SDK. */
-function Shapes({ item, paper, fresh, register }: Props) {
+function Shapes({ item, paper, fresh, active, register }: Props) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const fold = React.useRef<OrigamiController | null>(null);
   const rest = React.useRef<number | undefined>(undefined);
+  // The end a fold under way is heading for, true when folded: the SDK does not tell.
+  const goal = React.useRef<boolean | undefined>(undefined);
   const style: Partial<ReturnType<typeof sceneOf>> = sceneOf(item, paper);
   delete style.text;
   delete style.mode;
@@ -109,29 +118,42 @@ function Shapes({ item, paper, fresh, register }: Props) {
   });
 
   React.useEffect(() => {
+    if (!active) return;
     const el = ref.current!;
     const made = createOrigami(el, { ...latest.current, start: rest.current ?? (fresh ? 0 : ends.current) });
     fold.current = made;
-    if (rest.current === undefined && fresh) made.play();
+    const head = (folded: boolean) => {
+      goal.current = folded;
+      if (folded) made.play();
+      else made.reverse();
+    };
+    // Paper left mid-fold goes on to where it was going.
+    if (goal.current !== undefined) head(goal.current);
+    else if (rest.current === undefined && fresh) head(true);
     register(item.id, {
       canvas: el,
-      fold: () => made.play(),
-      flatten: () => made.reverse(),
-      toggle: () => made.toggle(),
-      jump: (folded) => made.seek(folded ? made.maxProgress : 0),
+      fold: () => head(true),
+      flatten: () => head(false),
+      toggle: () => head(made.animating && goal.current !== undefined ? !goal.current : Math.round(made.progress) < made.maxProgress),
+      jump: (folded) => {
+        goal.current = undefined;
+        made.seek(folded ? made.maxProgress : 0);
+      },
       repaint: () => made.seek(made.progress),
     });
     return () => {
       rest.current = made.progress;
+      // Arrived: nothing left to head for.
+      if (made.ready && !made.animating) goal.current = undefined;
       made.destroy();
       fold.current = null;
       register(item.id, null);
     };
-  }, [item.id, fresh, register]);
+  }, [item.id, fresh, register, active]);
 
   React.useEffect(() => {
-    fold.current?.update(latest.current);
-  }, [key]);
+    if (active) fold.current?.update(latest.current);
+  }, [key, active]);
 
   return <canvas ref={ref} aria-hidden="true" />;
 }
