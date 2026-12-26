@@ -355,6 +355,46 @@ for (const width of [320, 375, 768, 1280]) {
   await context.close();
 }
 
+// The landing's panel styles stay loaded after a client navigation, so they must
+// stop matching once the landing is gone: a panel opened on the playground has to
+// look as it does on a fresh load.
+{
+  const panels = [
+    "fold-combobox-option", "fold-combobox-panel", "fold-alert-dialog-content", "fold-alert-dialog-title",
+    "fold-alert-dialog-action", "fold-sidesheet-title", "fold-popover-content", "fold-popover-close",
+    "fold-ctx-item", "fold-menubar-item", "fold-crumb-menu", "fold-navmenu-link", "fold-command-item",
+    "fold-hovercard-face", "fold-sonner-slip", "fold-sonner-title", "d-panel-input",
+  ];
+  // A panel is portaled to the body, so a bare element there gets the same rules.
+  const styles = (page) =>
+    page.evaluate((names) => names.map((name) => {
+      const probe = document.body.appendChild(document.createElement("div"));
+      probe.className = name;
+      const s = getComputedStyle(probe);
+      const seen = [name, s.fontFamily, s.fontSize, s.maxWidth, s.width, s.minHeight, s.borderTopWidth, s.borderTopColor, s.getPropertyValue("--fold-leaf")].join("|");
+      probe.remove();
+      return seen;
+    }), panels);
+  const fresh = await open(1280, { url: new URL("/playground", BASE).href });
+  const expected = await styles(fresh.page);
+  await fresh.context.close();
+  const { page, context } = await open(1280);
+  const landing = await styles(page);
+  check(landing[0] !== expected[0], "/: panels carry the landing styles");
+  await page.getByRole("link", { name: "Playground", exact: true }).click();
+  await page.waitForURL("**/playground");
+  await page.locator(".p-shell").waitFor();
+  await page.waitForTimeout(500);
+  const got = await styles(page);
+  const leaked = got.filter((line, i) => line !== expected[i]).map((line) => line.split("|")[0]);
+  check(leaked.length === 0, `/ to /playground: no landing panel styles left (${leaked.join(", ")})`);
+  await page.goBack();
+  await page.locator(".d-landing").waitFor();
+  await page.waitForTimeout(500);
+  check((await styles(page)).join() === landing.join(), "back to /: panels carry the landing styles again");
+  await context.close();
+}
+
 await browser.close();
 if (failures.length) {
   console.error(`\n${failures.length} failed`);

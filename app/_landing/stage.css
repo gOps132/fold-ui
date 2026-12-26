@@ -93,13 +93,6 @@
 }
 .d-ctx-name { font-family: var(--d-serif); font-size: 1.75rem; }
 
-.fold-ctx-list { width: 17rem; max-width: calc(100vw - 1.5rem); --fold-leaf: 4rem; }
-.fold-ctx-item, .fold-menubar-item, .fold-crumb-menu-item { font-family: var(--d-serif); font-size: 1.25rem; }
-.fold-ctx-label, .fold-menubar-label, .fold-ctx-shortcut, .fold-menubar-shortcut { font-family: var(--d-sans); font-size: 0.875rem; }
-.fold-ctx-row:nth-child(even), .fold-menubar-row:nth-child(even) { --fold-surface: var(--d-paper-2); }
-.fold-menubar-list { width: 17rem; max-width: calc(100vw - 1.5rem); --fold-leaf: 4rem; }
-.fold-crumb-menu { --fold-leaf: 3.5rem; }
-
 .d-face[data-show="fold-menubar"] .fold-menubar { min-height: 4rem; box-shadow: 6px 6px 0 var(--fold-back); }
 .d-face[data-show="fold-menubar"] .fold-menubar-trigger { min-height: 4rem; padding-inline: 1.5rem; font-size: 1.375rem; }
 
@@ -107,14 +100,8 @@
 .d-face[data-show="fold-navigation-menu"] :is(.fold-navmenu-trigger, .fold-navmenu-list > li > a) {
   min-height: 4rem; padding-inline: 1.25rem; font-family: var(--d-serif); font-size: 1.375rem;
 }
-.fold-navmenu-link { min-height: 4rem; font-family: var(--d-serif); font-size: 1.25rem; }
-.fold-navmenu-link :is(small, p, span + span) { font-family: var(--d-sans); font-size: 0.9375rem; }
 
 /* command: serif rows at the reference height */
-.fold-command { border-color: var(--ink); }
-.fold-command-input { min-height: 4rem; font-family: var(--d-serif); font-size: 1.375rem; }
-.fold-command-item { min-height: 3.5rem; font-family: var(--d-serif); font-size: 1.25rem; }
-.fold-command-group-heading, .fold-command-shortcut { font-family: var(--d-sans); font-size: 0.875rem; }
 .d-face[data-show="fold-command"] .fold-command { box-shadow: 6px 6px 0 var(--fold-back); }
 
 /* breadcrumb and pagination */
@@ -149,9 +136,6 @@
 
 .d-face[data-show="fold-combobox"] .fold-combobox-field { border-color: var(--ink); box-shadow: 6px 6px 0 var(--fold-back); }
 .d-face[data-show="fold-combobox"] .fold-combobox-btn { min-width: 3rem; min-height: 4rem; }
-.fold-combobox-panel { --fold-leaf: 3.5rem; border-color: var(--ink); }
-.fold-combobox-option { font-family: var(--d-serif); font-size: 1.25rem; border-color: var(--ink); }
-.fold-combobox-option-detail { font-family: var(--d-sans); font-size: 0.875rem; }
 
 .d-face[data-show="fold-radio-group"] .fold-radio-row { min-height: 4.5rem; border-color: var(--ink); }
 .d-face[data-show="fold-radio-group"] .fold-radio-row:nth-child(even) .fold-radio-front { background-color: var(--d-paper-2); }
@@ -168,29 +152,11 @@
 
 /* ---- overlays ---- */
 
-.fold-alert-dialog-title, .fold-sidesheet-title { font-family: var(--d-serif); font-size: 1.75rem; font-weight: 400; line-height: 1.2; }
-.fold-alert-dialog-description, .fold-sidesheet-desc { font-size: 1rem; }
-.fold-alert-dialog-content { border-color: var(--ink); max-width: 30rem; }
-:is(.fold-alert-dialog-cancel, .fold-alert-dialog-action, .fold-sidesheet-action, .fold-popover-close) {
-  min-height: 3.5rem; min-width: 7rem; font-family: var(--d-serif); font-size: 1.25rem;
-}
-.d-panel-label { display: grid; gap: 0.375rem; font-family: var(--d-serif); font-size: 1.25rem; }
-.d-panel-input {
-  min-height: 3.5rem; width: 100%; min-width: 0; border: 1px solid var(--ink); background: var(--sheet);
-  color: var(--ink); padding-inline: 0.875rem; font-family: var(--d-serif); font-size: 1.25rem;
-}
-.d-panel-title { font-family: var(--d-serif); font-size: 1.375rem; }
-.fold-popover-content, .fold-hovercard-face { border-color: var(--ink); }
-.fold-popover-close { border: 1px solid var(--ink); }
-
 /* hover card: the trigger is a specimen tag */
 .d-face[data-show="fold-hover-card"] .fold-hovercard-trigger {
   display: inline-flex; min-height: 4rem; align-items: center; padding-inline: 1.5rem; font-size: 1.375rem;
   border: 1px solid var(--ink); background: var(--sheet); box-shadow: 6px 6px 0 var(--fold-back); text-decoration: none;
 }
-
-.fold-sonner-title { font-family: var(--d-serif); font-size: 1.25rem; font-weight: 400; }
-.fold-sonner-desc { font-size: 0.9375rem; }
 
 /* ---- surfaces and display ---- */
 
@@ -272,11 +238,50 @@
 .d-face[data-show="fold-combobox"] .fold-combobox, .d-face[data-show="fold-combobox"] .fold-combobox-field { min-width: 0; max-width: 100%; }
 .d-face[data-show="fold-combobox"] .fold-combobox-input { min-width: 0; width: 100%; }
 
-/* toasts and the table's column list are portaled or nested, so they are matched globally */
-.fold-sonner-slip { border-color: var(--ink); }
-.fold-sonner-title { font-family: var(--d-serif); font-size: 1.25rem; font-weight: 400; }
-.fold-sonner-desc { font-family: var(--d-sans); font-size: 0.875rem; }
+/* the table's column list is nested, so it is matched by name */
 .d-face[data-show="fold-data-table"] .fold-menu-item, .d-face[data-show="fold-data-table"] .fold-menu-item span { font-family: var(--d-serif); font-size: 1.125rem; }
+
+/* ---- portaled panels ----
+   Panels go to the body, outside the face, so they are matched by their own class.
+   This sheet stays loaded after a client navigation, so they match only while the
+   landing is shown: a route that is left stays in the DOM with display: none.
+   :where() adds no specificity. */
+:where(body:has(.d-landing:not([style*="display: none"]))) {
+  .fold-ctx-list { width: 17rem; max-width: calc(100vw - 1.5rem); --fold-leaf: 4rem; }
+  .fold-ctx-item, .fold-menubar-item, .fold-crumb-menu-item { font-family: var(--d-serif); font-size: 1.25rem; }
+  .fold-ctx-label, .fold-menubar-label, .fold-ctx-shortcut, .fold-menubar-shortcut { font-family: var(--d-sans); font-size: 0.875rem; }
+  .fold-ctx-row:nth-child(even), .fold-menubar-row:nth-child(even) { --fold-surface: var(--d-paper-2); }
+  .fold-menubar-list { width: 17rem; max-width: calc(100vw - 1.5rem); --fold-leaf: 4rem; }
+  .fold-crumb-menu { --fold-leaf: 3.5rem; }
+  .fold-navmenu-link { min-height: 4rem; font-family: var(--d-serif); font-size: 1.25rem; }
+  .fold-navmenu-link :is(small, p, span + span) { font-family: var(--d-sans); font-size: 0.9375rem; }
+  .fold-command { border-color: var(--ink); }
+  .fold-command-input { min-height: 4rem; font-family: var(--d-serif); font-size: 1.375rem; }
+  .fold-command-item { min-height: 3.5rem; font-family: var(--d-serif); font-size: 1.25rem; }
+  .fold-command-group-heading, .fold-command-shortcut { font-family: var(--d-sans); font-size: 0.875rem; }
+  .fold-combobox-panel { --fold-leaf: 3.5rem; border-color: var(--ink); }
+  .fold-combobox-option { font-family: var(--d-serif); font-size: 1.25rem; border-color: var(--ink); }
+  .fold-combobox-option-detail { font-family: var(--d-sans); font-size: 0.875rem; }
+  .fold-alert-dialog-title, .fold-sidesheet-title { font-family: var(--d-serif); font-size: 1.75rem; font-weight: 400; line-height: 1.2; }
+  .fold-alert-dialog-description, .fold-sidesheet-desc { font-size: 1rem; }
+  .fold-alert-dialog-content { border-color: var(--ink); max-width: 30rem; }
+  :is(.fold-alert-dialog-cancel, .fold-alert-dialog-action, .fold-sidesheet-action, .fold-popover-close) {
+    min-height: 3.5rem; min-width: 7rem; font-family: var(--d-serif); font-size: 1.25rem;
+  }
+  .d-panel-label { display: grid; gap: 0.375rem; font-family: var(--d-serif); font-size: 1.25rem; }
+  .d-panel-input {
+    min-height: 3.5rem; width: 100%; min-width: 0; border: 1px solid var(--ink); background: var(--sheet);
+    color: var(--ink); padding-inline: 0.875rem; font-family: var(--d-serif); font-size: 1.25rem;
+  }
+  .d-panel-title { font-family: var(--d-serif); font-size: 1.375rem; }
+  .fold-popover-content, .fold-hovercard-face { border-color: var(--ink); }
+  .fold-popover-close { border: 1px solid var(--ink); }
+  .fold-sonner-title { font-family: var(--d-serif); font-size: 1.25rem; font-weight: 400; }
+  .fold-sonner-desc { font-size: 0.9375rem; }
+  .fold-sonner-slip { border-color: var(--ink); }
+  .fold-sonner-title { font-family: var(--d-serif); font-size: 1.25rem; font-weight: 400; }
+  .fold-sonner-desc { font-family: var(--d-sans); font-size: 0.875rem; }
+}
 
 @media (max-width: 51.99rem) {
   .d-face[data-show="fold-menubar"] .fold-menubar-trigger,
