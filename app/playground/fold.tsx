@@ -7,7 +7,7 @@ import { OrigamiEngine } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import { createOrigami, type OrigamiController, type OrigamiOptions } from "@/registry/fold-ui/lib/fold-ui/origami/sdk";
 import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
 import type { Fold } from "@/lib/fold-word";
-import { isWords, sceneOf, targetsOf, type Colours, type Item } from "@/lib/playground-canvas";
+import { canvasFoldOptions, isWords, sceneOf, targetsOf, type Colours, type Item } from "@/lib/playground-canvas";
 import type { Player } from "@/lib/save-fold";
 
 /** What the toolbar and the panel can ask of one fold on the canvas. */
@@ -159,9 +159,6 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
   const onViewRef = React.useRef(onViewChange);
   const watchers = React.useRef(new Set<(progress: number, max: number) => void>());
   const reportWatchers = React.useRef(new Set<(ready: boolean, report: ChainReport | undefined) => void>());
-  const style: Partial<ReturnType<typeof sceneOf>> = sceneOf(item, paper);
-  delete style.text;
-  delete style.mode;
   const orbiting = Boolean(selected && item.orbit);
   const label = orbiting
     ? item.kind === "text"
@@ -171,15 +168,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
         : `Sequence of ${item.chain.length} shapes`
     : undefined;
   const options: OrigamiOptions = {
-    targets: targetsOf(item),
-    startShape: item.startShape,
-    morphMode: item.morphMode,
-    surface: item.table ? "table" : "none",
-    fidelity: { tolerance: item.tolerance, maxPanels: item.maxPanels },
-    preserveColors: item.preserveColors,
-    scene: style,
-    themed: false,
-    view: { tilt: item.tilt, turn: item.turn },
+    ...canvasFoldOptions(item, paper),
     orbit: orbiting,
     label,
   };

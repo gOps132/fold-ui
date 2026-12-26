@@ -49,6 +49,10 @@
 .c-panel .p-range { grid-template-columns: 7.5rem minmax(0, 1fr) 3.75rem; }
 @media (pointer: coarse) { .c-panel input[type="range"] { height: 2.75rem; } }
 .c-panel input[type="color"] { width: 2.75rem; height: 2rem; border: 1px solid var(--rule-strong); padding: 0; background: none; }
+.c-step-row[data-active="true"] { border-left: 2px solid var(--ink); padding-left: 0.5rem; }
+.c-step-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9375rem; border-top: 1px solid var(--rule); padding-top: 0.9375rem; }
+.c-step-sub { border-top: 1px solid var(--rule); }
+.c-color-row { display: flex; align-items: center; gap: 0.5rem; }
 .c-code { max-height: 18rem; overflow: auto; padding: 0.875rem; background: var(--sheet); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.6; }
 
 @media (max-width: 51.99rem) {

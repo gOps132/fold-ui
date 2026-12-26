@@ -403,3 +403,160 @@ test("panel groups rarely used settings closed and hides paper settings that do 
   assert.equal(rangeByLabel(sheetBox, "Margin"), null, "word-sheet hides Margin");
   assert.equal(rangeByLabel(sheetBox, "Panel stagger"), null, "word-sheet hides Panel stagger");
 });
+
+test("Steps lets the user add at current progress or a named moment, scope to one shape in a sequence, edit all step settings, seek on select, move and remove", async () => {
+  const { act } = await import("react");
+  const setRange = async (input, value) => {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+    await act(async () => {
+      setter.call(input, String(value));
+      input.dispatchEvent(new window.Event("input", { bubbles: true }));
+      input.dispatchEvent(new window.Event("change", { bubbles: true }));
+    });
+  };
+  const setColor = setRange;
+
+  // Strip text does not show Steps.
+  const textBoard = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const textBox = await render(h(FoldSettings, {
+    item: textBoard.items[0],
+    printed,
+    handle: () => undefined,
+    onChange: () => {},
+    onDuplicate: () => {},
+    onDelete: () => {},
+  }));
+  assert.equal(
+    [...textBox.querySelectorAll('button[data-slot="collapsible-trigger"]')].some((b) => b.textContent?.includes("Steps")),
+    false,
+    "strip text hides Steps",
+  );
+  await cleanup();
+
+  // Stateful harness on a sequence so we test numeric, named moment, target scoping, seeking, moving, editing all SDK step settings, and removing.
+  let current = addItem(emptyBoard(), "chain", { x: 0, y: 0 }).items[0];
+  let progress = 0.65;
+  const sought = [];
+  const fakeHandle = {
+    at: () => ({ progress, max: current.chain.length - 1, animating: false }),
+    ready: () => true,
+    report: () => undefined,
+    seek: (p) => {
+      progress = p;
+      sought.push(p);
+    },
+    watch: (fn) => {
+      fn(progress, current.chain.length - 1);
+      return () => {};
+    },
+    watchReport: (fn) => {
+      fn(true, undefined);
+      return () => {};
+    },
+  };
+
+  function Harness() {
+    const [item, setItem] = React.useState(current);
+    current = item;
+    return h(FoldSettings, {
+      item,
+      printed,
+      handle: () => fakeHandle,
+      onChange: (change) => setItem((prev) => updateItem({ version: 1, ground: "washi", view: { x: 0, y: 0, zoom: 1 }, items: [prev] }, prev.id, change).items[0]),
+      onDuplicate: () => {},
+      onDelete: () => {},
+    });
+  }
+
+  const box = await render(h(Harness));
+  const stepsTrigger = [...box.querySelectorAll('button[data-slot="collapsible-trigger"]')].find((b) => b.textContent?.includes("Steps"));
+  assert.ok(stepsTrigger, "Steps collapsible group exists on sequence");
+  assert.equal(stepsTrigger.getAttribute("aria-expanded"), "false", "Steps starts closed");
+  await click(stepsTrigger);
+
+  // Add a step at current slider progress (0.65).
+  const addCurrent = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "At current point");
+  assert.ok(addCurrent, "At current point button exists");
+  await click(addCurrent);
+  assert.equal(current.steps?.length, 1);
+  assert.equal(current.steps[0].at, 0.65);
+
+  // Move numeric step with Step position slider.
+  const posSlider = rangeByLabel(box, "Step position");
+  assert.ok(posSlider, "Step position slider is shown for numeric step");
+  await setRange(posSlider, 1.35);
+  assert.equal(current.steps[0].at, 1.35);
+  assert.equal(sought.at(-1), 1.35, "moving step seeks piece there");
+
+  // Add a named moment (+ Figure), scope it to shape 1 (Heart), and verify list shows it and seeks on click.
+  const addFigure = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "+ Figure");
+  assert.ok(addFigure, "+ Figure button exists");
+  await click(addFigure);
+  assert.equal(current.steps?.length, 2);
+  assert.equal(current.steps[1].at, "figure");
+
+  const heartScope = [...box.querySelectorAll("fieldset")]
+    .find((fs) => fs.querySelector("legend")?.textContent?.trim() === "Shape")
+    ?.querySelectorAll("button");
+  const heartBtn = [...(heartScope ?? [])].find((b) => b.textContent?.includes("Heart"));
+  assert.ok(heartBtn, "Shape target button for Heart exists in sequence");
+  await click(heartBtn);
+  assert.equal(current.steps[1].target, 1, "step belongs to shape 1 (Heart)");
+
+  const listItems = [...box.querySelectorAll('[data-slot="steps-list"] li')];
+  assert.equal(listItems.length, 2, "steps list shows both steps");
+  assert.ok(listItems[0].textContent.includes("1.35"), "list shows numeric step position");
+  assert.ok(listItems[1].textContent.includes("Figure") && listItems[1].textContent.includes("Heart"), "list shows named moment and shape");
+
+  // Edit front, back, tilt, turn, shading, light, and every remaining SDK step setting (ambient, shadow, lines, lineWidth, overlay, thickness, grain).
+  const frontInput = box.querySelector('input[type="color"][aria-label="Step front colour"]');
+  const backInput = box.querySelector('input[type="color"][aria-label="Step back colour"]');
+  assert.ok(frontInput && backInput, "Step front and back colour inputs exist");
+  await setColor(frontInput, "#b83232");
+  await setColor(backInput, "#1e3a5f");
+  await setRange(rangeByLabel(box, "Step tilt"), 32);
+  await setRange(rangeByLabel(box, "Step turn"), 270);
+  await setRange(rangeByLabel(box, "Step shading"), 0.85);
+  await setRange(rangeByLabel(box, "Step light"), 190);
+
+  const moreBtn = [...box.querySelectorAll('button[data-slot="collapsible-trigger"]')].find((b) => b.textContent?.includes("More step settings"));
+  assert.ok(moreBtn, "More step settings group exists");
+  await click(moreBtn);
+  await setRange(rangeByLabel(box, "Step ambient"), 0.4);
+  await setRange(rangeByLabel(box, "Step shadow"), 0.55);
+  await setRange(rangeByLabel(box, "Step line width"), 2.2);
+  await setRange(rangeByLabel(box, "Step edge highlight"), 0.35);
+  await setRange(rangeByLabel(box, "Step grain"), 0.15);
+  const stepLinesToggle = [...box.querySelectorAll("label")].find((el) => el.textContent?.includes("Step crease lines"))?.querySelector("input");
+  const stepOverlayToggle = [...box.querySelectorAll("label")].find((el) => el.textContent?.includes("Step crease map"))?.querySelector("input");
+  assert.ok(stepLinesToggle && stepOverlayToggle, "Step crease lines and Step crease map toggles exist");
+  await click(stepLinesToggle);
+  await click(stepOverlayToggle);
+
+  const edited = current.steps[1];
+  assert.equal(edited.scene.paper, "#b83232");
+  assert.equal(edited.scene.back, "#1e3a5f");
+  assert.equal(edited.view.tilt, 32);
+  assert.equal(edited.view.turn, 270);
+  assert.equal(edited.scene.shading, 0.85);
+  assert.equal(edited.scene.light, 190);
+  assert.equal(edited.scene.ambient, 0.4);
+  assert.equal(edited.scene.shadow, 0.55);
+  assert.equal(edited.scene.lineWidth, 2.2);
+  assert.equal(edited.scene.thickness, 0.35);
+  assert.equal(edited.scene.grain, 0.15);
+  assert.equal(typeof edited.scene.lines, "boolean");
+  assert.equal(typeof edited.scene.overlay, "boolean");
+
+  // Clicking step 1 in the list seeks the piece to 1.35.
+  sought.length = 0;
+  await click(listItems[0].querySelector("button"));
+  assert.equal(sought.at(-1), 1.35, "clicking a step in the list moves the piece there");
+
+  // Removing a step removes it from item.steps.
+  const removeFirst = box.querySelector('button[aria-label="Remove step 1"]');
+  assert.ok(removeFirst, "Remove step 1 button exists");
+  await click(removeFirst);
+  assert.equal(current.steps?.length, 1);
+  assert.equal(current.steps[0].at, "figure");
+});

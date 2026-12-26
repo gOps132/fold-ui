@@ -11,12 +11,14 @@ import {
   FoldCollapsible, FoldCollapsibleContent, FoldCollapsibleTrigger,
 } from "@/registry/fold-ui/fold-collapsible/fold-collapsible";
 import {
-  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STYLE_PARAMS, effectiveStyleParams, isWords, itemConfig, presetChange, sceneOf, sceneSnippet,
+  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STYLE_PARAMS, availableMoments, effectiveStyleParams, isWords, itemConfig, presetChange, sceneOf, sceneSnippet, stepProgress,
   type Board, type Colours, type Item,
 } from "@/lib/playground-canvas";
+import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { decompose } from "@/registry/fold-ui/lib/fold-ui/origami/decompose";
 import { AREA_NORMALIZATION_RULE, listStandardShapes } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import type { FoldStep, Moment, StepStyle, StyleKey } from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import { MAX_TILT } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { EmojiRow, FontPicker } from "./editor/fonts";
 import { Act, Slip, Toggle } from "./editor/parts";
@@ -44,6 +46,16 @@ const STYLE_RULES = new Map(STYLE_PARAMS);
 /** Every way a line of text can fold, as one choice. */
 const WAYS = { strip: "Strips", sheet: "Sheet", fold: "Uncut paper", cut: "Cut paper" } as const;
 const GROUND_NAMES = { washi: "Textured", sheet: "Plain", stage: "Tinted" } as const;
+const MOMENT_NAMES: Record<Moment, string> = { sheet: "Sheet", strip: "Strip", figure: "Figure" };
+const STEP_MORE_KEYS: readonly { key: StyleKey; label: string }[] = [
+  { key: "ambient", label: "Step ambient" },
+  { key: "shadow", label: "Step shadow" },
+  { key: "lines", label: "Step crease lines" },
+  { key: "lineWidth", label: "Step line width" },
+  { key: "overlay", label: "Step crease map" },
+  { key: "thickness", label: "Step edge highlight" },
+  { key: "grain", label: "Step grain" },
+];
 const WORKING = "Working out the folds...";
 
 const words = (value: string) => value.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -474,6 +486,326 @@ function Stops({ item, handle, onChange }: {
   );
 }
 
+function StepsEditor({ item, printed, handle, onChange }: {
+  item: Item;
+  printed: Printed;
+  handle: () => Handle | undefined;
+  onChange: (change: Partial<Item>) => void;
+}) {
+  const steps = item.steps ?? [];
+  const [selected, setSelected] = React.useState(0);
+  const activeIndex = steps.length ? Math.min(selected, steps.length - 1) : -1;
+  const active = activeIndex >= 0 ? steps[activeIndex] : undefined;
+  const isChain = item.kind === "chain";
+  const maxProgress = isChain ? Math.max(1, item.chain.length - 1) : 1;
+  const moments = availableMoments(item);
+  const baseScene = sceneOf(item, printed);
+  const themeId = THEMES.find((t) => t.id === printed.id)?.id ?? DEFAULT_THEME;
+  const colours = bookColours(themeId);
+
+  const commitSteps = (next: FoldStep[], nextIndex = activeIndex) => {
+    onChange({ steps: next.length ? next : undefined });
+    setSelected(next.length ? Math.min(next.length - 1, Math.max(0, nextIndex)) : 0);
+  };
+
+  const addStep = (step: FoldStep) => {
+    const next = [...steps, step];
+    commitSteps(next, next.length - 1);
+    handle()?.seek(stepProgress(item, step));
+  };
+
+  const replaceActive = (nextStep: FoldStep, seek = false) => {
+    if (activeIndex < 0) return;
+    const next = steps.map((s, i) => (i === activeIndex ? nextStep : s));
+    commitSteps(next, activeIndex);
+    if (seek) handle()?.seek(stepProgress(item, nextStep));
+  };
+
+  const setSceneKey = <K extends StyleKey>(key: K, value: StepStyle[K] | undefined) => {
+    if (!active) return;
+    const scene = { ...active.scene };
+    if (value === undefined) delete scene[key];
+    else scene[key] = value;
+    const rest = { ...active };
+    if (Object.keys(scene).length) rest.scene = scene;
+    else delete rest.scene;
+    replaceActive(rest);
+  };
+
+  const setViewKey = (key: "tilt" | "turn", value: number | undefined) => {
+    if (!active) return;
+    const view = { ...active.view };
+    if (value === undefined) delete view[key];
+    else view[key] = value;
+    const rest = { ...active };
+    if (Object.keys(view).length) rest.view = view;
+    else delete rest.view;
+    replaceActive(rest);
+  };
+
+  const describeStep = (step: FoldStep) => {
+    if (typeof step.at === "number") {
+      return maxProgress > 1 ? `At ${step.at.toFixed(2)} / ${maxProgress}` : `At ${Math.round(step.at * 100)}%`;
+    }
+    const base = MOMENT_NAMES[step.at];
+    if (isChain && step.target !== undefined && item.chain[step.target] !== undefined) {
+      return `${base} · ${stopName(item.chain[step.target])}`;
+    }
+    return base;
+  };
+
+  const whereOptions = ["position", ...moments] as const;
+  const activeWhere = active ? (typeof active.at === "number" ? "position" : active.at) : "position";
+
+  return (
+    <div className="grid gap-3">
+      <p className="t-small text-ink-2">Style any point of the fold. Settings blend between steps.</p>
+      <div className="flex flex-wrap gap-1.5">
+        <Act
+          data-line=""
+          onClick={() => {
+            const current = handle()?.at().progress ?? 0;
+            const at = Math.round(Math.min(maxProgress, Math.max(0, current)) * 100) / 100;
+            addStep({ at });
+          }}
+        >
+          At current point
+        </Act>
+        {moments.map((moment) => (
+          <Act key={moment} onClick={() => addStep({ at: moment })}>
+            + {MOMENT_NAMES[moment]}
+          </Act>
+        ))}
+      </div>
+
+      {steps.length > 0 && (
+        <ol data-slot="steps-list" className="grid border-t border-rule">
+          {steps.map((step, i) => (
+            <li key={`${i}-${typeof step.at === "number" ? step.at : `${step.at}-${step.target ?? "all"}`}`} className="p-stop c-step-row" data-active={i === activeIndex ? "true" : undefined}>
+              <button
+                type="button"
+                aria-current={i === activeIndex ? "true" : undefined}
+                onClick={() => {
+                  setSelected(i);
+                  handle()?.seek(stepProgress(item, step));
+                }}
+                className="min-h-8 min-w-0 flex-1 truncate text-left t-small font-medium text-ink"
+              >
+                {i + 1}. {describeStep(step)}
+              </button>
+              <Act
+                aria-label={`Remove step ${i + 1}`}
+                onClick={() => commitSteps(steps.filter((_, at) => at !== i), i <= activeIndex ? activeIndex - 1 : activeIndex)}
+              >
+                ×
+              </Act>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {active && (
+        <div className="c-step-editor">
+          <Choice
+            label="Where"
+            value={activeWhere}
+            options={whereOptions}
+            name={(opt) => (opt === "position" ? "Position" : MOMENT_NAMES[opt])}
+            onChange={(opt) => {
+              const { scene, view } = active;
+              const style = { ...(scene ? { scene } : {}), ...(view ? { view } : {}) };
+              if (opt === "position") {
+                const at = Math.round(stepProgress(item, active) * 100) / 100;
+                replaceActive({ at, ...style }, true);
+              } else {
+                const target = typeof active.at !== "number" && isChain ? active.target : undefined;
+                replaceActive({ at: opt, ...(target === undefined ? {} : { target }), ...style }, true);
+              }
+            }}
+          />
+
+          {typeof active.at === "number" ? (
+            <Range
+              label="Step position"
+              min={0}
+              max={maxProgress}
+              step={0.01}
+              value={active.at}
+              onChange={(at) => {
+                const rounded = Math.round(at * 100) / 100;
+                replaceActive({ ...active, at: rounded }, true);
+              }}
+            />
+          ) : isChain ? (
+            <Choice
+              label="Shape"
+              value={active.target === undefined ? "all" : String(active.target)}
+              options={["all", ...item.chain.map((_, i) => String(i))]}
+              name={(opt) => (opt === "all" ? "All shapes" : `${opt}. ${stopName(item.chain[Number(opt)] ?? "")}`)}
+              onChange={(opt) => {
+                const next: FoldStep = {
+                  at: active.at as Moment,
+                  ...(opt === "all" ? {} : { target: Number(opt) }),
+                  ...(active.scene ? { scene: active.scene } : {}),
+                  ...(active.view ? { view: active.view } : {}),
+                };
+                replaceActive(next, true);
+              }}
+            />
+          ) : null}
+
+          <div className="grid gap-2">
+            <div className="c-color-row">
+              <span className="t-small text-ink-2">Front</span>
+              <input
+                type="color"
+                aria-label="Step front colour"
+                value={active.scene?.paper ?? baseScene.paper}
+                onChange={(e) => setSceneKey("paper", e.target.value)}
+              />
+              {active.scene?.paper && (
+                <Act onClick={() => setSceneKey("paper", undefined)}>Clear</Act>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {colours.map(({ name, hex }) => (
+                <button
+                  key={`front-${name}`}
+                  type="button"
+                  aria-label={`Step front: ${name}`}
+                  aria-pressed={active.scene?.paper === hex}
+                  title={name}
+                  onClick={() => setSceneKey("paper", active.scene?.paper === hex ? undefined : hex)}
+                  style={{ backgroundColor: hex }}
+                  className="p-swatch target"
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            <div className="c-color-row">
+              <span className="t-small text-ink-2">Back</span>
+              <input
+                type="color"
+                aria-label="Step back colour"
+                value={active.scene?.back ?? baseScene.back}
+                onChange={(e) => setSceneKey("back", e.target.value)}
+              />
+              {active.scene?.back && (
+                <Act onClick={() => setSceneKey("back", undefined)}>Clear</Act>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {colours.map(({ name, hex }) => (
+                <button
+                  key={`back-${name}`}
+                  type="button"
+                  aria-label={`Step back: ${name}`}
+                  aria-pressed={active.scene?.back === hex}
+                  title={name}
+                  onClick={() => setSceneKey("back", active.scene?.back === hex ? undefined : hex)}
+                  style={{ backgroundColor: hex }}
+                  className="p-swatch target"
+                />
+              ))}
+            </div>
+          </div>
+
+          <Range
+            label="Step tilt"
+            min={0}
+            max={MAX_TILT}
+            step={1}
+            value={Math.round(active.view?.tilt ?? item.tilt)}
+            onChange={(tilt) => setViewKey("tilt", tilt)}
+          />
+          <Range
+            label="Step turn"
+            min={-360}
+            max={360}
+            step={1}
+            value={Math.round(active.view?.turn ?? item.turn)}
+            onChange={(turn) => setViewKey("turn", turn)}
+          />
+          <Range
+            label="Step shading"
+            min={0}
+            max={1}
+            step={0.01}
+            value={active.scene?.shading ?? baseScene.shading}
+            onChange={(shading) => setSceneKey("shading", shading)}
+          />
+          <Range
+            label="Step light"
+            min={0}
+            max={360}
+            step={1}
+            value={active.scene?.light ?? baseScene.light}
+            onChange={(light) => setSceneKey("light", light)}
+          />
+
+          <FoldCollapsible defaultOpen={false} className="c-step-sub">
+            <FoldCollapsibleTrigger className="c-fold-trigger">
+              <span>More step settings</span>
+              <span className="c-fold-mark" aria-hidden="true" />
+            </FoldCollapsibleTrigger>
+            <FoldCollapsibleContent>
+              <div className="c-fold-body">
+                {STEP_MORE_KEYS.map(({ key, label }) => {
+                  const rule = STYLE_RULES.get(key);
+                  if (!rule) return null;
+                  const value = active.scene?.[key] ?? baseScene[key];
+                  if (rule.type === "boolean") {
+                    return (
+                      <Toggle
+                        key={key}
+                        label={label}
+                        checked={value === true}
+                        onChange={(v) => setSceneKey(key, v as StepStyle[typeof key])}
+                      />
+                    );
+                  }
+                  const [min, max] = [rule.minimum!, rule.maximum!];
+                  const step = rule.type === "integer" || max - min >= 20 ? 1 : max - min > 2 ? 0.1 : 0.01;
+                  return (
+                    <Range
+                      key={key}
+                      label={label}
+                      min={min}
+                      max={max}
+                      step={step}
+                      value={value as number}
+                      onChange={(v) => setSceneKey(key, v as StepStyle[typeof key])}
+                    />
+                  );
+                })}
+              </div>
+            </FoldCollapsibleContent>
+          </FoldCollapsible>
+
+          <Act
+            data-line=""
+            className="justify-self-start"
+            disabled={!active.scene && !active.view}
+            onClick={() => {
+              const bare: FoldStep =
+                typeof active.at === "number"
+                  ? { at: active.at }
+                  : active.target === undefined
+                    ? { at: active.at }
+                    : { at: active.at, target: active.target };
+              replaceActive(bare);
+            }}
+          >
+            Reset step settings
+          </Act>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FoldSettings({ active = true, item, printed, handle, onChange, onDuplicate, onDelete }: {
   active?: boolean;
   item: Item;
@@ -672,6 +1004,11 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
           {item.morphMode === "fold" && (
             <Toggle label="On a table" checked={item.table} onChange={(table) => onChange({ table })} />
           )}
+        </CollapsibleGroup>
+      )}
+      {!plain && (
+        <CollapsibleGroup title="Steps">
+          <StepsEditor item={item} printed={printed} handle={handle} onChange={onChange} />
         </CollapsibleGroup>
       )}
       {!plain && (

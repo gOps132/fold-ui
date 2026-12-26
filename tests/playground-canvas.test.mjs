@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { runOracle } from "./helpers/final-pose-oracle.mjs";
 import ts from "typescript";
 import {
-  SAMPLES, addItem, applyPreset, duplicateItem, effectiveStyleParams, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
+  SAMPLES, addItem, applyPreset, availableMoments, canvasFoldOptions, duplicateItem, effectiveStyleParams, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, stepProgress, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
 import { PRESETS } from "../app/playground/editor/presets.ts";
 
@@ -400,4 +400,81 @@ test("effectiveStyleParams lists only the settings that change each piece and mo
     assert.equal(set.has("order"), false, `order does nothing on default chain-${morphMode}`);
     assert.equal(set.has("panelStagger"), false, `panelStagger does nothing on chain-${morphMode}`);
   }
+});
+
+test("steps validate, survive saved boards and undo, resolve progress, and match between canvas and every export", () => {
+  const withColors = { ...theme, face: "#111111", back: "#eeeeee" };
+  let board = addItem(addItem(emptyBoard(), "shape", { x: 0, y: 0 }), "chain", { x: 400, y: 0 });
+  const [shape, chain] = board.items;
+
+  // Named moments reflect fold vs cut mode.
+  assert.deepEqual(availableMoments(shape), ["sheet", "strip", "figure"]);
+  assert.deepEqual(availableMoments(updateItem(board, shape.id, { morphMode: "cut" }).items[0]), ["sheet", "figure"]);
+
+  const shapeSteps = [
+    { at: 0.35, scene: { paper: "#b83232", grain: 0.15 }, view: { tilt: 24, turn: 180 } },
+    { at: "strip", scene: { shading: 0.9, lines: false, lineWidth: 2.5, overlay: true, thickness: 0.5 } },
+    { at: "figure", scene: { back: "#1e3a5f", light: 210, ambient: 0.35, shadow: 0.5 }, view: { tilt: 60, turn: 360 } },
+  ];
+  const chainSteps = [
+    { at: 1.25, scene: { paper: "#3b7a42" }, view: { tilt: 20, turn: -90 } },
+    { at: "figure", target: 1, scene: { back: "#b83232", shading: 0.85 }, view: { tilt: 35, turn: 240 } },
+  ];
+
+  // Undo tracks step edits and out-of-range values are clamped/sanitized.
+  const h0 = { now: board, past: [] };
+  const dirty = updateItem(board, shape.id, {
+    steps: [
+      ...shapeSteps,
+      { at: 99, scene: { paper: "not-a-color", shading: 5 }, view: { tilt: 120, turn: 900 } },
+    ],
+  });
+  const clamped = dirty.items[0].steps;
+  assert.equal(clamped.length, 4);
+  assert.equal(clamped[3].at, 1, "numeric step progress clamps to maxProgress");
+  assert.equal(clamped[3].scene?.paper, undefined, "invalid colour is dropped");
+  assert.equal(clamped[3].scene?.shading, 1, "shading clamps to schema maximum");
+  assert.equal(clamped[3].view?.tilt, 75, "step tilt clamps to MAX_TILT");
+  assert.equal(clamped[3].view?.turn, 360, "step turn clamps to 360");
+
+  const h1 = commit(h0, updateItem(updateItem(board, shape.id, { steps: shapeSteps }), chain.id, { steps: chainSteps }), "steps");
+  assert.equal(undo(h1).now.items[0].steps, undefined, "undo removes added steps");
+
+  // stepProgress locates numeric points, named moments, and per-shape chain moments.
+  assert.equal(stepProgress(h1.now.items[0], shapeSteps[0]), 0.35);
+  assert.ok(stepProgress(h1.now.items[0], shapeSteps[1]) > 0 && stepProgress(h1.now.items[0], shapeSteps[1]) < 1);
+  assert.equal(stepProgress(h1.now.items[0], shapeSteps[2]), 1);
+  assert.equal(stepProgress(h1.now.items[1], chainSteps[0]), 1.25);
+  assert.equal(stepProgress(h1.now.items[1], chainSteps[1]), 1);
+
+  // Saved board round-trips steps cleanly; old boards without steps load with undefined.
+  const saved = parseBoard(JSON.stringify(h1.now));
+  assert.deepEqual(saved.items[0].steps, shapeSteps);
+  assert.deepEqual(saved.items[1].steps, chainSteps);
+  const legacy = parseBoard(JSON.stringify(board));
+  assert.equal(legacy.items[0].steps, undefined);
+
+  // Duplicate deep-clones steps.
+  const dup = duplicateItem(h1.now, shape.id);
+  assert.deepEqual(dup.items.at(-1).steps, shapeSteps);
+
+  // Compare canvas options directly with JSON, one-piece React, and whole-canvas React exports.
+  const wholeReact = sceneSnippet(h1.now, withColors);
+  for (const item of h1.now.items) {
+    const canvasOpts = canvasFoldOptions(item, withColors);
+    const { json, react } = itemConfig(item, withColors);
+    const parsed = JSON.parse(json);
+    assert.deepEqual(parsed.steps, canvasOpts.steps, `${item.kind} JSON steps match canvas options`);
+    assert.equal(parsed.view?.tilt ?? 0, Math.round(canvasOpts.view.tilt));
+    assert.equal(parsed.view?.turn ?? 0, Math.round(canvasOpts.view.turn));
+    assert.equal(parsed.morphMode ?? "fold", canvasOpts.morphMode);
+    assert.equal(parsed.startShape ?? "square", canvasOpts.startShape);
+    assert.ok(react.includes(`steps={${JSON.stringify(canvasOpts.steps)}}`), `${item.kind} one-piece React carries exact canvas steps`);
+    assert.ok(wholeReact.includes(`steps={${JSON.stringify(canvasOpts.steps)}}`), `${item.kind} whole-canvas React carries exact canvas steps`);
+  }
+
+  // Strip text ignores steps in exports.
+  const textBoard = updateItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "fold-1", { steps: shapeSteps });
+  assert.equal(JSON.parse(itemConfig(textBoard.items[0], withColors).json).steps, undefined);
+  assert.ok(!itemConfig(textBoard.items[0], withColors).react.includes("steps="));
 });

@@ -8,6 +8,10 @@ import { lanesOf } from "@/registry/fold-ui/lib/fold-ui/origami/letters";
 import {
   listStandardShapes, standardTarget, svgTarget, textTarget, type OrigamiTarget, type StandardShapeId,
 } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import type { OrigamiOptions } from "@/registry/fold-ui/lib/fold-ui/origami/sdk";
+import {
+  STYLE, momentsOf, usable, type FoldStep, type Moment, type StepStyle, type StyleKey,
+} from "@/registry/fold-ui/lib/fold-ui/origami/steps";
 import { DEFAULT_FIDELITY } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
 import { MAX_TILT } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { configJSON, customFidelity, reactSnippet, type Printed } from "./playground-export";
@@ -46,6 +50,8 @@ export type Item = {
   turn: number;
   /** Dragging the selected piece looks around it instead of moving it. */
   orbit?: boolean;
+  /** Style and view overrides at named moments or exact progress points of the fold. */
+  steps?: FoldStep[];
 };
 
 export type Board = { version: 1; ground: Ground; view: View; items: Item[] };
@@ -184,6 +190,10 @@ export function updateItem(board: Board, id: string, change: Partial<Omit<Item, 
       next.tilt = between(next.tilt, 0, MAX_TILT, item.tilt);
       next.turn = between(next.turn, -180, 180, item.turn);
       if (!next.orbit) delete next.orbit;
+      const maxProgress = next.kind === "chain" ? Math.max(1, next.chain.length - 1) : 1;
+      const steps = readSteps(next.steps, maxProgress);
+      if (steps) next.steps = steps;
+      else delete next.steps;
       return foldable(next);
     }),
   };
@@ -338,6 +348,107 @@ function readStyle(value: unknown): Partial<Scene> {
 }
 
 const hex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+const MOMENTS: readonly Moment[] = ["sheet", "strip", "figure"];
+
+function readSteps(value: unknown, maxProgress: number): FoldStep[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: FoldStep[] = [];
+  for (const raw of value) {
+    const entry = record(raw);
+    const at = entry.at;
+    let base: { at: number } | { at: Moment; target?: number };
+    if (typeof at === "number" && Number.isFinite(at)) {
+      const clamped = Math.min(maxProgress, Math.max(0, at));
+      base = { at: Math.round(clamped * 100) / 100 };
+    } else if (typeof at === "string" && (MOMENTS as readonly string[]).includes(at)) {
+      const target =
+        typeof entry.target === "number" && Number.isInteger(entry.target) && entry.target >= 0 && entry.target <= maxProgress
+          ? entry.target
+          : undefined;
+      base = target === undefined ? { at: at as Moment } : { at: at as Moment, target };
+    } else {
+      continue;
+    }
+
+    const rawScene = record(entry.scene);
+    const scene: Partial<StepStyle> = {};
+    for (const key of STYLE) {
+      const cleaned = usable(key as StyleKey, rawScene[key]);
+      if (cleaned !== undefined) (scene as Record<string, unknown>)[key] = cleaned;
+    }
+
+    const rawView = record(entry.view);
+    const view: { tilt?: number; turn?: number } = {};
+    if (typeof rawView.tilt === "number" && Number.isFinite(rawView.tilt)) {
+      view.tilt = Math.min(MAX_TILT, Math.max(0, rawView.tilt));
+    }
+    if (typeof rawView.turn === "number" && Number.isFinite(rawView.turn)) {
+      view.turn = Math.min(360, Math.max(-360, rawView.turn));
+    }
+
+    const step: FoldStep = {
+      ...base,
+      ...(Object.keys(scene).length ? { scene } : {}),
+      ...(Object.keys(view).length ? { view } : {}),
+    };
+    out.push(step);
+  }
+  return out.length ? out : undefined;
+}
+
+/** Only steps that override at least one style or view value, ready for the SDK and exports. */
+export function activeSteps(item: Item): FoldStep[] | undefined {
+  if (isWords(item) || !item.steps?.length) return undefined;
+  const maxProgress = item.kind === "chain" ? Math.max(1, item.chain.length - 1) : 1;
+  const cleaned = readSteps(item.steps, maxProgress)?.filter((s) => s.scene || s.view);
+  return cleaned?.length ? cleaned : undefined;
+}
+
+function timedMoments(item: Item) {
+  const targets = targetsOf(item);
+  const isStart = targets.map((t) => t.type === "standard" && t.shape === item.startShape);
+  return { maxProgress: Math.max(0, targets.length - 1), moments: momentsOf(isStart, item.morphMode === "cut") };
+}
+
+/** Named moments that exist on this piece in its current mode. */
+export function availableMoments(item: Item): Moment[] {
+  const { moments } = timedMoments(item);
+  return MOMENTS.filter((m) => moments.some((t) => t.moment === m));
+}
+
+/** The progress point a step lands on, so choosing it in the panel seeks the piece there. */
+export function stepProgress(item: Item, step: FoldStep): number {
+  const { maxProgress, moments } = timedMoments(item);
+  if (typeof step.at === "number" && Number.isFinite(step.at)) {
+    return Math.min(maxProgress, Math.max(0, step.at));
+  }
+  const { at, target } = step as { at: Moment; target?: number };
+  if (at === "figure" && target !== undefined && Number.isInteger(target) && moments.some((m) => m.at === target)) {
+    return target;
+  }
+  const hit = moments.find((m) => m.moment === at && (target === undefined || m.targets.includes(target)));
+  return hit?.at ?? 0;
+}
+
+/** The exact SDK options used on the canvas for any non-strip piece. */
+export function canvasFoldOptions(item: Item, paper?: Colours): OrigamiOptions {
+  const style: Partial<Scene> = sceneOf(item, paper);
+  delete style.text;
+  delete style.mode;
+  const steps = activeSteps(item);
+  return {
+    targets: targetsOf(item),
+    startShape: item.startShape,
+    morphMode: item.morphMode,
+    surface: item.table ? "table" : "none",
+    fidelity: { tolerance: item.tolerance, maxPanels: item.maxPanels },
+    preserveColors: item.preserveColors,
+    scene: style,
+    themed: false,
+    view: { tilt: item.tilt, turn: item.turn },
+    ...(steps ? { steps } : {}),
+  };
+}
 
 function readItem(value: unknown, taken: Item[]): Item | undefined {
   const given = record(value);
@@ -378,6 +489,9 @@ function readItem(value: unknown, taken: Item[]): Item | undefined {
   item.tilt = between(given.tilt, 0, MAX_TILT, 0);
   item.turn = between(given.turn, -180, 180, 0);
   if (given.orbit === true) item.orbit = true;
+  const maxProgress = item.kind === "chain" ? Math.max(1, item.chain.length - 1) : 1;
+  const steps = readSteps(given.steps, maxProgress);
+  if (steps) item.steps = steps;
   return foldable(item);
 }
 
@@ -454,11 +568,13 @@ function source(item: Item, theme: Printed & Partial<Colours>) {
   if (isWords(item)) return { scene, theme };
   const view = { tilt: item.tilt, turn: item.turn };
   const svg = item.kind === "shape" && drawing(item.shape) ? item.shape : undefined;
+  const steps = activeSteps(item);
   return {
     scene,
     theme,
     view,
     ...(item.orbit ? { orbit: true } : {}),
+    ...(steps ? { steps } : {}),
     ...(svg ? { svg } : { chain: targetsOf(item) }),
     svgOptions: { tolerance: item.tolerance, maxPanels: item.maxPanels, preserveColors: item.preserveColors },
     startShape: item.startShape,
@@ -500,6 +616,8 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
       const view = { tilt: Math.round(item.tilt), turn: Math.round(item.turn) };
       if (view.tilt || view.turn) props.push(` view={${JSON.stringify(view)}}`);
       if (item.orbit) props.push(" orbit");
+      const steps = activeSteps(item);
+      if (steps) props.push(` steps={${JSON.stringify(steps)}}`);
       if (item.kind === "shape" && drawing(item.shape)) {
         used.set("OrigamiSvg", "origami-svg");
         element = `<OrigamiSvg svg={${JSON.stringify(item.shape)}} label="Folded drawing"${props.join("")} />`;
