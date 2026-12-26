@@ -9,7 +9,7 @@ import {
   FoldButton,
   type FoldButtonProps,
 } from "@/registry/fold-ui/fold-button/fold-button";
-import { useOverlayTop } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useOverlayTop } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 export type FoldMenuItem = {
   id: string;
@@ -125,9 +125,7 @@ export function FoldMenu({
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (!isTopOverlay()) return;
-        e.preventDefault();
+      if (isTopOverlay() && claimEscape(e)) {
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -202,7 +200,11 @@ export function FoldMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        onClick={() => setOpen(!open)}
+        onClick={(e) => {
+          // Enter, Space and assistive tech click with no pointer (detail 0): go to the first item.
+          if (!open && e.detail === 0) pendingFocusIndexRef.current = enabledIndices[0] ?? null;
+          setOpen(!open);
+        }}
         onKeyDown={onTriggerKeyDown}
       >
         <span>{label}</span>

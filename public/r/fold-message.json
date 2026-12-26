@@ -1,0 +1,88 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "fold-message",
+  "title": "Fold Message",
+  "description": "Conversation turn row with square avatar stamp, header, content, footer, and action toolbar.",
+  "files": [
+    {
+      "path": "registry/fold-ui/fold-message/fold-message.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldMessageAlign = \"start\" | \"end\";\n\ntype MessageContextValue = {\n  align: FoldMessageAlign;\n  disabled: boolean;\n};\n\nconst MessageContext = React.createContext<MessageContextValue>({\n  align: \"start\",\n  disabled: false,\n});\n\nexport type FoldMessageProps = React.HTMLAttributes<HTMLElement> & {\n  align?: FoldMessageAlign;\n  disabled?: boolean;\n};\n\n/**\n * Single conversation turn row with avatar slot, header, body, footer, and\n * action bar. Static paper layout that composes with FoldBubble and FoldAttachment.\n */\nexport const FoldMessage = React.forwardRef<HTMLElement, FoldMessageProps>(\n  function FoldMessage({ align = \"start\", disabled = false, className, ...rest }, ref) {\n    const ctx = React.useMemo(() => ({ align, disabled }), [align, disabled]);\n    return (\n      <MessageContext.Provider value={ctx}>\n        <article\n          ref={ref}\n          data-fold-component=\"message\"\n          data-align={align}\n          data-disabled={disabled ? \"true\" : undefined}\n          className={cn(\n            \"fold-message flex min-w-0 max-w-full items-start gap-3\",\n            align === \"end\" && \"flex-row-reverse\",\n            disabled && \"opacity-55\",\n            className,\n          )}\n          {...rest}\n        />\n      </MessageContext.Provider>\n    );\n  },\n);\n\nexport type FoldMessageAvatarProps = React.HTMLAttributes<HTMLDivElement> & {\n  src?: string;\n  alt?: string;\n  fallback?: React.ReactNode;\n};\n\n/**\n * Square cut-paper avatar stamp for a message author.\n */\nexport const FoldMessageAvatar = React.forwardRef<HTMLDivElement, FoldMessageAvatarProps>(\n  function FoldMessageAvatar({ src, alt = \"\", fallback, className, children, ...rest }, ref) {\n    const [failed, setFailed] = React.useState(false);\n    React.useEffect(() => {\n      setFailed(false);\n    }, [src]);\n\n    const showImage = Boolean(src) && !failed;\n\n    return (\n      <div\n        ref={ref}\n        data-fold-message-avatar=\"\"\n        className={cn(\n          \"fold-message-avatar flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden border border-[var(--fold-rule)] bg-[var(--fold-stage)] text-xs font-semibold tracking-wider text-[var(--fold-ink)]\",\n          className,\n        )}\n        {...rest}\n      >\n        {showImage ? (\n          // eslint-disable-next-line @next/next/no-img-element\n          <img\n            src={src}\n            alt={alt}\n            onError={() => setFailed(true)}\n            className=\"h-full w-full object-cover\"\n          />\n        ) : (\n          (children ?? fallback ?? (alt ? alt.slice(0, 2).toUpperCase() : null))\n        )}\n      </div>\n    );\n  },\n);\n\nexport type FoldMessageContentProps = React.HTMLAttributes<HTMLDivElement>;\n\nexport const FoldMessageContent = React.forwardRef<HTMLDivElement, FoldMessageContentProps>(\n  function FoldMessageContent({ className, ...rest }, ref) {\n    const { align } = React.useContext(MessageContext);\n    return (\n      <div\n        ref={ref}\n        data-fold-message-content=\"\"\n        data-align={align}\n        className={cn(\n          \"flex min-w-0 flex-1 flex-col gap-1.5\",\n          align === \"end\" ? \"items-end\" : \"items-start\",\n          className,\n        )}\n        {...rest}\n      />\n    );\n  },\n);\n\nexport type FoldMessageHeaderProps = React.HTMLAttributes<HTMLDivElement>;\n\nexport const FoldMessageHeader = React.forwardRef<HTMLDivElement, FoldMessageHeaderProps>(\n  function FoldMessageHeader({ className, ...rest }, ref) {\n    const { align } = React.useContext(MessageContext);\n    return (\n      <div\n        ref={ref}\n        data-fold-message-header=\"\"\n        data-align={align}\n        className={cn(\n          \"flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-[var(--fold-ink-muted)]\",\n          align === \"end\" && \"flex-row-reverse\",\n          className,\n        )}\n        {...rest}\n      />\n    );\n  },\n);\n\nexport type FoldMessageFooterProps = React.HTMLAttributes<HTMLDivElement>;\n\nexport const FoldMessageFooter = React.forwardRef<HTMLDivElement, FoldMessageFooterProps>(\n  function FoldMessageFooter({ className, ...rest }, ref) {\n    const { align } = React.useContext(MessageContext);\n    return (\n      <div\n        ref={ref}\n        data-fold-message-footer=\"\"\n        data-align={align}\n        className={cn(\n          \"flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--fold-ink-muted)]\",\n          align === \"end\" ? \"justify-end\" : \"justify-start\",\n          className,\n        )}\n        {...rest}\n      />\n    );\n  },\n);\n\nexport type FoldMessageActionsProps = React.HTMLAttributes<HTMLDivElement>;\n\n/**\n * Toolbar for per-message controls such as copy or retry.\n */\nexport const FoldMessageActions = React.forwardRef<HTMLDivElement, FoldMessageActionsProps>(\n  function FoldMessageActions(\n    { role = \"toolbar\", \"aria-label\": ariaLabel = \"Message actions\", className, ...rest },\n    ref,\n  ) {\n    const { align } = React.useContext(MessageContext);\n    return (\n      <div\n        ref={ref}\n        role={role}\n        aria-label={ariaLabel}\n        data-fold-message-actions=\"\"\n        data-align={align}\n        className={cn(\n          \"fold-message-actions flex flex-wrap items-center gap-1 pt-0.5\",\n          align === \"end\" ? \"justify-end\" : \"justify-start\",\n          className,\n        )}\n        {...rest}\n      />\n    );\n  },\n);\n",
+      "type": "registry:ui"
+    }
+  ],
+  "cssVars": {
+    "light": {
+      "fold-face": "#a62c37",
+      "fold-back": "#a5c8d1",
+      "fold-on-back": "#111314"
+    },
+    "dark": {
+      "fold-face": "#d85a47",
+      "fold-back": "#86aba2",
+      "fold-on-back": "#111618"
+    }
+  },
+  "css": {
+    ":root": {
+      "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+      "--fold-nav": "var(--nav, var(--fold-surface))",
+      "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+      "--fold-ink": "var(--ink, var(--foreground, #111314))",
+      "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+      "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+      "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+      "--fold-accent": "var(--primary, #a62c37)",
+      "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+      "--fold-block-ink": "var(--block-1, #16202a)",
+      "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+      "--fold-block-2": "var(--block-2, #1f463d)",
+      "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+      "--fold-block-3": "var(--block-3, #c99b49)",
+      "--fold-on-block-3": "var(--on-block-3, #111314)",
+      "--fold-crease": "17 19 20",
+      "--fold-lit": "var(--lit, 255 252 244)",
+      "--fold-shade": "var(--shade, 22 32 42)",
+      "--fold-grain": "1",
+      "--fold-speed": "1",
+      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+      "--fold-seam": "var(--seam, 6px)",
+      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))",
+      "--fold-sheet-dip": "rgb(var(--fold-shade) / 0.065)",
+      "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
+      "--fold-sheet-glint": "rgb(var(--fold-lit) / 0.08)",
+      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.3)"
+    },
+    ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+      "--fold-surface": "#1b2026",
+      "--fold-nav": "#171c22",
+      "--fold-stage": "#242b33",
+      "--fold-ink": "#efe7d8",
+      "--fold-ink-muted": "#b7afa0",
+      "--fold-rule": "#3e4752",
+      "--fold-rule-strong": "#efe7d8",
+      "--fold-accent": "var(--primary, #e8735f)",
+      "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+      "--fold-block-ink": "#11151a",
+      "--fold-on-ink": "#efe7d8",
+      "--fold-block-2": "#244d43",
+      "--fold-on-block-2": "#efe7d8",
+      "--fold-block-3": "#cfa252",
+      "--fold-on-block-3": "#14171a",
+      "--fold-crease": "0 0 0",
+      "--fold-lit": "255 250 240",
+      "--fold-shade": "0 0 0",
+      "--fold-grain": "0.25",
+      "--fold-sheet-dip": "rgb(0 0 0 / 0.24)",
+      "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.06)",
+      "--fold-sheet-glint": "transparent",
+      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.07)"
+    },
+    "@layer components": {
+      ".fold-message, .fold-message-avatar, .fold-message-actions": {
+        "border-radius": "0"
+      }
+    }
+  },
+  "type": "registry:ui"
+}

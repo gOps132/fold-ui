@@ -45,13 +45,19 @@ export function parse(css) {
   return out;
 }
 
+const FULL = new Set(["fold-foundation", "fold-ui"]);
+
 /** The registry with every item's component rules taken from the stylesheet. Colour tokens are left alone. */
 export function synced(registry = JSON.parse(readFileSync(REGISTRY, "utf8"))) {
   const sheet = parse(readFileSync(SHEET, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""));
   const rules = Object.entries(sheet).filter(([key]) => key === "@layer components" || (key.startsWith("@media") && !key.includes("color-scheme")));
-  // The button alone installs only the rules for classes its files name.
+  // Individual items install only the rules for classes their files name; aggregates install all rules.
   const only = (block, files) => {
-    const named = new Set(files.flatMap(({ path }) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []));
+    const named = new Set(
+      files
+        .filter(({ path }) => /\.tsx?$/.test(path))
+        .flatMap(({ path }) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []),
+    );
     return Object.fromEntries(Object.entries(block).filter(([selector]) => split(selector, ",").some((part) => {
       const classes = part.match(/\.fold-[a-z0-9-]+/g);
       return classes?.every((c) => named.has(c.slice(1)));
@@ -60,11 +66,14 @@ export function synced(registry = JSON.parse(readFileSync(REGISTRY, "utf8"))) {
   for (const item of registry.items) {
     if (!item.css) continue;
     for (const [key, block] of rules) {
-      const mine = item.name === "fold-button" ? only(block, item.files) : block;
+      const mine = FULL.has(item.name) ? block : only(block, item.files);
       if (Object.keys(mine).length) item.css[key] = mine;
+      else delete item.css[key];
     }
   }
   return registry;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) writeFileSync(REGISTRY, `${JSON.stringify(synced(), null, 2)}\n`);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  writeFileSync(REGISTRY, `${JSON.stringify(synced(), null, 2)}\n`);
+}

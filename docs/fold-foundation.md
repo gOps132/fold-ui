@@ -4,7 +4,7 @@
 
 Most web component libraries treat the interface as nested boxes that appear, slide, or fade. Fold Foundation starts from a different physical contract: **content lives on two-sided sheets of paper connected by creases**. Surfaces unfold into view, turn over to expose their reverse side, or pleat shut while conserving physical length.
 
-Plain building blocks and all seventeen components use pure CSS 3D transforms and **never import the origami solver or canvas engine**. Only `origami-figure` depends on `origami-sdk`.
+Plain building blocks and all seventy components use pure CSS 3D transforms and **never import the origami solver or canvas engine**. Only `origami-figure` depends on `origami-sdk`.
 
 ---
 
@@ -15,17 +15,17 @@ Plain building blocks and all seventeen components use pure CSS 3D transforms an
 | Shared spring, drag, scroll & scroll-lock driver | `registry/fold-ui/lib/fold-ui/fold-motion.ts` | `fold-primitives` | No (uses only self-contained `origami/scroll.ts`) |
 | Portable paper tokens & `@layer components` CSS | `registry/fold-ui/lib/fold-ui/fold-foundation.css` | `fold-primitives` (inlined via `registry.json` `cssVars` & `css`) | No |
 | Core building blocks (`Sheet`, `Crease`, `Face`) | `registry/fold-ui/lib/fold-ui/fold-primitives.tsx` | `fold-primitives` | No |
-| Seventeen plain components (one file per component) | `registry/fold-ui/fold-*/fold-*.tsx` | `fold-button`, `fold-nav`, `fold-card`, `fold-dialog`, `fold-accordion`, `fold-tabs`, `fold-menu`, `fold-field`, `fold-section` | No |
-| Complete plain bundle (primitives + all 17 components) | All plain items above | `fold-foundation` | No |
+| Seventy plain components (one file per component) | `registry/fold-ui/fold-*/fold-*.tsx` | `fold-button`, `fold-nav`, `fold-card`, `fold-dialog`, `fold-accordion`, `fold-tabs`, `fold-menu`, `fold-field`, `fold-section` and the rest | No |
+| Complete plain bundle (primitives + all 70 components) | All plain items above | `fold-foundation` | No |
 | Uncut-sheet canvas figure | `registry/fold-ui/origami-figure/origami-figure.tsx` | `origami-figure` | Yes (`origami-sdk`) |
 
 Install the full plain bundle or any individual item with the shadcn CLI:
 
 ```sh
-# All eighteen components on the front page, including the drawer and the origami ones
+# Everything, including the drawer, the scroll folds and the origami components
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json
 
-# All plain building blocks and seventeen components (zero origami solver files)
+# All plain building blocks and seventy components (zero origami solver files)
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-foundation.json
 
 # Individual plain items
@@ -1063,3 +1063,2139 @@ export default function Demo() {
 | `scrollContainerRef` | `RefObject<HTMLElement \| null>` | Scroll container; defaults to `window`. |
 | `sheetClassName` | `string` | Classes on the 3D hinged sheet. |
 | `onFoldChange` | `(fold: number) => void` | Fires with fold progress from 1 (folded) to 0 (flat). |
+
+### Alert (`fold-alert`)
+
+A flat paper notice with a thick left rule. No motion.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-alert.json
+```
+
+```tsx
+import {
+  FoldAlert,
+  FoldAlertTitle,
+  FoldAlertDescription,
+} from "@/components/ui/fold-alert";
+
+export default function Demo() {
+  return (
+    <FoldAlert>
+      <FoldAlertTitle>Flat packing</FoldAlertTitle>
+      <FoldAlertDescription>
+        Orders over ten sheets ship between boards.
+      </FoldAlertDescription>
+    </FoldAlert>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` | `"default" \| "destructive"` | Marks the left edge in ink or accent. |
+| `role` | `AriaRole` | Defaults to `"alert"`. |
+| `grain` | `number` | Paper grain strength. |
+| `className` | `string` | Classes on the sheet. |
+
+### Textarea (`fold-textarea`)
+
+Multi-line text field with a turning corner tab on focus and a hinged error slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-textarea.json
+```
+
+```tsx
+import { FoldTextarea } from "@/components/ui/fold-textarea";
+
+export default function Demo() {
+  return (
+    <FoldTextarea
+      label="Dispatch note"
+      name="dispatchNote"
+      placeholder="Leave at the front desk, keep flat."
+      rows={4}
+    />
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label, hideLabel` | `string, boolean` | Accessible label for the textarea. |
+| `hint, error` | `string` | Hint text and a hinged error slip below. |
+| `grain, speed` | `number` | Paper grain and fold speed. |
+| `className` | `string` | Classes on the `<textarea>` element. |
+
+### Radio Group (`fold-radio-group`)
+
+Native radio inputs whose square paper mark turns over when selected.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-radio-group.json
+```
+
+```tsx
+import {
+  FoldRadioGroup,
+  FoldRadioGroupItem,
+} from "@/components/ui/fold-radio-group";
+
+export default function Demo() {
+  return (
+    <FoldRadioGroup name="fibre" defaultValue="kozo" aria-label="Paper fibre">
+      <FoldRadioGroupItem value="kozo" label="Kozo" />
+      <FoldRadioGroupItem value="gampi" label="Gampi" />
+    </FoldRadioGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `value, defaultValue` | `string` | Controlled or initial value. |
+| `onValueChange` | `(value: string) => void` | Called when the selection changes. |
+| `name, disabled, required` | `string, boolean, boolean` | Native form submission and state. |
+| `orientation` | `"vertical" \| "horizontal"` | Layout axis and `aria-orientation`. |
+| `label, detail` | `ReactNode` | Text and optional subline on `FoldRadioGroupItem`. |
+
+### Toggle Group (`fold-toggle-group`)
+
+A ruled strip of toggle tiles that flip over onto their ink face when pressed.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-toggle-group.json
+```
+
+```tsx
+import {
+  FoldToggleGroup,
+  FoldToggleGroupItem,
+} from "@/components/ui/fold-toggle-group";
+
+export default function Demo() {
+  return (
+    <FoldToggleGroup type="multiple" defaultValue={["deckle"]} aria-label="Finish">
+      <FoldToggleGroupItem value="deckle">Deckle</FoldToggleGroupItem>
+      <FoldToggleGroupItem value="sized">Sized</FoldToggleGroupItem>
+    </FoldToggleGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `type` | `"single" \| "multiple"` | Allows one or several pressed items. |
+| `value, defaultValue` | `string \| string[]` | Controlled or initial active value(s). |
+| `onValueChange` | `(value) => void` | Called when pressed state changes. |
+| `orientation, loop` | `"horizontal" \| "vertical", boolean` | Axis and arrow-key wrapping. |
+| `name, disabled` | `string, boolean` | Hidden form input submission and disabled state. |
+
+### Slider (`fold-slider`)
+
+Single or dual-thumb range control with a hinged paper readout tab above each thumb.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-slider.json
+```
+
+```tsx
+import { FoldSlider } from "@/components/ui/fold-slider";
+
+export default function Demo() {
+  return <FoldSlider label="Paper weight" defaultValue={[65]} min={20} max={160} step={5} />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `value, defaultValue` | `number[]` | Controlled or initial thumb values. |
+| `onValueChange, onValueCommit` | `(value: number[]) => void` | Fires while dragging and on commit. |
+| `min, max, step` | `number` | Bounds and step increment. |
+| `orientation` | `"horizontal" \| "vertical"` | Slider axis. |
+| `name, disabled` | `string, boolean` | Form submission values and disabled state. |
+| `formatValue` | `(value: number) => string` | Formats the readout tab and `aria-valuetext`. |
+
+### Pagination (`fold-pagination`)
+
+Ruled page navigation tiles that turn onto their ink face when active.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-pagination.json
+```
+
+```tsx
+import {
+  FoldPagination,
+  FoldPaginationContent,
+  FoldPaginationItem,
+  FoldPaginationLink,
+  FoldPaginationNext,
+  FoldPaginationPrevious,
+} from "@/components/ui/fold-pagination";
+
+export default function Demo() {
+  return (
+    <FoldPagination>
+      <FoldPaginationContent>
+        <FoldPaginationItem><FoldPaginationPrevious href="#1" /></FoldPaginationItem>
+        <FoldPaginationItem><FoldPaginationLink href="#1" isActive>1</FoldPaginationLink></FoldPaginationItem>
+        <FoldPaginationItem><FoldPaginationNext href="#2" /></FoldPaginationItem>
+      </FoldPaginationContent>
+    </FoldPagination>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `isActive` | `boolean` | Marks `aria-current="page"` and turns the tile. |
+| `href` | `string` | Renders an anchor when set, or a button when omitted. |
+| `disabled` | `boolean` | Disables the button or blocks anchor activation. |
+| `grain, speed` | `number` | Paper grain and turn speed on `FoldPagination`. |
+
+### Popover (`fold-popover`)
+
+A floating paper sheet that hinges open from its trigger and clamps inside the viewport.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-popover.json
+```
+
+```tsx
+import {
+  FoldPopover,
+  FoldPopoverContent,
+  FoldPopoverTrigger,
+} from "@/components/ui/fold-popover";
+
+export default function Demo() {
+  return (
+    <FoldPopover>
+      <FoldPopoverTrigger>Dimensions</FoldPopoverTrigger>
+      <FoldPopoverContent aria-label="Sheet dimensions">
+        35 × 50 cm
+      </FoldPopoverContent>
+    </FoldPopover>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen` | `boolean` | Controlled or initial open state. |
+| `onOpenChange` | `(open: boolean) => void` | Called when the popover opens or closes. |
+| `side, align, sideOffset` | `"bottom" \| "top", "start" \| "center" \| "end", number` | Placement on `FoldPopoverContent`. |
+| `asChild` | `boolean` | Merges trigger or close props onto a single child element. |
+
+### Alert Dialog (`fold-alert-dialog`)
+
+A two-leaf confirmation notice that unfolds without allowing outside dismissal.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-alert-dialog.json
+```
+
+```tsx
+import {
+  FoldAlertDialog,
+  FoldAlertDialogAction,
+  FoldAlertDialogCancel,
+  FoldAlertDialogContent,
+  FoldAlertDialogDescription,
+  FoldAlertDialogFooter,
+  FoldAlertDialogHeader,
+  FoldAlertDialogTitle,
+  FoldAlertDialogTrigger,
+} from "@/components/ui/fold-alert-dialog";
+
+export default function Demo() {
+  return (
+    <FoldAlertDialog>
+      <FoldAlertDialogTrigger>Discard batch</FoldAlertDialogTrigger>
+      <FoldAlertDialogContent>
+        <FoldAlertDialogHeader>
+          <FoldAlertDialogTitle>Discard batch?</FoldAlertDialogTitle>
+          <FoldAlertDialogDescription>This cannot be undone.</FoldAlertDialogDescription>
+        </FoldAlertDialogHeader>
+        <FoldAlertDialogFooter>
+          <FoldAlertDialogCancel>Cancel</FoldAlertDialogCancel>
+          <FoldAlertDialogAction variant="destructive">Discard</FoldAlertDialogAction>
+        </FoldAlertDialogFooter>
+      </FoldAlertDialogContent>
+    </FoldAlertDialog>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen` | `boolean` | Controlled or initial open state. |
+| `onOpenChange` | `(open: boolean) => void` | Called when opened or closed. |
+| `variant` | `"default" \| "destructive"` | Styles `FoldAlertDialogAction` in ink or accent. |
+| `asChild` | `boolean` | Merges trigger, action, or cancel props onto a child element. |
+| `grain, speed` | `number` | Paper grain and fold speed. |
+
+### Combobox (`fold-combobox`)
+
+An autocomplete text input whose filtered option list unfolds leaf by leaf from the field.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-combobox.json
+```
+
+```tsx
+import { FoldCombobox } from "@/components/ui/fold-combobox";
+
+const stocks = [
+  { value: "kozo", label: "Kozo Natural", detail: "35 gsm" },
+  { value: "gampi", label: "Gampi Torinoko", detail: "42 gsm" },
+];
+
+export default function Demo() {
+  return <FoldCombobox label="Paper stock" options={stocks} clearable />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label, hideLabel` | `string, boolean` | Accessible label for the combobox input. |
+| `options` | `FoldComboboxOption[]` | Items with `value`, `label`, optional `detail` and `disabled`. |
+| `value, defaultValue` | `string` | Controlled or initial selected value. |
+| `onValueChange` | `(value: string) => void` | Called when an option is chosen or cleared. |
+| `placeholder, emptyText` | `string` | Input placeholder and empty-filter text. |
+| `name, disabled, clearable` | `string, boolean, boolean` | Hidden form input, disabled state, and clear button. |
+| `grain, speed` | `number` | Paper grain and fold speed. |
+
+### Command (`fold-command`)
+
+Searchable command menu with keyboard navigation and an unfolding two-leaf modal palette.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-command.json
+```
+
+```tsx
+import {
+  FoldCommand,
+  FoldCommandEmpty,
+  FoldCommandGroup,
+  FoldCommandInput,
+  FoldCommandItem,
+  FoldCommandList,
+  FoldCommandShortcut,
+} from "@/components/ui/fold-command";
+
+export default function Demo() {
+  return (
+    <FoldCommand>
+      <FoldCommandInput placeholder="Search commands..." />
+      <FoldCommandList>
+        <FoldCommandEmpty>No matches.</FoldCommandEmpty>
+        <FoldCommandGroup heading="Sheets">
+          <FoldCommandItem value="new" onSelect={() => {}}>
+            <span>New folio</span>
+            <FoldCommandShortcut>N</FoldCommandShortcut>
+          </FoldCommandItem>
+        </FoldCommandGroup>
+      </FoldCommandList>
+    </FoldCommand>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `search, defaultSearch, onSearchChange` | `string, string, (s: string) => void` | Controlled or uncontrolled search query. |
+| `filter` | `(value, search, keywords?) => boolean` | Custom item filter function. |
+| `onSelect, keywords, disabled` | `(value: string) => void, string[], boolean` | Props on `FoldCommandItem`. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, (open: boolean) => void` | Modal state on `FoldCommandDialog`. |
+| `grain, speed` | `number` | Paper grain and fold speed. |
+
+### Carousel (`fold-carousel`)
+
+Slide viewer that turns each page over like a half-folded book leaf, with swipe and keyboard controls.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-carousel.json
+```
+
+```tsx
+import {
+  FoldCarousel,
+  FoldCarouselContent,
+  FoldCarouselItem,
+  FoldCarouselNext,
+  FoldCarouselPrevious,
+} from "@/components/ui/fold-carousel";
+
+export default function Demo() {
+  return (
+    <FoldCarousel aria-label="Paper specimens">
+      <FoldCarouselContent>
+        <FoldCarouselItem>Kozo Natural</FoldCarouselItem>
+        <FoldCarouselItem>Gampi Torinoko</FoldCarouselItem>
+      </FoldCarouselContent>
+      <FoldCarouselPrevious />
+      <FoldCarouselNext />
+    </FoldCarousel>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `index, defaultIndex, onIndexChange` | `number, number, (i: number) => void` | Controlled or initial slide index. |
+| `orientation` | `"horizontal" \| "vertical"` | Page-turn axis and arrow keys. |
+| `loop, disabled` | `boolean` | Wrap around ends or disable navigation. |
+| `grain, speed` | `number` | Paper grain and turn speed. |
+
+### Date Picker (`fold-date-picker`)
+
+Combines a labelled date field with `FoldPopover` and `FoldCalendar` for picking a date and submitting ISO `YYYY-MM-DD`.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-date-picker.json
+```
+
+```tsx
+import { FoldDatePicker } from "@/components/ui/fold-date-picker";
+
+export default function Demo() {
+  return <FoldDatePicker label="Dispatch date" name="dispatchDate" clearable />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label, hideLabel` | `string, boolean` | Accessible label for the trigger field. |
+| `value, defaultValue` | `Date \| null` | Controlled or initial selected date. |
+| `onValueChange` | `(date: Date \| null) => void` | Called when a day is chosen or cleared. |
+| `min, max, today, locale, weekStartsOn` | `Date, Date, Date, string, 0..6` | Passed through to `FoldCalendar`. |
+| `placeholder, formatDate` | `string, (date: Date) => string` | Empty placeholder and display formatter. |
+| `name, hint, error, disabled, clearable` | `string, string, string, boolean, boolean` | Hidden ISO form field, helper text, and states. |
+| `grain, speed` | `number` | Paper grain and fold speed. |
+
+### Context Menu (`fold-context-menu`)
+
+Cascading paper leaves that unfold from a right click, long press, or Shift+F10. Supports checkboxes, radio groups, and submenus.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-context-menu.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldContextMenu,
+  FoldContextMenuContent,
+  FoldContextMenuItem,
+  FoldContextMenuTrigger,
+} from "@/components/ui/fold-context-menu";
+
+export default function Demo() {
+  return (
+    <FoldContextMenu>
+      <FoldContextMenuTrigger className="px-6 py-8">
+        Right click sheet
+      </FoldContextMenuTrigger>
+      <FoldContextMenuContent>
+        <FoldContextMenuItem onSelect={() => {}}>Duplicate</FoldContextMenuItem>
+        <FoldContextMenuItem onSelect={() => {}}>Archive</FoldContextMenuItem>
+      </FoldContextMenuContent>
+    </FoldContextMenu>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled state. |
+| `disabled` | `boolean` | Stops the menu from opening. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `className` | `string` | Classes on the outer element. |
+
+
+### Hover Card (`fold-hover-card`)
+
+A two-sided paper card that hinges open from its trigger edge on hover, focus, or tap.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-hover-card.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldHoverCard,
+  FoldHoverCardContent,
+  FoldHoverCardTrigger,
+} from "@/components/ui/fold-hover-card";
+
+export default function Demo() {
+  return (
+    <FoldHoverCard>
+      <FoldHoverCardTrigger href="#kozo">Kozo 30 gsm</FoldHoverCardTrigger>
+      <FoldHoverCardContent>
+        <p>Long mulberry fibre, 50 x 70 cm, pack of 10.</p>
+      </FoldHoverCardContent>
+    </FoldHoverCard>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled state. |
+| `openDelay, closeDelay` | `number, number` | Hover delays in milliseconds. |
+| `side, align, sideOffset` | `string, string, number` | Placement props on FoldHoverCardContent. |
+| `disabled` | `boolean` | Stops the card from opening. |
+| `grain, speed` | `number, number` | Paper fibre and fold speed. |
+| `className` | `string` | Classes on the outer element. |
+
+### Menubar (`fold-menubar`)
+
+Horizontal application menubar whose menus unfold beneath each trigger as cascading paper leaves.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-menubar.json
+```
+
+```tsx
+import {
+  FoldMenubar,
+  FoldMenubarMenu,
+  FoldMenubarTrigger,
+  FoldMenubarContent,
+  FoldMenubarItem,
+  FoldMenubarSeparator,
+  FoldMenubarShortcut,
+} from "@/components/ui/fold-menubar";
+
+<FoldMenubar>
+  <FoldMenubarMenu value="file">
+    <FoldMenubarTrigger>File</FoldMenubarTrigger>
+    <FoldMenubarContent>
+      <FoldMenubarItem onSelect={() => {}}>
+        <span>New sheet</span>
+        <FoldMenubarShortcut>⌘N</FoldMenubarShortcut>
+      </FoldMenubarItem>
+      <FoldMenubarSeparator />
+      <FoldMenubarItem onSelect={() => {}}>Print</FoldMenubarItem>
+    </FoldMenubarContent>
+  </FoldMenubarMenu>
+</FoldMenubar>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| value | `string` | - | Controlled active menu value |
+| defaultValue | `string` | `""` | Initial active menu value |
+| onValueChange | `(value: string) => void` | - | Called when the active menu changes |
+| loop | `boolean` | `true` | Wrap keyboard focus across bar triggers |
+| disabled | `boolean` | `false` | Disable all triggers in the bar |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the menubar element |
+
+### Navigation Menu (`fold-navigation-menu`)
+
+Horizontal navigation bar whose panels swing down as a two-sided hinged paper sheet beneath the bar crease.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-navigation-menu.json
+```
+
+```tsx
+import {
+  FoldNavigationMenu,
+  FoldNavigationMenuList,
+  FoldNavigationMenuItem,
+  FoldNavigationMenuTrigger,
+  FoldNavigationMenuContent,
+  FoldNavigationMenuLink,
+  foldNavigationMenuTriggerStyle,
+} from "@/components/ui/fold-navigation-menu";
+
+<FoldNavigationMenu>
+  <FoldNavigationMenuList>
+    <FoldNavigationMenuItem value="guides">
+      <FoldNavigationMenuTrigger>Guides</FoldNavigationMenuTrigger>
+      <FoldNavigationMenuContent>
+        <FoldNavigationMenuLink href="#paper">Paper weights</FoldNavigationMenuLink>
+      </FoldNavigationMenuContent>
+    </FoldNavigationMenuItem>
+    <FoldNavigationMenuItem value="docs">
+      <FoldNavigationMenuLink href="#docs" className={foldNavigationMenuTriggerStyle()}>
+        Docs
+      </FoldNavigationMenuLink>
+    </FoldNavigationMenuItem>
+  </FoldNavigationMenuList>
+</FoldNavigationMenu>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| value | `string` | - | Controlled active item value |
+| defaultValue | `string` | `""` | Initial active item value |
+| onValueChange | `(value: string) => void` | - | Called when the active panel changes |
+| delayDuration | `number` | `140` | Hover open delay in milliseconds |
+| disabled | `boolean` | `false` | Disable all triggers |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the `<nav>` element |
+
+### Sheet (`fold-sheet`)
+
+Modal side panel hinged to any viewport edge as a two-sided paper leaf.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-sheet.json
+```
+
+```tsx
+import {
+  FoldSheet,
+  FoldSheetTrigger,
+  FoldSheetContent,
+  FoldSheetHeader,
+  FoldSheetTitle,
+  FoldSheetDescription,
+  FoldSheetFooter,
+  FoldSheetClose,
+} from "@/components/ui/fold-sheet";
+
+<FoldSheet>
+  <FoldSheetTrigger>Open sheet</FoldSheetTrigger>
+  <FoldSheetContent side="right">
+    <FoldSheetHeader>
+      <FoldSheetTitle>Sheet settings</FoldSheetTitle>
+      <FoldSheetDescription>Choose paper stock for this batch.</FoldSheetDescription>
+    </FoldSheetHeader>
+    <FoldSheetFooter>
+      <FoldSheetClose>Save</FoldSheetClose>
+    </FoldSheetFooter>
+  </FoldSheetContent>
+</FoldSheet>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| open | `boolean` | - | Controlled open state |
+| defaultOpen | `boolean` | `false` | Initial open state |
+| onOpenChange | `(open: boolean) => void` | - | Called when open state changes |
+| side | `"top" \| "right" \| "bottom" \| "left"` | `"right"` | Viewport edge the leaf hinges from (`FoldSheetContent`) |
+| showCloseButton | `boolean` | `true` | Render the corner close button (`FoldSheetContent`) |
+| disabled | `boolean` | `false` | Disable opening the sheet |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the dialog container (`FoldSheetContent`) |
+
+### Sidebar (`fold-sidebar`)
+
+Collapsible workspace rail that folds along a single vertical crease on desktop and opens as a hinged modal sheet on mobile.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-sidebar.json
+```
+
+```tsx
+import {
+  FoldSidebarProvider,
+  FoldSidebar,
+  FoldSidebarHeader,
+  FoldSidebarContent,
+  FoldSidebarGroup,
+  FoldSidebarGroupLabel,
+  FoldSidebarMenu,
+  FoldSidebarMenuItem,
+  FoldSidebarMenuButton,
+  FoldSidebarInset,
+  FoldSidebarTrigger,
+  FoldSidebarRail,
+} from "@/components/ui/fold-sidebar";
+
+<FoldSidebarProvider>
+  <FoldSidebar>
+    <FoldSidebarHeader>Binder</FoldSidebarHeader>
+    <FoldSidebarContent>
+      <FoldSidebarGroup>
+        <FoldSidebarGroupLabel>Index</FoldSidebarGroupLabel>
+        <FoldSidebarMenu>
+          <FoldSidebarMenuItem>
+            <FoldSidebarMenuButton isActive>Sheets</FoldSidebarMenuButton>
+          </FoldSidebarMenuItem>
+        </FoldSidebarMenu>
+      </FoldSidebarGroup>
+    </FoldSidebarContent>
+    <FoldSidebarRail />
+  </FoldSidebar>
+  <FoldSidebarInset>
+    <FoldSidebarTrigger />
+  </FoldSidebarInset>
+</FoldSidebarProvider>
+```
+
+| Prop | Type | Default | What it does |
+| --- | --- | --- | --- |
+| open | `boolean` | - | Controlled desktop open state (`FoldSidebarProvider`) |
+| defaultOpen | `boolean` | `true` | Initial desktop open state (`FoldSidebarProvider`) |
+| onOpenChange | `(open: boolean) => void` | - | Called when open state changes |
+| side | `"left" \| "right"` | `"left"` | Which edge the sidebar sits on (`FoldSidebar`) |
+| variant | `"sidebar" \| "floating" \| "inset"` | `"sidebar"` | Visual framing (`FoldSidebar`) |
+| collapsible | `"offcanvas" \| "icon" \| "none"` | `"offcanvas"` | Collapse behavior (`FoldSidebar`) |
+| disabled | `boolean` | `false` | Disable toggling and shortcut |
+| grain | `number` | - | Paper fibre grain opacity (0 to 1) |
+| speed | `number` | - | Spring speed multiplier (0.25 to 4) |
+| className | `string` | - | Added to the provider or sidebar element |
+
+
+### Breadcrumb (`fold-breadcrumb`)
+
+A paper trail showing the current page path. Passing `items` to `FoldBreadcrumbEllipsis` unfolds collapsed ancestors as cascading paper leaves; omitting `items` keeps the trail static.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-breadcrumb.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldBreadcrumb,
+  FoldBreadcrumbEllipsis,
+  FoldBreadcrumbItem,
+  FoldBreadcrumbLink,
+  FoldBreadcrumbList,
+  FoldBreadcrumbPage,
+  FoldBreadcrumbSeparator,
+} from "@/components/ui/fold-breadcrumb";
+
+export default function Demo() {
+  return (
+    <FoldBreadcrumb>
+      <FoldBreadcrumbList>
+        <FoldBreadcrumbItem>
+          <FoldBreadcrumbLink href="#home">Home</FoldBreadcrumbLink>
+        </FoldBreadcrumbItem>
+        <FoldBreadcrumbSeparator />
+        <FoldBreadcrumbItem>
+          <FoldBreadcrumbEllipsis
+            items={[
+              { label: "Documentation", href: "#docs" },
+              { label: "Components", href: "#components" },
+            ]}
+          />
+        </FoldBreadcrumbItem>
+        <FoldBreadcrumbSeparator />
+        <FoldBreadcrumbItem>
+          <FoldBreadcrumbPage>Breadcrumb</FoldBreadcrumbPage>
+        </FoldBreadcrumbItem>
+      </FoldBreadcrumbList>
+    </FoldBreadcrumb>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `items` | `{ label, href?, disabled?, onSelect? }[]` | Collapsed ancestor links on `FoldBreadcrumbEllipsis`. Omit for a static marker. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled ellipsis menu state. |
+| `disabled` | `boolean` | Disables `FoldBreadcrumbLink` or `FoldBreadcrumbEllipsis`. |
+| `label` | `string` | Accessible name for the interactive ellipsis button. |
+| `grain, speed` | `number, number` | Paper fibre and fold speed for the ellipsis menu. |
+| `className` | `string` | Classes passed through to each part. |
+
+
+### Sonner (`fold-sonner`)
+
+A stack of paper notification slips driven by an imperative `toast()` call, built on FoldToast's dark slip, countdown squares, and hinged action flap with no external toast dependency.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-sonner.json
+```
+
+```tsx
+"use client";
+
+import { FoldSonner, toast } from "@/components/ui/fold-sonner";
+
+export default function Demo() {
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() =>
+          toast("Sheet saved", {
+            description: "Kozo 30 gsm added to binder.",
+            action: { label: "Undo", onClick: () => {} },
+          })
+        }
+      >
+        Show toast
+      </button>
+      <FoldSonner closeButton position="bottom-right" />
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `position` | `"top-left" \| "top-center" \| "top-right" \| "bottom-left" \| "bottom-center" \| "bottom-right"` | Corner or edge where the stack anchors. Default `"bottom-right"`. |
+| `visibleToasts` | `number` | Maximum slips shown at once. Default `3`. |
+| `duration` | `number` | Default milliseconds before auto-dismiss. Default `5000`. |
+| `closeButton` | `boolean` | Show a close button on each dismissible slip. |
+| `expand` | `boolean` | Keep the stack expanded instead of stepped. |
+| `disabled` | `boolean` | Suppresses rendering toasts in this region. |
+| `grain, speed` | `number, number` | Paper fibre and fold speed. |
+| `className` | `string` | Classes on the `<section>` container. |
+
+
+### Label (`fold-label`)
+
+A plain paper label bound to its control by `htmlFor`. Static, with no motion.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-label.json
+```
+
+```tsx
+"use client";
+
+import { FoldLabel } from "@/components/ui/fold-label";
+
+export default function Demo() {
+  return (
+    <div className="grid w-full max-w-xs gap-2">
+      <FoldLabel htmlFor="batch" required>
+        Mill batch number
+      </FoldLabel>
+      <input id="batch" type="text" placeholder="KZ-041" />
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `htmlFor` | `string` | Associates the label with its control id. |
+| `required` | `boolean` | Shows a visual asterisk beside the text. |
+| `disabled` | `boolean` | Dims the label to match a disabled control. |
+| `…props` | `label attributes` | Standard HTML label props, `className` and `ref`. |
+
+
+### Input (`fold-input`)
+
+A plain paper text input without a label wrapper. Static, with square edges and a 44 px minimum height. Use Field when you want a label, hint and folding error slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-input.json
+```
+
+```tsx
+"use client";
+
+import { FoldInput } from "@/components/ui/fold-input";
+
+export default function Demo() {
+  return <FoldInput type="email" aria-label="Email" placeholder="name@example.com" />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `type` | `string` | Input type. `"text"` by default. |
+| `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled value. |
+| `disabled, readOnly, required` | `boolean` | Native control states. |
+| `…props` | `input attributes` | Standard HTML input props, `name`, `aria-invalid`, `className` and `ref`. |
+
+
+### Native Select (`fold-native-select`)
+
+A real HTML `<select>` with the square paper look and a creased chevron edge. Static, keeping native OS picking on phones and keyboards.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-native-select.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldNativeSelect,
+  FoldNativeSelectOptGroup,
+  FoldNativeSelectOption,
+} from "@/components/ui/fold-native-select";
+
+export default function Demo() {
+  return (
+    <FoldNativeSelect name="fibre" defaultValue="kozo" aria-label="Paper fibre">
+      <FoldNativeSelectOptGroup label="Bast fibres">
+        <FoldNativeSelectOption value="kozo">Kozo</FoldNativeSelectOption>
+        <FoldNativeSelectOption value="gampi">Gampi</FoldNativeSelectOption>
+      </FoldNativeSelectOptGroup>
+    </FoldNativeSelect>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `size` | `"default" \| "sm"` | Control padding density while keeping a 44 px minimum height. |
+| `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled selection. |
+| `wrapperClassName` | `string` | Classes on the outer wrapper. |
+| `…props` | `select attributes` | Standard HTML select props, `name`, `disabled`, `aria-invalid`, `className` and `ref`. |
+
+
+### Toggle (`fold-toggle`)
+
+A two-state paper button that turns over around its horizontal midline on an interruptible spring. Reduced motion cross-fades between faces over 180 ms.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-toggle.json
+```
+
+```tsx
+"use client";
+
+import { FoldToggle } from "@/components/ui/fold-toggle";
+
+export default function Demo() {
+  return (
+    <FoldToggle variant="outline" defaultPressed>
+      Deckle edge
+    </FoldToggle>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `pressed, defaultPressed, onPressedChange` | `boolean, boolean, function` | Controlled or uncontrolled pressed state. |
+| `variant` | `"default" \| "outline"` | Quiet or bordered paper face. |
+| `size` | `"default" \| "sm" \| "lg"` | Size density, always at least 44 px tall. |
+| `grain` | `number` | Paper fibre opacity, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `…props` | `button attributes` | Standard HTML button props, `disabled`, `className` and `ref`. |
+
+
+### Button Group (`fold-button-group`)
+
+Joins related buttons, labels and inputs along shared 1 px crease seams. Static layout container with horizontal or vertical orientation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-button-group.json
+```
+
+```tsx
+"use client";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import {
+  FoldButtonGroup,
+  FoldButtonGroupSeparator,
+  FoldButtonGroupText,
+} from "@/components/ui/fold-button-group";
+
+export default function Demo() {
+  return (
+    <FoldButtonGroup aria-label="Sheet actions">
+      <FoldButtonGroupText>Size</FoldButtonGroupText>
+      <FoldButton size="sm" variant="secondary">A5</FoldButton>
+      <FoldButtonGroupSeparator />
+      <FoldButton size="sm" variant="ink">A4</FoldButton>
+    </FoldButtonGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation` | `"horizontal" \| "vertical"` | Direction along which children are joined. |
+| `asChild` (`FoldButtonGroupText`) | `boolean` | Merges group text styling onto its single child element. |
+| `orientation` (`FoldButtonGroupSeparator`) | `"horizontal" \| "vertical"` | Crease line orientation. Defaults to `"vertical"`. |
+| `…props` | `div attributes` | `aria-label`, `className` and `ref`. |
+
+
+### Input Group (`fold-input-group`)
+
+A single square paper strip joining an input or textarea with prefix, suffix, header, footer or button addons along thin 1 px creases. Clicking an addon focuses its control.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-input-group.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldInputGroup,
+  FoldInputGroupAddon,
+  FoldInputGroupButton,
+  FoldInputGroupInput,
+  FoldInputGroupText,
+} from "@/components/ui/fold-input-group";
+
+export default function Demo() {
+  return (
+    <FoldInputGroup className="max-w-sm">
+      <FoldInputGroupAddon align="inline-start">
+        <FoldInputGroupText>gsm</FoldInputGroupText>
+      </FoldInputGroupAddon>
+      <FoldInputGroupInput aria-label="Paper weight" placeholder="30" />
+      <FoldInputGroupAddon align="inline-end">
+        <FoldInputGroupButton variant="ink">Apply</FoldInputGroupButton>
+      </FoldInputGroupAddon>
+    </FoldInputGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `disabled` (`FoldInputGroup`) | `boolean` | Visually marks the group disabled. |
+| `align` (`FoldInputGroupAddon`) | `"inline-start" \| "inline-end" \| "block-start" \| "block-end"` | Places the addon beside or above/below the control. |
+| `variant` (`FoldInputGroupButton`) | `"ghost" \| "secondary" \| "ink" \| "primary"` | Action button colour inside the strip. |
+| `size` (`FoldInputGroupButton`) | `"xs" \| "sm" \| "icon-xs" \| "icon-sm"` | Compact sizing while keeping a 44 px minimum hit area. |
+| `…props` | `HTML attributes` | Native props, `className` and `ref` on every part. |
+
+
+### Input OTP (`fold-input-otp`)
+
+One-time code slots backed by a single real `<input>` for paste, autofill and keyboard editing. Each slot turns over to its reverse paper face as a digit lands, and folds back on delete. Reduced motion cross-fades over 180 ms.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-input-otp.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldInputOTP,
+  FoldInputOTPGroup,
+  FoldInputOTPSeparator,
+  FoldInputOTPSlot,
+  REGEXP_ONLY_DIGITS,
+} from "@/components/ui/fold-input-otp";
+
+export default function Demo() {
+  return (
+    <FoldInputOTP maxLength={6} pattern={REGEXP_ONLY_DIGITS} aria-label="Dispatch code">
+      <FoldInputOTPGroup>
+        <FoldInputOTPSlot index={0} />
+        <FoldInputOTPSlot index={1} />
+        <FoldInputOTPSlot index={2} />
+      </FoldInputOTPGroup>
+      <FoldInputOTPSeparator />
+      <FoldInputOTPGroup>
+        <FoldInputOTPSlot index={3} />
+        <FoldInputOTPSlot index={4} />
+        <FoldInputOTPSlot index={5} />
+      </FoldInputOTPGroup>
+    </FoldInputOTP>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `maxLength` | `number` | Number of characters in the code. |
+| `value, defaultValue, onChange` | `string, string, function` | Controlled or uncontrolled code string. |
+| `onComplete` | `(value: string) => void` | Fires when the code reaches `maxLength`, and again when a full code changes to a different one. |
+| `pattern` | `string \| RegExp` | Allowed character pattern (`REGEXP_ONLY_DIGITS`, `REGEXP_ONLY_CHARS`, `REGEXP_ONLY_DIGITS_AND_CHARS`). |
+| `index` (`FoldInputOTPSlot`) | `number` | Zero-based slot position. |
+| `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
+| `…props` | `input attributes` | `name`, `disabled`, `autoComplete`, `aria-label`, `className` and `ref`. |
+
+
+### Item (`fold-item`)
+
+A static square paper slip for structured list rows, settings, or linked entries, with media, title, description, actions, header and footer slots.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-item.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldItem,
+  FoldItemActions,
+  FoldItemContent,
+  FoldItemDescription,
+  FoldItemGroup,
+  FoldItemTitle,
+} from "@/components/ui/fold-item";
+
+export default function Demo() {
+  return (
+    <FoldItemGroup>
+      <FoldItem variant="outline">
+        <FoldItemContent>
+          <FoldItemTitle>Kozo 30 gsm</FoldItemTitle>
+          <FoldItemDescription>Undyed mulberry, 50 by 70 cm.</FoldItemDescription>
+        </FoldItemContent>
+        <FoldItemActions>
+          <span>In stock</span>
+        </FoldItemActions>
+      </FoldItem>
+    </FoldItemGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` (`FoldItem`) | `"default" \| "outline" \| "muted"` | Paper backing and border style. |
+| `size` (`FoldItem`) | `"default" \| "sm" \| "xs"` | Row padding density. |
+| `asChild` (`FoldItem`) | `boolean` | Merges item props onto a single child such as `<a>` or `<button>`. |
+| `variant` (`FoldItemMedia`) | `"default" \| "icon" \| "image"` | Square framing for icons or images. |
+| `…props` | `HTML attributes` | Native props, `className` and `ref` on every part. |
+
+
+### Form (`fold-form`)
+
+A native `<form>` that composes Field, runs field and form validation on submit, unfolds red paper error slips beneath invalid controls and moves focus to the first invalid input.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json https://fold-ui.cedrake.dev/r/fold-form.json
+```
+
+```tsx
+"use client";
+
+import { FoldButton } from "@/components/ui/fold-button";
+import { FoldForm, FoldFormField } from "@/components/ui/fold-form";
+
+export default function Demo() {
+  return (
+    <FoldForm
+      defaultValues={{ email: "" }}
+      onValidSubmit={(values) => console.log(values)}
+    >
+      <FoldFormField
+        name="email"
+        label="Email"
+        required="Enter an email."
+        validate={(v) => (/^\S+@\S+\.\S+$/.test(v) ? undefined : "Enter a valid email.")}
+      >
+        {(field) => <input {...field} type="email" placeholder="name@example.com" />}
+      </FoldFormField>
+      <FoldButton type="submit" variant="ink">Send</FoldButton>
+    </FoldForm>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `values, defaultValues, onValuesChange` | `Record<string, string>, Record<string, string>, function` | Controlled or uncontrolled form values. |
+| `errors` | `Record<string, string \| undefined>` | Optional externally controlled error map. |
+| `validate` | `(values) => errors` | Form-level validator run on submit. |
+| `onValidSubmit, onInvalidSubmit` | `function` | Submit callbacks for valid and invalid submissions. |
+| `name, label, required, validate, progress` (`FoldFormField`) | `string, ReactNode, boolean \| string, function, number \| function` | Field registration and FoldField composition. |
+| `disabled, speed` | `boolean, number` | Disables all fields and sets slip fold speed. |
+| `…props` | `form attributes` | Standard HTML form props, `className` and `ref`. |
+
+### Avatar (`fold-avatar`)
+
+A square cut-paper portrait with turned-back stock for initials, a corner status seal, and an overlapping group stack. Static paper with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-avatar.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldAvatar,
+  FoldAvatarBadge,
+  FoldAvatarFallback,
+  FoldAvatarGroup,
+  FoldAvatarGroupCount,
+  FoldAvatarImage,
+} from "@/components/ui/fold-avatar";
+
+export default function Demo() {
+  return (
+    <FoldAvatarGroup aria-label="Editors">
+      <FoldAvatar>
+        <FoldAvatarImage src="/portraits/kana.jpg" alt="Kana Mori" />
+        <FoldAvatarFallback>KM</FoldAvatarFallback>
+        <FoldAvatarBadge aria-label="Online" />
+      </FoldAvatar>
+      <FoldAvatar>
+        <FoldAvatarFallback>RT</FoldAvatarFallback>
+      </FoldAvatar>
+      <FoldAvatarGroupCount>+4</FoldAvatarGroupCount>
+    </FoldAvatarGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `size` | `"sm" \| "default" \| "lg"` | Size on `FoldAvatar`. |
+| `grain` | `number` | Paper fibre on the fallback stock, 0 to 1. |
+| `src, alt` | `string` | Image source and alt text on `FoldAvatarImage`. |
+| `onLoadingStatusChange` | `(status) => void` | Fires as the image moves through loading, loaded, or error. |
+| `delayMs` | `number` | Delay before showing `FoldAvatarFallback`. |
+| `className` | `string` | Classes on any part. |
+
+### Badge (`fold-badge`)
+
+A cut-paper status or category slip. Static when used as text; when rendered as a link or button with `asChild`, a small corner dog-ear turns on hover or focus.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-badge.json
+```
+
+```tsx
+"use client";
+
+import { FoldBadge } from "@/components/ui/fold-badge";
+
+export default function Demo() {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <FoldBadge>First run</FoldBadge>
+      <FoldBadge variant="secondary">120 gsm</FoldBadge>
+      <FoldBadge variant="outline">Deckle edge</FoldBadge>
+      <FoldBadge variant="destructive">Out of stock</FoldBadge>
+      <FoldBadge variant="outline" asChild>
+        <a href="/specs">Spec sheet</a>
+      </FoldBadge>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` | `"default" \| "secondary" \| "destructive" \| "outline" \| "ghost" \| "link"` | Paper stock and border style. |
+| `asChild` | `boolean` | Merges props, class, and ref onto the child element. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `className` | `string` | Classes on the badge element. |
+
+### Kbd (`fold-kbd`)
+
+A cut-paper keycap rendered with semantic `<kbd>` and a crisp offset base edge. Static paper with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-kbd.json
+```
+
+```tsx
+"use client";
+
+import { FoldKbd, FoldKbdGroup } from "@/components/ui/fold-kbd";
+
+export default function Demo() {
+  return (
+    <FoldKbdGroup>
+      <FoldKbd>⌘</FoldKbd>
+      <span aria-hidden="true">+</span>
+      <FoldKbd>K</FoldKbd>
+    </FoldKbdGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `grain` | `number` | Paper fibre on `FoldKbd`, 0 to 1. |
+| `className` | `string` | Classes on `FoldKbd` or `FoldKbdGroup`. |
+
+### Empty (`fold-empty`)
+
+A blank cut-paper sheet for empty states, framed by a dashed crease border and a static turned corner. Static paper with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-empty.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldEmpty,
+  FoldEmptyContent,
+  FoldEmptyDescription,
+  FoldEmptyHeader,
+  FoldEmptyMedia,
+  FoldEmptyTitle,
+} from "@/components/ui/fold-empty";
+
+export default function Demo() {
+  return (
+    <FoldEmpty className="max-w-md">
+      <FoldEmptyHeader>
+        <FoldEmptyMedia variant="icon">[]</FoldEmptyMedia>
+        <FoldEmptyTitle>No press proofs yet</FoldEmptyTitle>
+        <FoldEmptyDescription>
+          Start from a blank layout to compare stock weights.
+        </FoldEmptyDescription>
+      </FoldEmptyHeader>
+      <FoldEmptyContent>
+        <button type="button">New sheet</button>
+      </FoldEmptyContent>
+    </FoldEmpty>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `grain` | `number` | Paper fibre on `FoldEmpty`, 0 to 1. |
+| `variant` | `"default" \| "icon"` | Frame style on `FoldEmptyMedia`. |
+| `className` | `string` | Classes on any part. |
+
+### Marker (`fold-marker`)
+
+An inline log note, bordered status slip, or ruled separator line for transcripts and activity streams. Static paper with no looping animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-marker.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldMarker,
+  FoldMarkerContent,
+  FoldMarkerIcon,
+} from "@/components/ui/fold-marker";
+
+export default function Demo() {
+  return (
+    <div className="grid gap-3">
+      <FoldMarker>
+        <FoldMarkerIcon>*</FoldMarkerIcon>
+        <FoldMarkerContent>Switched branch</FoldMarkerContent>
+      </FoldMarker>
+      <FoldMarker variant="border">
+        <FoldMarkerContent>Ink density checked</FoldMarkerContent>
+      </FoldMarker>
+      <FoldMarker variant="separator">
+        <FoldMarkerContent>Second press run</FoldMarkerContent>
+      </FoldMarker>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` | `"default" \| "border" \| "separator"` | Inline note, bordered paper slip, or centered ruled line. |
+| `asChild` | `boolean` | Merges props, class, and ref onto the child element. |
+| `grain` | `number` | Paper fibre on `variant="border"`, 0 to 1. |
+| `className` | `string` | Classes on any part. |
+
+### Collapsible (`fold-collapsible`)
+
+A single expandable panel that hinges open along one paper crease. Neighbouring layout tracks the folding edge without scaling.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-collapsible.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldCollapsible,
+  FoldCollapsibleContent,
+  FoldCollapsibleTrigger,
+} from "@/components/ui/fold-collapsible";
+
+export default function Demo() {
+  return (
+    <FoldCollapsible className="w-full max-w-sm border border-[var(--fold-rule-strong)]">
+      <div className="flex items-center justify-between px-4 py-2">
+        <span>Paper notes</span>
+        <FoldCollapsibleTrigger className="px-3 py-1.5">Toggle</FoldCollapsibleTrigger>
+      </div>
+      <FoldCollapsibleContent className="border-t border-[var(--fold-rule)] bg-[var(--fold-back)] p-4">
+        Store flat in a dark cabinet.
+      </FoldCollapsibleContent>
+    </FoldCollapsible>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, function` | Controlled or uncontrolled open state on `FoldCollapsible`. |
+| `disabled` | `boolean` | Locks the trigger and prevents toggling. |
+| `edge` | `"top" \| "bottom"` | Hinge crease edge. |
+| `asChild` | `boolean` | Merges trigger props onto its child element. |
+| `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
+| `className` | `string` | Classes on any part. |
+
+### Code Block (`fold-code-block`)
+
+A cut-paper code sheet with header, non-selectable line numbers, diff lines, and a two-sided copy slip that turns over to confirm the copy.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-code-block.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldCodeBlock,
+  FoldCodeBlockActions,
+  FoldCodeBlockContent,
+  FoldCodeBlockCopyButton,
+  FoldCodeBlockHeader,
+  FoldCodeBlockTitle,
+} from "@/components/ui/fold-code-block";
+
+const CMD = "npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-button.json";
+
+export default function Demo() {
+  return (
+    <FoldCodeBlock className="max-w-lg">
+      <FoldCodeBlockHeader>
+        <FoldCodeBlockTitle>Terminal</FoldCodeBlockTitle>
+        <FoldCodeBlockActions>
+          <FoldCodeBlockCopyButton value={CMD} />
+        </FoldCodeBlockActions>
+      </FoldCodeBlockHeader>
+      <FoldCodeBlockContent>{CMD}</FoldCodeBlockContent>
+    </FoldCodeBlock>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `value` | `string` | Text copied by `FoldCodeBlockCopyButton`. Defaults to content text. |
+| `copied, defaultCopied, onCopiedChange` | `boolean, boolean, function` | Controlled or uncontrolled copied state. |
+| `timeout, disabled, onCopy` | `number, boolean, function` | Reset delay (ms), lock state, and copy callback. |
+| `showLineNumbers, wrap` | `boolean, boolean` | Show gutter numbers or wrap long lines on `FoldCodeBlockContent`. |
+| `lineNumber, variant` | `number, "default" \| "added" \| "removed" \| "highlight"` | Line number and diff highlight on `FoldCodeBlockLine`. |
+| `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
+| `className` | `string` | Classes on any part. |
+
+### Chart (`fold-chart`)
+
+Folded-paper bars and a faceted SVG line ribbon drawn with no chart library. Series toggles fold bars and lines down to the baseline crease, arrow keys move across columns, and a real semantic data table stays available for screen readers.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-chart.json
+```
+
+```tsx
+"use client";
+
+import { FoldChart } from "@/components/ui/fold-chart";
+
+const DATA = [
+  { month: "Jan", sheets: 140, proofs: 92, target: 115 },
+  { month: "Feb", sheets: 185, proofs: 124, target: 145 },
+  { month: "Mar", sheets: 160, proofs: 138, target: 155 },
+];
+
+export default function Demo() {
+  return (
+    <FoldChart
+      title="Monthly press runs"
+      categoryKey="month"
+      data={DATA}
+      series={[
+        { key: "sheets", label: "Sheets", type: "bar" },
+        { key: "proofs", label: "Proofs", type: "bar" },
+        { key: "target", label: "Target", type: "line" },
+      ]}
+    />
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `title, description` | `string, string` | Chart title (also table caption) and optional subtitle. |
+| `data` | `Record<string, string \| number>[]` | Rows of chart values. |
+| `series, config` | `FoldChartSeries[], FoldChartConfig` | Series keys, labels, `"bar" \| "line"` type, and optional colours. |
+| `categoryKey, categoryLabel` | `string, string` | Datum key for x-axis labels and header for the screen-reader table. |
+| `activeIndex, defaultActiveIndex, onActiveIndexChange` | `number, number, function` | Controlled or uncontrolled active column. |
+| `hiddenSeries, defaultHiddenSeries, onHiddenSeriesChange` | `string[], string[], function` | Controlled or uncontrolled folded-down series keys. |
+| `showLegend, formatValue, disabled` | `boolean, function, boolean` | Legend toggle bar, value formatter, and disabled state. |
+| `grain, speed` | `number, number` | Paper fibre (0 to 1) and fold speed (0.25 to 4). |
+| `className` | `string` | Classes on the `<figure>` root. |
+
+### Direction (`fold-direction`)
+
+Sets left-to-right or right-to-left reading order for a subtree via HTML `dir` and React context.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-direction.json
+```
+
+```tsx
+"use client";
+
+import { FoldDirection, useDirection } from "@/components/ui/fold-direction";
+
+function Readout() {
+  const dir = useDirection();
+  return <p>Active direction: {dir}</p>;
+}
+
+export default function Demo() {
+  return (
+    <FoldDirection dir="rtl">
+      <Readout />
+    </FoldDirection>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `dir, direction` | `"ltr" \| "rtl"` | Controlled reading direction. |
+| `defaultDir` | `"ltr" \| "rtl"` | Initial direction when uncontrolled. `"ltr"` by default. |
+| `onDirChange` | `(dir: "ltr" \| "rtl") => void` | Called when the direction changes. |
+| `disabled` | `boolean` | Blocks direction updates via context controls. |
+| `className` | `string` | Classes on the outer element. |
+
+### Separator (`fold-separator`)
+
+A still paper crease line dividing content horizontally or vertically.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-separator.json
+```
+
+```tsx
+"use client";
+
+import { FoldSeparator } from "@/components/ui/fold-separator";
+
+export default function Demo() {
+  return (
+    <div className="grid gap-3">
+      <p>Kozo 30 gsm</p>
+      <FoldSeparator decorative={false} label="Details" />
+      <p>Long-fibred mulberry sheet.</p>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation` | `"horizontal" \| "vertical"` | Axis of the crease. `"horizontal"` by default. |
+| `decorative` | `boolean` | Uses `role="none"` when true, `role="separator"` when false. True by default. |
+| `variant` | `"crease" \| "valley" \| "mountain"` | Crease ridge treatment. |
+| `label` | `ReactNode` | Optional centred label resting on the crease. |
+| `disabled` | `boolean` | Mutes the crease visually. |
+| `className` | `string` | Classes on the outer element. |
+
+### Aspect Ratio (`fold-aspect-ratio`)
+
+A cut-paper frame that holds media or artwork at a fixed width-to-height ratio.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-aspect-ratio.json
+```
+
+```tsx
+"use client";
+
+import { FoldAspectRatio } from "@/components/ui/fold-aspect-ratio";
+
+export default function Demo() {
+  return (
+    <FoldAspectRatio ratio={16 / 9} className="w-full max-w-md">
+      <img src="/sheet.jpg" alt="Folded kozo sheet" />
+    </FoldAspectRatio>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `ratio` | `number` | Width divided by height. `16 / 9` by default. |
+| `framed` | `boolean` | Draws the paper frame border and surface. True by default. |
+| `disabled` | `boolean` | Mutes the frame visually. |
+| `className` | `string` | Classes on the outer element. |
+
+### Skeleton (`fold-skeleton`)
+
+A still creased placeholder sheet with no looping motion. When wrapping content, it unfolds once along its top crease when loading finishes.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-skeleton.json
+```
+
+```tsx
+"use client";
+
+import { FoldSkeleton } from "@/components/ui/fold-skeleton";
+
+export default function Demo({ loading }: { loading: boolean }) {
+  return (
+    <FoldSkeleton loading={loading} label="Loading specimen">
+      <p>Unbleached Mitsumata, 35 gsm.</p>
+    </FoldSkeleton>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `loading` | `boolean` | Controlled loading state. Unfolds when false. |
+| `defaultLoading` | `boolean` | Initial loading state when uncontrolled. True by default. |
+| `label` | `string` | Status text read while loading. |
+| `lines` | `number` | Crease ribs shown on the folded sheet. |
+| `grain` | `number` | Paper fibre, 0 to 1. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Mutes the placeholder visually. |
+| `className` | `string` | Classes on the outer element. |
+
+### Spinner (`fold-spinner`)
+
+A four-flap paper indicator that never loops. Each flap folds only when real progress or a new status arrives, next to a polite text status.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-spinner.json
+```
+
+```tsx
+"use client";
+
+import { FoldSpinner } from "@/components/ui/fold-spinner";
+
+export default function Demo() {
+  return <FoldSpinner step={2} steps={4} status="Scoring valley creases" />;
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `status` | `string` | Status text shown and announced via `role="status"`. |
+| `value, max` | `number, number` | Continuous progress from `0` to `max` (`100` by default). |
+| `step, steps` | `number, number` | Discrete step progress (`steps` is `4` by default). |
+| `hideLabel` | `boolean` | Visually hides `status` while keeping it for screen readers. |
+| `size` | `"sm" \| "md" \| "lg"` | Glyph size. `"md"` by default. |
+| `speed` | `number` | Fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Mutes the indicator visually. |
+| `className` | `string` | Classes on the outer element. |
+
+### Table (`fold-table`)
+
+A ruled paper ledger table wrapped in a keyboard-scrollable container so wide tables stay inside narrow viewports.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-table.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldTable,
+  FoldTableBody,
+  FoldTableCaption,
+  FoldTableCell,
+  FoldTableHead,
+  FoldTableHeader,
+  FoldTableRow,
+} from "@/components/ui/fold-table";
+
+export default function Demo() {
+  return (
+    <FoldTable label="Paper stock">
+      <FoldTableCaption>Studio paper stock.</FoldTableCaption>
+      <FoldTableHeader>
+        <FoldTableRow>
+          <FoldTableHead>Sheet</FoldTableHead>
+          <FoldTableHead align="end">Weight</FoldTableHead>
+        </FoldTableRow>
+      </FoldTableHeader>
+      <FoldTableBody>
+        <FoldTableRow>
+          <FoldTableCell>Kozo</FoldTableCell>
+          <FoldTableCell align="end">30 gsm</FoldTableCell>
+        </FoldTableRow>
+      </FoldTableBody>
+    </FoldTable>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Names the scrollable table region and enables keyboard scrolling. |
+| `disabled` | `boolean` | Mutes the table visually (`FoldTable`, `FoldTableRow`). |
+| `selected` | `boolean` | Highlights a row (`FoldTableRow`). |
+| `align` | `"start" \| "center" \| "end"` | Logical column alignment that respects RTL (`FoldTableHead`, `FoldTableCell`). |
+| `containerClassName` | `string` | Classes on the scroll wrapper (`FoldTable`). |
+| `className` | `string` | Classes on the underlying table element. |
+
+### Data Table (`fold-data-table`)
+
+A paper ledger on TanStack Table with a text filter, sortable headers, row selection, a Columns menu and pagination. Previous and Next are buttons, the page flap is its one fold, and a wide table scrolls inside its own frame.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-data-table.json
+```
+
+```tsx
+"use client";
+
+import { createFoldColumnHelper, FoldDataTable } from "@/components/ui/fold-data-table";
+
+type Stock = { code: string; paper: string; sheets: number };
+
+const column = createFoldColumnHelper<Stock>();
+const columns = column.columns([
+  column.accessor("paper", { header: "Paper" }),
+  column.accessor("sheets", { header: "Sheets", meta: { align: "end" } }),
+]);
+
+export default function Demo({ stock }: { stock: Stock[] }) {
+  return (
+    <FoldDataTable
+      label="Paper stock"
+      columns={columns}
+      data={stock}
+      getRowId={(row) => row.code}
+      rowLabel={(row) => row.paper}
+      filterColumn="paper"
+      filterLabel="Filter papers"
+    />
+  );
+}
+```
+
+Keep `columns` and `data` stable between renders (define them outside the component or memoise them).
+
+| Prop | Type | What it does |
+| --- | --- | --- |
+| `label` | `string` | Accessible name of the table. |
+| `columns` | `FoldDataTableColumn<TData>[]` | TanStack column definitions. `meta.align` aligns a column, `meta.label` names it in the Columns menu, `enableSorting` and `enableHiding` opt out. |
+| `data` | `TData[]` | The rows. |
+| `getRowId` | `(row, index) => string` | Stable row id, so selection follows the row. |
+| `rowLabel` | `(row) => string` | Names a row for its checkbox. |
+| `filterColumn` | `string` | Column id the text filter searches. Without it there is no filter. |
+| `filterLabel` | `string` | Name and placeholder of the filter. |
+| `pageSize` | `number` | Rows per page. Default 5. |
+| `selectable` | `boolean` | Checkbox column and selected count. Default true. |
+| `onSelectionChange` | `(rows) => void` | Receives the selected rows, including ones a filter hides. |
+| `columnsLabel` | `string` | Text of the column visibility menu. Default "Columns". |
+| `emptyText` | `ReactNode` | Shown when no row matches. |
+
+### Typography (`fold-typography`)
+
+Static paper type on the site fonts: Shippori Mincho for headings, Zen Kaku Gothic New for running text and M PLUS 1 Code for code, with system fallbacks. No state and no motion.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-typography.json
+```
+
+```tsx
+import {
+  FoldBlockquote,
+  FoldH1,
+  FoldInlineCode,
+  FoldLead,
+  FoldList,
+  FoldP,
+} from "@/components/ui/fold-typography";
+
+export default function Demo() {
+  return (
+    <article>
+      <FoldH1>A sheet, folded</FoldH1>
+      <FoldLead>Notes on paper and creases.</FoldLead>
+      <FoldP>
+        Test one crease with <FoldInlineCode>30 gsm</FoldInlineCode> first.
+      </FoldP>
+      <FoldBlockquote>Score first, then fold.</FoldBlockquote>
+      <FoldList>
+        <li>Bone folder</li>
+        <li>Steel rule</li>
+      </FoldList>
+    </article>
+  );
+}
+```
+
+| Component | Element |
+| --- | --- |
+| `FoldH1`, `FoldH2`, `FoldH3`, `FoldH4` | `h1` to `h4` |
+| `FoldP`, `FoldLead`, `FoldMuted` | `p` |
+| `FoldLarge` | `div` |
+| `FoldSmall` | `small` |
+| `FoldBlockquote` | `blockquote` |
+| `FoldList` | `ul` |
+| `FoldInlineCode` | `code` |
+
+Every component takes the native props and `ref` of its element.
+
+### Scroll Area (`fold-scroll-area`)
+
+A scrollable paper viewport with custom crease scrollbars and folded edge lips that flatten at the boundaries.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-scroll-area.json
+```
+
+```tsx
+"use client";
+
+import { FoldScrollArea, FoldScrollBar } from "@/components/ui/fold-scroll-area";
+
+export default function Demo() {
+  return (
+    <FoldScrollArea label="Fold notes" className="h-56 w-full max-w-sm">
+      <div className="p-4">Long list of crease notes...</div>
+      <FoldScrollBar orientation="vertical" />
+    </FoldScrollArea>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `label` | `string` | Names the scrollable region for assistive technology. |
+| `orientation` | `"vertical" \| "horizontal" \| "both"` | Scroll axes enabled. `"vertical"` by default. |
+| `speed` | `number` | Edge-lip fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Locks scrolling and disables scrollbar interaction. |
+| `viewportClassName` | `string` | Classes on the inner scrollable viewport. |
+| `onScrollPositionChange` | `function` | Called with `{ top, left, progressY, progressX }` on scroll. |
+| `className` | `string` | Classes on the outer container. |
+
+### Resizable (`fold-resizable`)
+
+Split panels joined by a creased paper handle with 1:1 pointer dragging, WAI-ARIA window splitter keyboard controls, and RTL support.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-resizable.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldResizable,
+  FoldResizableHandle,
+  FoldResizablePanel,
+} from "@/components/ui/fold-resizable";
+
+export default function Demo() {
+  return (
+    <FoldResizable defaultLayout={[45, 55]} className="h-44 w-full max-w-lg">
+      <FoldResizablePanel minSize={20} className="p-4">Front face</FoldResizablePanel>
+      <FoldResizableHandle label="Resize panels" />
+      <FoldResizablePanel minSize={20} className="p-4">Reverse face</FoldResizablePanel>
+    </FoldResizable>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation, direction` | `"horizontal" \| "vertical"` | Axis along which panels sit. `"horizontal"` by default. |
+| `layout, defaultLayout, onLayoutChange` | `number[], number[], function` | Controlled or uncontrolled panel percentages. |
+| `minSize, maxSize, defaultSize` | `number` | Size bounds on each `FoldResizablePanel`. |
+| `collapsible, collapsedSize` | `boolean, number` | Lets a panel collapse when dragged or toggled with Enter. |
+| `withHandle, label` | `boolean, string` | Hinged seam tab and accessible label on `FoldResizableHandle`. |
+| `speed` | `number` | Seam fold speed, 0.25 to 4. |
+| `disabled` | `boolean` | Locks resizing on the group or a single handle. |
+| `className` | `string` | Classes on the outer element. |
+
+### Attachment (`fold-attachment`)
+
+File and image attachments on cut paper. Upload progress folds along the bottom crease and errors hinge down on a separate slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-attachment.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldAttachment,
+  FoldAttachmentAction,
+  FoldAttachmentActions,
+  FoldAttachmentContent,
+  FoldAttachmentDescription,
+  FoldAttachmentMedia,
+  FoldAttachmentTitle,
+  FoldAttachmentTrigger,
+} from "@/components/ui/fold-attachment";
+
+export default function Demo() {
+  return (
+    <FoldAttachment status="error" error="Upload dropped.">
+      <FoldAttachmentTrigger aria-label="Open report.pdf" onClick={() => {}} />
+      <FoldAttachmentMedia variant="file">PDF</FoldAttachmentMedia>
+      <FoldAttachmentContent>
+        <FoldAttachmentTitle>report.pdf</FoldAttachmentTitle>
+        <FoldAttachmentDescription>420 KB</FoldAttachmentDescription>
+      </FoldAttachmentContent>
+      <FoldAttachmentActions>
+        <FoldAttachmentAction aria-label="Retry">Retry</FoldAttachmentAction>
+      </FoldAttachmentActions>
+    </FoldAttachment>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `orientation` | `"horizontal" \| "vertical"` | Row or stacked card layout. |
+| `size` | `"sm" \| "md" \| "lg"` | Card padding and media size. |
+| `status` | `"idle" \| "uploading" \| "processing" \| "error" \| "done"` | Current file state. |
+| `progress` | `number` | Upload percentage (0 to 100) while uploading. |
+| `error` | `ReactNode` | Hinges an error slip open below the card. |
+| `disabled` | `boolean` | Disables the trigger and inline actions. |
+| `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Paper surface colour. |
+| `className` | `string` | Classes on the root element. |
+
+### Bubble (`fold-bubble`)
+
+Framed conversational surface on square cut paper with a sender-oriented corner mark. Static look with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-bubble.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldBubble,
+  FoldBubbleContent,
+  FoldBubbleGroup,
+  FoldBubbleReactions,
+} from "@/components/ui/fold-bubble";
+
+export default function Demo() {
+  return (
+    <FoldBubbleGroup side="end">
+      <FoldBubble variant="primary">
+        <FoldBubbleContent>Lock the trim size and send to press.</FoldBubbleContent>
+        <FoldBubbleReactions>
+          <span>Approved · 1</span>
+        </FoldBubbleReactions>
+      </FoldBubble>
+    </FoldBubbleGroup>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `variant` | `"default" \| "primary" \| "secondary" \| "muted" \| "outline" \| "destructive" \| "ghost"` | Paper surface role. |
+| `side` | `"start" \| "end"` | Sender side and corner mark orientation. |
+| `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Explicit paper tone override. |
+| `disabled` | `boolean` | Mutes the bubble and sets `aria-disabled`. |
+| `className` | `string` | Classes on the bubble element. |
+
+### Message (`fold-message`)
+
+Single turn row in a conversation with a square avatar stamp, header, body, footer, and action toolbar. Static paper layout with no animation.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-message.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldMessage,
+  FoldMessageAvatar,
+  FoldMessageContent,
+  FoldMessageFooter,
+  FoldMessageHeader,
+} from "@/components/ui/fold-message";
+
+export default function Demo() {
+  return (
+    <FoldMessage align="start">
+      <FoldMessageAvatar fallback="ED" alt="Editor" />
+      <FoldMessageContent>
+        <FoldMessageHeader>
+          <span>Editor</span>
+          <time>14:05</time>
+        </FoldMessageHeader>
+        <p>3 mm outer bleed is set.</p>
+        <FoldMessageFooter>Read</FoldMessageFooter>
+      </FoldMessageContent>
+    </FoldMessage>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `align` | `"start" \| "end"` | Side of the conversation row. |
+| `disabled` | `boolean` | Mutes the row and sets `aria-disabled`. |
+| `className` | `string` | Classes on the root `<article>` element. |
+
+### Message Scroller (`fold-message-scroller`)
+
+Chat scroll container that stays at the newest message as messages arrive or grow while streaming, stops auto-scrolling the moment the reader scrolls up, and hinges a jump-to-latest slip upright from the bottom crease.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-message-scroller.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldMessageScroller,
+  FoldMessageScrollerButton,
+  FoldMessageScrollerContent,
+  FoldMessageScrollerItem,
+  FoldMessageScrollerViewport,
+} from "@/components/ui/fold-message-scroller";
+
+export default function Demo() {
+  return (
+    <FoldMessageScroller className="h-72">
+      <FoldMessageScrollerViewport aria-label="Conversation">
+        <FoldMessageScrollerContent>
+          <FoldMessageScrollerItem messageId="m1">First turn</FoldMessageScrollerItem>
+          <FoldMessageScrollerItem messageId="m2">Streaming reply</FoldMessageScrollerItem>
+        </FoldMessageScrollerContent>
+      </FoldMessageScrollerViewport>
+      <FoldMessageScrollerButton>Latest</FoldMessageScrollerButton>
+    </FoldMessageScroller>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `pinned` | `boolean` | Controlled stick-to-bottom state. |
+| `defaultPinned` | `boolean` | Initial stickiness when uncontrolled. Defaults to `true`. |
+| `onPinnedChange` | `(pinned: boolean) => void` | Called when the reader unpins or returns to the bottom. |
+| `threshold` | `number` | Distance in pixels from the bottom treated as pinned. Defaults to `32`. |
+| `disabled` | `boolean` | Disables the jump button and keyboard focus on the viewport. |
+| `speed` | `number` | Fold speed for the jump button, 0.25 to 4. |
+| `className` | `string` | Classes on the scroller root. |
+
+### Questionnaire (`fold-questionnaire`)
+
+Multi-step form on cut paper presenting one question at a time. Advancing or going back folds the active page over, and required-field errors hinge down on a paper slip.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-questionnaire.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldQuestionnaire,
+  FoldQuestionnaireChoice,
+  FoldQuestionnaireChoices,
+  FoldQuestionnaireError,
+  FoldQuestionnaireItem,
+  FoldQuestionnaireNext,
+  FoldQuestionnairePrevious,
+  FoldQuestionnaireProgress,
+  FoldQuestionnaireSubmit,
+  FoldQuestionnaireTitle,
+} from "@/components/ui/fold-questionnaire";
+
+export default function Demo() {
+  return (
+    <FoldQuestionnaire onComplete={(values) => console.log(values)}>
+      <FoldQuestionnaireProgress />
+      <FoldQuestionnaireItem name="stock" type="single" required>
+        <FoldQuestionnaireTitle>Paper stock</FoldQuestionnaireTitle>
+        <FoldQuestionnaireChoices>
+          <FoldQuestionnaireChoice value="laid" shortcut="A">Cream laid</FoldQuestionnaireChoice>
+          <FoldQuestionnaireChoice value="cotton" shortcut="B">Cotton wove</FoldQuestionnaireChoice>
+        </FoldQuestionnaireChoices>
+      </FoldQuestionnaireItem>
+      <FoldQuestionnaireError />
+      <div className="flex justify-between gap-2">
+        <FoldQuestionnairePrevious />
+        <FoldQuestionnaireNext />
+        <FoldQuestionnaireSubmit />
+      </div>
+    </FoldQuestionnaire>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `step, defaultStep, onStepChange` | `number, number, (step: number) => void` | Controlled or uncontrolled zero-based step index. |
+| `values, defaultValues, onValuesChange` | `Record<string, string \| string[]>` | Controlled or uncontrolled answers keyed by item `name`. |
+| `onComplete` | `(values) => void` | Called with all answers when the last valid step is submitted. |
+| `disabled` | `boolean` | Disables all choices, inputs, and navigation buttons. |
+| `tone` | `"surface" \| "stage" \| "ink" \| "accent" \| "cypress" \| "celadon"` | Paper surface colour. |
+| `speed` | `number` | Fold speed multiplier, 0.25 to 4. |
+| `className` | `string` | Classes on the `<form>` element. |
+
+### Trace (`fold-trace`)
+
+Sequential record of steps, tool calls, and reasoning along a vertical crease rail. Collapsible entries hinge open on cut paper.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-trace.json
+```
+
+```tsx
+"use client";
+
+import {
+  FoldTrace,
+  FoldTraceCollapsible,
+  FoldTraceCollapsibleContent,
+  FoldTraceCollapsibleTrigger,
+  FoldTraceIcon,
+  FoldTraceLine,
+  FoldTraceTitle,
+} from "@/components/ui/fold-trace";
+
+export default function Demo() {
+  return (
+    <FoldTrace aria-label="Run trace">
+      <FoldTraceLine status="done">
+        <FoldTraceIcon />
+        <FoldTraceTitle>Read manifest</FoldTraceTitle>
+      </FoldTraceLine>
+      <FoldTraceCollapsible defaultOpen status="running">
+        <FoldTraceCollapsibleTrigger>
+          <FoldTraceIcon />
+          <FoldTraceTitle>Inspect tool output</FoldTraceTitle>
+        </FoldTraceCollapsibleTrigger>
+        <FoldTraceCollapsibleContent>
+          <p>Checked 32 pages with 3 mm outer bleed.</p>
+        </FoldTraceCollapsibleContent>
+      </FoldTraceCollapsible>
+    </FoldTrace>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `status` | `"default" \| "running" \| "done" \| "error"` | Static paper node mark on a line or collapsible. |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, (open: boolean) => void` | Controlled or uncontrolled collapsible state. |
+| `disabled` | `boolean` | Disables collapsible triggers inside the trace or entry. |
+| `speed` | `number` | Hinge fold speed multiplier, 0.25 to 4. |
+| `className` | `string` | Classes on the element. |

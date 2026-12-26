@@ -68,7 +68,7 @@
 
 ### Install everything
 
-Installs all 18 front-page components, layout and scroll folds, the origami engine, and the SDK:
+Installs all 70 Fold components, the drawer, both scroll folds, the origami engine, and the SDK:
 
 ```bash
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json
@@ -145,7 +145,7 @@ Every item in [`registry.json`](registry.json) is copied directly into your proj
 | Item | What it does | Docs |
 | :--- | :--- | :--- |
 | `fold-ui` | Full bundle: every UI component, scroll fold, origami component, and the SDK. | [Docs](docs/fold-foundation.md#1-architecture-and-source-layout) |
-| `fold-foundation` | Plain CSS 3D bundle: primitives plus all 17 plain components, zero origami solver files. | [Docs](docs/fold-foundation.md#1-architecture-and-source-layout) |
+| `fold-foundation` | Plain CSS 3D bundle: primitives plus all 70 plain components, zero origami solver files. | [Docs](docs/fold-foundation.md#1-architecture-and-source-layout) |
 | `fold-primitives` | Core building blocks (`Sheet`, `Crease`, `Face`, `useFoldMotion`) and portable CSS tokens. | [Docs](docs/fold-foundation.md#2-the-primitives) |
 | `origami-sdk` | Framework-free `createOrigami` API and `<fold-origami>` custom element. | [Docs](docs/origami-sdk.md) |
 
@@ -156,6 +156,15 @@ Every item in [`registry.json`](registry.json) is copied directly into your proj
 | `fold-button` | Cut-paper button whose corner peels back on hover and focus to show the reverse face. | [Docs](docs/fold-foundation.md#button-fold-button) |
 | `fold-menu` | Hinged paper action menu with keyboard navigation, outside-click dismissal, and overlay stacking. | [Docs](docs/fold-foundation.md#menu-fold-menu) |
 | `fold-tooltip` | Short label that unfolds above or below its control on hover and focus. | [Docs](docs/fold-foundation.md#tooltip-fold-tooltip) |
+| `fold-button-group` | A static paper container that joins related buttons, labels, and inputs along shared 1 px crease seams. | [Docs](docs/fold-foundation.md#button-group-fold-button-group) |
+| `fold-toggle` | A two-state paper toggle button that flips its two-sided sheet on an interruptible spring. | [Docs](docs/fold-foundation.md#toggle-fold-toggle) |
+| `fold-toggle-group` | A ruled strip of two-state paper tiles that turn over onto their ink face when pressed. | [Docs](docs/fold-foundation.md#toggle-group-fold-toggle-group) |
+| `fold-context-menu` | A right-click and Shift+F10 context menu that unfolds as cascading paper leaves, with checkboxes, radio groups, and submenus. | [Docs](docs/fold-foundation.md#context-menu-fold-context-menu) |
+| `fold-menubar` | Horizontal application menubar whose menus unfold beneath each trigger as cascading paper leaves. | [Docs](docs/fold-foundation.md#menubar-fold-menubar) |
+| `fold-navigation-menu` | Horizontal site navigation bar whose content panels unfold as a two-sided hinged paper sheet. | [Docs](docs/fold-foundation.md#navigation-menu-fold-navigation-menu) |
+| `fold-command` | Searchable command menu with a two-leaf unfolding modal palette. | [Docs](docs/fold-foundation.md#command-fold-command) |
+| `fold-breadcrumb` | Paper trail showing the current path, with an optional ellipsis button that unfolds collapsed ancestors as cascading paper leaves. | [Docs](docs/fold-foundation.md#breadcrumb-fold-breadcrumb) |
+| `fold-pagination` | Ruled page navigation tiles whose active page turns onto its ink face. | [Docs](docs/fold-foundation.md#pagination-fold-pagination) |
 
 ### Forms
 
@@ -167,6 +176,17 @@ Every item in [`registry.json`](registry.json) is copied directly into your proj
 | `fold-switch` | Native switch rendered as a single two-sided paper flap that turns over. | [Docs](docs/fold-foundation.md#switch-fold-switch) |
 | `fold-number` | Number input with step controls where the new value folds down over the old one. | [Docs](docs/fold-foundation.md#number-fold-number) |
 | `fold-calendar` | Date grid where moving between months lifts and folds the page over. | [Docs](docs/fold-foundation.md#calendar-fold-calendar) |
+| `fold-form` | A native form that composes FoldField, validates fields on submit, unfolds red paper error slips beneath invalid controls, and focuses the first invalid input. | [Docs](docs/fold-foundation.md#form-fold-form) |
+| `fold-label` | A static paper label for form controls with square alignment and an optional required mark. | [Docs](docs/fold-foundation.md#label-fold-label) |
+| `fold-input` | A plain paper text input without a label wrapper, with square corners and a 44 px minimum height. | [Docs](docs/fold-foundation.md#input-fold-input) |
+| `fold-input-group` | A square paper strip joining an input or textarea with prefix, suffix, header, footer, or inline action addons. | [Docs](docs/fold-foundation.md#input-group-fold-input-group) |
+| `fold-input-otp` | One-time code slots backed by one native input, where each digit folds its square paper tile over on an interruptible spring. | [Docs](docs/fold-foundation.md#input-otp-fold-input-otp) |
+| `fold-textarea` | Multi-line text field with a turning focus corner tab and a hinged error slip. | [Docs](docs/fold-foundation.md#textarea-fold-textarea) |
+| `fold-native-select` | A real HTML select element styled as a square paper strip with a creased chevron seam. | [Docs](docs/fold-foundation.md#native-select-fold-native-select) |
+| `fold-combobox` | Searchable autocomplete combobox whose option list unfolds leaf by leaf. | [Docs](docs/fold-foundation.md#combobox-fold-combobox) |
+| `fold-radio-group` | Native radio inputs whose square paper mark turns over along a crease when selected. | [Docs](docs/fold-foundation.md#radio-group-fold-radio-group) |
+| `fold-slider` | Single or dual-thumb range control with a hinged paper value tab above each thumb. | [Docs](docs/fold-foundation.md#slider-fold-slider) |
+| `fold-date-picker` | Date field that unfolds a calendar inside a hinged popover. | [Docs](docs/fold-foundation.md#date-picker-fold-date-picker) |
 
 ### Surfaces and layout
 
@@ -181,6 +201,49 @@ Every item in [`registry.json`](registry.json) is copied directly into your proj
 | `fold-progress` | Progress bar built from pleated segments that flatten as progress increases. | [Docs](docs/fold-foundation.md#progress-fold-progress) |
 | `fold-nav` | Masthead navigation bar with a hinged desktop index drawer and mobile menu flap. | [Docs](docs/fold-foundation.md#nav-fold-nav) |
 | `fold-section` | Scroll-driven section arrival that settles from an entry tilt to flat `0 deg`. | [Docs](docs/fold-foundation.md#section-fold-section) |
+| `fold-alert-dialog` | Two-leaf confirmation dialog that unfolds from a folded notice. | [Docs](docs/fold-foundation.md#alert-dialog-fold-alert-dialog) |
+| `fold-sheet` | Modal side panel hinged to any viewport edge as a two-sided paper leaf. | [Docs](docs/fold-foundation.md#sheet-fold-sheet) |
+| `fold-sidebar` | Collapsible workspace rail that folds along a single vertical crease on desktop and opens as a hinged sheet on mobile. | [Docs](docs/fold-foundation.md#sidebar-fold-sidebar) |
+| `fold-popover` | A floating paper sheet that hinges open from its trigger and clamps inside the viewport. | [Docs](docs/fold-foundation.md#popover-fold-popover) |
+| `fold-hover-card` | A rich preview card that hinges open from its trigger edge on hover, focus, or tap. | [Docs](docs/fold-foundation.md#hover-card-fold-hover-card) |
+| `fold-alert` | A flat paper notice with a thick left rule, title, description and optional action. | [Docs](docs/fold-foundation.md#alert-fold-alert) |
+| `fold-sonner` | Stack of paper notification slips driven by an imperative toast() call, built on FoldToast with hinged action flaps and countdown ticks. | [Docs](docs/fold-foundation.md#sonner-fold-sonner) |
+
+### Content
+
+| Item | What it does | Docs |
+| :--- | :--- | :--- |
+| `fold-collapsible` | Expandable disclosure panel that hinges open along a single paper crease using layout-coupled 3D foreshortening. | [Docs](docs/fold-foundation.md#collapsible-fold-collapsible) |
+| `fold-carousel` | Slide viewer whose pages fold over like a half-turned book leaf. | [Docs](docs/fold-foundation.md#carousel-fold-carousel) |
+| `fold-table` | Ruled paper ledger table with semantic parts, RTL-safe alignment, and responsive horizontal scroll. | [Docs](docs/fold-foundation.md#table-fold-table) |
+| `fold-data-table` | Paper ledger data table on TanStack Table with sorting, a text filter, row selection, column visibility and pagination. | [Docs](docs/fold-foundation.md#data-table-fold-data-table) |
+| `fold-typography` | Static paper type: headings, paragraph, lead, large, small, muted, blockquote, list and inline code. | [Docs](docs/fold-foundation.md#typography-fold-typography) |
+| `fold-chart` | Folded-paper bar and faceted SVG line chart with baseline hinge folding, keyboard navigation, and a real data table for screen readers. | [Docs](docs/fold-foundation.md#chart-fold-chart) |
+| `fold-code-block` | Cut-paper code sheet with header, line numbers, diff lines, horizontal scrolling, and a two-sided turning copy slip. | [Docs](docs/fold-foundation.md#code-block-fold-code-block) |
+| `fold-skeleton` | Still creased paper placeholder sheet that unfolds once into real content without looping. | [Docs](docs/fold-foundation.md#skeleton-fold-skeleton) |
+| `fold-spinner` | Non-looping four-flap paper indicator that advances folds only on real progress or status changes. | [Docs](docs/fold-foundation.md#spinner-fold-spinner) |
+| `fold-avatar` | Square cut-paper portrait with image loading state, turned-back fallback stock, corner badge, and overlapping group stack. | [Docs](docs/fold-foundation.md#avatar-fold-avatar) |
+| `fold-badge` | Cut-paper status tag with six variants, asChild support, and a turning corner dog-ear on interactive badges. | [Docs](docs/fold-foundation.md#badge-fold-badge) |
+| `fold-kbd` | Pressed cut-paper keyboard shortcut keycaps using semantic kbd elements and zero-blur base edges. | [Docs](docs/fold-foundation.md#kbd-fold-kbd) |
+| `fold-item` | A static square paper list slip with media, content, title, description, actions, header, footer, and crease separator parts. | [Docs](docs/fold-foundation.md#item-fold-item) |
+| `fold-empty` | Blank cut-paper empty state sheet with dashed crease border, static turned corner, media slot, header, and actions. | [Docs](docs/fold-foundation.md#empty-fold-empty) |
+| `fold-marker` | Inline transcript marker, bordered status slip, or ruled paper separator with icon and content slots. | [Docs](docs/fold-foundation.md#marker-fold-marker) |
+| `fold-separator` | Static paper crease line dividing content horizontally or vertically. | [Docs](docs/fold-foundation.md#separator-fold-separator) |
+| `fold-aspect-ratio` | Cut-paper frame that holds media or artwork at a fixed width-to-height ratio. | [Docs](docs/fold-foundation.md#aspect-ratio-fold-aspect-ratio) |
+| `fold-scroll-area` | Scrollable paper viewport with custom crease scrollbars and folded edge lips. | [Docs](docs/fold-foundation.md#scroll-area-fold-scroll-area) |
+| `fold-resizable` | Split panels separated by a draggable paper crease with a folding seam tab. | [Docs](docs/fold-foundation.md#resizable-fold-resizable) |
+| `fold-direction` | Sets left-to-right or right-to-left reading order for a subtree via HTML dir and React context. | [Docs](docs/fold-foundation.md#direction-fold-direction) |
+
+### Chat
+
+| Item | What it does | Docs |
+| :--- | :--- | :--- |
+| `fold-attachment` | File and image attachments on cut paper with a hinged error slip and folded upload progress. | [Docs](docs/fold-foundation.md#attachment-fold-attachment) |
+| `fold-bubble` | Framed cut-paper conversational surface with variants, reactions, and grouped alignment. | [Docs](docs/fold-foundation.md#bubble-fold-bubble) |
+| `fold-message` | Conversation turn row with square avatar stamp, header, content, footer, and action toolbar. | [Docs](docs/fold-foundation.md#message-fold-message) |
+| `fold-message-scroller` | Chat scroll container that pins to streaming messages, pauses when scrolled up, and unfolds a jump-to-latest slip. | [Docs](docs/fold-foundation.md#message-scroller-fold-message-scroller) |
+| `fold-questionnaire` | Multi-step paper questionnaire with half-page fold transitions, hinged error slips, keyboard shortcuts, and native form submission. | [Docs](docs/fold-foundation.md#questionnaire-fold-questionnaire) |
+| `fold-trace` | Sequential execution log along a vertical paper crease with hinged collapsible steps. | [Docs](docs/fold-foundation.md#trace-fold-trace) |
 
 ### Scroll folds
 

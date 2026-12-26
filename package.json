@@ -12,9 +12,11 @@
     "themes": "node scripts/themes.mjs",
     "e2e": "node scripts/e2e.mjs",
     "e2e:svg": "node scripts/e2e-svg.mjs",
-    "e2e:chain": "node scripts/e2e-chain.mjs"
+    "e2e:chain": "node scripts/e2e-chain.mjs",
+    "e2e:nesting": "node scripts/e2e-nesting.mjs"
   },
   "dependencies": {
+    "@tanstack/react-table": "^9.3.7",
     "clipper2-ts": "^3.0.1",
     "clsx": "^2.1.1",
     "earcut": "^3.2.5",

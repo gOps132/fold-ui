@@ -3,7 +3,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { foldVars, Grain } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { clamp, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -153,8 +153,7 @@ export function FoldToast({
           if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
         }}
         onKeyDown={(e) => {
-          if (e.key !== "Escape") return;
-          e.preventDefault();
+          if (!claimEscape(e)) return;
           e.stopPropagation();
           close();
         }}

@@ -37,14 +37,65 @@ async function open(width, { reduced = false, hash = "", height = width < 600 ? 
   return { page, errors, context };
 }
 
-/** No fold overlay left and only the live face on the stage. */
+/** No fold overlay left, not loading a lazy demo, and only the live face on the stage. */
 const settled = (page) =>
   page
     .waitForFunction(() => {
+      const stage = document.querySelector("#stage");
       const scene = document.querySelector(".d-scene");
-      return scene.children.length === 1 && !scene.firstElementChild.style.opacity;
-    }, null, { timeout: 5000 })
+      return (
+        Boolean(stage && scene) &&
+        stage.getAttribute("aria-busy") !== "true" &&
+        scene.children.length === 1 &&
+        !scene.firstElementChild.style.opacity
+      );
+    }, null, { timeout: 10000 })
     .then(() => true, () => false);
+
+/** Wait until a Crease hinge finishes opening flat (angle 0 / 0.0 and visible). */
+async function waitCreaseFlat(locator) {
+  const handle = await locator.elementHandle({ timeout: 3000 }).catch(() => null);
+  if (!handle) return;
+  await locator
+    .page()
+    .waitForFunction(
+      (el) => {
+        const angle = el.dataset.foldAngle;
+        return (
+          (angle === "0" || angle === "0.0") &&
+          getComputedStyle(el).visibility !== "hidden"
+        );
+      },
+      handle,
+      { timeout: 4000 },
+    )
+    .catch(() => {});
+}
+
+/** Ensure the mobile picker sheet is unfolded on narrow viewports. */
+async function ensureIndexOpen(page) {
+  const bar = page.locator(".d-picker-bar");
+  if ((await bar.isVisible()) && (await bar.getAttribute("aria-expanded")) !== "true") {
+    await bar.click();
+    await waitCreaseFlat(page.locator(".d-index-sheet-wrap"));
+  }
+}
+
+/** Open the owning group (and mobile sheet if narrow) and click a component tab by pointer. */
+async function pickByPointer(page, id, { waitGroup = 250 } = {}) {
+  await ensureIndexOpen(page);
+  const tab = page.locator(`#t-${tabId(id)}`);
+  const group = page.locator(".d-group", { has: tab });
+  const toggle = group.locator(".d-group-toggle");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
+    await toggle.click();
+    if (waitGroup > 0) await waitCreaseFlat(group.locator(".d-group-drawer"));
+  } else {
+    await waitCreaseFlat(group.locator(".d-group-drawer"));
+  }
+  await tab.scrollIntoViewIfNeeded();
+  await tab.click();
+}
 
 const focused = (page) =>
   page.evaluate(() => {
@@ -98,9 +149,9 @@ const press = async (page, key, ms) => {
 const TASKS = {
   async button({ page, stage }) {
     await press(page, "Tab");
-    await press(page, "Enter", 900);
+    await press(page, "Enter", 1200);
     const on = (await stage.getByRole("status").innerText()).startsWith("Three sheets");
-    await press(page, "Enter", 900);
+    await press(page, "Enter", 1200);
     return on && (await stage.getByRole("status").innerText()) === "";
   },
   async menu({ page, stage }) {
@@ -563,15 +614,144 @@ async function links(width) {
   await context.close();
 }
 
+/** Grouped index, search filter, keyboard Home/End/Escape, empty state, and live result count. */
+async function showcaseIndex(width) {
+  const { page, errors, context } = await open(width);
+  const at = `${width} index:`;
+  const isMobile = width < 832;
+
+  if (isMobile) {
+    const bar = page.locator(".d-picker-bar");
+    check(
+      (await bar.isVisible()) && (await bar.getAttribute("aria-expanded")) === "false",
+      `${at} mobile picker bar starts folded shut`,
+    );
+    await bar.click();
+    await wait(page, 350);
+    check((await bar.getAttribute("aria-expanded")) === "true", `${at} mobile picker unfolds on click`);
+  }
+
+  const openGroupsAtStart = await page.locator('.d-group-toggle[aria-expanded="true"]').count();
+  check(openGroupsAtStart === 1, `${at} starts with one group unfolded (${openGroupsAtStart})`);
+
+  const search = page.getByRole("searchbox", { name: "Filter components" });
+  const status = page.locator(".d-search-status");
+
+  await search.click();
+  await page.keyboard.type("cal");
+  const calendarVisible = await page
+    .locator("#t-fold-calendar")
+    .waitFor({ state: "visible", timeout: 3000 })
+    .then(() => true, () => false);
+  check(
+    (await status.innerText()).trim() === "1 component matches." && calendarVisible,
+    `${at} search filters to Calendar and announces 1 match`,
+  );
+
+  await page.keyboard.press("Enter");
+  await settled(page);
+  await wait(page, 300);
+  check(
+    new URL(page.url()).hash === "#calendar" &&
+      (await page.locator("#t-fold-calendar").getAttribute("aria-selected")) === "true",
+    `${at} Enter picks the top match`,
+  );
+
+  await ensureIndexOpen(page);
+  await search.click();
+  await page.keyboard.press("Escape");
+  await wait(page, 250);
+  check(
+    (await search.inputValue()) === "" &&
+      (await page.evaluate(() => document.activeElement?.getAttribute("type"))) === "search",
+    `${at} Escape clears search and keeps focus in the field`,
+  );
+
+  await page.keyboard.type("zzzz");
+  const emptyVisible = await page
+    .locator(".d-index-empty")
+    .waitFor({ state: "visible", timeout: 3000 })
+    .then(() => true, () => false);
+  check(
+    (await status.innerText()).trim() === "No components match." && emptyVisible,
+    `${at} plain empty state appears and announces zero matches`,
+  );
+
+  await page.keyboard.press("Escape");
+  const emptyHidden = await page
+    .locator(".d-index-empty")
+    .waitFor({ state: "hidden", timeout: 2500 })
+    .then(() => true, () => false);
+  check((await search.inputValue()) === "" && emptyHidden, `${at} Escape clears empty state`);
+
+  // Home and End traverse across all groups.
+  await page.locator("#t-fold-calendar").focus();
+  await page.keyboard.press("End");
+  await settled(page);
+  check(
+    (await page.locator("#t-origami-figure").getAttribute("aria-selected")) === "true" &&
+      new URL(page.url()).hash === "#figure",
+    `${at} End jumps to the last component`,
+  );
+
+  await page.locator("#t-origami-figure").focus();
+  await page.keyboard.press("Home");
+  await settled(page);
+  check(
+    (await page.locator("#t-fold-button").getAttribute("aria-selected")) === "true" &&
+      new URL(page.url()).hash === "#button",
+    `${at} Home returns to the first component`,
+  );
+
+  // ArrowDown and ArrowUp step to adjacent entries cleanly.
+  await page.locator("#t-fold-button").focus();
+  await page.keyboard.press("ArrowDown");
+  await settled(page);
+  const afterDown = await page.locator('.d-item[aria-selected="true"]').getAttribute("id");
+  check(afterDown !== "t-fold-button" && Boolean(afterDown), `${at} ArrowDown moves to the next component (${afterDown})`);
+  await page.locator(`#${afterDown}`).focus();
+  await page.keyboard.press("ArrowUp");
+  await settled(page);
+  check(
+    (await page.locator("#t-fold-button").getAttribute("aria-selected")) === "true",
+    `${at} ArrowUp returns to Button`,
+  );
+
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  check(overflow <= 0 && errors.length === 0, `${at} no overflow (${overflow}) or console errors ${errors.join(" | ")}`);
+  await context.close();
+}
+
+/** Open the owning group by keyboard and select a component tab by keyboard. */
+async function pickByKeyboard(page, id) {
+  await ensureIndexOpen(page);
+  const tab = page.locator(`#t-${tabId(id)}`);
+  const group = page.locator(".d-group", { has: tab });
+  const toggle = group.locator(".d-group-toggle");
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") {
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await waitCreaseFlat(group.locator(".d-group-drawer"));
+  } else {
+    await waitCreaseFlat(group.locator(".d-group-drawer"));
+  }
+  await tab.focus();
+  await page.keyboard.press("Enter");
+}
+
 for (const width of [1440, 390]) {
+  await showcaseIndex(width);
+
   const { page, errors, context } = await open(width);
   const stage = page.locator("#stage");
+  await ensureIndexOpen(page);
   await page.locator("#t-fold-button").focus();
 
   for (const [i, id] of IDS.entries()) {
     if (i) {
-      await page.locator(`#t-${tabId(IDS[i - 1])}`).focus();
-      await page.keyboard.press("ArrowDown");
+      await pickByKeyboard(page, id);
     }
     const done = await settled(page);
     await wait(page, 400);
@@ -584,6 +764,7 @@ for (const width of [1440, 390]) {
 
     let worked = false;
     try {
+      await stage.focus();
       worked = await TASKS[id]({ page, stage });
     } catch (error) {
       console.log(String(error).split("\n")[0]);
@@ -599,7 +780,7 @@ for (const width of [1440, 390]) {
   await page.reload({ waitUntil: "networkidle" });
   await page.evaluate(() => window.history.replaceState(null, "", "/"));
   for (const id of IDS) {
-    await page.locator(`#t-${tabId(id)}`).click();
+    await pickByPointer(page, id);
     await settled(page);
     await wait(page, 400);
     let worked = false;
@@ -615,22 +796,33 @@ for (const width of [1440, 390]) {
   }
 
   // Fast switching ends on the last one asked for, with nothing left behind.
-  await page.locator("#t-fold-button").click();
-  for (const id of ["menu", "calendar", "card", "toast", "text", "tabs", "switch"]) {
+  await pickByPointer(page, "button");
+  await settled(page);
+  await ensureIndexOpen(page);
+  const search = page.getByRole("searchbox", { name: "Filter components" });
+  await search.fill("e");
+  await wait(page, 250);
+  for (const id of ["menu", "calendar", "drawer", "text", "select"]) {
+    await ensureIndexOpen(page);
     await page.locator(`#t-${tabId(id)}`).click();
     await wait(page, 60);
   }
-  check((await settled(page)) && (await page.locator("#t-fold-switch").getAttribute("aria-selected")) === "true", `${width}: fast switching settles on the last choice`);
+  check((await settled(page)) && (await page.locator("#t-fold-select").getAttribute("aria-selected")) === "true", `${width}: fast switching settles on the last choice`);
 
   await page.goBack();
   await settled(page);
-  check(page.url().endsWith("#tabs") && (await page.locator("#t-fold-tabs").getAttribute("aria-selected")) === "true", `${width}: Back returns to the previous component`);
+  check(page.url().endsWith("#text") && (await page.locator("#t-origami-text").getAttribute("aria-selected")) === "true", `${width}: Back returns to the previous component`);
+
+  await page.goForward();
+  await settled(page);
+  check(page.url().endsWith("#select") && (await page.locator("#t-fold-select").getAttribute("aria-selected")) === "true", `${width}: Forward returns to the next component`);
 
   check(errors.length === 0, `${width}: no console errors or warnings ${errors.join(" | ")}`);
   await context.close();
 
   for (const [hash, id] of [["sdk#calendar", "calendar"], ["#origami-figure", "figure"], ["#fold-toast", "toast"], ["sdk#text", "text"]]) {
     const linked = await open(width, { hash });
+    await settled(linked.page);
     const tab = linked.page.locator(`#t-${tabId(id)}`);
     const top = await linked.page.locator("#components").evaluate((n) => Math.round(n.getBoundingClientRect().top));
     check((await tab.getAttribute("aria-selected")) === "true" && top >= 0 && top < 200 && new URL(linked.page.url()).pathname === "/", `${width} /${hash}: lands on / with ${id} on the stage (${top})`);
@@ -644,7 +836,17 @@ for (const width of [1440, 390]) {
 
   const still = await open(width, { reduced: true });
   for (const id of ["switch", "card", "progress"]) {
-    await still.page.locator(`#t-${tabId(id)}`).click();
+    await pickByPointer(still.page, id, { waitGroup: 250 });
+    await still.page
+      .waitForFunction(
+        () =>
+          document
+            .getAnimations()
+            .some((a) => a.effect?.target?.closest?.(".d-scene > [inert]")),
+        null,
+        { timeout: 3000 },
+      )
+      .catch(() => {});
     const seen = await still.page.evaluate(() => {
       const moves = document.getAnimations().filter((a) => a.effect.target?.closest(".d-scene > [inert]"));
       return {
@@ -652,7 +854,7 @@ for (const width of [1440, 390]) {
         ms: [...new Set(moves.map((a) => a.effect.getTiming().duration))],
       };
     });
-    const fadeOnly = !seen.props.some((p) => /transform|rotate|translate|scale|clip/i.test(p));
+    const fadeOnly = seen.ms.length > 0 && !seen.props.some((p) => /transform|rotate|translate|scale|clip/i.test(p));
     check(fadeOnly && seen.ms.join() === "180", `${width} reduced motion ${id}: a 180 ms cross-fade (${JSON.stringify(seen)})`);
     check(await settled(still.page), `${width} reduced motion ${id}: settles`);
   }

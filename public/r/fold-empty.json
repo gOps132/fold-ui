@@ -1,0 +1,181 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "fold-empty",
+  "title": "Fold Empty",
+  "description": "Blank cut-paper empty state sheet with dashed crease border, static turned corner, media slot, header, and actions.",
+  "files": [
+    {
+      "path": "registry/fold-ui/fold-empty/fold-empty.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldEmptyProps = React.ComponentPropsWithoutRef<\"div\"> & {\n  /** Paper fibre grain opacity, 0 to 1. */\n  grain?: number;\n};\n\n/**\n * Blank cut-paper sheet for empty states, with a dashed crease outline and\n * static turned-back corner marker.\n */\nexport const FoldEmpty = React.forwardRef<HTMLDivElement, FoldEmptyProps>(function FoldEmpty(\n  { grain, className, style, children, ...rest },\n  ref,\n) {\n  const vars =\n    grain === undefined\n      ? style\n      : ({ \"--fold-grain\": Math.min(1, Math.max(0, grain)), ...style } as React.CSSProperties);\n\n  return (\n    <div\n      ref={ref}\n      data-slot=\"empty\"\n      data-fold-component=\"empty\"\n      className={cn(\"fold-empty\", className)}\n      style={vars}\n      {...rest}\n    >\n      {children}\n    </div>\n  );\n});\n\nexport type FoldEmptyHeaderProps = React.ComponentPropsWithoutRef<\"div\">;\n\nexport const FoldEmptyHeader = React.forwardRef<HTMLDivElement, FoldEmptyHeaderProps>(\n  function FoldEmptyHeader({ className, ...rest }, ref) {\n    return (\n      <div\n        ref={ref}\n        data-slot=\"empty-header\"\n        className={cn(\"fold-empty-header\", className)}\n        {...rest}\n      />\n    );\n  },\n);\n\nexport type FoldEmptyMediaVariant = \"default\" | \"icon\";\n\nexport type FoldEmptyMediaProps = React.ComponentPropsWithoutRef<\"div\"> & {\n  variant?: FoldEmptyMediaVariant;\n};\n\nexport const FoldEmptyMedia = React.forwardRef<HTMLDivElement, FoldEmptyMediaProps>(\n  function FoldEmptyMedia({ variant = \"default\", className, ...rest }, ref) {\n    return (\n      <div\n        ref={ref}\n        data-slot=\"empty-media\"\n        data-variant={variant}\n        className={cn(\"fold-empty-media\", className)}\n        {...rest}\n      />\n    );\n  },\n);\n\nexport type FoldEmptyTitleProps = React.ComponentPropsWithoutRef<\"div\">;\n\nexport const FoldEmptyTitle = React.forwardRef<HTMLDivElement, FoldEmptyTitleProps>(\n  function FoldEmptyTitle({ className, ...rest }, ref) {\n    return (\n      <div\n        ref={ref}\n        data-slot=\"empty-title\"\n        className={cn(\"fold-empty-title\", className)}\n        {...rest}\n      />\n    );\n  },\n);\n\nexport type FoldEmptyDescriptionProps = React.ComponentPropsWithoutRef<\"p\">;\n\nexport const FoldEmptyDescription = React.forwardRef<HTMLParagraphElement, FoldEmptyDescriptionProps>(\n  function FoldEmptyDescription({ className, ...rest }, ref) {\n    return (\n      <p\n        ref={ref}\n        data-slot=\"empty-description\"\n        className={cn(\"fold-empty-description\", className)}\n        {...rest}\n      />\n    );\n  },\n);\n\nexport type FoldEmptyContentProps = React.ComponentPropsWithoutRef<\"div\">;\n\nexport const FoldEmptyContent = React.forwardRef<HTMLDivElement, FoldEmptyContentProps>(\n  function FoldEmptyContent({ className, ...rest }, ref) {\n    return (\n      <div\n        ref={ref}\n        data-slot=\"empty-content\"\n        className={cn(\"fold-empty-content\", className)}\n        {...rest}\n      />\n    );\n  },\n);\n",
+      "type": "registry:ui"
+    }
+  ],
+  "cssVars": {
+    "light": {
+      "fold-face": "#a62c37",
+      "fold-back": "#a5c8d1",
+      "fold-on-back": "#111314"
+    },
+    "dark": {
+      "fold-face": "#d85a47",
+      "fold-back": "#86aba2",
+      "fold-on-back": "#111618"
+    }
+  },
+  "css": {
+    ":root": {
+      "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+      "--fold-nav": "var(--nav, var(--fold-surface))",
+      "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+      "--fold-ink": "var(--ink, var(--foreground, #111314))",
+      "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+      "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+      "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+      "--fold-accent": "var(--primary, #a62c37)",
+      "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+      "--fold-block-ink": "var(--block-1, #16202a)",
+      "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+      "--fold-block-2": "var(--block-2, #1f463d)",
+      "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+      "--fold-block-3": "var(--block-3, #c99b49)",
+      "--fold-on-block-3": "var(--on-block-3, #111314)",
+      "--fold-crease": "17 19 20",
+      "--fold-lit": "var(--lit, 255 252 244)",
+      "--fold-shade": "var(--shade, 22 32 42)",
+      "--fold-grain": "1",
+      "--fold-speed": "1",
+      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+      "--fold-seam": "var(--seam, 6px)",
+      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))",
+      "--fold-sheet-dip": "rgb(var(--fold-shade) / 0.065)",
+      "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
+      "--fold-sheet-glint": "rgb(var(--fold-lit) / 0.08)",
+      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.3)"
+    },
+    ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+      "--fold-surface": "#1b2026",
+      "--fold-nav": "#171c22",
+      "--fold-stage": "#242b33",
+      "--fold-ink": "#efe7d8",
+      "--fold-ink-muted": "#b7afa0",
+      "--fold-rule": "#3e4752",
+      "--fold-rule-strong": "#efe7d8",
+      "--fold-accent": "var(--primary, #e8735f)",
+      "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+      "--fold-block-ink": "#11151a",
+      "--fold-on-ink": "#efe7d8",
+      "--fold-block-2": "#244d43",
+      "--fold-on-block-2": "#efe7d8",
+      "--fold-block-3": "#cfa252",
+      "--fold-on-block-3": "#14171a",
+      "--fold-crease": "0 0 0",
+      "--fold-lit": "255 250 240",
+      "--fold-shade": "0 0 0",
+      "--fold-grain": "0.25",
+      "--fold-sheet-dip": "rgb(0 0 0 / 0.24)",
+      "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.06)",
+      "--fold-sheet-glint": "transparent",
+      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.07)"
+    },
+    "@layer components": {
+      ".fold-empty": {
+        "position": "relative",
+        "isolation": "isolate",
+        "display": "flex",
+        "min-width": "0",
+        "width": "100%",
+        "flex-direction": "column",
+        "align-items": "center",
+        "justify-content": "center",
+        "gap": "1.25rem",
+        "padding": "clamp(1.75rem, 4vw, 3rem) clamp(1.25rem, 3vw, 2rem)",
+        "border": "1px dashed var(--fold-rule-strong)",
+        "border-radius": "0",
+        "background": "var(--fold-surface)",
+        "color": "var(--fold-ink)",
+        "text-align": "center",
+        "clip-path": "polygon(0 0, calc(100% - 1.125rem) 0, 100% 1.125rem, 100% 100%, 0 100%)"
+      },
+      ".fold-empty::before": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset": "0",
+        "z-index": "-1",
+        "pointer-events": "none",
+        "background-image": "var(--fold-washi)",
+        "opacity": "var(--fold-grain, 1)"
+      },
+      ".fold-empty::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "top": "-1px",
+        "right": "-1px",
+        "width": "1.125rem",
+        "height": "1.125rem",
+        "background": "var(--fold-back)",
+        "border-left": "1px solid var(--fold-rule-strong)",
+        "border-bottom": "1px solid var(--fold-rule-strong)",
+        "pointer-events": "none"
+      },
+      ".fold-empty-header": {
+        "display": "flex",
+        "max-width": "24rem",
+        "flex-direction": "column",
+        "align-items": "center",
+        "gap": "0.5rem",
+        "text-align": "center"
+      },
+      ".fold-empty-media": {
+        "display": "flex",
+        "flex": "none",
+        "align-items": "center",
+        "justify-content": "center",
+        "margin-bottom": "0.25rem"
+      },
+      ".fold-empty-media[data-variant=\"icon\"]": {
+        "width": "2.75rem",
+        "height": "2.75rem",
+        "border": "1px solid var(--fold-rule-strong)",
+        "border-radius": "0",
+        "background": "var(--fold-stage)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-empty-media[data-variant=\"icon\"] > svg": {
+        "width": "1.25rem",
+        "height": "1.25rem"
+      },
+      ".fold-empty-title": {
+        "font-size": "1.125rem",
+        "font-weight": "600",
+        "line-height": "1.3",
+        "letter-spacing": "-0.01em",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-empty-description": {
+        "margin": "0",
+        "font-size": "0.875rem",
+        "line-height": "1.5",
+        "color": "var(--fold-ink-muted)",
+        "text-wrap": "pretty"
+      },
+      ".fold-empty-description a": {
+        "color": "var(--fold-ink)",
+        "text-decoration": "underline",
+        "text-underline-offset": "0.25em"
+      },
+      ".fold-empty-content": {
+        "display": "flex",
+        "width": "100%",
+        "max-width": "24rem",
+        "min-width": "0",
+        "flex-wrap": "wrap",
+        "align-items": "center",
+        "justify-content": "center",
+        "gap": "0.75rem",
+        "font-size": "0.875rem"
+      }
+    }
+  },
+  "type": "registry:ui"
+}

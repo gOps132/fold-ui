@@ -1,0 +1,95 @@
+import ButtonDemo from "../demos/button";
+import type { ShowcaseGroup } from "./types";
+
+export const actionsGroup: ShowcaseGroup = {
+  id: "actions",
+  name: "Actions",
+  tint: "#e6c88f",
+  entries: [
+    {
+      id: "fold-button",
+      name: "Button",
+      line: "The corner follows your hand. Press, and the sheet turns over.",
+      fold: { kind: "turn", axis: "x", dir: 1 },
+      initial: ButtonDemo,
+      load: () => Promise.resolve({ default: ButtonDemo }),
+    },
+    {
+      id: "fold-button-group",
+      name: "Button Group",
+      line: "Joined paper buttons divided by a scored crease instead of a gap.",
+      fold: { kind: "gate", axis: "x" },
+      load: () => import("../demos/button-group"),
+    },
+    {
+      id: "fold-toggle",
+      name: "Toggle",
+      line: "A single tab that folds down to ink when pressed and lifts back flat.",
+      fold: { kind: "crease", angle: 120 },
+      load: () => import("../demos/toggle"),
+    },
+    {
+      id: "fold-toggle-group",
+      name: "Toggle Group",
+      line: "Connected tabs sharing a creased seam, either one active or several.",
+      fold: { kind: "book", from: "left" },
+      load: () => import("../demos/toggle-group"),
+    },
+    {
+      id: "fold-menu",
+      name: "Menu",
+      line: "A folded strip that drops open one panel at a time.",
+      fold: { kind: "slats", axis: "x", count: 4, order: "first", zigzag: true },
+      load: () => import("../demos/menu"),
+    },
+    {
+      id: "fold-context-menu",
+      name: "Context Menu",
+      line: "Right-click anywhere on the sheet to unfold actions at the pointer.",
+      fold: { kind: "slats", axis: "x", count: 5, order: "first" },
+      load: () => import("../demos/context-menu"),
+    },
+    {
+      id: "fold-menubar",
+      name: "Menubar",
+      line: "Top-level application menus that unfold in sequence as you move across.",
+      fold: { kind: "slats", axis: "y", count: 4, order: "first", zigzag: true },
+      load: () => import("../demos/menubar"),
+    },
+    {
+      id: "fold-navigation-menu",
+      name: "Navigation Menu",
+      line: "A hinged navigation strip whose content panel turns open below.",
+      fold: { kind: "book", from: "top" },
+      load: () => import("../demos/navigation-menu"),
+    },
+    {
+      id: "fold-command",
+      name: "Command",
+      line: "A keyboard palette that unfolds on demand and filters actions as you type.",
+      fold: { kind: "envelope" },
+      load: () => import("../demos/command"),
+    },
+    {
+      id: "fold-breadcrumb",
+      name: "Breadcrumb",
+      line: "A quiet trail of pages separated by angled creases, with collapsed middle steps.",
+      fold: { kind: "crease", angle: -35 },
+      load: () => import("../demos/breadcrumb"),
+    },
+    {
+      id: "fold-pagination",
+      name: "Pagination",
+      line: "Numbered leaves that turn forward and back across a multi-page set.",
+      fold: { kind: "book", from: "right" },
+      load: () => import("../demos/pagination"),
+    },
+    {
+      id: "fold-tooltip",
+      name: "Tooltip",
+      line: "A paper tag stands up on the word it explains.",
+      fold: { kind: "crease", angle: -40 },
+      load: () => import("../demos/tooltip"),
+    },
+  ],
+};

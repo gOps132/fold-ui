@@ -12,7 +12,7 @@ Each feature has a journey in `scripts/journeys.mjs`, keyed by the slug below. R
 | [`playground`](playground.md) | Preview play to 100%, Fold switch, Shapes, Config and React outputs | `/playground/editor` |
 | [`canvas`](canvas.md) | Add, move, fold, delete, code, reload, phone | `/playground` |
 | [`sdk`](sdk.md) | Live element editor, problems, safe markup, CSS styling, guide and schema | `/` |
-| [`components`](components.md) | All 18 components from the index, hash links, `/llms.txt` | `/` |
+| [`components`](components.md) | All 71 entries in the index, hash links, `/llms.txt` | `/` |
 
 Not yet covered: `/origami-lab` (see [`origami-text`](origami-text.md#gotchas)).
 

@@ -1,0 +1,86 @@
+import type { ShowcaseGroup } from "./types";
+
+export const surfacesGroup: ShowcaseGroup = {
+  id: "surfaces",
+  name: "Surfaces",
+  tint: "#b9c9a8",
+  entries: [
+    {
+      id: "fold-card",
+      name: "Card",
+      line: "Two sides of one sheet. It leans toward you; drag to turn it over.",
+      fold: { kind: "turn", axis: "y", dir: -1 },
+      load: () => import("../demos/card"),
+    },
+    {
+      id: "fold-dialog",
+      name: "Dialog",
+      line: "A letter in thirds. It opens from the button and folds back into it.",
+      fold: { kind: "envelope" },
+      load: () => import("../demos/dialog"),
+    },
+    {
+      id: "fold-alert-dialog",
+      name: "Alert Dialog",
+      line: "A confirmation sheet that unfolds to the middle and waits for a clear choice.",
+      fold: { kind: "envelope" },
+      load: () => import("../demos/alert-dialog"),
+    },
+    {
+      id: "fold-drawer",
+      name: "Drawer",
+      line: "Four pleats. Press the row, or pull the edge down.",
+      fold: { kind: "crease", angle: 180 },
+      load: () => import("../demos/drawer"),
+    },
+    {
+      id: "fold-sheet",
+      name: "Sheet",
+      line: "A side panel that turns open from the edge of the screen.",
+      fold: { kind: "book", from: "right" },
+      load: () => import("../demos/sheet"),
+    },
+    {
+      id: "fold-sidebar",
+      name: "Sidebar",
+      line: "A collapsible navigation column that folds flat against the margin.",
+      fold: { kind: "gate", axis: "y" },
+      load: () => import("../demos/sidebar"),
+    },
+    {
+      id: "fold-popover",
+      name: "Popover",
+      line: "A small anchored sheet that hinges open beside its trigger.",
+      fold: { kind: "book", from: "top" },
+      load: () => import("../demos/popover"),
+    },
+    {
+      id: "fold-hover-card",
+      name: "Hover Card",
+      line: "A preview card that folds out when you rest on a reference.",
+      fold: { kind: "crease", angle: -45 },
+      load: () => import("../demos/hover-card"),
+    },
+    {
+      id: "fold-alert",
+      name: "Alert",
+      line: "A ruled status strip on paper with an optional dismiss fold.",
+      fold: { kind: "slats", axis: "x", count: 3, order: "first" },
+      load: () => import("../demos/alert"),
+    },
+    {
+      id: "fold-toast",
+      name: "Toast",
+      line: "The sheet folds away in quarters. Undo opens it again.",
+      fold: { kind: "crease", angle: -90 },
+      load: () => import("../demos/toast"),
+    },
+    {
+      id: "fold-sonner",
+      name: "Sonner",
+      line: "Stacked notifications that fold into view and tuck away in order.",
+      fold: { kind: "slats", axis: "x", count: 4, order: "first", zigzag: true },
+      load: () => import("../demos/sonner"),
+    },
+  ],
+};

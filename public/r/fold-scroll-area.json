@@ -1,0 +1,298 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "fold-scroll-area",
+  "title": "Fold Scroll Area",
+  "description": "Scrollable paper viewport with custom crease scrollbars and folded edge lips.",
+  "files": [
+    {
+      "path": "registry/fold-ui/fold-scroll-area/fold-scroll-area.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { clamp, still, useSpring } from \"@/registry/fold-ui/lib/fold-ui/fold-mechanics\";\n\nexport type FoldScrollOrientation = \"vertical\" | \"horizontal\" | \"both\";\n\ntype ScrollMetrics = {\n  top: number;\n  left: number;\n  maxTop: number;\n  maxLeft: number;\n  ratioY: number;\n  ratioX: number;\n  progressY: number;\n  progressX: number;\n  hasTop: boolean;\n  hasBottom: boolean;\n  rtl: boolean;\n};\n\nconst EMPTY_METRICS: ScrollMetrics = {\n  top: 0,\n  left: 0,\n  maxTop: 0,\n  maxLeft: 0,\n  ratioY: 1,\n  ratioX: 1,\n  progressY: 0,\n  progressX: 0,\n  hasTop: false,\n  hasBottom: false,\n  rtl: false,\n};\n\ntype ScrollAreaContextValue = {\n  viewportRef: React.RefObject<HTMLDivElement | null>;\n  metrics: ScrollMetrics;\n  disabled: boolean;\n  sync: () => void;\n};\n\nconst ScrollAreaContext = React.createContext<ScrollAreaContextValue | null>(null);\n\nfunction isRtlElement(el: HTMLElement | null): boolean {\n  if (!el) return false;\n  const closest = el.closest(\"[dir]\");\n  if (closest) return closest.getAttribute(\"dir\")?.toLowerCase() === \"rtl\";\n  if (typeof getComputedStyle === \"function\") {\n    return getComputedStyle(el).direction === \"rtl\";\n  }\n  return false;\n}\n\nfunction measureViewport(el: HTMLDivElement | null): ScrollMetrics {\n  if (!el) return EMPTY_METRICS;\n  const maxTop = Math.max(0, el.scrollHeight - el.clientHeight);\n  const maxLeft = Math.max(0, el.scrollWidth - el.clientWidth);\n  const rtl = isRtlElement(el);\n  const absLeft = Math.abs(el.scrollLeft);\n  const ratioY = el.scrollHeight > 0 ? clamp(el.clientHeight / el.scrollHeight, 0.08, 1) : 1;\n  const ratioX = el.scrollWidth > 0 ? clamp(el.clientWidth / el.scrollWidth, 0.08, 1) : 1;\n  const progressY = maxTop > 0 ? clamp(el.scrollTop / maxTop, 0, 1) : 0;\n  const progressX = maxLeft > 0 ? clamp(absLeft / maxLeft, 0, 1) : 0;\n  return {\n    top: el.scrollTop,\n    left: el.scrollLeft,\n    maxTop,\n    maxLeft,\n    ratioY,\n    ratioX,\n    progressY,\n    progressX,\n    hasTop: maxTop > 2 && el.scrollTop > 2,\n    hasBottom: maxTop > 2 && el.scrollTop < maxTop - 2,\n    rtl,\n  };\n}\n\nexport type FoldScrollAreaProps = React.HTMLAttributes<HTMLDivElement> & {\n  /** Accessible name for the scrollable viewport region. */\n  label?: string;\n  /** Which scroll axes to enable and show paper scrollbars for. Defaults to `\"vertical\"`. */\n  orientation?: FoldScrollOrientation;\n  /** Spring speed multiplier for the scroll-edge fold lips (0.25 to 4). */\n  speed?: number;\n  /** Disables scrolling and scrollbar interaction. */\n  disabled?: boolean;\n  /** Optional classes for the inner scrollable viewport. */\n  viewportClassName?: string;\n  /** Optional ref to the inner scrollable viewport. */\n  viewportRef?: React.Ref<HTMLDivElement>;\n  /** Called when scroll position updates. */\n  onScrollPositionChange?: (pos: {\n    top: number;\n    left: number;\n    progressY: number;\n    progressX: number;\n  }) => void;\n};\n\n/**\n * Scrollable paper viewport with custom crease scrollbars and folded edge lips\n * that turn flat as you reach the boundary of the sheet.\n */\nexport const FoldScrollArea = React.forwardRef<HTMLDivElement, FoldScrollAreaProps>(\n  function FoldScrollArea(\n    {\n      label,\n      orientation = \"vertical\",\n      speed,\n      disabled = false,\n      viewportClassName,\n      viewportRef: externalViewportRef,\n      onScrollPositionChange,\n      className,\n      children,\n      ...rest\n    },\n    ref,\n  ) {\n    const internalViewportRef = React.useRef<HTMLDivElement | null>(null);\n    const topLipRef = React.useRef<HTMLDivElement>(null);\n    const bottomLipRef = React.useRef<HTMLDivElement>(null);\n    const [metrics, setMetrics] = React.useState<ScrollMetrics>(EMPTY_METRICS);\n    const onScrollRef = React.useRef(onScrollPositionChange);\n    React.useEffect(() => {\n      onScrollRef.current = onScrollPositionChange;\n    }, [onScrollPositionChange]);\n\n    const setViewportNode = React.useCallback(\n      (node: HTMLDivElement | null) => {\n        internalViewportRef.current = node;\n        if (typeof externalViewportRef === \"function\") externalViewportRef(node);\n        else if (externalViewportRef && \"current\" in externalViewportRef) {\n          (externalViewportRef as React.MutableRefObject<HTMLDivElement | null>).current = node;\n        }\n      },\n      [externalViewportRef],\n    );\n\n    const sync = React.useCallback(() => {\n      const next = measureViewport(internalViewportRef.current);\n      setMetrics(next);\n      onScrollRef.current?.({\n        top: next.top,\n        left: next.left,\n        progressY: next.progressY,\n        progressX: next.progressX,\n      });\n    }, []);\n\n    React.useLayoutEffect(() => {\n      const el = internalViewportRef.current;\n      if (!el) return;\n      sync();\n      const onResize = () => sync();\n      window.addEventListener(\"resize\", onResize);\n      let observer: ResizeObserver | undefined;\n      if (typeof ResizeObserver !== \"undefined\") {\n        observer = new ResizeObserver(onResize);\n        observer.observe(el);\n        if (el.firstElementChild) observer.observe(el.firstElementChild);\n      }\n      return () => {\n        window.removeEventListener(\"resize\", onResize);\n        observer?.disconnect();\n      };\n    }, [sync]);\n\n    const kScale = speed && speed > 0 ? Math.min(4, Math.max(0.25, speed)) : 1;\n\n    useSpring(\n      metrics.hasTop ? 1 : 0,\n      (raw) => {\n        const p = clamp(raw, 0, 1);\n        const lip = topLipRef.current;\n        if (!lip) return;\n        if (still()) {\n          lip.style.transform = \"\";\n          lip.style.opacity = p >= 0.5 ? \"1\" : \"0\";\n        } else {\n          const angle = (1 - p) * 88;\n          lip.style.transform = angle > 0.1 ? `rotateX(${(-angle).toFixed(2)}deg)` : \"\";\n          lip.style.opacity = p.toFixed(3);\n        }\n      },\n      { k: 220 * kScale * kScale, c: 26 * kScale },\n    );\n\n    useSpring(\n      metrics.hasBottom ? 1 : 0,\n      (raw) => {\n        const p = clamp(raw, 0, 1);\n        const lip = bottomLipRef.current;\n        if (!lip) return;\n        if (still()) {\n          lip.style.transform = \"\";\n          lip.style.opacity = p >= 0.5 ? \"1\" : \"0\";\n        } else {\n          const angle = (1 - p) * 88;\n          lip.style.transform = angle > 0.1 ? `rotateX(${angle.toFixed(2)}deg)` : \"\";\n          lip.style.opacity = p.toFixed(3);\n        }\n      },\n      { k: 220 * kScale * kScale, c: 26 * kScale },\n    );\n\n    const contentChildren: React.ReactNode[] = [];\n    const customBars: React.ReactElement<FoldScrollBarProps>[] = [];\n    let hasVerticalBar = false;\n    let hasHorizontalBar = false;\n\n    React.Children.forEach(children, (child) => {\n      if (React.isValidElement<FoldScrollBarProps>(child) && child.type === FoldScrollBar) {\n        const barOrientation = child.props.orientation ?? \"vertical\";\n        if (barOrientation === \"vertical\") hasVerticalBar = true;\n        if (barOrientation === \"horizontal\") hasHorizontalBar = true;\n        customBars.push(child);\n      } else {\n        contentChildren.push(child);\n      }\n    });\n\n    const showVertical = (orientation === \"vertical\" || orientation === \"both\") && !hasVerticalBar;\n    const showHorizontal =\n      (orientation === \"horizontal\" || orientation === \"both\") && !hasHorizontalBar;\n\n    const ctxValue = React.useMemo<ScrollAreaContextValue>(\n      () => ({ viewportRef: internalViewportRef, metrics, disabled, sync }),\n      [metrics, disabled, sync],\n    );\n\n    return (\n      <ScrollAreaContext.Provider value={ctxValue}>\n        <div\n          ref={ref}\n          data-fold-component=\"scroll-area\"\n          data-orientation={orientation}\n          data-disabled={disabled ? \"true\" : undefined}\n          className={cn(\"fold-scroll\", className)}\n          {...rest}\n        >\n          <div\n            ref={setViewportNode}\n            role={label ? \"region\" : undefined}\n            aria-label={label}\n            tabIndex={disabled ? -1 : 0}\n            onScroll={sync}\n            className={cn(\"fold-scroll-viewport\", viewportClassName)}\n          >\n            {contentChildren}\n          </div>\n\n          <div\n            ref={topLipRef}\n            className=\"fold-scroll-lip\"\n            data-edge=\"top\"\n            data-active={metrics.hasTop ? \"true\" : \"false\"}\n            aria-hidden=\"true\"\n          />\n          <div\n            ref={bottomLipRef}\n            className=\"fold-scroll-lip\"\n            data-edge=\"bottom\"\n            data-active={metrics.hasBottom ? \"true\" : \"false\"}\n            aria-hidden=\"true\"\n          />\n\n          {showVertical ? <FoldScrollBar orientation=\"vertical\" /> : null}\n          {showHorizontal ? <FoldScrollBar orientation=\"horizontal\" /> : null}\n          {customBars}\n        </div>\n      </ScrollAreaContext.Provider>\n    );\n  },\n);\n\nexport type FoldScrollBarProps = React.HTMLAttributes<HTMLDivElement> & {\n  /** Axis of the scrollbar track. Defaults to `\"vertical\"`. */\n  orientation?: \"vertical\" | \"horizontal\";\n};\n\n/**\n * Paper crease scrollbar track and thumb paired with `FoldScrollArea`.\n */\nexport const FoldScrollBar = React.forwardRef<HTMLDivElement, FoldScrollBarProps>(\n  function FoldScrollBar({ orientation = \"vertical\", className, ...rest }, ref) {\n    const ctx = React.useContext(ScrollAreaContext);\n    const trackRef = React.useRef<HTMLDivElement | null>(null);\n    const [dragging, setDragging] = React.useState(false);\n\n    const setTrackNode = React.useCallback(\n      (node: HTMLDivElement | null) => {\n        trackRef.current = node;\n        if (typeof ref === \"function\") ref(node);\n        else if (ref && \"current\" in ref) {\n          (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;\n        }\n      },\n      [ref],\n    );\n\n    const metrics = ctx?.metrics ?? EMPTY_METRICS;\n    const disabled = ctx?.disabled ?? false;\n    const isVertical = orientation === \"vertical\";\n    const maxScroll = isVertical ? metrics.maxTop : metrics.maxLeft;\n    const ratio = isVertical ? metrics.ratioY : metrics.ratioX;\n    const progress = isVertical ? metrics.progressY : metrics.progressX;\n    const scrollable = maxScroll > 1;\n\n    const thumbPercent = Math.max(14, ratio * 100);\n    const travelPercent = 100 - thumbPercent;\n    const thumbTranslatePercent =\n      thumbPercent > 0 ? (progress * travelPercent * 100) / thumbPercent : 0;\n\n    const thumbStyle: React.CSSProperties = isVertical\n      ? {\n          height: `${thumbPercent.toFixed(2)}%`,\n          transform: `translateY(${thumbTranslatePercent.toFixed(2)}%)`,\n        }\n      : {\n          width: `${thumbPercent.toFixed(2)}%`,\n          transform: `translateX(${(metrics.rtl ? -thumbTranslatePercent : thumbTranslatePercent).toFixed(2)}%)`,\n        };\n\n    const onThumbPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {\n      if (disabled || !ctx?.viewportRef.current || !trackRef.current || !scrollable) return;\n      e.preventDefault();\n      e.stopPropagation();\n      const viewport = ctx.viewportRef.current;\n      const trackRect = trackRef.current.getBoundingClientRect();\n      const trackSpan = isVertical ? trackRect.height : trackRect.width;\n      const thumbSpan = (thumbPercent / 100) * trackSpan;\n      const availableTrack = Math.max(1, trackSpan - thumbSpan);\n      const startCoord = isVertical ? e.clientY : e.clientX;\n      const startScroll = isVertical ? viewport.scrollTop : viewport.scrollLeft;\n      const sign = !isVertical && metrics.rtl ? -1 : 1;\n\n      setDragging(true);\n\n      const onMove = (ev: PointerEvent) => {\n        const delta = (isVertical ? ev.clientY : ev.clientX) - startCoord;\n        const nextOffset = (delta / availableTrack) * maxScroll;\n        if (isVertical) {\n          viewport.scrollTop = clamp(startScroll + nextOffset, 0, maxScroll);\n        } else if (metrics.rtl) {\n          viewport.scrollLeft = clamp(startScroll + nextOffset * sign, -maxScroll, 0);\n        } else {\n          viewport.scrollLeft = clamp(startScroll + nextOffset, 0, maxScroll);\n        }\n        ctx.sync();\n      };\n\n      const onUp = () => {\n        setDragging(false);\n        window.removeEventListener(\"pointermove\", onMove);\n        window.removeEventListener(\"pointerup\", onUp);\n        window.removeEventListener(\"pointercancel\", onUp);\n      };\n\n      window.addEventListener(\"pointermove\", onMove);\n      window.addEventListener(\"pointerup\", onUp);\n      window.addEventListener(\"pointercancel\", onUp);\n    };\n\n    const onTrackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {\n      if (disabled || !ctx?.viewportRef.current || !trackRef.current || !scrollable) return;\n      if (e.target !== trackRef.current) return;\n      const viewport = ctx.viewportRef.current;\n      const rect = trackRef.current.getBoundingClientRect();\n      if (isVertical) {\n        const p = clamp((e.clientY - rect.top) / Math.max(1, rect.height), 0, 1);\n        viewport.scrollTop = p * maxScroll;\n      } else {\n        const raw = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);\n        if (metrics.rtl) viewport.scrollLeft = -(1 - raw) * maxScroll;\n        else viewport.scrollLeft = raw * maxScroll;\n      }\n      ctx.sync();\n    };\n\n    return (\n      <div\n        ref={setTrackNode}\n        data-fold-scrollbar={orientation}\n        data-scrollable={scrollable ? \"true\" : \"false\"}\n        data-dragging={dragging ? \"true\" : undefined}\n        aria-hidden=\"true\"\n        onPointerDown={onTrackPointerDown}\n        className={cn(\"fold-scroll-bar\", className)}\n        {...rest}\n      >\n        <div\n          className=\"fold-scroll-thumb\"\n          style={thumbStyle}\n          onPointerDown={onThumbPointerDown}\n        />\n      </div>\n    );\n  },\n);\n",
+      "type": "registry:ui"
+    },
+    {
+      "path": "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+      "content": "\"use client\";\n\nimport * as React from \"react\";\n\n/** The paper mechanics every piece shares: a spring, a peeled corner, a chain of leaves and a row of pleats. */\nexport const still = () => typeof matchMedia === \"function\" && matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\nexport const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));\nconst rad = Math.PI / 180;\n\nexport type Spring = ReturnType<typeof spring>;\nexport function spring(from: number, draw: (x: number) => void, { k = 190, c = 25, eps = 0.001 } = {}) {\n  let x = from, v = 0, goal = from, raf = 0, last = 0;\n  const step = (now: number) => {\n    const dt = Math.min(0.032, (now - last) / 1000) / 4;\n    last = now;\n    for (let i = 0; i < 4; i++) { v += (k * (goal - x) - c * v) * dt; x += v * dt; }\n    if (Math.abs(goal - x) < eps && Math.abs(v) < eps * 20) { x = goal; v = 0; raf = 0; }\n    else raf = requestAnimationFrame(step);\n    draw(x);\n  };\n  const stop = () => { cancelAnimationFrame(raf); raf = 0; };\n  return {\n    get: () => x,\n    stop,\n    paint(next: typeof draw) { draw = next; },\n    /** Draws the current frame again, for new measurements; a running spring carries on. */\n    redraw() { draw(x); },\n    set(to: number) { stop(); goal = x = to; v = 0; draw(x); },\n    to(next: number) {\n      goal = next;\n      if (still()) { stop(); x = next; v = 0; draw(x); }\n      else if (!raf && x !== next) { last = performance.now(); raf = requestAnimationFrame(step); }\n    },\n  };\n}\n\n/** Follows `target`; `draw` paints each frame straight to the DOM. */\nexport function useSpring(target: number, draw: (x: number) => void, opts?: { k?: number; c?: number; eps?: number }) {\n  const [s] = React.useState(() => spring(target, draw, opts));\n  React.useLayoutEffect(() => s.paint(draw));\n  React.useLayoutEffect(() => { s.set(s.get()); return s.stop; }, [s]);\n  React.useEffect(() => s.to(target), [s, target]);\n  return s;\n}\n\ntype P = [number, number];\n/** The part of a polygon where `keep` is positive. */\nexport const cut = (poly: P[], keep: (p: P) => number): P[] =>\n  poly.flatMap((p, i) => {\n    const q = poly[(i + 1) % poly.length], a = keep(p), b = keep(q), out: P[] = a >= 0 ? [p] : [];\n    if (a >= 0 !== b >= 0) out.push([p[0] + ((q[0] - p[0]) * a) / (a - b), p[1] + ((q[1] - p[1]) * a) / (a - b)]);\n    return out;\n  });\n\n/** Pulls one corner of a sheet toward a point. The crease is where paper would really bend: halfway between the two. */\nexport function peeler(box: HTMLElement, under: HTMLElement, svg: SVGSVGElement) {\n  const [cast, flap, dim] = Array.from(svg.children) as SVGPolygonElement[];\n  let c: P = [1, 0], d: P = [0, 0], v: P = [0, 0], goal: P = [0, 0], next: { c: P; goal: P } | null = null;\n  let raf = 0, last = 0, sweep: { from: P; t0: number; done: () => void } | null = null;\n  const draw = () => {\n    const W = box.offsetWidth, H = box.offsetHeight, L = Math.hypot(d[0], d[1]);\n    svg.style.visibility = L < 0.6 ? \"hidden\" : \"visible\";\n    if (L < 0.6) { under.style.clipPath = \"polygon(0 0,0 0,0 0)\"; return; }\n    const n: P = [d[0] / L, d[1] / L], at = (p: P) => p[0] * n[0] + p[1] * n[1];\n    const m = at([c[0] * W, c[1] * H]) + L / 2, sheet: P[] = [[0, 0], [W, 0], [W, H], [0, H]];\n    const str = (poly: P[], unit = \"\", dx = 0, dy = 0) => poly.map((p) => `${(p[0] + dx).toFixed(1)}${unit} ${(p[1] + dy).toFixed(1)}${unit}`).join(\",\");\n    // The sheet under shows through where the corner has lifted away.\n    under.style.clipPath = `polygon(${str(cut(sheet, (p) => m - at(p)), \"px\") || \"0 0\"})`;\n    const over = cut(sheet, (p) => m - at(p)).map((p): P => { const k = 2 * (m - at(p)); return [p[0] + k * n[0], p[1] + k * n[1]]; });\n    svg.style.overflow = sweep ? \"hidden\" : \"visible\";\n    cast.setAttribute(\"points\", str(over, \"\", 3 * n[0], 3 * n[1] + 3));\n    flap.setAttribute(\"points\", str(over));\n    dim.setAttribute(\"points\", str(over));\n  };\n  const step = (now: number) => {\n    const dt = Math.min(0.032, (now - last) / 1000) / 4;\n    last = now;\n    raf = requestAnimationFrame(step);\n    if (sweep) {\n      const t = clamp((now - sweep.t0) / 520), e = t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;\n      const end: P = [(c[0] ? -1 : 1) * 2.02 * box.offsetWidth, (c[1] ? -1 : 1) * 2.02 * box.offsetHeight];\n      d = [sweep.from[0] + (end[0] - sweep.from[0]) * e, sweep.from[1] + (end[1] - sweep.from[1]) * e];\n      if (t === 1) { const { done } = sweep; sweep = null; done(); d = [0, 0]; v = [0, 0]; }\n    } else {\n      const to = next ? [0, 0] : goal;\n      for (let i = 0; i < 4; i++) for (const a of [0, 1] as const) { v[a] += (260 * (to[a] - d[a]) - 24 * v[a]) * dt; d[a] += v[a] * dt; }\n      // A sheet can't be pulled outward past its own corner.\n      for (const a of [0, 1] as const) if (d[a] * (c[a] ? -1 : 1) < 0) { d[a] = 0; v[a] = 0; }\n      if (next && Math.hypot(d[0], d[1]) < 6) { c = next.c; goal = next.goal; next = null; d = [0, 0]; v = [0, 0]; }\n      else if (!next && Math.hypot(d[0] - goal[0], d[1] - goal[1]) < 0.3 && Math.hypot(v[0], v[1]) < 3) { d = [...goal]; cancelAnimationFrame(raf); raf = 0; }\n    }\n    draw();\n  };\n  const go = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };\n  const pull = (corner: P, to: P) => {\n    if (sweep) return;\n    if (still()) { c = corner; d = [...to]; goal = to; draw(); return; }\n    if (corner[0] === c[0] && corner[1] === c[1]) { goal = to; next = null; } else next = { c: corner, goal: to };\n    go();\n  };\n  return {\n    stop() { cancelAnimationFrame(raf); raf = 0; },\n    pull,\n    rest: () => pull(next?.c ?? c, [0, 0]),\n    /** Lean the nearest corner toward the pointer. */\n    lean(x: number, y: number, press = false) {\n      const W = box.offsetWidth, H = box.offsetHeight, corner: P = [x > W / 2 ? 1 : 0, y > H / 2 ? 1 : 0];\n      let a = 12 + 0.4 * Math.abs(x - corner[0] * W), b = 12 + 0.55 * Math.abs(y - corner[1] * H);\n      const cap = Math.min(1, ((press ? 0.95 : 0.72) * H) / Math.hypot(a, b));\n      a *= cap; b *= cap;\n      pull(corner, [corner[0] ? -a : a, corner[1] ? -b : b]);\n    },\n    /** Turn the whole sheet over, starting at the lifted corner. */\n    sweep(done: () => void, corner?: P) {\n      if (sweep) return;\n      if (corner && (corner[0] !== c[0] || corner[1] !== c[1])) { c = corner; d = [0, 0]; v = [0, 0]; }\n      if (still()) { d = [0, 0]; goal = [0, 0]; draw(); done(); return; }\n      next = null; goal = [0, 0];\n      sweep = { from: [...d], t0: performance.now(), done };\n      go();\n    },\n  };\n}\n\nexport function Flap({ ref }: { ref: React.Ref<SVGSVGElement> }) {\n  return <svg ref={ref} className=\"fold-flap\" aria-hidden><polygon /><polygon /><polygon /></svg>;\n}\n\n/** Leaves joined end to end, each hinged to the one before. */\nexport function Leaves({ items, dir = \"down\", at, as: Tag = \"div\" }: { items: React.ReactNode[]; dir?: \"up\" | \"down\"; at: React.RefObject<(HTMLElement | null)[]>; as?: \"div\" | \"span\" }) {\n  const leaf = (i: number): React.ReactNode =>\n    i < items.length && (\n      <Tag role=\"none\" className=\"fold-leaf\" data-dir={dir} ref={(el: HTMLElement | null) => { at.current[i] = el; }}>\n        <Tag role=\"none\" className=\"fold-leaf-face\">{items[i]}</Tag>\n        <i className=\"fold-leaf-back\" aria-hidden />\n        {leaf(i + 1)}\n      </Tag>\n    );\n  return leaf(0);\n}\n/** 0 is a closed packet behind the first hinge, 1 is flat. Leaves let go one after another. */\nexport function unfold(leaves: (HTMLElement | null)[], count: number, p: number, dir: \"up\" | \"down\" = \"down\") {\n  const lag = 0.4, span = 1 + lag * (count - 1);\n  for (let i = 0; i < count; i++) {\n    const el = leaves[i];\n    if (!el) continue;\n    const t = clamp(p * span - lag * i), sign = (i % 2 ? 1 : -1) * (dir === \"up\" ? -1 : 1);\n    const a = (1 - t) * 178;\n    el.style.transform = a ? `rotateX(${(sign * a).toFixed(2)}deg)` : \"\";\n    el.style.setProperty(\"--dim\", (Math.sin(a * rad) * 0.32).toFixed(3));\n    el.style.visibility = p < 0.004 ? \"hidden\" : \"visible\";\n  }\n}\n\n/** Zigzag panels, end to end. Angles are in degrees from flat; returns the length they cover. */\nexport function pleat(panels: (HTMLElement | null)[], sizes: number[], angles: number[], axis: \"x\" | \"y\", raised = false) {\n  let at = 0, z = 0;\n  panels.forEach((el, i) => {\n    if (!el) return;\n    const away = (i % 2 === 0) !== raised, a = angles[i], r = a * rad;\n    const turn = axis === \"x\" ? `rotateY(${away ? a : -a}deg)` : `rotateX(${away ? -a : a}deg)`;\n    el.style.transform = axis === \"x\" ? `translate3d(${at.toFixed(2)}px,0,${z.toFixed(2)}px) ${turn}` : `translate3d(0,${at.toFixed(2)}px,${z.toFixed(2)}px) ${turn}`;\n    el.style.setProperty(\"--dim\", (Math.sin(r) * (away ? 0.42 : 0.14)).toFixed(3));\n    z += (away ? -1 : 1) * sizes[i] * Math.sin(r);\n    at += sizes[i] * Math.cos(r);\n  });\n  return at;\n}\n\n/** Content on pleats that pushes the page down as it opens. */\nexport function PleatBox({ open, children, className = \"\", ...rest }: { open: boolean; children: React.ReactNode[] } & Omit<React.ComponentProps<\"div\">, \"children\">) {\n  const box = React.useRef<HTMLDivElement>(null);\n  const panels = React.useRef<(HTMLElement | null)[]>([]);\n  const motion = useSpring(open ? 1 : 0, (p) => {\n    const el = box.current, a = Math.acos(clamp(p)) / rad;\n    if (!el) return;\n    el.style.height = `${pleat(panels.current, children.map((_, i) => panels.current[i]?.offsetHeight ?? 0), children.map(() => a), \"y\")}px`;\n    el.style.visibility = p < 0.004 ? \"hidden\" : \"visible\";\n  }, { k: 150, c: 23 });\n  // A narrower page wraps the words and makes a panel taller, so the pleats are laid out again.\n  React.useEffect(() => {\n    if (typeof ResizeObserver === \"undefined\") return;\n    const watch = new ResizeObserver(() => motion.redraw());\n    panels.current.forEach((panel) => panel && watch.observe(panel));\n    return () => watch.disconnect();\n  }, [motion, children.length]);\n  return (\n    <div {...rest} ref={box} inert={!open} className={`fold-pleats ${className}`}>\n      {children.map((c, i) => <div key={i} ref={(el) => { panels.current[i] = el; }} className=\"fold-pleat-panel\">{c}</div>)}\n    </div>\n  );\n}\n",
+      "type": "registry:lib"
+    }
+  ],
+  "cssVars": {
+    "light": {
+      "fold-face": "#a62c37",
+      "fold-back": "#a5c8d1",
+      "fold-on-back": "#111314"
+    },
+    "dark": {
+      "fold-face": "#d85a47",
+      "fold-back": "#86aba2",
+      "fold-on-back": "#111618"
+    }
+  },
+  "css": {
+    ":root": {
+      "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
+      "--fold-nav": "var(--nav, var(--fold-surface))",
+      "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
+      "--fold-ink": "var(--ink, var(--foreground, #111314))",
+      "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
+      "--fold-rule": "var(--rule, var(--border, #b29b6c))",
+      "--fold-rule-strong": "var(--rule-strong, var(--ink, var(--foreground, #111314)))",
+      "--fold-accent": "var(--primary, #a62c37)",
+      "--fold-accent-ink": "var(--primary-foreground, #f8f0df)",
+      "--fold-block-ink": "var(--block-1, #16202a)",
+      "--fold-on-ink": "var(--on-block-1, #f8f3e6)",
+      "--fold-block-2": "var(--block-2, #1f463d)",
+      "--fold-on-block-2": "var(--on-block-2, #f8f3e6)",
+      "--fold-block-3": "var(--block-3, #c99b49)",
+      "--fold-on-block-3": "var(--on-block-3, #111314)",
+      "--fold-crease": "17 19 20",
+      "--fold-lit": "var(--lit, 255 252 244)",
+      "--fold-shade": "var(--shade, 22 32 42)",
+      "--fold-grain": "1",
+      "--fold-speed": "1",
+      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+      "--fold-seam": "var(--seam, 6px)",
+      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))",
+      "--fold-sheet-dip": "rgb(var(--fold-shade) / 0.065)",
+      "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
+      "--fold-sheet-glint": "rgb(var(--fold-lit) / 0.08)",
+      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.3)"
+    },
+    ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
+      "--fold-surface": "#1b2026",
+      "--fold-nav": "#171c22",
+      "--fold-stage": "#242b33",
+      "--fold-ink": "#efe7d8",
+      "--fold-ink-muted": "#b7afa0",
+      "--fold-rule": "#3e4752",
+      "--fold-rule-strong": "#efe7d8",
+      "--fold-accent": "var(--primary, #e8735f)",
+      "--fold-accent-ink": "var(--primary-foreground, #14171a)",
+      "--fold-block-ink": "#11151a",
+      "--fold-on-ink": "#efe7d8",
+      "--fold-block-2": "#244d43",
+      "--fold-on-block-2": "#efe7d8",
+      "--fold-block-3": "#cfa252",
+      "--fold-on-block-3": "#14171a",
+      "--fold-crease": "0 0 0",
+      "--fold-lit": "255 250 240",
+      "--fold-shade": "0 0 0",
+      "--fold-grain": "0.25",
+      "--fold-sheet-dip": "rgb(0 0 0 / 0.24)",
+      "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.06)",
+      "--fold-sheet-glint": "transparent",
+      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.07)"
+    },
+    "@layer components": {
+      ".fold-flap": {
+        "position": "absolute",
+        "inset": "0",
+        "width": "100%",
+        "height": "100%",
+        "overflow": "visible",
+        "visibility": "hidden",
+        "pointer-events": "none"
+      },
+      ".fold-flap polygon": {
+        "fill": "rgb(var(--fold-shade) / 0.18)"
+      },
+      ".fold-flap polygon + polygon": {
+        "fill": "var(--fold-flap, var(--fold-back))",
+        "stroke": "rgb(var(--fold-shade) / 0.55)",
+        "stroke-width": "1",
+        "stroke-linejoin": "round"
+      },
+      ".fold-flap polygon + polygon + polygon": {
+        "fill": "rgb(var(--fold-shade) / 0.06)",
+        "stroke": "none"
+      },
+      ".fold-leaf": {
+        "position": "absolute",
+        "left": "0",
+        "right": "0",
+        "top": "100%",
+        "height": "var(--fold-leaf, 4.5rem)",
+        "transform-origin": "top",
+        "transform-style": "preserve-3d"
+      },
+      ".fold-leaf[data-dir=\"up\"]": {
+        "top": "auto",
+        "bottom": "100%",
+        "transform-origin": "bottom"
+      },
+      ".fold-leaf-face, .fold-leaf-back": {
+        "position": "absolute",
+        "inset": "0",
+        "backface-visibility": "hidden",
+        "border": "1px solid var(--fold-ink)"
+      },
+      ".fold-leaf-face": {
+        "background": "var(--fold-surface)",
+        "color": "var(--fold-ink)"
+      },
+      ".fold-leaf-back": {
+        "background": "var(--fold-back)",
+        "transform": "rotateX(180deg)"
+      },
+      ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+        "border-top-width": "0"
+      },
+      ".fold-leaf[data-dir=\"up\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
+        "border-bottom-width": "0"
+      },
+      ".fold-leaf-face::after, .fold-leaf-back::after, .fold-pleat-panel::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset": "0",
+        "background": "rgb(var(--fold-shade))",
+        "opacity": "var(--dim, 0)",
+        "pointer-events": "none"
+      },
+      ".fold-pleats": {
+        "position": "relative",
+        "perspective": "1100px"
+      },
+      ".fold-pleat-panel": {
+        "position": "absolute",
+        "inset-inline": "0",
+        "top": "0",
+        "height": "var(--fold-panel, 4rem)",
+        "display": "flex",
+        "align-items": "center",
+        "gap": "1.5rem",
+        "padding-inline": "1.5rem",
+        "transform-origin": "top",
+        "background": "var(--fold-surface)",
+        "border-inline": "1px solid var(--fold-ink)"
+      },
+      ".fold-scroll": {
+        "position": "relative",
+        "overflow": "hidden",
+        "background": "var(--fold-surface)",
+        "border": "1px solid var(--fold-rule)",
+        "border-radius": "0",
+        "perspective": "900px"
+      },
+      ".fold-scroll[data-disabled=\"true\"]": {
+        "opacity": "0.55"
+      },
+      ".fold-scroll-viewport": {
+        "width": "100%",
+        "height": "100%",
+        "overflow": "auto",
+        "scrollbar-width": "none",
+        "-ms-overflow-style": "none"
+      },
+      ".fold-scroll-viewport::-webkit-scrollbar": {
+        "display": "none"
+      },
+      ".fold-scroll[data-orientation=\"vertical\"] > .fold-scroll-viewport": {
+        "overflow-x": "hidden",
+        "overflow-y": "auto"
+      },
+      ".fold-scroll[data-orientation=\"horizontal\"] > .fold-scroll-viewport": {
+        "overflow-x": "auto",
+        "overflow-y": "hidden"
+      },
+      ".fold-scroll[data-disabled=\"true\"] > .fold-scroll-viewport": {
+        "overflow": "hidden"
+      },
+      ".fold-scroll-viewport:focus-visible": {
+        "outline": "2px solid var(--fold-accent)",
+        "outline-offset": "-2px"
+      },
+      ".fold-scroll-lip": {
+        "position": "absolute",
+        "inset-inline": "0",
+        "height": "7px",
+        "background": "var(--fold-back)",
+        "pointer-events": "none",
+        "z-index": "2",
+        "opacity": "0",
+        "will-change": "transform, opacity"
+      },
+      ".fold-scroll-lip[data-edge=\"top\"]": {
+        "top": "0",
+        "transform-origin": "top center",
+        "border-bottom": "1px solid var(--fold-rule)"
+      },
+      ".fold-scroll-lip[data-edge=\"bottom\"]": {
+        "bottom": "0",
+        "transform-origin": "bottom center",
+        "border-top": "1px solid var(--fold-rule)"
+      },
+      ".fold-scroll-bar": {
+        "position": "absolute",
+        "z-index": "3",
+        "user-select": "none",
+        "touch-action": "none",
+        "background": "transparent"
+      },
+      ".fold-scroll-bar[data-scrollable=\"false\"]": {
+        "opacity": "0",
+        "pointer-events": "none"
+      },
+      ".fold-scroll-bar[data-fold-scrollbar=\"vertical\"]": {
+        "inset-block": "0",
+        "inset-inline-end": "0",
+        "width": "14px",
+        "padding": "4px",
+        "border-inline-start": "1px solid var(--fold-rule)",
+        "background": "var(--fold-surface)"
+      },
+      ".fold-scroll-bar[data-fold-scrollbar=\"horizontal\"]": {
+        "inset-inline": "0",
+        "bottom": "0",
+        "height": "14px",
+        "padding": "4px",
+        "border-top": "1px solid var(--fold-rule)",
+        "background": "var(--fold-surface)"
+      },
+      ".fold-scroll-thumb": {
+        "position": "relative",
+        "border-radius": "0",
+        "background": "var(--fold-rule-strong)",
+        "cursor": "grab",
+        "will-change": "transform"
+      },
+      ".fold-scroll-bar[data-dragging=\"true\"] .fold-scroll-thumb": {
+        "cursor": "grabbing",
+        "background": "var(--fold-accent)"
+      },
+      ".fold-scroll-bar[data-fold-scrollbar=\"vertical\"] > .fold-scroll-thumb": {
+        "width": "100%",
+        "min-height": "1.75rem"
+      },
+      ".fold-scroll-bar[data-fold-scrollbar=\"horizontal\"] > .fold-scroll-thumb": {
+        "height": "100%",
+        "min-width": "1.75rem"
+      },
+      ".fold-scroll-bar[data-fold-scrollbar=\"vertical\"] > .fold-scroll-thumb::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset-block": "-14px",
+        "inset-inline-start": "-34px",
+        "inset-inline-end": "-4px"
+      },
+      ".fold-scroll-bar[data-fold-scrollbar=\"horizontal\"] > .fold-scroll-thumb::after": {
+        "content": "\"\"",
+        "position": "absolute",
+        "inset-inline": "-14px",
+        "inset-block-start": "-34px",
+        "inset-block-end": "-4px"
+      }
+    },
+    "@media (hover: hover)": {
+      ".fold-scroll-thumb:hover": {
+        "background": "var(--fold-accent)"
+      }
+    },
+    "@media (prefers-reduced-motion: reduce)": {
+      ".fold-scroll-lip": {
+        "transform": "none",
+        "transition": "opacity 180ms ease"
+      }
+    }
+  },
+  "type": "registry:ui"
+}

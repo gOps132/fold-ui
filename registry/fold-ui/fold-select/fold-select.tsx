@@ -4,7 +4,7 @@ import * as React from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { foldVars, Grain } from "@/registry/fold-ui/lib/fold-ui/fold-piece";
-import { useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { claimEscape, useOverlayTop, useReducedMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 import { Leaves, unfold, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
 
 export type FoldSelectOption = {
@@ -165,8 +165,7 @@ export function FoldSelect({
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       close(active);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
+    } else if (claimEscape(e)) {
       e.stopPropagation();
       close();
     } else if (e.key === "Tab") {
