@@ -241,6 +241,62 @@ async function phoneSettings(h) {
   noErrors(h, "canvas phone touch", errors);
 }
 
+/** A tap that drifts a few pixels is still a tap: nothing moves and Undo keeps what it had. */
+async function drifting(h, touch) {
+  const { page, errors } = await h.open("/playground", { width: 1280, touch });
+  const folds = page.locator(".c-fold");
+  await folds.first().waitFor();
+  const who = touch ? "touch" : "mouse";
+  const undo = page.getByRole("button", { name: "Undo" });
+  const places = () => folds.evaluateAll((els) => els.map((el) => ["left", "top", "width", "height"].map((side) => Math.round(parseFloat(el.style[side])))));
+  const unmoved = async (want) => JSON.stringify(await places()) === JSON.stringify(want);
+  const cdp = await page.context().newCDPSession(page);
+  const pull = async (locator, dx, dy) => {
+    const b = await locator.boundingBox();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    if (touch) {
+      const send = (type, t) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: x + dx * t, y: y + dy * t }] });
+      await send("touchStart", 0);
+      for (let step = 1; step <= 6; step++) await send("touchMove", step / 6);
+      await send("touchEnd", 1);
+    } else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y + dy, { steps: 6 });
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(400);
+  };
+  const grab = page.locator(".c-grab");
+  const start = await places();
+
+  await pull(grab.nth(1), 3, 2);
+  h.check(`${who}: a drifting tap does not move a piece`, await unmoved(start), JSON.stringify(await places()));
+  h.check(`${who}: and leaves nothing to undo`, await undo.isDisabled());
+  await pull(page.locator(".c-size"), 3, 2);
+  h.check(`${who}: a drifting tap on the corner does not resize`, await unmoved(start), JSON.stringify(await places()));
+  h.check(`${who}: and leaves nothing to undo after the corner`, await undo.isDisabled());
+
+  await pull(page.locator(".c-size"), 40, 30);
+  const resized = !(await unmoved(start));
+  await undo.click();
+  await page.waitForTimeout(400);
+  h.check(`${who}: one resize is one undo step`, resized && (await unmoved(start)) && (await undo.isDisabled()));
+
+  await pull(grab.nth(1), 40, 30);
+  const moved = !(await unmoved(start));
+  await undo.click();
+  await page.waitForTimeout(400);
+  h.check(`${who}: one drag is one undo step`, moved && (await unmoved(start)) && (await undo.isDisabled()));
+
+  await grab.nth(1).press("Delete");
+  await pull(grab.first(), 3, 2);
+  await undo.click();
+  await page.waitForTimeout(400);
+  h.check(`${who}: Undo after a drifting tap brings the deleted piece back`, (await folds.count()) === 3 && (await unmoved(start)), `${await folds.count()}`);
+  noErrors(h, `canvas drift ${who}`, errors);
+}
+
 /** Undo by button and keys, and the question before the sheet is cleared. */
 async function undoing(h) {
   const { page, errors } = await h.open("/playground", { width: 1280 });
@@ -299,6 +355,15 @@ async function undoing(h) {
   await ask.getByRole("button", { name: "Cancel" }).click();
   h.check("cancelling changes nothing", await same(start));
   h.check("focus goes back to the button", Boolean(await h.waitFor(() => clear.evaluate((el) => el === document.activeElement), { timeout: 3000 })));
+  await page.locator(".c-grab").nth(1).press("Delete");
+  await clear.click();
+  await ask.getByRole("button", { name: "Cancel" }).focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.waitForTimeout(400);
+  h.check("the undo shortcut does nothing while the question is open", (await folds.count()) === 2, `${await folds.count()}`);
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  if ((await folds.count()) === 2) await undo.click();
+  h.check("and works again once it is closed", await same(start));
   await clear.click();
   await ask.getByRole("button", { name: "Remove every piece" }).click();
   h.check("confirming empties the sheet", (await folds.count()) === 0);
@@ -713,6 +778,8 @@ export const FEATURES = [
       h.check("the sheet is kept after a reload", (await folds.count()) === 5, `${await folds.count()}`);
       noErrors(h, "canvas", errors);
 
+      await drifting(h, false);
+      await drifting(h, true);
       await undoing(h);
 
       const phone = await h.open("/playground", { width: 390 });

@@ -365,7 +365,7 @@ export function CanvasSettings({ board, printed, onChange, onClear }: {
           <li>Drag the sheet to pan. Ctrl and scroll to zoom.</li>
         </ul>
         <ul className="t-small hidden gap-1 text-ink-2 pointer-coarse:grid">
-          <li>Tap a piece to set it and fold it.</li>
+          <li>Tap a piece to set it. Fold it from there.</li>
           <li>Drag it to move it, or its corner to size it.</li>
           <li>Drag the sheet to pan. Pinch to zoom.</li>
         </ul>
