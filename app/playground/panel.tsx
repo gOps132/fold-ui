@@ -2,8 +2,13 @@
 
 import * as React from "react";
 import { ThemeSwitch } from "@/components/landing/theme-switch";
+import { FoldWord } from "@/components/fold-word";
 import {
-  GROUNDS, HEART, MARK, SIZE, STYLE_PARAMS, isWords, itemConfig, sceneOf, sceneSnippet,
+  FoldAlertDialog, FoldAlertDialogAction, FoldAlertDialogCancel, FoldAlertDialogContent, FoldAlertDialogDescription,
+  FoldAlertDialogFooter, FoldAlertDialogHeader, FoldAlertDialogTitle, FoldAlertDialogTrigger,
+} from "@/registry/fold-ui/fold-alert-dialog/fold-alert-dialog";
+import {
+  GROUNDS, HEART, STAR, SIZE, STYLE_PARAMS, isWords, itemConfig, sceneOf, sceneSnippet,
   type Board, type Colours, type Item,
 } from "@/lib/playground-canvas";
 import { download, savePicture } from "@/lib/save-fold";
@@ -28,8 +33,9 @@ const PAPER = new Set([
   "thickness", "grain", "damping", "response", "stagger",
 ]);
 /** Every way a line of text can fold, as one choice. */
-const WAYS = { strip: "Strips", sheet: "Sheet", fold: "Fold", cut: "Cut" } as const;
-const SHAPES = [{ name: "Mark", svg: MARK }, { name: "Heart", svg: HEART }];
+const WAYS = { strip: "Strips", sheet: "Sheet", fold: "Uncut paper", cut: "Cut paper" } as const;
+const GROUND_NAMES = { washi: "Textured", sheet: "Plain", stage: "Tinted" } as const;
+const SHAPES = [{ name: "Star", svg: STAR }, { name: "Heart", svg: HEART }];
 
 const words = (value: string) => value.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
@@ -110,20 +116,41 @@ export function CanvasSettings({ board, printed, onChange, onClear }: {
   return (
     <>
       <Group title="Canvas">
-        <p className="t-small text-ink-2">
-          Select a fold to set it. Drag to move it, pull its corner to size it, double click to fold.
-          Drag the sheet to pan; pinch or hold Ctrl and scroll to zoom.
-        </p>
+        <ul className="t-small grid gap-1 text-ink-2 pointer-coarse:hidden">
+          <li>Click a piece to set it.</li>
+          <li>Drag it to move it, or its corner to size it.</li>
+          <li>Double click it to fold or unfold.</li>
+          <li>Drag the sheet to pan. Ctrl and scroll to zoom.</li>
+        </ul>
+        <ul className="t-small hidden gap-1 text-ink-2 pointer-coarse:grid">
+          <li>Tap a piece to set it. Fold it from there.</li>
+          <li>Drag it to move it, or its corner to size it.</li>
+          <li>Drag the sheet to pan. Pinch to zoom.</li>
+        </ul>
         <div className="grid gap-1.5">
           <span className="t-small text-ink-2">Colours</span>
           <ThemeSwitch inline className="min-w-0" />
         </div>
-        <Choice label="Background" value={board.ground} options={GROUNDS} onChange={(ground) => onChange({ ...board, ground })} />
-        <Act data-line="" onClick={onClear} disabled={!board.items.length}>Remove every fold</Act>
+        <Choice label="Background" value={board.ground} options={GROUNDS} name={(ground) => GROUND_NAMES[ground]} onChange={(ground) => onChange({ ...board, ground })} />
+        <FoldAlertDialog>
+          <FoldAlertDialogTrigger asChild>
+            <Act data-line="" disabled={!board.items.length}>Remove every piece</Act>
+          </FoldAlertDialogTrigger>
+          <FoldAlertDialogContent>
+            <FoldAlertDialogHeader>
+              <FoldAlertDialogTitle>Remove every piece?</FoldAlertDialogTitle>
+              <FoldAlertDialogDescription>The sheet is left bare. Undo brings the pieces back.</FoldAlertDialogDescription>
+            </FoldAlertDialogHeader>
+            <FoldAlertDialogFooter>
+              <FoldAlertDialogCancel>Cancel</FoldAlertDialogCancel>
+              <FoldAlertDialogAction variant="destructive" onClick={onClear}>Remove every piece</FoldAlertDialogAction>
+            </FoldAlertDialogFooter>
+          </FoldAlertDialogContent>
+        </FoldAlertDialog>
       </Group>
       <Group title="Scene">
         <Copy
-          label="Every fold, where it sits"
+          label="Every piece, where it sits"
           sources={[
             { name: "React", code: () => sceneSnippet(board, printed) },
             { name: "JSON", code: () => JSON.stringify({ theme: printed.id, ...board }, null, 2) },
@@ -204,9 +231,11 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
 
   return (
     <>
-      <Group title={text ? "Words" : item.kind === "shape" ? "Shape" : "Chain"}>
+      <Group title={text ? "Text" : item.kind === "shape" ? "Shape" : "Sequence"}>
         <div className="flex flex-wrap gap-2">
-          <Act data-line="" onClick={() => handle()?.toggle()}>Fold or flatten</Act>
+          <Act data-line="" onClick={() => handle()?.toggle()}>
+            <FoldWord read={() => handle()?.at()} />
+          </Act>
           <Act data-line="" onClick={onDuplicate}>Duplicate</Act>
           <Act data-line="" onClick={onDelete}>Delete</Act>
         </div>
@@ -222,7 +251,7 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
             />
             <FontPicker id={`${id}-font`} value={item.font} onChange={(font) => onChange({ font })} />
             <Choice
-              label="Folds from"
+              label="Made from"
               value={item.method === "morph" ? item.morphMode : item.method}
               options={item.font ? (["fold", "cut"] as const) : (["strip", "sheet", "fold", "cut"] as const)}
               name={(way) => WAYS[way]}
@@ -243,7 +272,7 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
         {item.kind === "chain" && <Stops item={item} onChange={onChange} />}
         {!plain && (
           <>
-            {!text && <Choice label="Morph mode" value={item.morphMode} options={["fold", "cut"] as const} onChange={(morphMode) => onChange({ morphMode })} />}
+            {!text && <Choice label="Made from" value={item.morphMode} options={["fold", "cut"] as const} name={(way) => WAYS[way]} onChange={(morphMode) => onChange({ morphMode })} />}
             <Choice
               label="Start sheet"
               value={item.startShape}
@@ -289,7 +318,7 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
       </Group>
       <Group title="Take it with you">
         <Copy
-          label="This fold"
+          label="This piece"
           sources={[
             { name: "React", code: () => itemConfig(item, printed).react },
             { name: "JSON", code: () => itemConfig(item, printed).json },

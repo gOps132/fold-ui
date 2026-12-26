@@ -8,6 +8,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-field",
       name: "Field",
+      aliases: ["form field", "text field", "input field", "validation"],
       line: "The end flap folds over as the address comes right.",
       fold: { kind: "gate", axis: "x" },
       load: () => import("../demos/field"),
@@ -15,6 +16,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-form",
       name: "Form",
+      aliases: ["validation", "fieldset", "submit form"],
       line: "Ruled form fields whose validation notes unfold beneath the input.",
       fold: { kind: "envelope" },
       load: () => import("../demos/form"),
@@ -22,6 +24,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-label",
       name: "Label",
+      aliases: ["field label", "caption", "input label"],
       line: "Plain ink label tied directly to its control, with required and muted states.",
       fold: { kind: "crease", angle: -30 },
       load: () => import("../demos/label"),
@@ -29,6 +32,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-input",
       name: "Input",
+      aliases: ["text field", "text input", "textbox", "text box", "search input"],
       line: "A square paper text line with a scored rule and crisp focus edge.",
       fold: { kind: "gate", axis: "x" },
       load: () => import("../demos/input"),
@@ -36,6 +40,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-input-group",
       name: "Input Group",
+      aliases: ["text field", "input addon", "prefix input", "suffix input"],
       line: "An input flanked by ink prefixes, units, or actions along one ruled border.",
       fold: { kind: "gate", axis: "y" },
       load: () => import("../demos/input-group"),
@@ -43,6 +48,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-input-otp",
       name: "Input OTP",
+      aliases: ["pin", "pin code", "verification code", "one time password", "2fa"],
       line: "One paper cell per digit, turning over as each character is entered.",
       fold: { kind: "slats", axis: "y", count: 6, order: "first" },
       load: () => import("../demos/input-otp"),
@@ -50,6 +56,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-textarea",
       name: "Textarea",
+      aliases: ["text field", "multiline", "multi-line input", "text box", "notes"],
       line: "A ruled multi-line paper block for longer notes and messages.",
       fold: { kind: "book", from: "top" },
       load: () => import("../demos/textarea"),
@@ -57,6 +64,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-select",
       name: "Select",
+      aliases: ["dropdown", "picker", "listbox", "option list", "choice"],
       line: "The list opens above and below what you already chose.",
       fold: { kind: "slats", axis: "x", count: 5, order: "center" },
       load: () => import("../demos/select"),
@@ -64,6 +72,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-native-select",
       name: "Native Select",
+      aliases: ["dropdown", "html select", "picker"],
       line: "The browser's own select control dressed in square paper and ink.",
       fold: { kind: "crease", angle: 45 },
       load: () => import("../demos/native-select"),
@@ -71,6 +80,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-combobox",
       name: "Combobox",
+      aliases: ["autocomplete", "dropdown", "searchable select", "typeahead", "picker"],
       line: "A searchable input that unfolds matching choices right below the line.",
       fold: { kind: "slats", axis: "x", count: 5, order: "first" },
       load: () => import("../demos/combobox"),
@@ -78,6 +88,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-checkbox",
       name: "Checkbox",
+      aliases: ["check box", "tick", "multi select", "boolean"],
       line: "Four corners fold to the middle, and the red side shows.",
       fold: { kind: "crease", angle: 140 },
       load: () => import("../demos/checkbox"),
@@ -85,6 +96,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-radio-group",
       name: "Radio Group",
+      aliases: ["radio button", "single choice", "options"],
       line: "Exclusive choices marked by a folded corner that turns to ink.",
       fold: { kind: "crease", angle: 135 },
       load: () => import("../demos/radio-group"),
@@ -92,6 +104,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-switch",
       name: "Switch",
+      aliases: ["toggle switch", "on off", "boolean"],
       line: "One flap, two sides. Press it, or drag it across.",
       fold: { kind: "book", from: "left" },
       load: () => import("../demos/switch"),
@@ -99,6 +112,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-slider",
       name: "Slider",
+      aliases: ["range", "range input", "scrubber"],
       line: "A scored paper track with a hinged tab you can drag or step with keys.",
       fold: { kind: "gate", axis: "x" },
       load: () => import("../demos/slider"),
@@ -106,6 +120,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-number",
       name: "Number",
+      aliases: ["stepper", "counter", "numeric input", "quantity", "spinbutton"],
       line: "Reach for plus and the next number shows under the flap.",
       fold: { kind: "book", from: "top" },
       load: () => import("../demos/number"),
@@ -113,6 +128,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-calendar",
       name: "Calendar",
+      aliases: ["month view", "date grid", "schedule"],
       line: "The corner lifts to show next month. Press to turn the page.",
       fold: { kind: "book", from: "bottom" },
       load: () => import("../demos/calendar"),
@@ -120,6 +136,7 @@ export const formsGroup: ShowcaseGroup = {
     {
       id: "fold-date-picker",
       name: "Date Picker",
+      aliases: ["date input", "date field", "day picker"],
       line: "Press the date field to unfold a calendar page right beneath it.",
       fold: { kind: "envelope" },
       load: () => import("../demos/date-picker"),

@@ -13,12 +13,12 @@ const context = await browser.newContext({ viewport: { width: 1280, height: 900 
 const page = await context.newPage();
 
 await page.goto(`${BASE}/playground/editor`, { waitUntil: "networkidle" });
-await page.getByRole("button", { name: "Chain", exact: true }).click();
+await page.getByRole("button", { name: "Sequence", exact: true }).click();
 await page.waitForTimeout(350);
 
 // Helper: set exact chain targets in /playground/editor via UI controls.
 async function setChain(spec) {
-  await page.getByRole("button", { name: "Reset chain", exact: true }).click();
+  await page.getByRole("button", { name: "Reset sequence", exact: true }).click();
   await page.waitForTimeout(200);
   // Default chain is [0: Square, 1: Apple, 2: Letter A, 3: Heart, 4: Strip].
   // Remove down to 2 items, add desired items, then remove leftover defaults.
@@ -131,7 +131,7 @@ async function captureStrip(name, targets, progressList, cols = 6) {
 const p01 = Array.from({ length: 11 }, (_, i) => +(i / 10).toFixed(1));
 const p02 = Array.from({ length: 21 }, (_, i) => +(i / 10).toFixed(1));
 
-await page.getByLabel("Keep SVG colours").check();
+await page.getByLabel("Keep the drawing's colours").check();
 await page.waitForTimeout(200);
 
 await captureStrip("square-to-apple", ["Square", "Apple"], p01, 6);

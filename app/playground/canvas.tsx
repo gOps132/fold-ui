@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import {
-  addItem, duplicateItem, emptyBoard, fitView, parseBoard, removeItem, updateItem, zoomAt,
+  addItem, commit, duplicateItem, emptyBoard, fitView, parseBoard, removeItem, reveal, undo, updateItem, zoomAt,
   type Board, type Item, type Kind, type View,
 } from "@/lib/playground-canvas";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
@@ -14,7 +14,7 @@ const WIDE = "(min-width: 52rem)";
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: "text", label: "Text" },
   { kind: "shape", label: "Shape" },
-  { kind: "chain", label: "Chain" },
+  { kind: "chain", label: "Sequence" },
 ];
 
 function subscribe(change: () => void) {
@@ -75,7 +75,19 @@ function load() {
 }
 
 function Sheet({ active }: { active: boolean }) {
-  const [board, setBoard] = React.useState(load);
+  const [history, setHistory] = React.useState(() => ({ now: load(), past: [] as Board[] }));
+  const board = history.now;
+  // Each press, key or field entered starts a new gesture, and one gesture's changes to one thing undo together.
+  const gesture = React.useRef(0);
+  const newGesture = () => void gesture.current++;
+  const edit = (change: (board: Board) => Board, what: string) => {
+    const step = `${gesture.current} ${what}`;
+    setHistory((h) => commit(h, change(h.now), step));
+  };
+  const back = () => {
+    newGesture();
+    setHistory(undo);
+  };
   const [picked, setPicked] = React.useState<string>();
   const [panel, setPanel] = React.useState(() => matchMedia(WIDE).matches);
   const [added] = React.useState(() => new Set<string>());
@@ -91,7 +103,8 @@ function Sheet({ active }: { active: boolean }) {
 
   const { view, items } = board;
   const selected = items.find((item) => item.id === picked);
-  const setView = (next: (view: View) => View) => setBoard((b) => ({ ...b, view: next(b.view) }));
+  const setView = (next: (view: View) => View) =>
+    setHistory((h) => ({ ...h, now: { ...h.now, view: next(h.now.view) } }));
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
@@ -115,7 +128,7 @@ function Sheet({ active }: { active: boolean }) {
 
   const showAll = () => {
     const box = room();
-    setBoard((b) => ({ ...b, view: show(b, box.width, box.height) }));
+    setView(() => show(board, box.width, box.height));
   };
 
   React.useEffect(() => {
@@ -134,6 +147,24 @@ function Sheet({ active }: { active: boolean }) {
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
   }, [active]);
+
+  // On a phone the settings lie over the sheet, so a tap asks for them and the fold moves out from under.
+  const [opened, setOpened] = React.useState(0);
+  const several = React.useRef(false);
+  const open = () => {
+    if (matchMedia(WIDE).matches || several.current) return;
+    setPanel(true);
+    setOpened((n) => n + 1);
+  };
+  const showPicked = React.useEffectEvent(() => {
+    const item = board.items.find((i) => i.id === picked);
+    if (!item || matchMedia(WIDE).matches) return;
+    const box = room();
+    setView((v) => reveal(v, item, { left: 8, top: 120, right: box.width - 8, bottom: box.height - 8 }));
+  });
+  React.useLayoutEffect(() => {
+    if (panel) showPicked();
+  }, [panel, opened]);
 
   // Fingers or the mouse on the bare sheet: one pans, two pinch.
   const fingers = React.useRef(new Map<number, { x: number; y: number }>());
@@ -183,11 +214,12 @@ function Sheet({ active }: { active: boolean }) {
       next.view = show(next, box.width, box.height);
     }
     added.add(id);
-    setBoard(next);
+    newGesture();
+    edit(() => next, "add");
     setPicked(id);
   };
 
-  /** Folds or flattens everything. Paper off the screen is set there at once. */
+  /** Folds or unfolds everything. Paper off the screen is set there at once. */
   const all = (folded: boolean) => {
     const box = stage.current!.getBoundingClientRect();
     handles.current.forEach((handle) => {
@@ -199,9 +231,10 @@ function Sheet({ active }: { active: boolean }) {
     });
   };
 
-  const change = (id: string, next: Partial<Item>) => setBoard((b) => updateItem(b, id, next));
+  const change = (id: string, next: Partial<Item>) => edit((b) => updateItem(b, id, next), `${id} ${Object.keys(next).join()}`);
   const remove = (id: string) => {
-    setBoard((b) => removeItem(b, id));
+    newGesture();
+    edit((b) => removeItem(b, id), "remove");
     setPicked(undefined);
     stage.current?.focus();
   };
@@ -209,18 +242,42 @@ function Sheet({ active }: { active: boolean }) {
     const next = duplicateItem(board, id);
     const copy = next.items.at(-1)!.id;
     added.add(copy);
-    setBoard(next);
+    newGesture();
+    edit(() => next, "duplicate");
     setPicked(copy);
   };
 
+  // The usual shortcut, except in a field, where it takes back the typing.
+  React.useEffect(() => {
+    if (!active) return;
+    const keys = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "z" || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || typing(e.target)) return;
+      e.preventDefault();
+      // An open question is answered first.
+      if (!document.querySelector('[data-slot="alert-dialog-overlay"][data-state="open"]')) back();
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, [active]);
+
   return (
-    <div className="c-board" data-ground={board.ground}>
+    <div
+      className="c-board"
+      data-ground={board.ground}
+      onPointerDownCapture={newGesture}
+      onClickCapture={newGesture}
+      // A held key is one movement.
+      onKeyDownCapture={(e) => {
+        if (!e.repeat && !typing(e.target)) newGesture();
+      }}
+    >
       <div
         ref={stage}
         className="c-stage"
         tabIndex={-1}
         role="region"
-        aria-label={`Canvas with ${items.length} ${items.length === 1 ? "fold" : "folds"}`}
+        aria-label={`Canvas with ${items.length} ${items.length === 1 ? "piece" : "pieces"}`}
+        onPointerDownCapture={(e) => (several.current = !e.isPrimary)}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -234,6 +291,7 @@ function Sheet({ active }: { active: boolean }) {
             active={active}
             selected={item.id === picked}
             onSelect={() => setPicked(item.id)}
+            onTap={open}
             onClear={() => setPicked(undefined)}
             onChange={(next) => change(item.id, next)}
             onRemove={() => remove(item.id)}
@@ -243,7 +301,7 @@ function Sheet({ active }: { active: boolean }) {
             <Paper item={item} paper={paper} fresh={added.has(item.id)} active={active} register={register} />
           </Frame>
         ))}
-        {!items.length && <p className="c-empty">The sheet is bare. Add text, a shape or a chain.</p>}
+        {!items.length && <p className="c-empty">The sheet is bare. Add text, a shape or a sequence.</p>}
       </div>
 
       <div className="c-bar c-tools" role="toolbar" aria-label="Add and fold">
@@ -253,10 +311,11 @@ function Sheet({ active }: { active: boolean }) {
           </button>
         ))}
         <button type="button" className="c-tool target" onClick={() => all(true)}>Fold all</button>
-        <button type="button" className="c-tool target" onClick={() => all(false)}>Flatten all</button>
+        <button type="button" className="c-tool target" onClick={() => all(false)}>Unfold all</button>
       </div>
 
-      <div className="c-bar c-zoom" role="toolbar" aria-label="Zoom">
+      <div className="c-bar c-zoom" role="toolbar" aria-label="Undo and zoom">
+        <button type="button" className="c-tool target" disabled={!history.past.length} onClick={back}>Undo</button>
         <button type="button" className="c-tool target" aria-label="Zoom out" onClick={() => zoomBy(0.8)}>−</button>
         <button type="button" className="c-tool target" aria-label="Zoom to 100%" onClick={() => zoomBy(1 / view.zoom)}>
           {Math.round(view.zoom * 100)}%
@@ -284,9 +343,12 @@ function Sheet({ active }: { active: boolean }) {
             <CanvasSettings
               board={board}
               printed={printed}
-              onChange={setBoard}
+              onChange={(next) => edit(() => next, "canvas")}
               onClear={() => {
-                if (window.confirm("Remove every fold from the sheet?")) setBoard((b) => ({ ...b, items: [] }));
+                newGesture();
+                edit((b) => ({ ...b, items: [] }), "clear");
+                // The button that asked is off now, so the sheet takes the focus.
+                requestAnimationFrame(() => stage.current?.focus());
               }}
             />
           )}
@@ -296,17 +358,23 @@ function Sheet({ active }: { active: boolean }) {
   );
 }
 
+/** Whether a key press belongs to a field with its own undo. */
+const typing = (target: EventTarget | null) =>
+  target instanceof HTMLElement && target.matches("textarea, [contenteditable], input:not([type=range], [type=checkbox], [type=color])");
+
 const describe = (item: Item) =>
-  item.kind === "text" ? `Text fold: ${item.text || "empty"}` : item.kind === "shape" ? "Shape fold" : `Chain of ${item.chain.length} shapes`;
+  item.kind === "text" ? `Text piece: ${item.text || "empty"}` : item.kind === "shape" ? "Shape piece" : `Sequence of ${item.chain.length} shapes`;
 
 /** One fold's place on the sheet: it is selected, moved and sized here, above the paper. */
-function Frame({ item, view, active, selected, children, onSelect, onClear, onChange, onRemove, onDuplicate, onToggle }: {
+function Frame({ item, view, active, selected, children, onSelect, onTap, onClear, onChange, onRemove, onDuplicate, onToggle }: {
   item: Item;
   view: View;
   active: boolean;
   selected: boolean;
   children: React.ReactNode;
   onSelect: () => void;
+  /** A click or a tap that did not drag. */
+  onTap: () => void;
   onClear: () => void;
   onChange: (change: Partial<Item>) => void;
   onRemove: () => void;
@@ -314,17 +382,22 @@ function Frame({ item, view, active, selected, children, onSelect, onClear, onCh
   onToggle: () => void;
 }) {
   const drag = React.useRef<{ id: number; x: number; y: number; from: Item; size: boolean }>(null);
+  const dragged = React.useRef(false);
   const start = (e: React.PointerEvent<HTMLElement>, size: boolean) => {
     if (!active) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: item, size };
+    dragged.current = false;
     onSelect();
   };
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
+    // A finger is never quite still, so a few pixels are still a tap.
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) dragged.current = true;
+    if (!dragged.current) return;
     const dx = (e.clientX - d.x) / view.zoom;
     const dy = (e.clientY - d.y) / view.zoom;
     onChange(d.size ? { w: Math.round(d.from.w + dx), h: Math.round(d.from.h + dy) } : { x: Math.round(d.from.x + dx), y: Math.round(d.from.y + dy) });
@@ -365,7 +438,11 @@ function Frame({ item, view, active, selected, children, onSelect, onClear, onCh
         onPointerCancel={end}
         onDoubleClick={onToggle}
         onKeyDown={keys}
-        onClick={onSelect}
+        onClick={() => {
+          onSelect();
+          if (!dragged.current) onTap();
+          dragged.current = false;
+        }}
       />
       {selected && (
         <span

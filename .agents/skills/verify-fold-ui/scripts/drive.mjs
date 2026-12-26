@@ -82,9 +82,10 @@ for (const feature of selected) {
       return file;
     },
     // Fresh browser context at a given viewport, with console and page errors collected.
-    async open(path, { width = 1280, height = 900, reduced = false } = {}) {
+    async open(path, { width = 1280, height = 900, reduced = false, touch = false } = {}) {
       const context = await browser.newContext({
         viewport: { width, height },
+        hasTouch: touch,
         reducedMotion: reduced ? "reduce" : "no-preference",
       });
       contexts.push(context);

@@ -77,6 +77,301 @@ async function settleCanvas(page, selector, { timeout = 12000, interval = 200, s
 const noErrors = (h, name, errors) =>
   h.check(`${name}: no console or page errors`, errors.length === 0, errors.join(" / "));
 
+// What a press does to the single fold editor: the lowest and last progress it reads, and how many
+// different pictures the paper showed on the way.
+async function watchPreview(page, press, wait = 2500) {
+  await page.evaluate(() => {
+    const output = document.querySelector("output");
+    const paper = document.querySelector('section[aria-label="Preview"] canvas');
+    const seen = (window.__seen = { read: [], pictures: new Set([paper.toDataURL()]) });
+    seen.observer = new MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) seen.read.push(parseFloat(n.textContent));
+    });
+    seen.observer.observe(output, { childList: true });
+    const frame = () => {
+      seen.pictures.add(paper.toDataURL());
+      if (window.__seen === seen) requestAnimationFrame(frame);
+    };
+    frame();
+  });
+  await press();
+  await page.waitForTimeout(wait);
+  return page.evaluate(() => {
+    const { read, pictures, observer } = window.__seen;
+    observer.disconnect();
+    delete window.__seen;
+    return { low: Math.min(...read), end: read.at(-1), pictures: pictures.size };
+  });
+}
+
+/** Every preset, the one already chosen and Play at 100% fold the paper again from flat. */
+async function replays(h, page, tag = "") {
+  const preview = page.locator('section[aria-label="Preview"]');
+  const full = () => h.waitFor(async () => (await page.locator("output").first().textContent()).trim() === "100%", { timeout: 8000 });
+  await full();
+  const presets = page.getByRole("region", { name: "Presets", exact: true }).getByRole("button");
+  const names = await presets.allTextContents();
+  const failed = [];
+  for (const name of [...names, names.at(-1)]) {
+    await full();
+    const got = await watchPreview(page, () => page.getByRole("region", { name: "Presets", exact: true }).getByRole("button", { name, exact: true }).click());
+    if (!(got.low < 50 && got.end === 100 && got.pictures > 2)) failed.push(`${name} ${JSON.stringify(got)}`);
+  }
+  h.check(`${tag}every preset, chosen again too, replays the fold and ends folded`, !failed.length && names.length === 8, failed.join("; ") || names.join(", "));
+
+  await full();
+  const played = await watchPreview(page, () => preview.getByRole("button", { name: "Play", exact: true }).click());
+  h.check(`${tag}Play at 100% folds again from flat`, played.low < 50 && played.end === 100 && played.pictures > 2, JSON.stringify(played));
+
+  // Presets picked faster than a fold takes still end in one fold, folded and still.
+  for (const name of names) await page.getByRole("region", { name: "Presets", exact: true }).getByRole("button", { name, exact: true }).click();
+  const after = await full();
+  const still = await settleCanvas(page, 'section[aria-label="Preview"] canvas', { timeout: 8000 });
+  h.check(`${tag}quick preset choosing ends folded and still`, Boolean(after) && still.settled, `settled=${still.settled}`);
+}
+
+/** Every label says what the visitor will see, and one thing has one name. */
+async function plainWords(h) {
+  const OLD = /\b(chains?|washi|stage|morph mode|envelope|stretch paper|non-physical|conserves|every step|two shapes|mistakes|the element|single fold|every fold|this fold|folds from)\b/i;
+  /** What can be read or heard, without the code the page shows. */
+  const said = (page) => page.evaluate(() => {
+    for (const el of document.querySelectorAll("pre, code, textarea")) el.style.display = "none";
+    const names = [...document.querySelectorAll("[aria-label]")].map((el) => el.getAttribute("aria-label"));
+    return [document.body.innerText, ...names].join("\n");
+  });
+  const clean = async (page, where) => {
+    const old = (await said(page)).split("\n").filter((line) => OLD.test(line));
+    h.check(`${where}: no words only the engine's authors know`, old.length === 0, old.join(" | "));
+  };
+
+  const home = await h.open("/", { width: 1280 });
+  await home.page.getByRole("button", { name: "Typo warnings" }).scrollIntoViewIfNeeded().catch(() => {});
+  for (const name of ["Colours per step", "Star to ring", "Typo warnings"])
+    h.check(`the home page sample "${name}" says what it shows`, (await home.page.getByRole("button", { name, exact: true }).count()) === 1);
+  h.check("the home page names the HTML element", (await home.page.getByRole("heading", { name: "The HTML element" }).count()) === 1);
+  await clean(home.page, "home");
+
+  for (const touch of [false, true]) {
+    const { page } = await h.open("/playground", touch ? { width: 390, height: 844, touch } : { width: 1280 });
+    await page.locator(".c-grab").first().waitFor();
+    const settings = page.getByRole("complementary", { name: "Settings" });
+    if (!(await settings.count())) await page.getByRole("button", { name: "Settings" }).click();
+    const lines = (await settings.getByRole("listitem").allInnerTexts()).filter(Boolean);
+    const how = lines.join(" ");
+    h.check(`${touch ? "touch" : "mouse"}: the canvas instructions are short lines`,
+      lines.length >= 3 && lines.every((line) => line.length <= 60), JSON.stringify(lines));
+    h.check(`${touch ? "touch" : "mouse"}: they speak only of it`,
+      touch ? /\btap\b/i.test(how) && !/click|ctrl|scroll|mouse/i.test(how) : /click/i.test(how) && !/\btap\b|pinch/i.test(how), how);
+    if (!touch) {
+      for (const name of ["Textured", "Plain", "Tinted"])
+        h.check(`the background "${name}" says how it looks`, (await settings.getByRole("button", { name, exact: true }).count()) === 1);
+      await clean(page, "canvas");
+      await page.locator(".c-grab").nth(2).click();
+      h.check("the third piece is a sequence", (await settings.getByRole("heading", { name: "Sequence" }).count()) === 1);
+      await clean(page, "canvas sequence settings");
+    }
+  }
+
+  const { page } = await h.open("/playground/editor", { width: 1280 });
+  await page.locator('section[aria-label="Preview"] canvas').waitFor();
+  h.check("the second tab is named for what it holds", (await page.getByRole("tab", { name: "One piece", exact: true }).count()) === 1);
+  for (const source of ["Sequence", "SVG"]) {
+    await page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: source, exact: true }).click();
+    await clean(page, `editor, ${source}`);
+  }
+}
+
+/** On a phone: Install in the nav, a tap opens a fold's settings, and no other gesture does. */
+async function phoneSettings(h) {
+  for (const path of ["/", "/playground", "/playground/editor"]) {
+    const { page } = await h.open(path, { width: 390, height: 844 });
+    const links = page.getByRole("navigation", { name: "Main" }).getByRole("link");
+    const boxes = await links.evaluateAll((els) => els.map((el) => [el.textContent.trim() || el.ariaLabel, el.getBoundingClientRect().toJSON()]));
+    h.check(`390px ${path}: every nav link, Install too, is a 44px target on screen`,
+      boxes.some(([name]) => name === "Install") && boxes.every(([, b]) => b.width >= 44 && b.height >= 44 && b.left >= 0 && b.right <= 390),
+      JSON.stringify(boxes.map(([n, b]) => [n, Math.round(b.left), Math.round(b.width), Math.round(b.height)])));
+    h.check(`390px ${path}: no sideways scroll with Install`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+
+  const { page, errors } = await h.open("/playground", { width: 390, height: 844, touch: true });
+  const folds = page.locator(".c-grab");
+  await folds.first().waitFor();
+  const settings = page.getByRole("complementary", { name: "Settings" });
+  const cdp = await page.context().newCDPSession(page);
+  const middle = async (locator) => {
+    const b = await locator.boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  /** Each finger goes from its first point to its second, all down together. */
+  const swipe = async (...fingers) => {
+    const at = (t) => fingers.map(([a, b], id) => ({ id, x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }));
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+    for (let step = 1; step <= 6; step++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(step / 6) });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(400);
+  };
+  const by = (p, dx, dy) => ({ x: p.x + dx, y: p.y + dy });
+
+  let at = await middle(folds.nth(1));
+  await swipe([at, by(at, 40, 30)]);
+  h.check("390px: dragging a fold leaves the settings closed", (await settings.count()) === 0);
+  const bare = { x: 30, y: 760 };
+  await swipe([bare, by(bare, 0, -30)]);
+  h.check("390px: panning leaves the settings closed", (await settings.count()) === 0);
+  at = await middle(folds.nth(1));
+  await swipe([at, at], [bare, by(bare, 60, -60)]);
+  h.check("390px: pinching leaves the settings closed", (await settings.count()) === 0);
+  await page.getByRole("button", { name: "Show all" }).tap();
+
+  await folds.nth(1).tap();
+  await page.waitForTimeout(500);
+  h.check("390px: tapping a fold opens its settings",
+    (await settings.count()) === 1 && (await settings.getByRole("heading", { name: "Shape" }).count()) === 1);
+  const inSight = async () => {
+    const fold = await folds.nth(1).boundingBox();
+    const sheet = await settings.boundingBox();
+    const bars = await page.locator(".c-zoom").boundingBox();
+    return [fold.y >= bars.y + bars.height - 1 && fold.y + fold.height <= sheet.y + 1 && fold.x >= -1 && fold.x + fold.width <= 391,
+      JSON.stringify({ fold, sheet: sheet.y, bars: bars.y + bars.height })];
+  };
+  if (await settings.count()) h.check("390px: the selected fold stays in sight above its settings", ...(await inSight()));
+  await h.shot(page, "phone-fold-settings");
+  await page.getByRole("button", { name: "Settings" }).tap();
+  h.check("390px: closing the settings returns to the canvas", (await settings.count()) === 0 && (await folds.count()) === 3);
+  noErrors(h, "canvas phone touch", errors);
+}
+
+/** A tap that drifts a few pixels is still a tap: nothing moves and Undo keeps what it had. */
+async function drifting(h, touch) {
+  const { page, errors } = await h.open("/playground", { width: 1280, touch });
+  const folds = page.locator(".c-fold");
+  await folds.first().waitFor();
+  const who = touch ? "touch" : "mouse";
+  const undo = page.getByRole("button", { name: "Undo" });
+  const places = () => folds.evaluateAll((els) => els.map((el) => ["left", "top", "width", "height"].map((side) => Math.round(parseFloat(el.style[side])))));
+  const unmoved = async (want) => JSON.stringify(await places()) === JSON.stringify(want);
+  const cdp = await page.context().newCDPSession(page);
+  const pull = async (locator, dx, dy) => {
+    const b = await locator.boundingBox();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    if (touch) {
+      const send = (type, t) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: x + dx * t, y: y + dy * t }] });
+      await send("touchStart", 0);
+      for (let step = 1; step <= 6; step++) await send("touchMove", step / 6);
+      await send("touchEnd", 1);
+    } else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y + dy, { steps: 6 });
+      await page.mouse.up();
+    }
+    await page.waitForTimeout(400);
+  };
+  const grab = page.locator(".c-grab");
+  const start = await places();
+
+  await pull(grab.nth(1), 3, 2);
+  h.check(`${who}: a drifting tap does not move a piece`, await unmoved(start), JSON.stringify(await places()));
+  h.check(`${who}: and leaves nothing to undo`, await undo.isDisabled());
+  await pull(page.locator(".c-size"), 3, 2);
+  h.check(`${who}: a drifting tap on the corner does not resize`, await unmoved(start), JSON.stringify(await places()));
+  h.check(`${who}: and leaves nothing to undo after the corner`, await undo.isDisabled());
+
+  await pull(page.locator(".c-size"), 40, 30);
+  const resized = !(await unmoved(start));
+  await undo.click();
+  await page.waitForTimeout(400);
+  h.check(`${who}: one resize is one undo step`, resized && (await unmoved(start)) && (await undo.isDisabled()));
+
+  await pull(grab.nth(1), 40, 30);
+  const moved = !(await unmoved(start));
+  await undo.click();
+  await page.waitForTimeout(400);
+  h.check(`${who}: one drag is one undo step`, moved && (await unmoved(start)) && (await undo.isDisabled()));
+
+  await grab.nth(1).press("Delete");
+  await pull(grab.first(), 3, 2);
+  await undo.click();
+  await page.waitForTimeout(400);
+  h.check(`${who}: Undo after a drifting tap brings the deleted piece back`, (await folds.count()) === 3 && (await unmoved(start)), `${await folds.count()}`);
+  noErrors(h, `canvas drift ${who}`, errors);
+}
+
+/** Undo by button and keys, and the question before the sheet is cleared. */
+async function undoing(h) {
+  const { page, errors } = await h.open("/playground", { width: 1280 });
+  const folds = page.locator(".c-fold");
+  await folds.first().waitFor();
+  const settings = page.getByRole("complementary", { name: "Settings" });
+  const undo = page.getByRole("button", { name: "Undo" });
+  if (!(await undo.count())) return h.check("there is an Undo button", false);
+  const places = () => folds.evaluateAll((els) => els.map((el) => ["left", "top", "width", "height"].map((side) => Math.round(parseFloat(el.style[side])))));
+  const same = async (want) => Boolean(await h.waitFor(async () => JSON.stringify(await places()) === JSON.stringify(want), { timeout: 3000 }));
+  h.check("Undo is unavailable with nothing to undo", await undo.isDisabled());
+  const start = await places();
+
+  await page.locator(".c-grab").nth(1).press("Delete");
+  h.check("a fold is deleted", (await folds.count()) === 2);
+  await undo.click();
+  h.check("Undo brings the deleted fold back in its place", await same(start));
+
+  const box = await folds.first().boundingBox();
+  await page.mouse.move(box.x + 30, box.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 90, box.y + 60, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.press("ControlOrMeta+z");
+  h.check("one undo takes back one whole drag", await same(start));
+  h.check("and there is nothing left to undo", await undo.isDisabled());
+
+  await page.locator(".c-grab").first().click();
+  const width = settings.getByRole("slider", { name: "Width", exact: true });
+  const track = await width.boundingBox();
+  await page.mouse.move(track.x + track.width * 0.3, track.y + track.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(track.x + track.width * 0.6, track.y + track.height / 2, { steps: 8 });
+  await page.mouse.up();
+  const sized = !(await same(start));
+  await undo.click();
+  h.check("one undo takes back one whole slider movement", sized && (await same(start)));
+
+  const text = settings.getByRole("textbox", { name: "Text", exact: true });
+  await text.click();
+  await text.press("End");
+  await page.keyboard.type("x");
+  await page.keyboard.press("ControlOrMeta+z");
+  h.check("in a field the shortcut undoes the typing, not the canvas", (await text.inputValue()) === "Fold");
+
+  await page.locator(".c-stage").click({ position: { x: 5, y: 400 } });
+  const clear = settings.getByRole("button", { name: "Remove every piece" });
+  let native = false;
+  page.once("dialog", (d) => { native = true; d.dismiss(); });
+  await clear.click();
+  const ask = page.getByRole("alertdialog");
+  h.check("removing every fold asks in the fold-ui Alert Dialog", !native && (await ask.isVisible()));
+  if (native || !(await ask.isVisible())) return;
+  await page.waitForTimeout(800);
+  await h.shot(page, "remove-every");
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  h.check("cancelling changes nothing", await same(start));
+  h.check("focus goes back to the button", Boolean(await h.waitFor(() => clear.evaluate((el) => el === document.activeElement), { timeout: 3000 })));
+  await page.locator(".c-grab").nth(1).press("Delete");
+  await clear.click();
+  await ask.getByRole("button", { name: "Cancel" }).focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.waitForTimeout(400);
+  h.check("the undo shortcut does nothing while the question is open", (await folds.count()) === 2, `${await folds.count()}`);
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  if ((await folds.count()) === 2) await undo.click();
+  h.check("and works again once it is closed", await same(start));
+  await clear.click();
+  await ask.getByRole("button", { name: "Remove every piece" }).click();
+  h.check("confirming empties the sheet", (await folds.count()) === 0);
+  await undo.click();
+  h.check("and Undo brings every fold back", await same(start));
+  noErrors(h, "canvas undo", errors);
+}
+
 export const FEATURES = [
   {
     slug: "landing-page",
@@ -385,7 +680,7 @@ export const FEATURES = [
     title: "Origami SVG: samples, markup input, fallback message, OrigamiSvg toggle",
     async run(h) {
       const { page, errors } = await h.open("/playground/editor", { width: 1280 });
-      await page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true }).click();
+      await page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: "SVG", exact: true }).click();
       const live = page.locator('[aria-live="polite"]').filter({ hasText: /panels/ }).first();
 
       const ring = page.getByRole("list", { name: "Shapes" }).getByRole("button", { name: "Ring", exact: true });
@@ -430,8 +725,8 @@ export const FEATURES = [
       const folds = page.locator(".c-fold");
       await folds.first().waitFor();
       h.check("a first visit shows three folds", (await folds.count()) === 3, `${await folds.count()}`);
-      for (const name of ["Add text", "Add shape", "Add chain"]) await page.getByRole("button", { name }).click();
-      h.check("the toolbar adds text, a shape and a chain", (await folds.count()) === 6, `${await folds.count()}`);
+      for (const name of ["Add text", "Add shape", "Add sequence"]) await page.getByRole("button", { name }).click();
+      h.check("the toolbar adds text, a shape and a sequence", (await folds.count()) === 6, `${await folds.count()}`);
       const sheet = await page.locator(".c-stage").boundingBox();
       const panel = await page.getByRole("complementary", { name: "Settings" }).boundingBox();
       const boxes = await folds.evaluateAll((els) => els.slice(3).map((el) => el.getBoundingClientRect().toJSON()));
@@ -448,15 +743,26 @@ export const FEATURES = [
       h.check("dragging moves a fold", Math.abs(moved.x - chain.x - 40) < 2 && Math.abs(moved.y - chain.y - 20) < 2);
 
       const settings = page.getByRole("complementary", { name: "Settings" });
-      h.check("the selected fold has its settings", (await settings.getByRole("heading", { name: "Chain" }).count()) === 1);
+      h.check("the selected fold has its settings", (await settings.getByRole("heading", { name: "Sequence" }).count()) === 1);
       await settings.getByRole("button", { name: "Copy React" }).click();
       const code = () => settings.locator(".c-code").textContent();
       h.check("its React code is shown", /<OrigamiChain/.test((await code()) ?? ""));
 
-      await page.getByRole("button", { name: "Flatten all" }).click();
+      // The chain is still the selected fold.
+      const own = settings.locator(".p-group button", { hasText: "Unfold" });
+      const offered = async (word) => Boolean(await h.waitFor(async () => (await own.innerText()).trim() === word, { timeout: 8000 }));
+      h.check("the folded chain offers to unfold", await offered("Unfold"));
+      await page.getByRole("button", { name: "Unfold all" }).click();
+      h.check("unfolding all turns the word to Fold", await offered("Fold"));
       await page.waitForTimeout(2500);
       await h.shot(page, "flat");
-      await page.getByRole("button", { name: "Fold all" }).click();
+      await page.getByRole("button", { name: "Fold all", exact: true }).click();
+      h.check("folding all turns it back", await offered("Unfold"));
+      await own.click();
+      h.check("its own button unfolds it", await offered("Fold"));
+      await page.waitForTimeout(2500);
+      await own.click();
+      h.check("and folds it again", await offered("Unfold"));
       await page.waitForTimeout(3000);
       await h.shot(page, "folded");
 
@@ -472,6 +778,10 @@ export const FEATURES = [
       h.check("the sheet is kept after a reload", (await folds.count()) === 5, `${await folds.count()}`);
       noErrors(h, "canvas", errors);
 
+      await drifting(h, false);
+      await drifting(h, true);
+      await undoing(h);
+
       const phone = await h.open("/playground", { width: 390 });
       await phone.page.locator(".c-fold").first().waitFor();
       h.check("390px: the settings start closed", (await phone.page.getByRole("complementary", { name: "Settings" }).count()) === 0);
@@ -481,6 +791,9 @@ export const FEATURES = [
       h.check("390px: the toolbar shows every button", await phone.page.locator(".c-tools").evaluate((el) => el.scrollWidth <= el.clientWidth));
       await h.shot(phone.page, "phone");
       noErrors(h, "canvas phone", phone.errors);
+
+      await phoneSettings(h);
+      await plainWords(h);
     },
   },
 
@@ -492,11 +805,16 @@ export const FEATURES = [
       const preview = page.locator('section[aria-label="Preview"]');
       await preview.waitFor();
       h.check("preview canvas renders", (await preview.locator("canvas[role=img]").count()) === 1);
-      const svgSource = page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "SVG", exact: true });
+      await replays(h, page);
+      // Reduced motion swaps the folded paper in with a short cross-fade: the picture still changes.
+      const calm = await h.open("/playground/editor", { width: 1280, reduced: true });
+      await replays(h, calm.page, "reduced motion: ");
+      noErrors(h, "playground reduced motion", calm.errors);
+      const svgSource = page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: "SVG", exact: true });
       await svgSource.click();
       h.check("Fold switches to SVG (aria-pressed=true)", await h.waitFor(async () => (await svgSource.getAttribute("aria-pressed")) === "true", { timeout: 3000 }));
       h.check("Shapes list is present in SVG source mode", (await page.locator('[aria-label="Shapes"]').count()) >= 1);
-      await page.getByRole("group", { name: "Fold", exact: true }).getByRole("button", { name: "Text", exact: true }).click();
+      await page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: "Text", exact: true }).click();
 
       await preview.getByRole("button", { name: "Play", exact: true }).click();
       const progress = page.locator('input[type="range"]').first();
@@ -532,8 +850,8 @@ export const FEATURES = [
       h.check("the React output carries the view", /view=\{\{"tilt":50,"turn":0\}\}/.test(await snippet()), await snippet());
 
       const inAir = await canvasHash(page, canvas);
-      await views.getByText("Fold on a table", { exact: true }).click();
-      h.check("Fold on a table changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== inAir, { timeout: 5000 })));
+      await views.getByText("On a table", { exact: true }).click();
+      h.check("On a table changes the picture", Boolean(await h.waitFor(async () => (await canvasHash(page, canvas)) !== inAir, { timeout: 5000 })));
       h.check("the React output carries the surface", / surface="table"/.test(await snippet()));
       await h.shot(page, "on-a-table");
 
@@ -593,7 +911,7 @@ export const FEATURES = [
       await field.fill(drawing);
       await page.waitForTimeout(300);
       await working.waitFor({ state: "hidden", timeout: 20000 });
-      await views.getByText("Fold on a table", { exact: true }).click();
+      await views.getByText("On a table", { exact: true }).click();
       h.check("the React output drops the surface again", !/surface=/.test(await snippet()));
 
       await views.getByText("Drag to look around", { exact: true }).click();
@@ -632,7 +950,7 @@ export const FEATURES = [
       await steps.getByRole("button", { name: "Clear this moment" }).click();
       h.check("clearing the moment drops the steps", !/steps=/.test(await snippet()));
 
-      const source = page.getByRole("group", { name: "Fold", exact: true });
+      const source = page.getByRole("group", { name: "Show", exact: true });
       await source.getByRole("button", { name: "Text", exact: true }).click();
       const fonts = page.getByRole("group", { name: "Font", exact: true });
       await fonts.waitFor();
@@ -759,15 +1077,31 @@ export const FEATURES = [
       await paper.evaluate((el) => {
         el.addEventListener("foldstep", (event) => (window.heard = event.detail.step));
       });
-      await page.getByRole("button", { name: "Fold or unfold" }).click();
+      const way = page.locator(".s-paper .s-btn");
+      const reads = async (word) => Boolean(await h.waitFor(async () => (await way.innerText()).trim() === word, { timeout: 15000 }));
+      h.check("the button reads Unfold on folded paper", await reads("Unfold"));
+      const wide = (await way.boundingBox()).width;
+      await way.click();
       h.check("the button unfolds it", Boolean(await h.waitFor(async () => (await progress()) < 0.001, { timeout: 15000 })));
+      h.check("then it reads Fold, at the same width, and keeps the focus",
+        (await reads("Fold")) && Math.abs((await way.boundingBox()).width - wide) < 0.5 && (await way.evaluate((el) => el === document.activeElement)));
+      h.check("screen readers hear the same word", (await page.locator(".s-paper").getByRole("button", { name: "Fold", exact: true }).count()) === 1);
+      await way.click();
+      await h.waitFor(async () => (await progress()) > 0.2, { timeout: 5000 });
+      await way.click();
+      h.check("a press part-way turns it back and the word follows",
+        (await reads("Fold")) && Boolean(await h.waitFor(async () => (await progress()) < 0.001, { timeout: 15000 })));
+      await paper.evaluate((el) => el.seek(1));
+      h.check("the word follows scrubbing", await reads("Unfold"));
+      await paper.evaluate((el) => el.seek(0));
       h.check("the page hears which step it goes to", (await page.evaluate(() => window.heard)) === 0);
       const control = paper.getByRole("button", { name: "Star" });
       await control.focus();
       await page.keyboard.press("Enter");
       h.check("Enter folds it again", Boolean(await folded()));
+      h.check("and the word follows a press on the paper", await reads("Unfold"));
 
-      await sample("Every step");
+      await sample("Colours per step");
       await folded();
       await h.waitFor(() => paper.evaluate((el) => !el.animating), { timeout: 5000 });
       const before = await picture();
@@ -808,7 +1142,7 @@ export const FEATURES = [
       });
       h.check("taken away while folding, it comes back as a whole shape", Number.isInteger(halfway), `progress ${halfway}`);
 
-      await sample("Mistakes");
+      await sample("Typo warnings");
       const told = await h.waitFor(async () => /Did you mean surface\?/.test(await problems.textContent()), { timeout: 5000 });
       h.check("mistakes are named with the right spelling", Boolean(told), await problems.textContent());
       await h.shot(page, "mistakes");

@@ -13,6 +13,8 @@ export type DemoComponent = React.ComponentType<DemoProps>;
 export type ShowcaseEntry = {
   id: string;
   name: string;
+  /** Common everyday names developers also search for. */
+  aliases?: readonly string[];
   line: string;
   fold: Fold;
   /** Synchronous demo for the default first entry so initial paint has no flash. */

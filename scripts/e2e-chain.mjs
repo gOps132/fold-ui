@@ -53,7 +53,7 @@ const seekSlider = async (page, val) => {
 
 // ---- 1. Layout, overflow, console, and axe in Chain mode at 375 & 1280px ----
 for (const width of [375, 1280]) {
-  const { page, errors, context } = await openMode(width, "Chain", { reduced: true });
+  const { page, errors, context } = await openMode(width, "Sequence", { reduced: true });
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - innerWidth,
   );
@@ -141,10 +141,10 @@ for (const width of [375, 1280]) {
 
 // ---- 3. Full Chain A -> B -> C -> D -> E (Square -> Apple -> Letter A -> Heart -> Strip) ----
 {
-  const { page, errors, context } = await openMode(1280, "Chain");
+  const { page, errors, context } = await openMode(1280, "Sequence");
   const preview = page.locator("section[aria-label=Preview]");
 
-  await page.getByLabel("Keep SVG colours").check();
+  await page.getByLabel("Keep the drawing's colours").check();
   await settled(page, 250);
 
   // Capture chain stops & mid-folds in Fold mode.
@@ -168,13 +168,13 @@ for (const width of [375, 1280]) {
   }
 
   // Toggle Cut mode and capture a direct edge-cut mid-frame (Apple -> Letter A at 1.5).
-  await page.getByRole("button", { name: "Cut", exact: true }).click();
+  await page.getByRole("button", { name: "Cut paper", exact: true }).click();
   await settled(page, 300);
   await seekSlider(page, 1.5);
   if (SHOTS) await preview.screenshot({ path: `${SHOTS}/chain-cut-15-apple-to-a.png` });
 
   // Switch back to Fold mode, add a custom letter target ("F") to the chain, and verify maxProgress = 5!
-  await page.getByRole("button", { name: "Fold", exact: true }).click();
+  await page.getByRole("button", { name: "Uncut paper", exact: true }).click();
   await settled(page, 250);
   const initialCount = await page.locator("[data-slot=chain-list] li").count();
   await page.getByRole("button", { name: "Add text", exact: true }).click();

@@ -50,10 +50,10 @@
     </td>
     <td align="center" valign="top" width="50%">
       <a href="https://fold-ui.cedrake.dev/playground">
-        <img src="docs/assets/playground-canvas.jpg" alt="fold-ui Canvas playground showing the Canvas and Single fold tabs, folded paper items on a zoomable sheet, and the Canvas settings panel" width="100%">
+        <img src="docs/assets/playground-canvas.jpg" alt="fold-ui Canvas playground showing the Canvas and One piece tabs, folded paper items on a zoomable sheet, and the Canvas settings panel" width="100%">
       </a>
       <br>
-      <sub>Canvas and Single fold tabs in the <a href="https://fold-ui.cedrake.dev/playground">Playground</a></sub>
+      <sub>Canvas and One piece tabs in the <a href="https://fold-ui.cedrake.dev/playground">Playground</a></sub>
     </td>
   </tr>
 </table>
@@ -268,8 +268,8 @@ The origami engine folds two-sided paper on a 2D canvas using 3D crease rotation
 - **Text**: Latin letters and digits fold from single paper strips, or in any font on the page. `<OrigamiText text="Hello" />`
 - **SVG**: paths, basic shapes, transforms, `<use>`, `<style>` rules and strokes; unsupported features are listed in `report.warnings`. `<OrigamiSvg svg={markup} label="Folded mark" />`
 - **Emoji**: an emoji folds from its outline and keeps its colours. `textTarget("🦊")`
-- **Chains**: one sheet steps through several targets over progress `0..n-1`. `<OrigamiChain targets={[textTarget("A"), textTarget("B")]} label="A to B" />`
-- **Fold and cut**: `"fold"` (default) keeps all of the sheet by tucking spare paper behind; `"cut"` may cut along edges. `<OrigamiSvg svg={markup} label="Folded mark" morphMode="cut" />`
+- **Sequences**: one sheet steps through several targets over progress `0..n-1`. `<OrigamiChain targets={[textTarget("A"), textTarget("B")]} label="A to B" />`
+- **Uncut or cut paper**: `"fold"` (default) keeps all of the sheet by tucking spare paper behind; `"cut"` may cut along edges. `<OrigamiSvg svg={markup} label="Folded mark" morphMode="cut" />`
 - **Table surface**: the paper never passes through a flat table and casts a shadow on it. `<OrigamiSvg svg={markup} label="Folded mark" surface="table" />`
 
 `textTarget` comes from `@/lib/fold-ui/origami/morph`.
@@ -280,8 +280,8 @@ Full options, camera orbiting (`view`, `orbit`), step styling, SVG limits, and `
 
 The live [Playground](https://fold-ui.cedrake.dev/playground) puts both authoring tools behind two tabs:
 
-- **Canvas** (`/playground`): place text, SVG shapes, and chains on one pan-and-zoom paper sheet, resize or fold items directly, switch colour palettes in the Canvas settings panel, and export the scene with **Copy React** or **Copy JSON**.
-- **Single fold** (`/playground/editor`): tune one fold in detail (presets, text/SVG/chain inputs, font family, fold vs cut mode, lighting, and camera angle) and copy React or JSON out.
+- **Canvas** (`/playground`): place text, SVG shapes, and sequences on one pan-and-zoom paper sheet, resize or fold pieces directly, switch colour palettes in the Canvas settings panel, and export the scene with **Copy React** or **Copy JSON**.
+- **One piece** (`/playground/editor`): tune one piece in detail (presets, text, SVG or sequence inputs, font family, uncut or cut paper, lighting, and camera angle) and copy React or JSON out.
 
 ## Theming, reduced motion and accessibility
 

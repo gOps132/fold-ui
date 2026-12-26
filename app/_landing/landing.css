@@ -13,12 +13,15 @@
 #top { scroll-margin-top: 8rem; }
 .d-h1 { font-size: clamp(1.75rem, 1.2rem + 1.9vw, 2.625rem); line-height: 1.18; font-weight: 500; letter-spacing: -0.015em; text-wrap: balance; }
 .d-lead { color: var(--ink-2); max-width: 34ch; text-wrap: pretty; }
+.d-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.25rem; }
+.d-hint { font-size: 0.875rem; line-height: 1.4; color: var(--ink-2); }
 
 .d-cmd { display: flex; align-items: center; gap: 1rem; width: 100%; min-width: 0; max-width: 100%; min-height: 3rem; border-bottom: 1px solid var(--rule-strong); font-family: var(--font-mono); font-size: 0.8125rem; text-align: left; cursor: pointer; }
 .d-cmd code { flex: 1; min-width: 0; overflow-wrap: anywhere; padding-block: 0.6rem; font: inherit; }
 .d-cmd span { font-family: var(--font-sans); color: var(--accent); font-weight: 500; }
 
 .d-show { padding-block: clamp(5rem, 14vh, 9rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; overflow-x: clip; }
+.d-show-head { grid-column: 1 / -1; }
 .d-item { flex: none; min-height: 2.75rem; font-size: 1.375rem; line-height: 1.2; color: var(--ink-2); text-align: left; cursor: pointer; border-bottom: 1px solid transparent; }
 .d-item:hover { color: var(--ink); }
 .d-item[aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
@@ -89,6 +92,7 @@
 
 @media (min-width: 52rem) {
   .d-show { grid-template-columns: 14.5rem minmax(0, 1fr); gap: 0 clamp(2.5rem, 6.5vw, 6rem); }
+  .d-show-head { margin-bottom: clamp(1.75rem, 5vh, 3rem); }
   .d-picker-bar.fold-btn { display: none; }
   .d-index-sheet { padding-top: 0; }
   .d-index-groups { max-height: none; overflow: visible; border-bottom: 0; }

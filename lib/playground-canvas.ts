@@ -49,7 +49,7 @@ export type Board = { version: 1; ground: Ground; view: View; items: Item[] };
 export const ZOOM = { min: 0.25, max: 4 } as const;
 export const SIZE = { min: 80, max: 1600 } as const;
 export const GROUNDS: readonly Ground[] = ["washi", "sheet", "stage"];
-export const MARK = `<svg viewBox="0 0 20 20"><path d="M2 2h16v9l-7 7H2z"/></svg>`;
+export const STAR = `<svg viewBox="0 0 100 100"><path d="M50 8 L60.3 39.8 L93.7 39.8 L66.7 59.4 L77 91.2 L50 71.6 L23 91.2 L33.3 59.4 L6.3 39.8 L39.7 39.8 Z"/></svg>`;
 export const HEART = `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 88 C22 68 8 52 8 34 C8 20 19 10 32 10 C40 10 46 14 50 21 C54 14 60 10 68 10 C81 10 92 20 92 34 C92 52 78 68 50 88 Z"/></svg>`;
 
 const SIZES: Record<Kind, { w: number; h: number }> = {
@@ -77,7 +77,7 @@ const fresh = (id: string, kind: Kind): Item => ({
   ...SIZES[kind],
   text: "Fold",
   method: "strip",
-  shape: MARK,
+  shape: STAR,
   chain: ["@square", HEART, "A"],
   startShape: "square",
   morphMode: "fold",
@@ -192,6 +192,34 @@ export function fitView({ items }: Board, window: { width: number; height: numbe
     y: window.height / 2 - (top + height / 2) * zoom,
     zoom,
   };
+}
+
+/** The view moved no further than it takes to show all of one fold inside `room`, and smaller only if it cannot fit. */
+export function reveal(view: View, item: Pick<Item, "x" | "y" | "w" | "h">, room: Room): View {
+  const zoom = Math.max(ZOOM.min, Math.min(view.zoom, (room.right - room.left) / item.w, (room.bottom - room.top) / item.h));
+  const within = (at: number, size: number, from: number, to: number) => Math.max(from, Math.min(to - size, at));
+  const left = within(item.x * zoom + view.x, item.w * zoom, room.left, room.right);
+  const top = within(item.y * zoom + view.y, item.h * zoom, room.top, room.bottom);
+  return { x: left - item.x * zoom, y: top - item.y * zoom, zoom };
+}
+
+/** The sheet as it is, and as it was before each step that changed it. */
+export type History = { now: Board; past: Board[]; step?: string };
+
+const content = ({ ground, items }: Board) => JSON.stringify([ground, items]);
+
+/** Moves to `now`. Changes under the same `step` are one: a drag, or a slider's movement. Looking around is none. */
+export function commit(history: History, now: Board, step?: string): History {
+  if (content(now) === content(history.now)) return { ...history, now };
+  if (step && step === history.step) return { ...history, now };
+  return { now, past: [...history.past, history.now].slice(-100), step };
+}
+
+/** The sheet as it was one step ago, seen from where it is looked at now. */
+export function undo(history: History): History {
+  const last = history.past.at(-1);
+  if (!last) return history;
+  return { now: { ...last, view: history.now.view }, past: history.past.slice(0, -1) };
 }
 
 type Rule = { type: string; minimum?: number; maximum?: number; enum?: readonly string[] };

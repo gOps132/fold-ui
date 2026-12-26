@@ -34,6 +34,7 @@ import {
 import { decompose } from "@/registry/fold-ui/lib/fold-ui/origami/decompose";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import { configJSON, reactSnippet } from "@/lib/playground-export";
+import { HEART, STAR } from "@/lib/playground-canvas";
 import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
 import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
 import { EmojiRow, FontPicker } from "./fonts";
@@ -62,9 +63,9 @@ const LABELS: Record<string, string> = {
   diamond: "Diamond sheet",
 };
 
-// Original shapes only: the fold-ui mark and plain geometry.
+// Original shapes only: plain geometry.
 const SAMPLES = [
-  { name: "Mark", svg: `<svg viewBox="0 0 20 20"><path d="M2 2h16v9l-7 7H2z"/></svg>` },
+  { name: "Star", svg: STAR },
   {
     name: "Ring",
     svg: `<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22a11 11 0 1 0 0-22zm0 6a5 5 0 1 1 0 10a5 5 0 1 1 0-10z"/></svg>`,
@@ -81,14 +82,7 @@ const SAMPLES = [
     name: "Apple",
     svg: `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 28 C41 21 27 22 19 32 C10 43 11 63 20 77 C27 88 36 93 44 91 C47 90 48 89 50 89 C52 89 53 90 56 91 C64 93 74 88 81 76 C84 71 86 67 87 63 C78 60 73 53 73 45 C73 37 78 31 85 28 C78 21 63 20 50 28 Z"/><path fill="#3b7a42" d="M52 24 C52 14 59 7 70 6 C71 16 63 24 52 24 Z"/></svg>`,
   },
-  {
-    name: "Heart",
-    svg: `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 88 C22 68 8 52 8 34 C8 20 19 10 32 10 C40 10 46 14 50 21 C54 14 60 10 68 10 C81 10 92 20 92 34 C92 52 78 68 50 88 Z"/></svg>`,
-  },
-  {
-    name: "Star",
-    svg: `<svg viewBox="0 0 100 100"><path d="M50 8 L60.3 39.8 L93.7 39.8 L66.7 59.4 L77 91.2 L50 71.6 L23 91.2 L33.3 59.4 L6.3 39.8 L39.7 39.8 Z"/></svg>`,
-  },
+  { name: "Heart", svg: HEART },
 ] as const;
 
 const DEFAULT_CHAIN: OrigamiTarget[] = [
@@ -130,7 +124,7 @@ function describeChain(
     const pct = Math.round((step.visibleAreaTo / report.standardArea) * 100);
     return report.morphMode === "fold"
       ? `${step.panels} panels, ${pct}% visible silhouette (${100 - pct}% folded behind).`
-      : `${step.panels} panels (cut mode).`;
+      : `${step.panels} panels (cut paper).`;
   }
   return `${report.targets} stops, ${report.steps.length} ${report.steps.length === 1 ? "step" : "steps"}.`;
 }
@@ -488,8 +482,21 @@ export function Playground({ active = true }: { active?: boolean }) {
   const handlePlay = () => {
     // The flat stand-in has nothing to fold; the real paper folds by itself once it is there.
     if (blank) introduced.current = false;
-    else if (usesMorphEngine) chainEngine.current?.play();
-    else textEngine.current?.play();
+    else {
+      const e = usesMorphEngine ? chainEngine.current : textEngine.current;
+      // At the end there is nowhere further to go, so Play starts the fold over.
+      if (e && !e.animating && e.progress >= maxProgress) e.seek(0);
+      e?.play();
+    }
+  };
+  /** A preset shows itself: the next paper folds from flat, as the first one did. */
+  const showPreset = (preset: Partial<Scene>) => {
+    // Pausing may draw one last frame, so it comes before the fold is marked as not yet seen.
+    chainEngine.current?.pause();
+    textEngine.current?.pause();
+    textEngine.current = null;
+    introduced.current = false;
+    set({ ...preset, text: settings.text });
   };
   const handleReverse = () => {
     if (!blank) introduced.current = true;
@@ -541,7 +548,7 @@ export function Playground({ active = true }: { active?: boolean }) {
   );
 
   const label = isChainMode
-    ? `Origami chain: ${chainTargets.map((t, i) => targetLabel(t, i)).join(" to ")}`
+    ? `Origami sequence: ${chainTargets.map((t, i) => targetLabel(t, i)).join(" to ")}`
     : isSvgMode
       ? "Your SVG, folded from a standard paper sheet"
       : `The text ${settings.text}, folded from paper strips`;
@@ -581,7 +588,7 @@ export function Playground({ active = true }: { active?: boolean }) {
               </label>
             </div>
             {isChainMode ? (
-              <div className="flex flex-wrap items-center gap-1.5 pt-3" role="group" aria-label="Chain stops">
+              <div className="flex flex-wrap items-center gap-1.5 pt-3" role="group" aria-label="Sequence stops">
                 {chainTargets.map((t, i) => {
                   const active = Math.round(activeProgress) === i;
                   return (
@@ -604,7 +611,7 @@ export function Playground({ active = true }: { active?: boolean }) {
                 : usesMorphEngine && orbit
                 ? "Drag to look around the paper. A tap folds or unfolds it."
                 : isChainMode
-                ? "Drag sideways to scrub through the chain, flick to advance, or click any stop."
+                ? "Drag sideways to scrub through the sequence, flick to advance, or click any stop."
                 : "Drag the paper sideways, or flick it. A tap toggles."}
             </p>
           </section>
@@ -619,7 +626,7 @@ export function Playground({ active = true }: { active?: boolean }) {
               {PRESETS.map(({ name, scene: preset }) => (
                 <li key={name}>
                   <Act
-                    onClick={() => set({ ...preset, text: settings.text })}
+                    onClick={() => showPreset(preset)}
                   >
                     {name}
                   </Act>
@@ -628,12 +635,12 @@ export function Playground({ active = true }: { active?: boolean }) {
             </ul>
           </Group>
 
-          <Group title="Fold">
+          <Group title="Content">
             <Choice
-              label="Fold"
+              label="Show"
               quiet
               options={["text", "svg", "chain"] as const}
-              names={{ text: "Text", svg: "SVG", chain: "Chain" }}
+              names={{ text: "Text", svg: "SVG", chain: "Sequence" }}
               value={source}
               onChange={setSource}
             />
@@ -641,9 +648,9 @@ export function Playground({ active = true }: { active?: boolean }) {
             {source === "text" ? (
               <div className="p-sub">
                 <Choice
-                  label="Folds from"
+                  label="Made from"
                   options={settings.font ? (["fold", "cut"] as const) : (["strip", "sheet", "fold", "cut"] as const)}
-                  names={{ strip: "Strips", sheet: "Sheet", fold: "Fold", cut: "Cut" }}
+                  names={{ strip: "Strips", sheet: "Sheet", fold: "Uncut paper", cut: "Cut paper" }}
                   value={strips ? settings.mode : morphMode}
                   onChange={(way) => {
                     const morph = way === "fold" || way === "cut";
@@ -658,7 +665,7 @@ export function Playground({ active = true }: { active?: boolean }) {
             {usesMorphEngine ? (
               <div className="grid gap-4 p-sub">
                 <Choice
-                  label="Standard start sheet"
+                  label="Start sheet"
                   options={standardShapeIds}
                   names={standardShapeNames}
                   value={startShape}
@@ -666,23 +673,23 @@ export function Playground({ active = true }: { active?: boolean }) {
                 />
                 {source === "text" ? null : (
                   <Choice
-                    label="Morph mode"
+                    label="Made from"
                     options={["fold", "cut"] as const}
-                    names={{ fold: "Fold", cut: "Cut" }}
+                    names={{ fold: "Uncut paper", cut: "Cut paper" }}
                     value={morphMode}
                     onChange={setMorphMode}
                   />
                 )}
                 <p className="t-small text-ink-2">
                   {morphMode === "fold"
-                    ? "Fold mode conserves paper area (10,000 sq units) using only 3D crease rotations; extra layers tuck behind visible panels."
-                    : "Cut mode allows cutting panels along shared edges for direct morphs between silhouettes."}
+                    ? "Uncut paper keeps the whole sheet and tucks the spare behind."
+                    : "Cut paper may be cut apart to reach the next shape."}
                 </p>
                 {morphMode === "fold" ? (
                   <div data-slot="stretch" className="grid gap-1.5">
-                    <Toggle label="Stretch paper (non-physical)" checked={stretch} onChange={setStretch} />
+                    <Toggle label="Let the paper grow" checked={stretch} onChange={setStretch} />
                     <p className="t-small text-ink-2">
-                      The sheet grows uniformly while it folds so the result reaches the target size. Real paper cannot do this; folds stay 3D crease rotations with no cuts. Off keeps the area-conserving fold.
+                      The sheet grows as it folds, so the shape reaches full size. Real paper cannot do this. Off keeps its size.
                     </p>
                   </div>
                 ) : null}
@@ -727,7 +734,7 @@ export function Playground({ active = true }: { active?: boolean }) {
                   ) : null}
                 </div>
                 <div className="grid gap-3 p-sub">
-                  <Toggle label="Keep SVG colours" checked={preserveColors} onChange={setPreserveColors} />
+                  <Toggle label="Keep the drawing's colours" checked={preserveColors} onChange={setPreserveColors} />
                   <Range
                     label="Curve tolerance"
                     unit="%"
@@ -752,12 +759,12 @@ export function Playground({ active = true }: { active?: boolean }) {
                 <div className="grid gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="t-small text-ink-2">
-                      Targets ({chainTargets.length} stops, progress 0..{Math.max(0, chainTargets.length - 1)})
+                      Stops ({chainTargets.length}, progress 0..{Math.max(0, chainTargets.length - 1)})
                     </span>
                     <Act
                       onClick={() => setChainTargets(DEFAULT_CHAIN)}
                     >
-                      Reset chain
+                      Reset sequence
                     </Act>
                   </div>
                   <ol data-slot="chain-list" className="grid border-t border-rule">
@@ -803,7 +810,7 @@ export function Playground({ active = true }: { active?: boolean }) {
                 </div>
 
                 <div className="grid gap-2 p-sub">
-                  <span className="t-small text-ink-2">Add shape to chain</span>
+                  <span className="t-small text-ink-2">Add shape to sequence</span>
                   <div className="flex flex-wrap gap-1.5">
                     <Act
                       onClick={() => addTarget(standardTarget("square", "Square"))}
@@ -871,7 +878,7 @@ export function Playground({ active = true }: { active?: boolean }) {
                     rows={3}
                     spellCheck={false}
                     autoComplete="off"
-                    placeholder="Paste <svg> markup to append to the chain"
+                    placeholder="Paste <svg> markup to add to the sequence"
                     onChange={(e) => setNewSvg(e.target.value)}
                     className="p-area"
                   />
@@ -886,12 +893,12 @@ export function Playground({ active = true }: { active?: boolean }) {
                 className="justify-self-start"
                 data-line=""
                   >
-                    Add SVG to chain
+                    Add SVG to sequence
                   </Act>
                 </div>
 
                 <div className="grid gap-2 p-sub">
-                  <Toggle label="Keep SVG colours" checked={preserveColors} onChange={setPreserveColors} />
+                  <Toggle label="Keep the drawing's colours" checked={preserveColors} onChange={setPreserveColors} />
                   <p className="t-small text-ink-2">{AREA_NORMALIZATION_RULE}</p>
                   {mergedWarnings.length ? (
                     <ul data-slot="svg-warnings" className="grid gap-1 border-l-2 border-rule-strong pl-3 t-small text-ink">
@@ -932,15 +939,15 @@ export function Playground({ active = true }: { active?: boolean }) {
             title="Start"
             note={
               usesMorphEngine
-                ? "Standard start sheet and morph mode are set under Fold; panel stagger applies to crease unfolding."
+                ? "Start sheet and cuts are set under Content. Crease stagger still applies."
                 : sheet
-                  ? "Connection, start shape and order apply to strips."
+                  ? "Panels held, flat shape and order apply to strips."
                   : undefined
             }
           >
             <fieldset disabled={(sheet && !usesMorphEngine) || usesMorphEngine} className="grid gap-5 disabled:opacity-50">
               <Choice
-                label="Connection"
+                label="Panels held"
                 options={descriptor.params.connection.enum}
                 value={settings.connection}
                 onChange={(connection) => set({ connection })}
@@ -953,7 +960,7 @@ export function Playground({ active = true }: { active?: boolean }) {
                     : "Each letter is one strip, hinged along its creases."}
               </p>
               <Choice
-                label="Start shape"
+                label="Flat shape"
                 options={descriptor.params.start.enum}
                 value={settings.start}
                 onChange={(start) => set({ start })}
@@ -964,7 +971,7 @@ export function Playground({ active = true }: { active?: boolean }) {
                 value={settings.panelOrder}
                 onChange={(panelOrder) => set({ panelOrder })}
               />
-              <Range label="Envelope" unit="em" value={settings.envelope} min={0} max={40} step={1} scale={0.01} onChange={(envelope) => set({ envelope })} />
+              <Range label="Margin" unit="em" value={settings.envelope} min={0} max={40} step={1} scale={0.01} onChange={(envelope) => set({ envelope })} />
             </fieldset>
             <Range
               label={usesMorphEngine ? "Crease stagger" : settings.connection === "loose" ? "Panel stagger" : "Strip stagger"}
@@ -992,10 +999,10 @@ export function Playground({ active = true }: { active?: boolean }) {
               <Toggle label="Crease lines" checked={settings.lines} onChange={(lines) => set({ lines })} />
               <Toggle label="Crease map" checked={settings.overlay} onChange={(overlay) => set({ overlay })} />
             </div>
-            <Range label="Fold angle" unit="°" value={settings.angle} min={90} max={180} step={1} onChange={(angle) => set({ angle })} />
+            <Range label="Max angle" unit="°" value={settings.angle} min={90} max={180} step={1} onChange={(angle) => set({ angle })} />
             <Range label="Shading" value={settings.shading} min={0} max={1} step={0.01} onChange={(shading) => set({ shading })} />
-            <Range label="Light direction" unit="°" value={settings.light} min={0} max={360} step={1} onChange={(light) => set({ light })} />
-            <Range label="Ambient" value={settings.ambient} min={0} max={1} step={0.01} onChange={(ambient) => set({ ambient })} />
+            <Range label="Light from" unit="°" value={settings.light} min={0} max={360} step={1} onChange={(light) => set({ light })} />
+            <Range label="Ambient light" value={settings.ambient} min={0} max={1} step={0.01} onChange={(ambient) => set({ ambient })} />
             <Range label="Valley shadow" value={settings.shadow} min={0} max={1} step={0.01} onChange={(shadow) => set({ shadow })} />
           </Group>
 
@@ -1021,7 +1028,7 @@ export function Playground({ active = true }: { active?: boolean }) {
               />
               <div className="grid gap-1">
                 <Toggle label="Drag to look around" checked={orbit} onChange={setOrbit} />
-                {morphMode === "fold" ? <Toggle label="Fold on a table" checked={table} onChange={setTable} /> : null}
+                {morphMode === "fold" ? <Toggle label="On a table" checked={table} onChange={setTable} /> : null}
               </div>
               <Act
                 onClick={() => lookAt(OVERHEAD)}

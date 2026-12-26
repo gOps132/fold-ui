@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { runOracle } from "./helpers/final-pose-oracle.mjs";
 import ts from "typescript";
 import {
-  addItem, duplicateItem, emptyBoard, fitView, itemConfig, parseBoard, removeItem, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
+  addItem, duplicateItem, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
 
 const theme = { id: "221", name: "Test" };
@@ -175,4 +176,71 @@ test("a copied scene keeps the start sheet for words, emoji, drawings and chains
   assert.equal(copied("shape", { shape: "🌸", startShape }).startShape, startShape);
   assert.equal(copied("shape", { startShape }).startShape, startShape);
   assert.equal(copied("chain", { startShape }).startShape, startShape);
+});
+
+test("a new shape fold is a five-pointed star that folds uncut into its outline", () => {
+  const [item] = addItem(emptyBoard(), "shape", { x: 0, y: 0 }).items;
+  const points = [.../ d="M([^"Z]+)Z"/.exec(item.shape)[1].matchAll(/([\d.]+) ([\d.]+)/g)].map(([, x, y]) => [+x, +y]);
+  assert.equal(points.length, 10);
+  const middle = [0, 1].map((axis) => points.reduce((sum, p) => sum + p[axis], 0) / points.length);
+  const reach = points.map(([x, y]) => Math.hypot(x - middle[0], y - middle[1]));
+  reach.forEach((r, i) => assert.ok(Math.abs(r - reach[i % 2]) < 0.2, `point ${i} is ${r} out`));
+  assert.ok(reach[0] > 2 * reach[1], "tips stand well out from the inner corners");
+
+  const folded = runOracle(item.shape, "Star");
+  assert.equal(folded.cut, false);
+  assert.ok(folded.iou >= 0.97, `IoU ${folded.iou}`);
+});
+
+test("a board saved with the old first sample loads with it unchanged", () => {
+  const old = `<svg viewBox="0 0 20 20"><path d="M2 2h16v9l-7 7H2z"/></svg>`;
+  const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const saved = JSON.stringify(updateItem(board, board.items[0].id, { shape: old }));
+  assert.equal(parseBoard(saved).items[0].shape, old);
+});
+
+test("revealing a fold pans only as far as it takes, and shrinks only when it cannot fit", () => {
+  const room = { left: 0, top: 100, right: 400, bottom: 400 };
+  const item = { x: 0, y: 0, w: 200, h: 200 };
+  const seen = { x: 50, y: 150, zoom: 1 };
+  assert.deepEqual(reveal(seen, item, room), seen);
+  assert.deepEqual(reveal({ x: 300, y: 500, zoom: 1 }, item, room), { x: 200, y: 200, zoom: 1 });
+  assert.deepEqual(reveal({ x: -90, y: 0, zoom: 0.5 }, item, room), { x: 0, y: 100, zoom: 0.5 });
+  const big = reveal({ x: 0, y: 0, zoom: 1 }, { x: 0, y: 0, w: 800, h: 400 }, room);
+  assert.equal(big.zoom, 0.5);
+  assert.deepEqual([big.x, big.y], [0, 100]);
+});
+
+const history = () => ({ now: two(), past: [] });
+
+test("undo brings back a deleted fold, or everything removed, as it was", () => {
+  const start = history();
+  const id = start.now.items[1].id;
+  const gone = commit(start, removeItem(start.now, id));
+  assert.deepEqual(undo(gone).now.items, start.now.items);
+  const bare = commit(gone, { ...gone.now, items: [] });
+  assert.deepEqual(undo(bare).now.items, gone.now.items);
+  assert.deepEqual(undo(undo(bare)).now.items, start.now.items);
+});
+
+test("one drag or slider movement is one step, however many changes it makes", () => {
+  const start = history();
+  const id = start.now.items[0].id;
+  let h = start;
+  for (const x of [10, 20, 30]) h = commit(h, updateItem(h.now, id, { x }), "drag 1");
+  assert.equal(h.past.length, 1);
+  h = commit(h, updateItem(h.now, id, { x: 40 }), "drag 2");
+  assert.equal(undo(h).now.items[0].x, 30);
+  assert.equal(undo(undo(h)).now.items[0].x, start.now.items[0].x);
+  assert.equal(commit(undo(h), updateItem(undo(h).now, id, { x: 5 }), "drag 1").past.length, 2, "a step taken back is over");
+});
+
+test("panning and zooming are not steps, and undo leaves the view where it is", () => {
+  const start = history();
+  const panned = commit(start, { ...start.now, view: { x: 9, y: 9, zoom: 2 } });
+  assert.equal(panned.past.length, 0);
+  assert.equal(commit(start, updateItem(start.now, start.now.items[0].id, {})).past.length, 0);
+  const changed = commit(panned, { ...panned.now, ground: "stage" });
+  assert.deepEqual(undo(changed).now, panned.now);
+  assert.equal(undo(start), start);
 });

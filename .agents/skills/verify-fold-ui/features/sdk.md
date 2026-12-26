@@ -18,7 +18,7 @@ Open `/` and scroll to "Fold anything". `/sdk` redirects to `/`. The component s
 - The paper: `#element .s-stage fold-origami`. Read `el.progress` and `el.problems` with `evaluate`.
 - The markup: `getByRole("textbox", { name: "HTML" })`. Changes apply after a 250 ms pause.
 - The problems: `#element .s-says`.
-- Samples are buttons with `aria-pressed`, such as **Drawing**, **Every step** and **Mistakes**.
+- Samples are buttons with `aria-pressed`, such as **Drawing**, **Colours per step** and **Typo warnings**.
 
 ## Gotchas
 

@@ -37,7 +37,7 @@ test("folded text does not hand its progress to the chain, nor a flat chain to t
   const box = await render(h(Playground));
   await until(() => shown(box), "100%");
 
-  await click(source(box, "Chain"));
+  await click(source(box, "Sequence"));
   await wait(50);
   assert.equal(shown(box), "0.00 / 4");
 
@@ -51,7 +51,7 @@ test("folded text does not hand its progress to the chain, nor a flat chain to t
   assert.equal(shown(box), "100%");
 });
 
-test("a fold still under way when Single fold is left goes on from there, not from flat", async () => {
+test("a fold still under way when One piece is left goes on from there, not from flat", async () => {
   setReducedMotion(false);
   let show;
   function Tabs() {
@@ -59,9 +59,9 @@ test("a fold still under way when Single fold is left goes on from there, not fr
     show = setActive;
     return h(Playground, { active });
   }
-  for (const name of ["Text", "Chain"]) {
+  for (const name of ["Text", "Sequence"]) {
     const box = await render(h(Tabs));
-    if (name === "Chain") await click(source(box, name));
+    if (name === "Sequence") await click(source(box, name));
     const at = () => parseFloat(shown(box));
     for (let i = 0; i < 100 && !(at() > 0); i++) await wait(5);
     await act(async () => show(false));
@@ -73,7 +73,7 @@ test("a fold still under way when Single fold is left goes on from there, not fr
   }
 });
 
-test("a fold left mid-way in Single fold still arrives after the tab comes back", async () => {
+test("a fold left mid-way in One piece still arrives after the tab comes back", async () => {
   setReducedMotion(false);
   let show;
   function Tabs() {
@@ -81,9 +81,9 @@ test("a fold left mid-way in Single fold still arrives after the tab comes back"
     show = setActive;
     return h(Playground, { active });
   }
-  for (const [name, full, flat] of [["Text", "100%", "0%"], ["Chain", "4.00 / 4", "0.00 / 4"]]) {
+  for (const [name, full, flat] of [["Text", "100%", "0%"], ["Sequence", "4.00 / 4", "0.00 / 4"]]) {
     const box = await render(h(Tabs));
-    if (name === "Chain") await click(source(box, name));
+    if (name === "Sequence") await click(source(box, name));
     await until(() => shown(box), full);
     await click([...box.querySelectorAll("button")].find((el) => el.textContent === "Reverse"));
     for (let i = 0; i < 200 && shown(box) === full; i++) await wait(5);

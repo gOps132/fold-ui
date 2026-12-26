@@ -172,7 +172,7 @@ for (const width of [375, 1280]) {
   }
 
   // 2. Explicit opt-in Cut mode: exact IoU >= 0.95 across all 6 fixtures including multi-island & holes.
-  await page.getByRole("button", { name: "Cut", exact: true }).click();
+  await page.getByRole("button", { name: "Cut paper", exact: true }).click();
   await settled(page, 200);
 
   for (const [name, svg] of Object.entries(SVG_FIXTURES)) {
@@ -194,7 +194,7 @@ for (const width of [375, 1280]) {
 
   // Test "Keep SVG colours" toggle on apple fixture (Cut mode preserves separate green leaf + red body).
   await textarea.fill(SVG_FIXTURES.apple);
-  await page.getByLabel("Keep SVG colours").check();
+  await page.getByLabel("Keep the drawing's colours").check();
   await settled(page, 300);
   await seekTo(1);
   if (SHOTS) await preview.screenshot({ path: `${SHOTS}/after-apple-colors.png` });
@@ -213,7 +213,7 @@ for (const width of [375, 1280]) {
   check(hasGreenAndRed, "Keep SVG colours renders both red apple body and green leaf");
 
   // Switch back to default Fold mode for remaining warning checks.
-  await page.getByRole("button", { name: "Fold", exact: true }).click();
+  await page.getByRole("button", { name: "Uncut paper", exact: true }).click();
   await settled(page, 200);
 
   // Test honest warnings for unsupported features.
