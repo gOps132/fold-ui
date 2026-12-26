@@ -11,7 +11,7 @@ import {
   FoldCollapsible, FoldCollapsibleContent, FoldCollapsibleTrigger,
 } from "@/registry/fold-ui/fold-collapsible/fold-collapsible";
 import {
-  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STARTS, STYLE_PARAMS, availableMoments, effectiveStarts, effectiveStyleParams, fontChange, isWordStop, isWords, itemConfig, presetChange, sceneOf, sceneSnippet, stepProgress,
+  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STARTS, STYLE_PARAMS, availableMoments, effectiveStarts, effectiveStyleParams, fontChange, isSimplified, isWordStop, isWords, itemConfig, presetChange, sceneOf, sceneSnippet, simplifiedChange, stepProgress,
   type Board, type Colours, type Item, type Starts,
 } from "@/lib/playground-canvas";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
@@ -1259,6 +1259,9 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
               }}
             />
             <FontPicker id={`${id}-font`} value={item.font} onChange={(font) => onChange(fontChange(item, font))} />
+            {item.font && (
+              <Toggle label="Simplified" checked={isSimplified(item)} onChange={(on) => onChange(simplifiedChange(on))} />
+            )}
           </>
         )}
         {item.kind === "shape" && (
