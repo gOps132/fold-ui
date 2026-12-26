@@ -253,7 +253,8 @@ function Sheet({ active }: { active: boolean }) {
     const keys = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "z" || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || typing(e.target)) return;
       e.preventDefault();
-      back();
+      // An open question is answered first.
+      if (!document.querySelector('[data-slot="alert-dialog-overlay"][data-state="open"]')) back();
     };
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
@@ -396,6 +397,7 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
     if (!d || d.id !== e.pointerId) return;
     // A finger is never quite still, so a few pixels are still a tap.
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) dragged.current = true;
+    if (!dragged.current) return;
     const dx = (e.clientX - d.x) / view.zoom;
     const dy = (e.clientY - d.y) / view.zoom;
     onChange(d.size ? { w: Math.round(d.from.w + dx), h: Math.round(d.from.h + dy) } : { x: Math.round(d.from.x + dx), y: Math.round(d.from.y + dy) });
