@@ -8,7 +8,7 @@ The playground at `/playground`: a full window sheet that holds as many folds as
 - "Add text", "Add shape" and "Add chain" put a new fold on clear paper and select it.
 - Drag moves a fold, the corner handle sizes it, double click or Enter folds it. Arrows move, Delete removes, Ctrl or Cmd with D duplicates, Escape deselects.
 - Drag the sheet to pan; pinch or Ctrl and scroll to zoom; "Show all" fits everything.
-- "Fold all" and "Flatten all".
+- "Fold all" and "Unfold all". A selected fold's button reads Fold or Unfold, the one thing it will do next, as does the button under "Fold anything" on the front page.
 - Settings (`aside` named "Settings"): the selected fold's content, morph mode, start sheet, paper values, own colours, size, React and JSON code, and "Save picture". With nothing selected: background, remove all, and code for the whole scene.
 - "Undo" (the toolbar, or Cmd or Ctrl with Z) takes back one change: one drag, one slider movement, one add, delete or duplicate, or removing everything. Looking around is not a change. In a text field the shortcut undoes the typing. "Remove every fold" asks in a fold-ui Alert Dialog. The history is not saved across a reload.
 - The sheet is kept in this browser (`localStorage` key `fold-ui:canvas`).

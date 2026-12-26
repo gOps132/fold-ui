@@ -632,10 +632,21 @@ export const FEATURES = [
       const code = () => settings.locator(".c-code").textContent();
       h.check("its React code is shown", /<OrigamiChain/.test((await code()) ?? ""));
 
-      await page.getByRole("button", { name: "Flatten all" }).click();
+      // The chain is still the selected fold.
+      const own = settings.locator(".p-group button", { hasText: "Unfold" });
+      const offered = async (word) => Boolean(await h.waitFor(async () => (await own.innerText()).trim() === word, { timeout: 8000 }));
+      h.check("the folded chain offers to unfold", await offered("Unfold"));
+      await page.getByRole("button", { name: "Unfold all" }).click();
+      h.check("unfolding all turns the word to Fold", await offered("Fold"));
       await page.waitForTimeout(2500);
       await h.shot(page, "flat");
-      await page.getByRole("button", { name: "Fold all" }).click();
+      await page.getByRole("button", { name: "Fold all", exact: true }).click();
+      h.check("folding all turns it back", await offered("Unfold"));
+      await own.click();
+      h.check("its own button unfolds it", await offered("Fold"));
+      await page.waitForTimeout(2500);
+      await own.click();
+      h.check("and folds it again", await offered("Unfold"));
       await page.waitForTimeout(3000);
       await h.shot(page, "folded");
 
@@ -947,13 +958,29 @@ export const FEATURES = [
       await paper.evaluate((el) => {
         el.addEventListener("foldstep", (event) => (window.heard = event.detail.step));
       });
-      await page.getByRole("button", { name: "Fold or unfold" }).click();
+      const way = page.locator(".s-paper .s-btn");
+      const reads = async (word) => Boolean(await h.waitFor(async () => (await way.innerText()).trim() === word, { timeout: 15000 }));
+      h.check("the button reads Unfold on folded paper", await reads("Unfold"));
+      const wide = (await way.boundingBox()).width;
+      await way.click();
       h.check("the button unfolds it", Boolean(await h.waitFor(async () => (await progress()) < 0.001, { timeout: 15000 })));
+      h.check("then it reads Fold, at the same width, and keeps the focus",
+        (await reads("Fold")) && Math.abs((await way.boundingBox()).width - wide) < 0.5 && (await way.evaluate((el) => el === document.activeElement)));
+      h.check("screen readers hear the same word", (await page.locator(".s-paper").getByRole("button", { name: "Fold", exact: true }).count()) === 1);
+      await way.click();
+      await h.waitFor(async () => (await progress()) > 0.2, { timeout: 5000 });
+      await way.click();
+      h.check("a press part-way turns it back and the word follows",
+        (await reads("Fold")) && Boolean(await h.waitFor(async () => (await progress()) < 0.001, { timeout: 15000 })));
+      await paper.evaluate((el) => el.seek(1));
+      h.check("the word follows scrubbing", await reads("Unfold"));
+      await paper.evaluate((el) => el.seek(0));
       h.check("the page hears which step it goes to", (await page.evaluate(() => window.heard)) === 0);
       const control = paper.getByRole("button", { name: "Star" });
       await control.focus();
       await page.keyboard.press("Enter");
       h.check("Enter folds it again", Boolean(await folded()));
+      h.check("and the word follows a press on the paper", await reads("Unfold"));
 
       await sample("Every step");
       await folded();

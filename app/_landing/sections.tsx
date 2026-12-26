@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { FoldWord } from "@/components/fold-word";
 import { Code, Command, CopyButton } from "@/components/landing/copy";
 import { defineFoldOrigami, type FoldOrigamiElement } from "@/registry/fold-ui/lib/fold-ui/origami/element";
 import { copyInto, parseMarkup } from "./markup";
@@ -86,6 +87,8 @@ export function Editor() {
     return () => window.clearTimeout(timer);
   }, [markup, sample, near]);
 
+  const shown = () => stage.current?.querySelector<FoldOrigamiElement>("fold-origami");
+
   return (
     <section id="element" aria-labelledby="s-write" className="s-sec d-wrap">
       <div className="s-top">
@@ -100,7 +103,12 @@ export function Editor() {
       <div ref={box} className="s-bench">
         <div className="s-paper">
           <div ref={stage} className="s-stage" />
-          <button type="button" className="s-btn" onClick={() => stage.current?.querySelector<FoldOrigamiElement>("fold-origami")?.toggle()}>Fold or unfold</button>
+          <button type="button" className="s-btn" onClick={() => shown()?.toggle()}>
+            <FoldWord read={() => {
+              const paper = shown();
+              return paper ? { progress: paper.progress ?? 0, max: paper.maxProgress || 1, animating: paper.animating } : undefined;
+            }} />
+          </button>
         </div>
         <div className="s-source">
           <div className="s-bar"><label htmlFor={field}>HTML</label><CopyButton text={markup} /></div>

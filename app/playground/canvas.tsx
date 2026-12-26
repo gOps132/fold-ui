@@ -219,7 +219,7 @@ function Sheet({ active }: { active: boolean }) {
     setPicked(id);
   };
 
-  /** Folds or flattens everything. Paper off the screen is set there at once. */
+  /** Folds or unfolds everything. Paper off the screen is set there at once. */
   const all = (folded: boolean) => {
     const box = stage.current!.getBoundingClientRect();
     handles.current.forEach((handle) => {
@@ -310,7 +310,7 @@ function Sheet({ active }: { active: boolean }) {
           </button>
         ))}
         <button type="button" className="c-tool target" onClick={() => all(true)}>Fold all</button>
-        <button type="button" className="c-tool target" onClick={() => all(false)}>Flatten all</button>
+        <button type="button" className="c-tool target" onClick={() => all(false)}>Unfold all</button>
       </div>
 
       <div className="c-bar c-zoom" role="toolbar" aria-label="Undo and zoom">

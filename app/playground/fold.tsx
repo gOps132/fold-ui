@@ -5,11 +5,13 @@ import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
 import { OrigamiEngine } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import { createOrigami, type OrigamiController, type OrigamiOptions } from "@/registry/fold-ui/lib/fold-ui/origami/sdk";
 import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
+import type { Fold } from "@/lib/fold-word";
 import { isWords, sceneOf, targetsOf, type Colours, type Item } from "@/lib/playground-canvas";
 
 /** What the toolbar and the panel can ask of one fold on the canvas. */
 export type Handle = {
   canvas: HTMLCanvasElement;
+  at(): Fold;
   fold(): void;
   flatten(): void;
   toggle(): void;
@@ -70,6 +72,7 @@ function Words({ item, paper, fresh, active, register }: Props) {
     }
     register(item.id, {
       canvas: el,
+      at: () => ({ progress: engine.progress, max: 1, animating: engine.animating }),
       fold: () => engine.animateTo(1),
       flatten: () => engine.animateTo(0),
       toggle: () => engine.animateTo((engine.goal ?? engine.progress) >= 0.5 ? 0 : 1),
@@ -132,6 +135,7 @@ function Shapes({ item, paper, fresh, active, register }: Props) {
     else if (rest.current === undefined && fresh) head(true);
     register(item.id, {
       canvas: el,
+      at: () => ({ progress: made.progress, max: made.maxProgress || 1, animating: made.animating }),
       fold: () => head(true),
       flatten: () => head(false),
       toggle: () => head(made.animating && goal.current !== undefined ? !goal.current : Math.round(made.progress) < made.maxProgress),

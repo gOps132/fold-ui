@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { ThemeSwitch } from "@/components/landing/theme-switch";
+import { FoldWord } from "@/components/fold-word";
 import {
   FoldAlertDialog, FoldAlertDialogAction, FoldAlertDialogCancel, FoldAlertDialogContent, FoldAlertDialogDescription,
   FoldAlertDialogFooter, FoldAlertDialogHeader, FoldAlertDialogTitle, FoldAlertDialogTrigger,
@@ -224,7 +225,9 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
     <>
       <Group title={text ? "Words" : item.kind === "shape" ? "Shape" : "Chain"}>
         <div className="flex flex-wrap gap-2">
-          <Act data-line="" onClick={() => handle()?.toggle()}>Fold or flatten</Act>
+          <Act data-line="" onClick={() => handle()?.toggle()}>
+            <FoldWord read={() => handle()?.at()} />
+          </Act>
           <Act data-line="" onClick={onDuplicate}>Duplicate</Act>
           <Act data-line="" onClick={onDelete}>Delete</Act>
         </div>
