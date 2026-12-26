@@ -395,6 +395,48 @@ for (const width of [320, 375, 768, 1280]) {
   await context.close();
 }
 
+// ---- Font preloads: at most 6 per production page, CJK loads on demand -----
+for (const path of ["/", "/playground", "/playground/editor"]) {
+  const { page, errors, context } = await open(1280, { reduced: true, url: new URL(path, BASE).href });
+  const res = await page.request.get(new URL(path, BASE).href);
+  const linkHeader = res.headers()["link"] ?? "";
+  const headerPreloads = linkHeader
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => /rel="?preload"?/i.test(entry) && /as="?font"?/i.test(entry))
+    .map((entry) => /^<([^>]+)>/.exec(entry)?.[1])
+    .filter(Boolean);
+  const htmlPreloads = await page.evaluate(() =>
+    [...document.querySelectorAll('link[rel="preload"][as="font"]')].map((el) => el.getAttribute("href")).filter(Boolean),
+  );
+  const uniquePreloads = new Set([...headerPreloads, ...htmlPreloads]);
+  check(
+    uniquePreloads.size <= 6,
+    `${path}: preloads at most 6 font files (${uniquePreloads.size}: ${htmlPreloads.length} html, ${headerPreloads.length} Link header)`,
+  );
+  if (path === "/") {
+    // Japanese glyph subsets must still load on demand via unicode-range @font-face rules.
+    const jpLoaded = await page.evaluate(async () => {
+      const [mincho, kaku, code] = await Promise.all([
+        document.fonts.load('500 16px "Shippori Mincho"', "折り紙"),
+        document.fonts.load('400 16px "Zen Kaku Gothic New"', "折り紙"),
+        document.fonts.load('400 16px "M PLUS 1 Code"', "折り紙"),
+      ]);
+      return {
+        mincho: mincho.filter((f) => f.status === "loaded").length,
+        kaku: kaku.filter((f) => f.status === "loaded").length,
+        code: code.filter((f) => f.status === "loaded").length,
+      };
+    });
+    check(
+      jpLoaded.mincho > 0 && jpLoaded.kaku > 0 && jpLoaded.code > 0,
+      `${path}: Japanese glyph subsets load on demand (${JSON.stringify(jpLoaded)})`,
+    );
+  }
+  check(errors.length === 0, `${path}: font preload check has no console errors ${errors.join(" / ")}`);
+  await context.close();
+}
+
 await browser.close();
 if (failures.length) {
   console.error(`\n${failures.length} failed`);
