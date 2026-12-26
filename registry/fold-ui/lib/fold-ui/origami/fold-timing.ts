@@ -133,8 +133,10 @@ function inOrder(folds: Schedule["folds"]): Schedule {
     const others = new Map(pins);
     others.delete(index);
     const now = pins.get(index) ?? settle(others)[index];
-    if (latest - start < least) return now;
-    return place(wanted, now, { start, end: [0, latest], least });
+    // Saved times are rounded, so the room left can fall a hair short of `least`.
+    const room = latest - start;
+    if (room <= 0) return now;
+    return place(wanted, now, { start, end: [0, latest], least: Math.min(least, room) });
   };
 
   const timeOf = (times: FoldTiming[]) => (t: number): PaperTime => {

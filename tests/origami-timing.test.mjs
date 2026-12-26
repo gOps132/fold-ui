@@ -114,6 +114,24 @@ test("what limit gives is what the fold then gets", () => {
   }
 });
 
+test("a fold with only just enough room leaves the placed folds alone", () => {
+  const saved = ({ start, length }) => ({ start: +start.toFixed(6), length: +length.toFixed(6) });
+  const plain = from(TRIANGLE);
+  const ids = plain.folds(1).map((f) => f.id);
+  const [early, late] = [ids[0], ids[3]];
+  const lateNow = plain.folds(1)[3];
+  const placed = saved(plain.limit(1, late, { start: 0, length: lateNow.length }));
+  // Rounding on the board can move the placed fold a hair either way.
+  for (const nudge of [0, -5e-7, 5e-7]) {
+    const folds = { [late]: { ...placed, start: placed.start + nudge } };
+    const next = from({ ...TRIANGLE, folds });
+    const given = next.limit(1, early, { start: 0, length: 0.2 });
+    assert.ok(given.start + given.length < placed.start, `it ends at ${given.start + given.length}`);
+    const both = from({ ...TRIANGLE, folds: { ...folds, [early]: saved(given) } }).folds(1);
+    assert.ok(Math.abs(both[3].start - placed.start) < 2e-6, `the placed fold moved to ${both[3].start}`);
+  }
+});
+
 test("each letter has its own folds, and changing one leaves the others alone", () => {
   const word = (folds) => from({ ...textTarget("Hi"), perLetter: true, folds });
   const compiled = word();
