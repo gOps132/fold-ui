@@ -12,11 +12,12 @@ export function Save({
   player,
 }: {
   active?: boolean;
-  canvas: React.RefObject<HTMLCanvasElement | null>;
+  canvas: React.RefObject<HTMLCanvasElement | null> | (() => HTMLCanvasElement | null);
   /** Whether the paper shown is the one asked for. */
   ready: boolean;
   player: () => Player | null;
 }) {
+  const getCanvas = () => (typeof canvas === "function" ? canvas() : canvas.current);
   const [said, say] = React.useState("");
   const [recording, setRecording] = React.useState(false);
   const running = React.useRef<Recording | null>(null);
@@ -33,7 +34,7 @@ export function Save({
   }, [active]);
 
   const picture = async () => {
-    const el = canvas.current;
+    const el = getCanvas();
     if (!el) return;
     try {
       const blob = await savePicture(el, () => {
@@ -49,14 +50,14 @@ export function Save({
 
   const video = async () => {
     if (running.current) return running.current.stop();
-    const el = canvas.current;
+    const el = getCanvas();
     if (!el) return;
     const type = videoType();
     if (!type) return say("This browser cannot record video. Save a picture instead.");
     try {
       const made = record(el, {
         type,
-        ground: getComputedStyle(el.closest("section") ?? el).backgroundColor,
+        ground: getComputedStyle(el.closest(".c-stage") ?? el.closest("section") ?? el).backgroundColor,
         scene: wholeFold(player),
       });
       running.current = made;

@@ -2,20 +2,25 @@
 
 import * as React from "react";
 import { renderer } from "@/registry/fold-ui/lib/fold-ui/origami/canvas";
+import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
 import { OrigamiEngine } from "@/registry/fold-ui/lib/fold-ui/origami/engine";
 import { createOrigami, type OrigamiController, type OrigamiOptions } from "@/registry/fold-ui/lib/fold-ui/origami/sdk";
 import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
 import type { Fold } from "@/lib/fold-word";
 import { isWords, sceneOf, targetsOf, type Colours, type Item } from "@/lib/playground-canvas";
+import type { Player } from "@/lib/save-fold";
 
 /** What the toolbar and the panel can ask of one fold on the canvas. */
 export type Handle = {
   canvas: HTMLCanvasElement;
   at(): Fold;
   ready(): boolean;
+  report(): ChainReport | undefined;
+  player(): Player;
   seek(progress: number): void;
   play(): void;
   pause(): void;
+  replay(): void;
   fold(): void;
   flatten(): void;
   toggle(): void;
@@ -26,6 +31,8 @@ export type Handle = {
   repaint(): void;
   /** Follows progress changes without re-rendering the canvas. */
   watch(fn: (progress: number, max: number) => void): () => void;
+  /** Follows ready and chain report updates without re-rendering the canvas. */
+  watchReport(fn: (ready: boolean, report: ChainReport | undefined) => void): () => void;
 };
 
 type Props = {
@@ -92,6 +99,8 @@ function Words({ item, paper, fresh, active, register }: Props) {
       canvas: el,
       at: () => ({ progress: engine.progress, max: 1, animating: engine.animating }),
       ready: () => true,
+      report: () => undefined,
+      player: () => engine,
       seek: (progress) => {
         goal.current = undefined;
         engine.seek(Math.min(1, Math.max(0, progress)));
@@ -103,6 +112,12 @@ function Words({ item, paper, fresh, active, register }: Props) {
       pause: () => {
         goal.current = undefined;
         engine.pause();
+      },
+      replay: () => {
+        at.current = 0;
+        goal.current = 1;
+        engine.seek(0);
+        engine.animateTo(1);
       },
       fold: () => engine.animateTo(1),
       flatten: () => engine.animateTo(0),
@@ -116,6 +131,10 @@ function Words({ item, paper, fresh, active, register }: Props) {
         return () => {
           watchers.current.delete(fn);
         };
+      },
+      watchReport: (fn) => {
+        fn(true, undefined);
+        return () => {};
       },
     });
     return () => {
@@ -139,6 +158,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
   const goal = React.useRef<boolean | undefined>(undefined);
   const onViewRef = React.useRef(onViewChange);
   const watchers = React.useRef(new Set<(progress: number, max: number) => void>());
+  const reportWatchers = React.useRef(new Set<(ready: boolean, report: ChainReport | undefined) => void>());
   const style: Partial<ReturnType<typeof sceneOf>> = sceneOf(item, paper);
   delete style.text;
   delete style.mode;
@@ -180,11 +200,18 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
       const clamped = Math.min(max, Math.max(0, progress));
       watchers.current.forEach((fn) => fn(clamped, max));
     };
+    const notifyReport = (report?: ChainReport) => {
+      const current = fold.current;
+      const readyNow = current ? current.ready : true;
+      const reportNow = report ?? current?.report;
+      reportWatchers.current.forEach((fn) => fn(readyNow, reportNow));
+    };
     const made = createOrigami(el, {
       ...latest.current,
       start: rest.current ?? (fresh ? 0 : ends.current),
       onViewChange: (view) => onViewRef.current?.(view),
       onProgress: notify,
+      onReport: (report) => notifyReport(report),
     });
     fold.current = made;
     const head = (folded: boolean) => {
@@ -199,6 +226,21 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
       canvas: el,
       at: () => ({ progress: made.progress, max: made.maxProgress || 1, animating: made.animating }),
       ready: () => made.ready,
+      report: () => made.report,
+      player: () => ({
+        get progress() { return made.progress; },
+        get animating() { return made.animating; },
+        seek: (progress) => {
+          goal.current = undefined;
+          made.seek(progress);
+        },
+        setProgress: (progress) => made.seek(progress),
+        play: () => head(true),
+        pause: () => {
+          goal.current = undefined;
+          made.pause();
+        },
+      }),
       seek: (progress) => {
         goal.current = undefined;
         const max = made.maxProgress || 1;
@@ -212,6 +254,11 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
       pause: () => {
         goal.current = undefined;
         made.pause();
+      },
+      replay: () => {
+        rest.current = 0;
+        made.seek(0);
+        head(true);
       },
       fold: () => head(true),
       flatten: () => head(false),
@@ -231,6 +278,13 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
         fn(Math.min(max, Math.max(0, made.progress)), max);
         return () => {
           watchers.current.delete(fn);
+        };
+      },
+      watchReport: (fn) => {
+        reportWatchers.current.add(fn);
+        fn(made.ready, made.report);
+        return () => {
+          reportWatchers.current.delete(fn);
         };
       },
     });
@@ -254,7 +308,15 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
         const clamped = Math.min(max, Math.max(0, progress));
         watchers.current.forEach((fn) => fn(clamped, max));
       },
+      onReport: (report) => {
+        const current = fold.current;
+        reportWatchers.current.forEach((fn) => fn(current ? current.ready : true, report));
+      },
     });
+    if (fold.current) {
+      const current = fold.current;
+      reportWatchers.current.forEach((fn) => fn(current.ready, current.report));
+    }
   }, [key, active]);
 
   return <canvas ref={ref} aria-hidden={!orbiting || undefined} />;

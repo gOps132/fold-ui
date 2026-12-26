@@ -16,6 +16,7 @@ Object.defineProperty(window.HTMLCanvasElement.prototype, "clientHeight", { get:
 window.HTMLElement.prototype.setPointerCapture ??= () => {};
 globalThis.devicePixelRatio = 1;
 globalThis.localStorage = window.localStorage;
+globalThis.FileReader = window.FileReader;
 globalThis.innerWidth = 1440;
 globalThis.innerHeight = 900;
 globalThis.DOMMatrix = window.DOMMatrix = function () {
@@ -228,4 +229,107 @@ test("handle play restarts from 0 at the end and continues from mid-way, and wat
   assert.ok(handle.at().progress >= 0.39, `expected play mid-way to continue from 0.4, got ${handle.at().progress}`);
   assert.equal(parentRenders, rendersAfterMount, "progress frames do not re-render host");
   unwatch();
+});
+
+test("applying a preset on the canvas updates the piece, replays its fold, and is one undo step", async () => {
+  const board = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await click(box.querySelector(".c-grab"));
+  if (!box.querySelector(".c-panel")) {
+    const btn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings");
+    await click(btn);
+  }
+  const creaseBtn = [...box.querySelectorAll(".c-panel button")].find((b) => b.textContent?.trim() === "Crease map");
+  assert.ok(creaseBtn, "Crease map preset button is shown");
+
+  const undoBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Undo");
+  assert.equal(undoBtn.disabled, true);
+
+  await click(creaseBtn);
+  assert.equal(undoBtn.disabled, false, "applying preset adds an undo step");
+  const overlayToggle = [...box.querySelectorAll(".c-panel label")].find((el) => el.textContent?.includes("Crease map"))?.querySelector("input");
+  assert.equal(overlayToggle?.checked, true, "Crease map preset enables overlay");
+
+  // One click on Undo restores the pre-preset state and disables Undo again.
+  await click(undoBtn);
+  const overlayAfterUndo = [...box.querySelectorAll(".c-panel label")].find((el) => el.textContent?.includes("Crease map"))?.querySelector("input");
+  assert.equal(overlayAfterUndo?.checked, false, "Undo reverts preset in one step");
+  assert.equal(undoBtn.disabled, true, "preset was exactly one undo step");
+});
+
+test("canvas panel offers Save picture and Save video with editor messages, plus Open SVG file and all 6 samples", async () => {
+  const { act } = React;
+  const shapeBoard = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const changes = [];
+  const fakeCanvas = window.document.createElement("canvas");
+  fakeCanvas.width = 200;
+  fakeCanvas.height = 200;
+  const fakeHandle = {
+    canvas: fakeCanvas,
+    at: () => ({ progress: 1, max: 1, animating: false }),
+    ready: () => true,
+    seek: () => {},
+    play: () => {},
+    pause: () => {},
+    replay: () => {},
+    fold: () => {},
+    flatten: () => {},
+    toggle: () => {},
+    stepTo: () => {},
+    jump: () => {},
+    repaint: () => {},
+    watch: (fn) => { fn(1, 1); return () => {}; },
+    report: () => undefined,
+    watchReport: (fn) => { fn(true, undefined); return () => {}; },
+    player: () => ({ progress: 1, animating: false, seek: () => {}, setProgress: () => {}, play: () => {}, pause: () => {} }),
+  };
+
+  const prevMR = globalThis.MediaRecorder;
+  globalThis.MediaRecorder = undefined;
+  try {
+    const box = await render(h(FoldSettings, {
+      item: shapeBoard.items[0],
+      printed,
+      handle: () => fakeHandle,
+      onChange: (c) => changes.push(c),
+      onDuplicate: () => {},
+      onDelete: () => {},
+    }));
+
+    // All 6 sample shapes are present.
+    const slipNames = [...box.querySelectorAll("button")].map((b) => b.querySelector("span > span")?.textContent?.trim()).filter(Boolean);
+    for (const name of ["Star", "Ring", "Infinity", "Arrow", "Apple", "Heart"]) {
+      assert.ok(slipNames.includes(name), `sample ${name} is shown`);
+    }
+
+    // Decomposition report is shown for SVG shapes.
+    assert.ok(box.querySelector('[data-slot="decomposition"]'), "decomposition report is shown for SVG");
+
+    // Open SVG file loads markup from an .svg file.
+    const fileInput = box.querySelector('input[type="file"]');
+    assert.ok(fileInput, "SVG file input is present");
+    const svgFile = new window.File(['<svg viewBox="0 0 10 10"><rect width="10" height="10"/></svg>'], "box.svg", { type: "image/svg+xml" });
+    await act(async () => {
+      Object.defineProperty(fileInput, "files", { value: [svgFile], configurable: true });
+      fileInput.dispatchEvent(new window.Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    assert.ok(changes.some((c) => typeof c.shape === "string" && c.shape.includes("<rect")), "opening an SVG file updates shape");
+
+    // Save picture and Save video buttons exist, with exact editor message when MediaRecorder is unsupported.
+    const savePic = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save picture");
+    const saveVid = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save video");
+    assert.ok(savePic, "Save picture button is present");
+    assert.ok(saveVid, "Save video button is present");
+    await click(saveVid);
+    const statuses = [...box.querySelectorAll('[role="status"]')].map((el) => el.textContent?.trim());
+    assert.ok(
+      statuses.includes("This browser cannot record video. Save a picture instead."),
+      `expected editor unsupported video message, got ${JSON.stringify(statuses)}`,
+    );
+  } finally {
+    globalThis.MediaRecorder = prevMR;
+  }
 });

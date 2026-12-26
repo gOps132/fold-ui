@@ -8,14 +8,17 @@ import {
   FoldAlertDialogFooter, FoldAlertDialogHeader, FoldAlertDialogTitle, FoldAlertDialogTrigger,
 } from "@/registry/fold-ui/fold-alert-dialog/fold-alert-dialog";
 import {
-  GROUNDS, HEART, STAR, SIZE, STYLE_PARAMS, isWords, itemConfig, sceneOf, sceneSnippet,
+  DEFAULT_CHAIN, GROUNDS, SAMPLES, SIZE, STYLE_PARAMS, isWords, itemConfig, presetChange, sceneOf, sceneSnippet,
   type Board, type Colours, type Item,
 } from "@/lib/playground-canvas";
-import { download, savePicture } from "@/lib/save-fold";
-import { listStandardShapes } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import type { ChainReport } from "@/registry/fold-ui/lib/fold-ui/origami/chain";
+import { decompose } from "@/registry/fold-ui/lib/fold-ui/origami/decompose";
+import { AREA_NORMALIZATION_RULE, listStandardShapes } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import { MAX_TILT } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { EmojiRow, FontPicker } from "./editor/fonts";
 import { Act, Slip, Toggle } from "./editor/parts";
+import { PRESETS } from "./editor/presets";
+import { Save } from "./editor/save";
 import type { Handle } from "./fold";
 
 export type Printed = Colours & { id: string; name: string };
@@ -36,13 +39,109 @@ const PAPER = new Set([
 /** Every way a line of text can fold, as one choice. */
 const WAYS = { strip: "Strips", sheet: "Sheet", fold: "Uncut paper", cut: "Cut paper" } as const;
 const GROUND_NAMES = { washi: "Textured", sheet: "Plain", stage: "Tinted" } as const;
-const SHAPES = [{ name: "Star", svg: STAR }, { name: "Heart", svg: HEART }];
+const WORKING = "Working out the folds...";
 
 const words = (value: string) => value.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 function stopName(value: string) {
-  if (value.trimStart().startsWith("<")) return SHAPES.find((s) => s.svg === value)?.name ?? "Drawing";
+  if (value.trimStart().startsWith("<")) return SAMPLES.find((s) => s.svg === value)?.name ?? "Drawing";
   return listStandardShapes().find((s) => `@${s.id}` === value)?.label ?? value;
+}
+
+function describeChain(report: ChainReport | undefined, singleSvg: boolean) {
+  if (!report) return "";
+  const step = report.steps[0];
+  if (!step) return "";
+  if (singleSvg) {
+    const pct = Math.round((step.visibleAreaTo / report.standardArea) * 100);
+    return report.morphMode === "fold"
+      ? `${step.panels} panels, ${pct}% visible silhouette (${100 - pct}% folded behind).`
+      : `${step.panels} panels (cut paper).`;
+  }
+  return `${report.targets} stops, ${report.steps.length} ${report.steps.length === 1 ? "step" : "steps"}.`;
+}
+
+function DecompositionReport({ markup }: { markup: string }) {
+  const shown = React.useDeferredValue(markup);
+  const report = React.useMemo(() => decompose(shown), [shown]);
+  if (!markup.trimStart().startsWith("<")) return null;
+  return (
+    <div data-slot="decomposition" className="grid gap-1 border-l-2 border-rule pl-3 t-small text-ink-2">
+      <dl className="flex flex-wrap gap-x-2 gap-y-1">
+        <div className="flex w-full gap-2">
+          <dt>Solver class</dt>
+          <dd data-slot="decomposition-solver" className="text-ink">{report.solver}</dd>
+        </div>
+        <div className="flex gap-2">
+          <dt>Islands</dt>
+          <dd data-slot="decomposition-islands" className="text-ink">{report.islandCount}</dd>
+        </div>
+        <div className="flex gap-2">
+          <dt>Holes</dt>
+          <dd data-slot="decomposition-holes" className="text-ink">{report.holeCount}</dd>
+        </div>
+        <div className="flex gap-2">
+          <dt>Pinches</dt>
+          <dd data-slot="decomposition-pinches" className="text-ink">{report.pinches}</dd>
+        </div>
+      </dl>
+      <ul className="grid gap-1">
+        {report.islands.map((island) => (
+          <li key={island.index} data-slot="decomposition-island" className="font-mono text-[0.75rem]">
+            #{island.index + 1} {island.class} · holes {island.holes} · aspect {island.aspect.toFixed(1)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function readFileText(file: File): Promise<string> {
+  if (typeof file.text === "function") return file.text();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read file."));
+    reader.readAsText(file);
+  });
+}
+
+/** Opens a local .svg file and passes its markup back as plain text. */
+function SvgFileButton({ label = "Open SVG file", onOpen }: { label?: string; onOpen: (svg: string) => void }) {
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const [said, say] = React.useState("");
+  const pick = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const text = (await readFileText(file)).trim();
+      if (!/<svg[\s>]/i.test(text)) {
+        say("That file is not an SVG.");
+        return;
+      }
+      say("");
+      onOpen(text);
+    } catch {
+      say("Could not read that file.");
+    }
+  };
+  return (
+    <div className="grid gap-1">
+      <input
+        ref={inputRef}
+        type="file"
+        accept=".svg,image/svg+xml"
+        className="sr-only"
+        aria-label={label}
+        onChange={pick}
+      />
+      <Act data-line="" className="justify-self-start" onClick={() => inputRef.current?.click()}>
+        {label}
+      </Act>
+      {said ? <p role="status" className="t-small text-ink-2">{said}</p> : null}
+    </div>
+  );
 }
 
 /** Progress slider, Play and Fold/Unfold, plus clickable stops for sequences. Updates via DOM refs so frames never re-render the canvas. */
@@ -266,8 +365,13 @@ export function CanvasSettings({ board, printed, onChange, onClear }: {
   );
 }
 
-function Stops({ item, onChange }: { item: Item; onChange: (change: Partial<Item>) => void }) {
+function Stops({ item, handle, onChange }: {
+  item: Item;
+  handle: () => Handle | undefined;
+  onChange: (change: Partial<Item>) => void;
+}) {
   const [next, setNext] = React.useState("");
+  const [customSvg, setCustomSvg] = React.useState("");
   const add = (value: string) => onChange({ chain: [...item.chain, value] });
   const sheets = listStandardShapes();
   const move = (i: number, by: -1 | 1) => {
@@ -276,17 +380,33 @@ function Stops({ item, onChange }: { item: Item; onChange: (change: Partial<Item
     onChange({ chain });
   };
   return (
-    <div className="grid gap-2">
-      <ol className="grid">
+    <div className="grid gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="t-small text-ink-2">
+          Stops ({item.chain.length}, progress 0..{Math.max(0, item.chain.length - 1)})
+        </span>
+        <Act onClick={() => onChange({ chain: [...DEFAULT_CHAIN] })}>Reset sequence</Act>
+      </div>
+      <ol data-slot="chain-list" className="grid border-t border-rule">
         {item.chain.map((value, i) => (
           <li key={`${i}-${value}`} className="p-stop">
-            <span className="min-w-0 flex-1 truncate">{stopName(value)}</span>
+            <button
+              type="button"
+              onClick={() => handle()?.stepTo(i)}
+              className="min-h-8 min-w-0 flex-1 truncate text-left t-small font-medium text-ink"
+            >
+              {i}. {stopName(value)}
+            </button>
             <Act aria-label={`Move stop ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</Act>
             <Act aria-label={`Move stop ${i + 1} down`} disabled={i === item.chain.length - 1} onClick={() => move(i, 1)}>↓</Act>
             <Act aria-label={`Remove stop ${i + 1}`} disabled={item.chain.length <= 2} onClick={() => onChange({ chain: item.chain.filter((_, at) => at !== i) })}>×</Act>
           </li>
         ))}
       </ol>
+      <div className="flex flex-wrap gap-1.5">
+        {sheets.slice(0, 4).map((s) => <Act key={s.id} onClick={() => add(`@${s.id}`)}>+ {s.label}</Act>)}
+        {SAMPLES.map((s) => <Act key={s.name} onClick={() => add(s.svg)}>+ {s.name}</Act>)}
+      </div>
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -295,18 +415,42 @@ function Stops({ item, onChange }: { item: Item; onChange: (change: Partial<Item
           setNext("");
         }}
       >
-        <input className="p-line" aria-label="New stop: words, emoji or SVG" placeholder="Words, emoji or SVG" value={next} onChange={(e) => setNext(e.target.value)} />
+        <input className="p-line" aria-label="New stop: words or emoji" placeholder="Words or emoji" value={next} onChange={(e) => setNext(e.target.value)} />
         <Act data-line="" onClick={(e) => e.currentTarget.form?.requestSubmit()}>Add</Act>
       </form>
-      <div className="flex flex-wrap gap-1.5">
-        {SHAPES.map((s) => <Act key={s.name} onClick={() => add(s.svg)}>Add {s.name}</Act>)}
-        {sheets.slice(0, 4).map((s) => <Act key={s.id} onClick={() => add(`@${s.id}`)}>Add {s.label}</Act>)}
+      <EmojiRow onPick={(emoji) => add(emoji)} />
+      <div className="grid gap-2">
+        <textarea
+          className="p-area"
+          aria-label="Custom SVG stop"
+          rows={3}
+          spellCheck={false}
+          placeholder="Paste <svg> markup to add to the sequence"
+          value={customSvg}
+          onChange={(e) => setCustomSvg(e.target.value)}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Act
+            data-line=""
+            disabled={!customSvg.trim()}
+            onClick={() => {
+              const trimmed = customSvg.trim();
+              if (!trimmed) return;
+              add(trimmed);
+              setCustomSvg("");
+            }}
+          >
+            Add SVG
+          </Act>
+          <SvgFileButton label="Open SVG file" onOpen={(svg) => add(svg)} />
+        </div>
       </div>
     </div>
   );
 }
 
-export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onDelete }: {
+export function FoldSettings({ active = true, item, printed, handle, onChange, onDuplicate, onDelete }: {
+  active?: boolean;
   item: Item;
   printed: Printed;
   handle: () => Handle | undefined;
@@ -315,21 +459,40 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
   onDelete: () => void;
 }) {
   const id = React.useId();
-  const [said, say] = React.useState("");
   const text = item.kind === "text";
   const plain = isWords(item);
   const scene = sceneOf(item, printed) as unknown as Record<string, unknown>;
   const restyle = (key: string, value: unknown) => onChange({ style: { ...item.style, [key]: value } });
-  const picture = async () => {
-    const now = handle();
-    if (!now) return;
-    try {
-      download(await savePicture(now.canvas, now.repaint), "fold.png");
-      say("Picture saved.");
-    } catch {
-      say("This browser could not make the picture.");
-    }
+  const handleRef = React.useRef(handle);
+  handleRef.current = handle;
+  const [meta, setMeta] = React.useState<{ ready: boolean; report: ChainReport | undefined }>(() => ({
+    ready: handle()?.ready() ?? plain,
+    report: handle()?.report(),
+  }));
+
+  React.useEffect(() => {
+    let stopWatch: (() => void) | undefined;
+    let frame = 0;
+    const attach = () => {
+      const current = handleRef.current();
+      if (current) {
+        stopWatch = current.watchReport((ready, report) => setMeta({ ready, report }));
+      } else {
+        frame = requestAnimationFrame(attach);
+      }
+    };
+    attach();
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      stopWatch?.();
+    };
+  }, [item.id, item.kind, item.method]);
+
+  const applyPresetChoice = (preset: (typeof PRESETS)[number]["scene"]) => {
+    handle()?.replay();
+    onChange(presetChange(item, preset));
   };
+  const warnings = meta.ready ? (meta.report?.warnings ?? []) : [];
 
   return (
     <>
@@ -366,17 +529,49 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
         {item.kind === "shape" && (
           <>
             <div className="flex flex-wrap gap-1.5">
-              {SHAPES.map((s) => <Slip key={s.name} on={item.shape === s.svg} onClick={() => onChange({ shape: s.svg })}>{s.name}</Slip>)}
+              {SAMPLES.map((s) => <Slip key={s.name} on={item.shape === s.svg} onClick={() => onChange({ shape: s.svg })}>{s.name}</Slip>)}
             </div>
+            <SvgFileButton onOpen={(shape) => onChange({ shape })} />
             <EmojiRow onPick={(shape) => onChange({ shape })} />
             <label htmlFor={id} className="t-small text-ink-2">SVG markup or an emoji</label>
             <textarea id={id} className="p-area" rows={4} spellCheck={false} value={item.shape} onChange={(e) => onChange({ shape: e.target.value })} />
+            <div aria-live="polite" className="grid gap-1.5 t-small text-ink-2">
+              {meta.ready ? (
+                meta.report ? <p>{describeChain(meta.report, true)}</p> : null
+              ) : (
+                <p>{WORKING}</p>
+              )}
+              <DecompositionReport markup={item.shape} />
+              {warnings.length ? (
+                <ul data-slot="svg-warnings" className="grid gap-1 border-l-2 border-rule-strong pl-3 text-ink">
+                  {warnings.map((warning) => <li key={warning}>{warning}.</li>)}
+                </ul>
+              ) : null}
+            </div>
           </>
         )}
-        {item.kind === "chain" && <Stops item={item} onChange={onChange} />}
+        {item.kind === "chain" && (
+          <>
+            <Stops item={item} handle={handle} onChange={onChange} />
+            <div aria-live="polite" className="grid gap-1.5 t-small text-ink-2">
+              <p>{meta.ready ? (meta.report ? describeChain(meta.report, false) : AREA_NORMALIZATION_RULE) : WORKING}</p>
+              {meta.ready && meta.report ? <p>{AREA_NORMALIZATION_RULE}</p> : null}
+              {warnings.length ? (
+                <ul data-slot="svg-warnings" className="grid gap-1 border-l-2 border-rule-strong pl-3 text-ink">
+                  {warnings.map((warning) => <li key={warning}>{warning}.</li>)}
+                </ul>
+              ) : null}
+            </div>
+          </>
+        )}
         {!plain && (
           <>
             {!text && <Choice label="Made from" value={item.morphMode} options={["fold", "cut"] as const} name={(way) => WAYS[way]} onChange={(morphMode) => onChange({ morphMode })} />}
+            <p className="t-small text-ink-2">
+              {item.morphMode === "fold"
+                ? "Uncut paper keeps the whole sheet and tucks the spare behind."
+                : "Cut paper may be cut apart to reach the next shape."}
+            </p>
             <Choice
               label="Start sheet"
               value={item.startShape}
@@ -384,7 +579,9 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
               name={(shape) => listStandardShapes().find((s) => s.id === shape)!.label}
               onChange={(startShape) => onChange({ startShape })}
             />
-            <Toggle label="On a table" checked={item.table} onChange={(table) => onChange({ table })} />
+            {item.morphMode === "fold" && (
+              <Toggle label="On a table" checked={item.table} onChange={(table) => onChange({ table })} />
+            )}
             <Toggle label="Keep the drawing's colours" checked={item.preserveColors} onChange={(preserveColors) => onChange({ preserveColors })} />
             <Range label="Tolerance" min={0.0005} max={0.02} step={0.0005} value={item.tolerance} onChange={(tolerance) => onChange({ tolerance })} />
             <Range label="Most panels" min={8} max={600} step={1} value={item.maxPanels} onChange={(maxPanels) => onChange({ maxPanels })} />
@@ -402,6 +599,15 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
             </div>
           </>
         )}
+      </Group>
+      <Group title="Presets">
+        <ul className="flex flex-wrap gap-1.5">
+          {PRESETS.map(({ name, scene: preset }) => (
+            <li key={name}>
+              <Act onClick={() => applyPresetChoice(preset)}>{name}</Act>
+            </li>
+          ))}
+        </ul>
       </Group>
       <Group title="Paper">
         <Toggle
@@ -438,8 +644,12 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
             { name: "JSON", code: () => itemConfig(item, printed).json },
           ]}
         />
-        <Act data-line="" onClick={picture}>Save picture</Act>
-        <p role="status" className="t-small min-h-[1.45em] text-ink-2">{said}</p>
+        <Save
+          active={active}
+          canvas={() => handle()?.canvas ?? null}
+          ready={meta.ready}
+          player={() => handle()?.player() ?? null}
+        />
       </Group>
     </>
   );

@@ -339,6 +339,7 @@ function Sheet({ active }: { active: boolean }) {
           {selected ? (
             <FoldSettings
               key={selected.id}
+              active={active}
               item={selected}
               printed={printed}
               handle={() => handles.current.get(selected.id)}

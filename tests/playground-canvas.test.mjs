@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { runOracle } from "./helpers/final-pose-oracle.mjs";
 import ts from "typescript";
 import {
-  addItem, duplicateItem, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
+  SAMPLES, addItem, applyPreset, duplicateItem, emptyBoard, fitView, itemConfig, commit, parseBoard, removeItem, reveal, undo, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
 } from "../lib/playground-canvas.ts";
+import { PRESETS } from "../app/playground/editor/presets.ts";
 
 const theme = { id: "221", name: "Test" };
 const two = () => addItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "shape", { x: 400, y: 100 });
@@ -287,4 +288,39 @@ test("drag to look around starts off and travels through saved boards, undo and 
   const wordsOne = itemConfig(wordsBoard.items[0], colours);
   assert.equal(JSON.parse(wordsOne.json).view, undefined);
   assert.equal(JSON.parse(wordsOne.json).orbit, undefined);
+});
+
+test("presets apply to the selected piece, clear prior preset overrides, keep content, and undo in one step", () => {
+  assert.equal(SAMPLES.length, 6);
+  const start = addItem(emptyBoard(), "text", { x: 0, y: 0 });
+  const textBoard = updateItem(start, "fold-1", { text: "Hello", method: "sheet", colours: { face: "#112233", back: "#445566" } });
+  const creaseMap = PRESETS.find((p) => p.name === "Crease map").scene;
+  const fan = PRESETS.find((p) => p.name === "Fan").scene;
+  const strip = PRESETS.find((p) => p.name === "Strip").scene;
+
+  const h1 = commit({ now: textBoard, past: [] }, applyPreset(textBoard, "fold-1", creaseMap), "preset 1");
+  assert.equal(h1.past.length, 1);
+  assert.equal(h1.now.items[0].text, "Hello");
+  assert.deepEqual(h1.now.items[0].colours, { face: "#112233", back: "#445566" });
+  assert.equal(h1.now.items[0].method, "sheet");
+  assert.equal(sceneOf(h1.now.items[0]).overlay, true);
+
+  const h2 = commit(h1, applyPreset(h1.now, "fold-1", fan), "preset 2");
+  assert.equal(h2.now.items[0].method, "strip");
+  assert.equal(sceneOf(h2.now.items[0]).overlay, false, "switching preset clears previous preset overrides");
+  assert.equal(sceneOf(h2.now.items[0]).start, "fan");
+  assert.equal(sceneOf(h2.now.items[0]).damping, 0.8);
+
+  const h3 = commit(h2, applyPreset(h2.now, "fold-1", strip), "preset 3");
+  assert.deepEqual(h3.now.items[0].style, {}, "Strip preset restores default paper style");
+  assert.equal(sceneOf(undo(h3).now.items[0]).start, "fan");
+  assert.equal(sceneOf(undo(undo(h3)).now.items[0]).overlay, true);
+  assert.equal(undo(undo(undo(h3))).now.items[0].method, "sheet");
+
+  // Applying a preset to a shape keeps the shape and applies paper overrides.
+  const shapeBoard = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const styledShape = applyPreset(shapeBoard, "fold-1", creaseMap);
+  assert.equal(styledShape.items[0].kind, "shape");
+  assert.equal(styledShape.items[0].shape, shapeBoard.items[0].shape);
+  assert.equal(sceneOf(styledShape.items[0]).overlay, true);
 });

@@ -54,6 +54,27 @@ export const SIZE = { min: 80, max: 1600 } as const;
 export const GROUNDS: readonly Ground[] = ["washi", "sheet", "stage"];
 export const STAR = `<svg viewBox="0 0 100 100"><path d="M50 8 L60.3 39.8 L93.7 39.8 L66.7 59.4 L77 91.2 L50 71.6 L23 91.2 L33.3 59.4 L6.3 39.8 L39.7 39.8 Z"/></svg>`;
 export const HEART = `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 88 C22 68 8 52 8 34 C8 20 19 10 32 10 C40 10 46 14 50 21 C54 14 60 10 68 10 C81 10 92 20 92 34 C92 52 78 68 50 88 Z"/></svg>`;
+export const SAMPLES = [
+  { name: "Star", svg: STAR },
+  {
+    name: "Ring",
+    svg: `<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22a11 11 0 1 0 0-22zm0 6a5 5 0 1 1 0 10a5 5 0 1 1 0-10z"/></svg>`,
+  },
+  {
+    name: "Infinity",
+    svg: `<svg viewBox="0 0 100 60" fill="none" stroke="#000" stroke-width="10"><path d="M50 30C40 16 32 10 24 10a20 20 0 0 0 0 40C32 50 40 44 50 30S68 10 76 10a20 20 0 0 1 0 40C68 50 60 44 50 30Z"/></svg>`,
+  },
+  {
+    name: "Arrow",
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.5"><path d="M4 12h15M13 5l7 7-7 7"/></svg>`,
+  },
+  {
+    name: "Apple",
+    svg: `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 28 C41 21 27 22 19 32 C10 43 11 63 20 77 C27 88 36 93 44 91 C47 90 48 89 50 89 C52 89 53 90 56 91 C64 93 74 88 81 76 C84 71 86 67 87 63 C78 60 73 53 73 45 C73 37 78 31 85 28 C78 21 63 20 50 28 Z"/><path fill="#3b7a42" d="M52 24 C52 14 59 7 70 6 C71 16 63 24 52 24 Z"/></svg>`,
+  },
+  { name: "Heart", svg: HEART },
+] as const;
+export const DEFAULT_CHAIN: readonly string[] = ["@square", HEART, "A"];
 
 const SIZES: Record<Kind, { w: number; h: number }> = {
   text: { w: 360, h: 160 },
@@ -81,7 +102,7 @@ const fresh = (id: string, kind: Kind): Item => ({
   text: "Fold",
   method: "strip",
   shape: STAR,
-  chain: ["@square", HEART, "A"],
+  chain: [...DEFAULT_CHAIN],
   startShape: "square",
   morphMode: "fold",
   table: false,
@@ -175,6 +196,27 @@ export function duplicateItem(board: Board, id: string): Board {
 }
 
 export const removeItem = (board: Board, id: string): Board => ({ ...board, items: board.items.filter((i) => i.id !== id) });
+
+/** The change a preset makes to one piece: replaces style overrides without touching content or colours. */
+export function presetChange(item: Item, preset: Partial<Scene>): Partial<Omit<Item, "id" | "kind">> {
+  const valid = readStyle(preset) as Record<string, unknown>;
+  const base = BASE as unknown as Record<string, unknown>;
+  const style = Object.fromEntries(
+    Object.entries(valid).filter(([key, value]) => value !== base[key]),
+  ) as Partial<Scene>;
+  const next: Partial<Omit<Item, "id" | "kind">> = { style };
+  if (item.kind === "text" && !item.font && item.method !== "morph" && (preset.mode === "strip" || preset.mode === "sheet")) {
+    next.method = preset.mode;
+  }
+  return next;
+}
+
+/** Applies a preset to one piece on the board, leaving every other piece as it was. */
+export function applyPreset(board: Board, id: string, preset: Partial<Scene>): Board {
+  const item = board.items.find((one) => one.id === id);
+  if (!item) return board;
+  return updateItem(board, id, presetChange(item, preset));
+}
 
 /** Zooms by `factor` while the point `at`, in window pixels, stays where it is. */
 export function zoomAt(view: View, at: { x: number; y: number }, factor: number): View {
