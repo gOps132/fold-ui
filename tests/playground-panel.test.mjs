@@ -282,6 +282,9 @@ test("canvas panel offers Save picture and Save video with editor messages, plus
     repaint: () => {},
     watch: (fn) => { fn(1, 1); return () => {}; },
     report: () => undefined,
+    folds: () => [],
+    limit: (_target, _fold, wanted) => wanted,
+    mark: () => {},
     watchReport: (fn) => { fn(true, undefined); return () => {}; },
     player: () => ({ progress: 1, animating: false, seek: () => {}, setProgress: () => {}, play: () => {}, pause: () => {} }),
   };
@@ -441,6 +444,9 @@ test("Steps lets the user add at current progress or a named moment, scope to on
     at: () => ({ progress, max: current.chain.length - 1, animating: false }),
     ready: () => true,
     report: () => undefined,
+    folds: () => [],
+    limit: (_target, _fold, wanted) => wanted,
+    mark: () => {},
     seek: (p) => {
       progress = p;
       sought.push(p);
@@ -590,6 +596,9 @@ test("Starts lets the user pick When pressed, On load, or While scrolling, previ
     at: () => ({ progress, max: current.chain.length - 1, animating: false }),
     ready: () => true,
     report: () => undefined,
+    folds: () => [],
+    limit: (_target, _fold, wanted) => wanted,
+    mark: () => {},
     seek: (p) => {
       progress = p;
       events.push(["seek", p]);
