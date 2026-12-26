@@ -15,17 +15,17 @@ Plain building blocks and all seventeen components use pure CSS 3D transforms an
 | Shared spring, drag, scroll & scroll-lock driver | `registry/fold-ui/lib/fold-ui/fold-motion.ts` | `fold-primitives` | No (uses only self-contained `origami/scroll.ts`) |
 | Portable paper tokens & `@layer components` CSS | `registry/fold-ui/lib/fold-ui/fold-foundation.css` | `fold-primitives` (inlined via `registry.json` `cssVars` & `css`) | No |
 | Core building blocks (`Sheet`, `Crease`, `Face`) | `registry/fold-ui/lib/fold-ui/fold-primitives.tsx` | `fold-primitives` | No |
-| Seventeen plain components (one file per component) | `registry/fold-ui/fold-*/fold-*.tsx` | `fold-button`, `fold-nav`, `fold-card`, `fold-dialog`, `fold-accordion`, `fold-tabs`, `fold-menu`, `fold-field`, `fold-section` | No |
-| Complete plain bundle (primitives + all 17 components) | All plain items above | `fold-foundation` | No |
+| Seventy plain components (one file per component) | `registry/fold-ui/fold-*/fold-*.tsx` | `fold-button`, `fold-nav`, `fold-card`, `fold-dialog`, `fold-accordion`, `fold-tabs`, `fold-menu`, `fold-field`, `fold-section` and the rest | No |
+| Complete plain bundle (primitives + all 70 components) | All plain items above | `fold-foundation` | No |
 | Uncut-sheet canvas figure | `registry/fold-ui/origami-figure/origami-figure.tsx` | `origami-figure` | Yes (`origami-sdk`) |
 
 Install the full plain bundle or any individual item with the shadcn CLI:
 
 ```sh
-# All eighteen components on the front page, including the drawer and the origami ones
+# Everything, including the drawer, the scroll folds and the origami components
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json
 
-# All plain building blocks and seventeen components (zero origami solver files)
+# All plain building blocks and seventy components (zero origami solver files)
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-foundation.json
 
 # Individual plain items
