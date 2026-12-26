@@ -23,7 +23,7 @@ import { MAX_TILT } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { EmojiRow, FontPicker } from "./fonts";
 import { Act, Slip, Toggle } from "./parts";
 import { PRESETS } from "./presets";
-import { Save } from "./save";
+import { Save, type PieceRecorder } from "./save";
 import type { Handle } from "./fold";
 
 export type Printed = Colours & { id: string; name: string };
@@ -810,11 +810,12 @@ function StepsEditor({ item, printed, handle, onChange }: {
   );
 }
 
-export function FoldSettings({ active = true, item, printed, handle, onChange, onDuplicate, onDelete }: {
+export function FoldSettings({ active = true, item, printed, handle, recorder, onChange, onDuplicate, onDelete }: {
   active?: boolean;
   item: Item;
   printed: Printed;
   handle: () => Handle | undefined;
+  recorder?: PieceRecorder;
   onChange: (change: Partial<Item>) => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -1085,6 +1086,7 @@ export function FoldSettings({ active = true, item, printed, handle, onChange, o
           canvas={() => handle()?.canvas ?? null}
           ready={meta.ready}
           player={() => handle()?.player() ?? null}
+          recorder={recorder}
         />
       </CollapsibleGroup>
     </>

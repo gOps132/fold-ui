@@ -731,3 +731,164 @@ test("looking around sideways on a tilted step keeps base tilt at 0 in state, sa
   assert.equal(parsedJson.steps[0].view.tilt, 40, "step tilt 40 stays intact");
   assert.match(exported.react, /"tilt":0/, "exported React has base tilt 0");
 });
+
+function installFakeRecorder(t) {
+  const downloads = [];
+  const recorders = [];
+  const prevCapture = window.HTMLCanvasElement.prototype.captureStream;
+  const prevMR = globalThis.MediaRecorder;
+  const prevCreate = URL.createObjectURL;
+  const prevRevoke = URL.revokeObjectURL;
+  const prevClick = window.HTMLAnchorElement.prototype.click;
+
+  window.HTMLCanvasElement.prototype.captureStream = () => ({ getTracks: () => [{ stop() {} }] });
+  globalThis.MediaRecorder = class FakeMediaRecorder {
+    static isTypeSupported(type) {
+      return type.startsWith("video/webm");
+    }
+    constructor(_stream, opts) {
+      this.state = "inactive";
+      this.mimeType = opts?.mimeType ?? "video/webm";
+      recorders.push(this);
+    }
+    start() {
+      this.state = "recording";
+    }
+    pause() {
+      if (this.state === "recording") this.state = "paused";
+    }
+    resume() {
+      if (this.state === "paused") this.state = "recording";
+    }
+    stop() {
+      if (this.state === "inactive") return;
+      this.state = "inactive";
+      queueMicrotask(() => {
+        this.ondataavailable?.({ data: new Blob(["film"], { type: this.mimeType }) });
+        this.onstop?.();
+      });
+    }
+  };
+  URL.createObjectURL = () => "blob:fake-video";
+  URL.revokeObjectURL = () => {};
+  window.HTMLAnchorElement.prototype.click = function () {
+    if (this.download) downloads.push({ href: this.href, download: this.download });
+  };
+
+  t.after(() => {
+    window.HTMLCanvasElement.prototype.captureStream = prevCapture;
+    globalThis.MediaRecorder = prevMR;
+    URL.createObjectURL = prevCreate;
+    URL.revokeObjectURL = prevRevoke;
+    window.HTMLAnchorElement.prototype.click = prevClick;
+  });
+
+  return { downloads, recorders };
+}
+
+async function waitFor(fn, ms = 4000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (fn()) return true;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return false;
+}
+
+async function startRecordingOnFirstPiece(box) {
+  await click(box.querySelector(".c-grab"));
+  if (!box.querySelector(".c-panel")) {
+    const settingsBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings");
+    await click(settingsBtn);
+  }
+  const saveVideoBtn = () => [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Save video");
+  const ok = await waitFor(() => {
+    const btn = saveVideoBtn();
+    return Boolean(btn && !btn.disabled);
+  });
+  assert.ok(ok, "Save video button became enabled");
+  await click(saveVideoBtn());
+}
+
+test("clicking the bare sheet while recording still downloads the video", async (t) => {
+  const { downloads, recorders } = installFakeRecorder(t);
+  let board = addItem(emptyBoard(), "shape", { x: 100, y: 100 });
+  board = updateItem(board, board.items[0].id, { style: { response: 0.05 } });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await startRecordingOnFirstPiece(box);
+  assert.equal(recorders.length, 1, "recording started");
+
+  const stage = box.querySelector(".c-stage");
+  await pointer(stage, "pointerdown", { pointerId: 1, button: 0, clientX: 5, clientY: 5 });
+  await pointer(stage, "pointerup", { pointerId: 1, button: 0, clientX: 5, clientY: 5 });
+
+  const got = await waitFor(() => downloads.length > 0);
+  assert.ok(got, "video still downloads after clicking bare sheet");
+  assert.equal(downloads[0].download, "fold.webm");
+});
+
+test("choosing another piece while recording still downloads the video", async (t) => {
+  const { downloads, recorders } = installFakeRecorder(t);
+  let board = addItem(emptyBoard(), "shape", { x: 80, y: 100 });
+  board = updateItem(board, board.items[0].id, { style: { response: 0.05 } });
+  board = addItem(board, "text", { x: 420, y: 100 });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await startRecordingOnFirstPiece(box);
+  assert.equal(recorders.length, 1, "recording started");
+
+  const grabs = box.querySelectorAll(".c-grab");
+  assert.equal(grabs.length, 2);
+  await click(grabs[1]);
+
+  const got = await waitFor(() => downloads.length > 0);
+  assert.ok(got, "video still downloads after selecting another piece");
+  assert.equal(downloads[0].download, "fold.webm");
+});
+
+test("closing Settings while recording still downloads the video", async (t) => {
+  const { downloads, recorders } = installFakeRecorder(t);
+  let board = addItem(emptyBoard(), "shape", { x: 100, y: 100 });
+  board = updateItem(board, board.items[0].id, { style: { response: 0.05 } });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await startRecordingOnFirstPiece(box);
+  assert.equal(recorders.length, 1, "recording started");
+
+  const settingsBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Settings");
+  await click(settingsBtn);
+  assert.equal(box.querySelector(".c-panel"), null, "Settings panel closed");
+
+  const got = await waitFor(() => downloads.length > 0);
+  assert.ok(got, "video still downloads after closing Settings");
+  assert.equal(downloads[0].download, "fold.webm");
+});
+
+test("deleting the recorded piece stops cleanly without throwing", async (t) => {
+  const { recorders } = installFakeRecorder(t);
+  const errors = [];
+  const onReject = (err) => errors.push(err);
+  process.on("unhandledRejection", onReject);
+  t.after(() => process.off("unhandledRejection", onReject));
+
+  let board = addItem(emptyBoard(), "shape", { x: 100, y: 100 });
+  board = updateItem(board, board.items[0].id, { style: { response: 0.05 } });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+
+  await startRecordingOnFirstPiece(box);
+  assert.equal(recorders.length, 1, "recording started");
+
+  const deleteBtn = [...box.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Delete");
+  assert.ok(deleteBtn, "Delete button is shown");
+  await click(deleteBtn);
+
+  // Let any pending frames/microtasks flush.
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(recorders[0].state, "inactive", "recorder stopped when piece was deleted");
+  assert.equal(errors.length, 0, `unexpected unhandled rejections: ${errors.map(String).join(", ")}`);
+});
