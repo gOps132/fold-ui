@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { runOracle } from "./helpers/final-pose-oracle.mjs";
 import ts from "typescript";
 import {
   addItem, duplicateItem, emptyBoard, fitView, itemConfig, parseBoard, removeItem, sceneOf, sceneSnippet, targetsOf, updateItem, zoomAt,
@@ -175,4 +176,25 @@ test("a copied scene keeps the start sheet for words, emoji, drawings and chains
   assert.equal(copied("shape", { shape: "🌸", startShape }).startShape, startShape);
   assert.equal(copied("shape", { startShape }).startShape, startShape);
   assert.equal(copied("chain", { startShape }).startShape, startShape);
+});
+
+test("a new shape fold is a five-pointed star that folds uncut into its outline", () => {
+  const [item] = addItem(emptyBoard(), "shape", { x: 0, y: 0 }).items;
+  const points = [.../ d="M([^"Z]+)Z"/.exec(item.shape)[1].matchAll(/([\d.]+) ([\d.]+)/g)].map(([, x, y]) => [+x, +y]);
+  assert.equal(points.length, 10);
+  const middle = [0, 1].map((axis) => points.reduce((sum, p) => sum + p[axis], 0) / points.length);
+  const reach = points.map(([x, y]) => Math.hypot(x - middle[0], y - middle[1]));
+  reach.forEach((r, i) => assert.ok(Math.abs(r - reach[i % 2]) < 0.2, `point ${i} is ${r} out`));
+  assert.ok(reach[0] > 2 * reach[1], "tips stand well out from the inner corners");
+
+  const folded = runOracle(item.shape, "Star");
+  assert.equal(folded.cut, false);
+  assert.ok(folded.iou >= 0.97, `IoU ${folded.iou}`);
+});
+
+test("a board saved with the old first sample loads with it unchanged", () => {
+  const old = `<svg viewBox="0 0 20 20"><path d="M2 2h16v9l-7 7H2z"/></svg>`;
+  const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const saved = JSON.stringify(updateItem(board, board.items[0].id, { shape: old }));
+  assert.equal(parseBoard(saved).items[0].shape, old);
 });

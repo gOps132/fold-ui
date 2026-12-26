@@ -34,6 +34,7 @@ import {
 import { decompose } from "@/registry/fold-ui/lib/fold-ui/origami/decompose";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import { configJSON, reactSnippet } from "@/lib/playground-export";
+import { HEART, STAR } from "@/lib/playground-canvas";
 import { useFonts } from "@/registry/fold-ui/lib/fold-ui/origami/use-fonts";
 import type { FontSpec } from "@/registry/fold-ui/lib/fold-ui/origami/glyph";
 import { EmojiRow, FontPicker } from "./fonts";
@@ -62,9 +63,9 @@ const LABELS: Record<string, string> = {
   diamond: "Diamond sheet",
 };
 
-// Original shapes only: the fold-ui mark and plain geometry.
+// Original shapes only: plain geometry.
 const SAMPLES = [
-  { name: "Mark", svg: `<svg viewBox="0 0 20 20"><path d="M2 2h16v9l-7 7H2z"/></svg>` },
+  { name: "Star", svg: STAR },
   {
     name: "Ring",
     svg: `<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22a11 11 0 1 0 0-22zm0 6a5 5 0 1 1 0 10a5 5 0 1 1 0-10z"/></svg>`,
@@ -81,14 +82,7 @@ const SAMPLES = [
     name: "Apple",
     svg: `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 28 C41 21 27 22 19 32 C10 43 11 63 20 77 C27 88 36 93 44 91 C47 90 48 89 50 89 C52 89 53 90 56 91 C64 93 74 88 81 76 C84 71 86 67 87 63 C78 60 73 53 73 45 C73 37 78 31 85 28 C78 21 63 20 50 28 Z"/><path fill="#3b7a42" d="M52 24 C52 14 59 7 70 6 C71 16 63 24 52 24 Z"/></svg>`,
   },
-  {
-    name: "Heart",
-    svg: `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 88 C22 68 8 52 8 34 C8 20 19 10 32 10 C40 10 46 14 50 21 C54 14 60 10 68 10 C81 10 92 20 92 34 C92 52 78 68 50 88 Z"/></svg>`,
-  },
-  {
-    name: "Star",
-    svg: `<svg viewBox="0 0 100 100"><path d="M50 8 L60.3 39.8 L93.7 39.8 L66.7 59.4 L77 91.2 L50 71.6 L23 91.2 L33.3 59.4 L6.3 39.8 L39.7 39.8 Z"/></svg>`,
-  },
+  { name: "Heart", svg: HEART },
 ] as const;
 
 const DEFAULT_CHAIN: OrigamiTarget[] = [

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ThemeSwitch } from "@/components/landing/theme-switch";
 import {
-  GROUNDS, HEART, MARK, SIZE, STYLE_PARAMS, isWords, itemConfig, sceneOf, sceneSnippet,
+  GROUNDS, HEART, STAR, SIZE, STYLE_PARAMS, isWords, itemConfig, sceneOf, sceneSnippet,
   type Board, type Colours, type Item,
 } from "@/lib/playground-canvas";
 import { download, savePicture } from "@/lib/save-fold";
@@ -29,7 +29,7 @@ const PAPER = new Set([
 ]);
 /** Every way a line of text can fold, as one choice. */
 const WAYS = { strip: "Strips", sheet: "Sheet", fold: "Fold", cut: "Cut" } as const;
-const SHAPES = [{ name: "Mark", svg: MARK }, { name: "Heart", svg: HEART }];
+const SHAPES = [{ name: "Star", svg: STAR }, { name: "Heart", svg: HEART }];
 
 const words = (value: string) => value.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
 

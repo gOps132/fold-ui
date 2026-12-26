@@ -49,7 +49,7 @@ export type Board = { version: 1; ground: Ground; view: View; items: Item[] };
 export const ZOOM = { min: 0.25, max: 4 } as const;
 export const SIZE = { min: 80, max: 1600 } as const;
 export const GROUNDS: readonly Ground[] = ["washi", "sheet", "stage"];
-export const MARK = `<svg viewBox="0 0 20 20"><path d="M2 2h16v9l-7 7H2z"/></svg>`;
+export const STAR = `<svg viewBox="0 0 100 100"><path d="M50 8 L60.3 39.8 L93.7 39.8 L66.7 59.4 L77 91.2 L50 71.6 L23 91.2 L33.3 59.4 L6.3 39.8 L39.7 39.8 Z"/></svg>`;
 export const HEART = `<svg viewBox="0 0 100 100"><path fill="#b83232" d="M50 88 C22 68 8 52 8 34 C8 20 19 10 32 10 C40 10 46 14 50 21 C54 14 60 10 68 10 C81 10 92 20 92 34 C92 52 78 68 50 88 Z"/></svg>`;
 
 const SIZES: Record<Kind, { w: number; h: number }> = {
@@ -77,7 +77,7 @@ const fresh = (id: string, kind: Kind): Item => ({
   ...SIZES[kind],
   text: "Fold",
   method: "strip",
-  shape: MARK,
+  shape: STAR,
   chain: ["@square", HEART, "A"],
   startShape: "square",
   morphMode: "fold",
