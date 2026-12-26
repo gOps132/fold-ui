@@ -270,7 +270,9 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
       const long = Math.max(N * 2 * w * Math.cos(SHUT) + s, M * s * Math.cos(ZAG));
       const slot = dockAt?.getBoundingClientRect();
       const name = dockAt?.nextElementSibling as HTMLElement | null;
-      if (name) name.style.transform = `translate(${dock.x * (MARK + 10) + leanX.x * 0.75}px, ${leanY.x * 0.4}px)`;
+      // The name makes way only for a mark that parks beside it; on narrow phones it parks above.
+      const way = dockAt && (dockAt as HTMLElement).offsetTop >= 0 ? MARK + 10 : 0;
+      if (name) name.style.transform = `translate(${dock.x * way + leanX.x * 0.75}px, ${leanY.x * 0.4}px)`;
       el.style.zIndex = shut > 0.38 || dock.x > 0.01 ? "7" : "";
       const size1 = 1 + ((slot ? MARK * 1.3 : 36) / long - 1) * trip;
       const open = 1 - clamp(shutBy);

@@ -668,19 +668,57 @@ for (const width of [840, 900]) {
   await context.close();
 }
 
-// The parked logo stays clear of the links, loaded narrow or narrowed to it.
-for (const from of [340, 390]) {
-  const { page, context } = await open(from);
+/** Records the least room between the name and the first link, frame by frame, from now on. */
+const watchName = (page) => page.evaluate(() => {
+  const name = document.querySelector(".d-brand span"), link = document.querySelector('nav[aria-label="Main"] a');
+  window.__room = Infinity;
+  const look = () => {
+    window.__room = Math.min(window.__room, link.getBoundingClientRect().left - name.getBoundingClientRect().right);
+    requestAnimationFrame(look);
+  };
+  look();
+});
+
+async function parked(page, label) {
+  const room = await page.evaluate(() => window.__room);
+  check(room >= 12, `${label}: the name keeps 12px from Components while the logo docks (${room.toFixed(1)}px)`);
+  const mark = await page.locator("[data-dock]").boundingBox();
+  const name = await page.locator(".d-brand span").boundingBox();
+  const apart = mark.x + mark.width <= name.x || mark.y + mark.height <= name.y;
+  check(apart && mark.x >= 0 && mark.y >= 0, `${label}: the docked logo is on screen and off the name`);
+}
+
+// The parked logo stays clear of the name, and the name of the links. 356 and 357 are either side of where the logo moves.
+for (const width of [320, 340, 356, 357, 360, 375, 390, 430]) {
+  for (const colorScheme of ["light", "dark"]) {
+    const { page, context } = await open(width);
+    await page.emulateMedia({ colorScheme });
+    await page.evaluate((dark) => document.documentElement.classList.toggle("dark", dark), colorScheme === "dark");
+    await wait(page, 2000);
+    await watchName(page);
+    for (let step = 0; step < 14; step++) {
+      await page.mouse.wheel(0, 100);
+      await wait(page, 120);
+    }
+    await wait(page, 2500);
+    await parked(page, `${width} ${colorScheme}`);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/parked-${width}-${colorScheme}.png` });
+    await context.close();
+  }
+}
+
+// Narrowed with the logo already parked.
+{
+  const { page, context } = await open(390);
   await wait(page, 3000);
   await page.mouse.wheel(0, 1400);
   await wait(page, 2500);
   await page.setViewportSize({ width: 340, height: 844 });
   await wait(page, 2500);
-  const name = await page.locator(".d-brand span").boundingBox();
-  const next = await page.getByRole("link", { name: "Components" }).boundingBox();
-  const gap = next.x - name.x - name.width;
-  check(gap >= 8, `${from} to 340: the docked logo stays clear of Components (${gap.toFixed(1)}px)`);
-  if (SHOTS) await page.screenshot({ path: `${SHOTS}/docked-${from}-to-340.png` });
+  await watchName(page);
+  await wait(page, 200);
+  await parked(page, "390 narrowed to 340");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/docked-390-to-340.png` });
   await context.close();
 }
 
