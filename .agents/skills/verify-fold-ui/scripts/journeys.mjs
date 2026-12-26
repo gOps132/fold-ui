@@ -88,7 +88,15 @@ async function watchPreview(page, press, wait = 2500) {
       const n = parseFloat(output?.textContent ?? "");
       if (Number.isFinite(n)) seen.read.push(n);
     };
-    seen.observer = new MutationObserver(record);
+    seen.observer = new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of r.addedNodes) {
+          const v = parseFloat(n.textContent ?? "");
+          if (Number.isFinite(v)) seen.read.push(v);
+        }
+      }
+      record();
+    });
     if (output) seen.observer.observe(output, { childList: true, characterData: true, subtree: true });
     const frame = () => {
       record();
@@ -327,6 +335,7 @@ async function undoing(h) {
 
   await page.locator(".c-grab").first().click();
   const width = settings.getByRole("slider", { name: "Width", exact: true });
+  await width.scrollIntoViewIfNeeded();
   const track = await width.boundingBox();
   await page.mouse.move(track.x + track.width * 0.3, track.y + track.height / 2);
   await page.mouse.down();
@@ -851,7 +860,10 @@ export const FEATURES = [
       h.check("Config JSON output is present", ((await take.locator(".c-code").textContent()) ?? "").includes('"scene"'));
       await take.getByRole("button", { name: "Copy React", exact: true }).click();
       const react = take.locator(".c-code");
-      const snippet = async () => (await react.textContent()) ?? "";
+      const snippet = async () => {
+        if (!(await react.count())) await take.getByRole("button", { name: "Copy React", exact: true }).click();
+        return (await react.textContent()) ?? "";
+      };
       h.check("React output contains an <OrigamiText or <OrigamiSvg snippet",
         /<Origami(Text|Svg)/.test(await snippet()));
       await h.shot(page, "outputs");

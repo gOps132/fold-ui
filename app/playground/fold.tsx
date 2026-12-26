@@ -75,9 +75,14 @@ function Words({ item, paper, fresh, active, register }: Props) {
     const words = { ...made, text: made.text.trim() || " " };
     const engine = new OrigamiEngine(words);
     const draw = renderer(el, engine.glyphs, words, 0.45);
+    let mounted = false;
+    const resume = goal.current;
     engine.onFrame = (values, progress, fade) => {
       const p = Math.min(1, Math.max(0, progress));
-      at.current = p;
+      // Keep the starting position during the first synchronous frame of a reduced-motion cross-fade
+      // so an immediate preset rebuild still replays from flat.
+      if (!fade || fade.amount > 0) at.current = p;
+      if (mounted && !engine.animating && !fade) goal.current = undefined;
       draw(values, progress, fade);
       watchers.current.forEach((fn) => fn(p, 1));
     };
@@ -88,12 +93,17 @@ function Words({ item, paper, fresh, active, register }: Props) {
     const observer = new ResizeObserver(size);
     fit(el);
     engine.seek(at.current);
+    mounted = true;
     observer.observe(el);
-    // A rebuild (new words, a loaded font) finishes the fold it interrupts.
-    if (goal.current !== undefined) engine.animateTo(goal.current);
+    const go = (target: number) => {
+      goal.current = target;
+      engine.animateTo(target);
+    };
+    // A rebuild (new words, a preset or a loaded font) finishes the fold it interrupts.
+    if (resume !== undefined) go(resume);
     else if (!started.current && at.current === 0) {
       started.current = true;
-      engine.play();
+      go(1);
     }
     register(item.id, {
       canvas: el,
@@ -103,11 +113,15 @@ function Words({ item, paper, fresh, active, register }: Props) {
       player: () => engine,
       seek: (progress) => {
         goal.current = undefined;
-        engine.seek(Math.min(1, Math.max(0, progress)));
+        at.current = Math.min(1, Math.max(0, progress));
+        engine.seek(at.current);
       },
       play: () => {
-        if (engine.progress >= 0.995) engine.seek(0);
-        engine.animateTo(1);
+        if (engine.progress >= 0.995) {
+          at.current = 0;
+          engine.seek(0);
+        }
+        go(1);
       },
       pause: () => {
         goal.current = undefined;
@@ -115,15 +129,18 @@ function Words({ item, paper, fresh, active, register }: Props) {
       },
       replay: () => {
         at.current = 0;
-        goal.current = 1;
         engine.seek(0);
-        engine.animateTo(1);
+        go(1);
       },
-      fold: () => engine.animateTo(1),
-      flatten: () => engine.animateTo(0),
-      toggle: () => engine.animateTo((engine.goal ?? engine.progress) >= 0.5 ? 0 : 1),
-      stepTo: (step) => engine.animateTo(step <= 0 ? 0 : 1),
-      jump: (folded) => engine.seek(folded ? 1 : 0),
+      fold: () => go(1),
+      flatten: () => go(0),
+      toggle: () => go((engine.goal ?? goal.current ?? engine.progress) >= 0.5 ? 0 : 1),
+      stepTo: (step) => go(step <= 0 ? 0 : 1),
+      jump: (folded) => {
+        goal.current = undefined;
+        at.current = folded ? 1 : 0;
+        engine.seek(at.current);
+      },
       repaint: () => engine.setProgress(engine.progress),
       watch: (fn) => {
         watchers.current.add(fn);
@@ -139,7 +156,8 @@ function Words({ item, paper, fresh, active, register }: Props) {
     });
     return () => {
       observer.disconnect();
-      goal.current = engine.goal;
+      goal.current = engine.goal ?? (engine.animating ? goal.current : undefined);
+      engine.onFrame = undefined;
       engine.pause();
       register(item.id, null);
     };
@@ -310,7 +328,14 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
     }
   }, [key, active]);
 
-  return <canvas ref={ref} aria-hidden={!orbiting || undefined} />;
+  // Home in the playground also drops the angle set with the sliders, back to straight above.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    if (!orbiting || e.key !== "Home" || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.stopPropagation();
+    onViewRef.current?.({ tilt: 0, turn: 0 });
+  };
+
+  return <canvas ref={ref} aria-hidden={!orbiting || undefined} onKeyDown={onKeyDown} />;
 }
 
 export const Paper = React.memo(function Paper(props: Props) {

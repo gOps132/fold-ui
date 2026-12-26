@@ -569,3 +569,14 @@ test("starts (press, load, scroll) defaults sensibly, travels through saved boar
   assert.equal(textJson.autoplay, undefined);
   assert.equal(textJson.scroll, undefined);
 });
+
+test("shape pieces route invalid non-SVG text to svgTarget (square fallback) while keeping emoji as textTarget", () => {
+  const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const invalid = updateItem(board, "fold-1", { shape: "this is not svg" }).items[0];
+  assert.equal(targetsOf(invalid)[1].type, "svg");
+  assert.equal(effectiveStarts(invalid), "load");
+
+  const emoji = updateItem(board, "fold-1", { shape: "🌸" }).items[0];
+  assert.equal(targetsOf(emoji)[1].type, "text");
+  assert.equal(effectiveStarts(emoji), "press");
+});

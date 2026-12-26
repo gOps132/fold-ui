@@ -557,7 +557,14 @@ const stop = (value: string): OrigamiTarget => {
   return sheet ? standardTarget(sheet.id, sheet.label) : textTarget(value, undefined, { perLetter: true });
 };
 
-const drawing = (value: string) => value.trimStart().startsWith("<");
+const emojiShape = (value: string) => {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.startsWith("<")) return false;
+  const segments = [...new Intl.Segmenter().segment(trimmed)].filter((s) => /\S/.test(s.segment));
+  return segments.length > 0 && segments.every((s) => /\p{Extended_Pictographic}/u.test(s.segment));
+};
+
+const drawing = (value: string) => !emojiShape(value);
 
 /** Whether the text engine folds it. Everything else goes through the SDK. */
 export const isWords = (item: Item) => item.kind === "text" && item.method !== "morph";
