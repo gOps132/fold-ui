@@ -161,7 +161,7 @@ function inOrder(folds: Schedule["folds"]): Schedule {
  * lie on the wrong side. Everything else is up to whether the paper stays clear of itself.
  */
 function strip(sheet: BandSheet, folds: Schedule["folds"]): Schedule {
-  const { arms, turnOf } = sheet;
+  const { arms, turnOf, turnsEnd } = sheet;
   const pleats = folds[0]?.kind === "pleat";
   const isTurn = (i: number) => i > 0 || !pleats;
 
@@ -186,7 +186,7 @@ function strip(sheet: BandSheet, folds: Schedule["folds"]): Schedule {
       if (pin) return pin;
       if (!isTurn(i)) return { start: fold.start, length: fold.length };
       const start = Math.max(pressed, ...placed(pins, ways[i].nearer).map((p) => p.start));
-      return { start, length: Math.min(1, ...placed(pins, ways[i].farther).map(endOf)) - start };
+      return { start, length: Math.min(turnsEnd, ...placed(pins, ways[i].farther).map(endOf)) - start };
     });
   };
 
@@ -194,14 +194,16 @@ function strip(sheet: BandSheet, folds: Schedule["folds"]): Schedule {
     const turning = times.filter((_, i) => isTurn(i));
     const pressed = pleats ? times[0] : undefined;
     const first = turning.length ? Math.min(...turning.map((f) => f.start)) : pressed ? endOf(pressed) : PLEAT_SHARE;
-    const last = turning.length ? Math.max(...turning.map(endOf)) : 1;
+    const last = turning.length ? Math.max(...turning.map(endOf)) : turnsEnd;
     const { start, length } = pressed ?? { start: 0, length: first };
     const together = turning.every((f) => same(f, turning[0]));
     return (t: number): PaperTime => {
       if (t <= 0 || t >= 1) return { t: within(t, 0, 1) };
       if (t <= first) return { t: PLEAT_SHARE * within((t - start) / Math.max(length, TINY), 0, 1) };
-      const paper = PLEAT_SHARE + (1 - PLEAT_SHARE) * within((t - first) / Math.max(last - first, TINY), 0, 1);
-      if (together || paper >= 1) return { t: paper };
+      // Whatever the strip does after its turns comes after the last of them here too.
+      if (t > last && turnsEnd < 1) return { t: turnsEnd + (1 - turnsEnd) * ((t - last) / Math.max(1 - last, TINY)) };
+      const paper = PLEAT_SHARE + (turnsEnd - PLEAT_SHARE) * within((t - first) / Math.max(last - first, TINY), 0, 1);
+      if (together || paper >= turnsEnd) return { t: paper };
       return { t: paper, turns: turnOf.map((i) => smooth((t - times[i].start) / times[i].length)) };
     };
   };
@@ -235,7 +237,7 @@ function strip(sheet: BandSheet, folds: Schedule["folds"]): Schedule {
           start: pleats ? endOf(others.get(0) ?? folds[0]) : 0,
           end: [
             Math.max(0, ...placed(others, ways[index].nearer).map(endOf)),
-            Math.min(1, ...placed(others, ways[index].farther).map(endOf)),
+            Math.min(turnsEnd, ...placed(others, ways[index].farther).map(endOf)),
           ],
           least: SHORTEST,
         }
@@ -274,7 +276,7 @@ function strip(sheet: BandSheet, folds: Schedule["folds"]): Schedule {
     const pressed = pleats ? endOf(all.get(0) ?? folds[0]) : 0;
     const fits = known.every(([i, pin]) =>
       pin.length >= SHORTEST - TINY && pin.start >= (isTurn(i) ? pressed : 0) - TINY &&
-      endOf(pin) <= (isTurn(i) ? 1 : 1 - ROOM) + TINY &&
+      endOf(pin) <= (isTurn(i) ? turnsEnd : 1 - ROOM) + TINY &&
       placed(all, ways[i].nearer).every((p) => endOf(p) <= endOf(pin) + TINY));
     return fits && clear(all) ? all : fitWith({ folds, limit }, changes);
   };

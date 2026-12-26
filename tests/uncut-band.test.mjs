@@ -11,7 +11,9 @@ import {
   resolveTarget,
   svgTarget,
 } from "../registry/fold-ui/lib/fold-ui/origami/morph.ts";
+import { map } from "../registry/fold-ui/lib/fold-ui/origami/geometry.ts";
 import { FIX } from "./fixtures/uncut-shapes.mjs";
+import { crossings } from "./helpers/crossings.mjs";
 import { runOracle } from "./helpers/final-pose-oracle.mjs";
 
 const SQUARE = [[0, 0], [100, 0], [100, 100], [0, 100]];
@@ -40,7 +42,7 @@ const SHAPES = {
 };
 
 const solve = (name, inset = 8, maxVerts = 72) => {
-  const { regions } = resolveTarget(svgTarget(SHAPES[name][0], {}, name), {});
+  const { regions } = resolveTarget(svgTarget(SHAPES[name]?.[0] ?? HOSTILE[name], {}, name), {});
   const box = [inset, inset, 100 - inset, 100 - inset];
   return solveBand(SQUARE, normalizeRegionsToBox(regions, box, maxVerts).regions);
 };
@@ -193,5 +195,51 @@ for (const name of Object.keys(SHAPES))
       const t = 0.4 + (0.6 * (k + 0.5)) / 65;
       const depth = deepest(sheet, t);
       assert.equal(depth, 0, `crossing ${depth.toFixed(3)} deep at t=${t.toFixed(3)}`);
+    }
+  });
+
+// ---- Parts that do not touch ------------------------------------------------
+
+/** Every corner that shows, on the table. */
+const corners = (sheet, t) =>
+  sheet.evaluateShown(t).map(({ face, poly, pose }) => ({ face, points: poly.map((p) => map(pose, p)) }));
+const flat = ({ points }) => {
+  const heights = points.map((p) => p[2]);
+  return Math.max(...heights) - Math.min(...heights) < 1e-6;
+};
+const extent = (points, k) => Math.max(...points.map((p) => p[k])) - Math.min(...points.map((p) => p[k]));
+
+for (const name of ["bars", "dots", "specks", "nested", "wide"]) {
+  test(`the parts of ${name} end up almost on one level`, () => {
+    const { sheet } = solve(name);
+    const points = corners(sheet, 1).flatMap((f) => f.points);
+    const size = Math.max(extent(points, 0), extent(points, 1));
+    assert.ok(extent(points, 2) < 0.12 * size, `${extent(points, 2).toFixed(2)} deep, ${size.toFixed(2)} wide`);
+  });
+
+  test(`pressing the walls of ${name} moves its parts straight up and nowhere else`, () => {
+    const { sheet } = solve(name);
+    assert.ok(sheet.turnsEnd < 1);
+    const before = new Map(corners(sheet, sheet.turnsEnd).filter(flat).map((f) => [f.face, f.points]));
+    for (const share of [0.3, 0.6, 1 - 1e-6, 1]) {
+      const now = corners(sheet, sheet.turnsEnd + (1 - sheet.turnsEnd) * share).filter((f) => before.has(f.face));
+      assert.equal(now.length, before.size);
+      for (const { face, points } of now)
+        points.forEach((p, i) => {
+          const from = before.get(face)[i];
+          assert.ok(Math.hypot(p[0] - from[0], p[1] - from[1]) < 1e-6, `part moved sideways at ${share}`);
+        });
+    }
+  });
+}
+
+for (const name of ["bars", "specks", "nested", "wide"])
+  test(`paper never passes through itself while ${name} folds and its walls are pressed`, () => {
+    const { sheet } = solve(name);
+    const outer = (t) => sheet.evaluateShown(t).filter((f) => sheet.shell[f.face].ply === 0);
+    const { turnsEnd } = sheet;
+    for (let k = 0; k < 40; k++) {
+      const t = k < 28 ? 0.4 + ((turnsEnd - 0.4) * (k + 0.5)) / 28 : turnsEnd + ((1 - turnsEnd) * (k - 27.5)) / 12;
+      assert.equal(crossings(outer(t)), 0, `crossing at t=${t.toFixed(3)}`);
     }
   });

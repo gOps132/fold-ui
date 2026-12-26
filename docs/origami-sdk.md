@@ -396,5 +396,5 @@ checkOrigami({ targets: "Hi", scene: { shadng: 1 } });
 - A drawing may have up to 400,000 characters, 2,000 shapes and 40,000 points.
 - Working out a drawing takes from half a second to several seconds, and very busy ones, such as dozens of crossing lines, can take minutes. This happens [in the background](#while-shapes-are-worked-out), one shape after another, so many complex drawings on one page wait for each other.
 - Holes come from folding alone, so a small gap can stay visible in them.
-- Separate parts of a drawing are joined by paper that is edge-on from straight above, so each part lies at its own depth. `tilt` shows that: the parts move apart, and a drawing with many of them, such as a grid of dots, is hard to recognise. Keep `tilt: 0` for those.
+- Separate parts of a drawing are joined by standing paper that is edge-on from straight above. The last step of the fold pleats that paper down, so the parts end up almost on one level and stay together when you `tilt` them. The joining paper shows for a moment while it is pleated. A drawing with dozens of parts keeps a little more depth between them, and draws slower during that step.
 - `OrigamiText`, the letter-by-letter React component, has no `view`, `surface` or `steps`. Use a text shape instead.
