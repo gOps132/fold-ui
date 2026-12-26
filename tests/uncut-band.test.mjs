@@ -201,8 +201,8 @@ for (const name of Object.keys(SHAPES))
 // ---- Parts that do not touch ------------------------------------------------
 
 /** Every corner that shows, on the table. */
-const corners = (sheet, t) =>
-  sheet.evaluateShown(t).map(({ face, poly, pose }) => ({ face, points: poly.map((p) => map(pose, p)) }));
+const corners = (sheet, t, angleScale = 1) =>
+  sheet.evaluateShown(t, angleScale).map(({ face, poly, pose }) => ({ face, points: poly.map((p) => map(pose, p)) }));
 const flat = ({ points }) => {
   const heights = points.map((p) => p[2]);
   return Math.max(...heights) - Math.min(...heights) < 1e-6;
@@ -232,6 +232,20 @@ for (const name of ["bars", "dots", "specks", "nested", "wide"]) {
     }
   });
 }
+
+for (const name of ["bars", "dots", "specks", "nested", "wide"])
+  test(`the pressed walls of ${name} still join its parts when the fold is done`, () => {
+    const { sheet } = solve(name);
+    for (const [from, to, scale] of [[1 - 1e-6, 1, 1], [1, 1, 1 - 1e-9]]) {
+      const [before, after] = [corners(sheet, from), corners(sheet, to, scale)];
+      assert.deepEqual(after.map((f) => f.face), before.map((f) => f.face));
+      after.forEach(({ points }, i) =>
+        points.forEach((p, k) => assert.ok(Math.hypot(...sub(p, before[i].points[k])) < 1e-3, "paper jumps at the end")),
+      );
+    }
+    const shown = new Set(corners(sheet, 1).map((f) => sheet.shell[f.face].piece));
+    assert.equal(shown.size, new Set(sheet.shell.map((f) => f.piece)).size, "a piece of the strip is missing");
+  });
 
 for (const name of ["bars", "specks", "nested", "wide"])
   test(`paper never passes through itself while ${name} folds and its walls are pressed`, () => {

@@ -937,14 +937,13 @@ export class BandSheet extends FoldableSheet {
   }
 
   /**
-   * The outside of the strip. The legs of a wall lie in one plane before it is pressed and on top of
-   * each other after, so then a wall is a single panel.
+   * The outside of the strip. A wall is a single panel until it is pressed. After that every leg
+   * shows, as each one carries the paper a little further towards the next part.
    */
   private outer(press: number): { face: number; poly: Point[] }[] {
-    const between = press > 0 && press < 1;
     return this.shell.flatMap(({ sheetPoly }, face) => {
-      if (!between && this.hidden.has(face)) return [];
-      return { face, poly: (press <= 0 && this.tall.get(face)) || sheetPoly };
+      if (press > 0) return { face, poly: sheetPoly };
+      return this.hidden.has(face) ? [] : { face, poly: this.tall.get(face) ?? sheetPoly };
     });
   }
 
