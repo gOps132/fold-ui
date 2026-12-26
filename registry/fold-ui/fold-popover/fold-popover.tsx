@@ -143,6 +143,7 @@ export function FoldPopoverTrigger({
 
   const handleClick = (e: React.MouseEvent<HTMLElement>) => {
     if (disabled) return;
+    ctx?.setSuppressReturnFocus(false);
     ctx?.setOpen(!ctx.open);
     (onClick as React.MouseEventHandler<HTMLElement> | undefined)?.(e);
   };
@@ -472,9 +473,21 @@ export function FoldPopoverContent({
   // Escape & pointerdown tracking
   React.useEffect(() => {
     if (!open || !ctx) return;
+    let clearTimer: number | undefined;
+    const cancelClearTimer = () => {
+      if (clearTimer !== undefined) {
+        window.clearTimeout(clearTimer);
+        clearTimer = undefined;
+      }
+    };
     const clearPointerFlags = () => {
+      cancelClearTimer();
       pointerInsideRef.current = false;
       triggerPointerDownRef.current = false;
+    };
+    const scheduleClearPointerFlags = () => {
+      cancelClearTimer();
+      clearTimer = window.setTimeout(clearPointerFlags, 0);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       clearPointerFlags();
@@ -484,6 +497,7 @@ export function FoldPopoverContent({
       }
     };
     const onPointerDown = (e: PointerEvent) => {
+      cancelClearTimer();
       const target = e.target as Node | null;
       if (!target) return;
       if (panelRef.current?.contains(target)) {
@@ -502,13 +516,13 @@ export function FoldPopoverContent({
     };
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("pointerup", clearPointerFlags, true);
+    document.addEventListener("pointerup", scheduleClearPointerFlags, true);
     document.addEventListener("pointercancel", clearPointerFlags, true);
     return () => {
       clearPointerFlags();
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("pointerup", clearPointerFlags, true);
+      document.removeEventListener("pointerup", scheduleClearPointerFlags, true);
       document.removeEventListener("pointercancel", clearPointerFlags, true);
     };
   }, [open, ctx, isTop]);

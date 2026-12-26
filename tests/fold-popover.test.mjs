@@ -1,6 +1,6 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { assertFocus, blur, cleanup, click, focus, key, pointer, render, setReducedMotion, wait, React } from "./helpers/dom.mjs";
+import { assertFocus, blur, cleanup, click, flush, focus, key, pointer, render, setReducedMotion, wait, React, window } from "./helpers/dom.mjs";
 const {
   FoldPopover,
   FoldPopoverTrigger,
@@ -295,6 +295,64 @@ test("clicking trigger while inner control blurs with relatedTarget null closes 
   await pointer(trigger, "pointerup", { pointerId: 1, button: 0 });
   await click(trigger);
 
+  assert.equal(trigger.getAttribute("aria-expanded"), "false");
+  assert.deepEqual(changes, [true, false]);
+});
+
+test("touch tap order (pointerdown -> pointerup -> blur -> click) keeps inside taps open and closes trigger taps once", async () => {
+  const changes = [];
+  const box = await render(
+    h(
+      FoldPopover,
+      { onOpenChange: (next) => changes.push(next) },
+      h(FoldPopoverTrigger, null, "Open"),
+      h(
+        FoldPopoverContent,
+        { "aria-label": "Form" },
+        h("p", { id: "touch-copy" }, "Plain text inside"),
+        h("input", { "aria-label": "Inner" }),
+      ),
+    ),
+  );
+
+  const trigger = box.querySelector('[data-slot="popover-trigger"]');
+  await click(trigger);
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
+
+  const copy = document.querySelector("#touch-copy");
+  const input = document.querySelector('[data-slot="popover-content"] input');
+  assertFocus(input);
+
+  const dispatchTouchUp = (target) => {
+    const ev = new window.Event("pointerup", { bubbles: true });
+    Object.defineProperty(ev, "pointerId", { value: 1 });
+    Object.defineProperty(ev, "pointerType", { value: "touch" });
+    Object.defineProperty(ev, "button", { value: 0 });
+    target.dispatchEvent(ev);
+  };
+
+  // (b) Tapping non-focusable content inside while input is focused keeps the popover open
+  await pointer(copy, "pointerdown", { pointerId: 1, pointerType: "touch", button: 0 });
+  await flush(() => {
+    dispatchTouchUp(copy);
+    input.blur();
+  });
+  await click(copy);
+  assert.equal(trigger.getAttribute("aria-expanded"), "true");
+  assert.deepEqual(changes, [true]);
+
+  // After the deferred pointer-flag clear runs, refocusing and tapping the trigger closes once
+  await wait(10);
+  await focus(input);
+  assertFocus(input);
+
+  // (a) Tapping the trigger while input is focused closes once and stays closed
+  await pointer(trigger, "pointerdown", { pointerId: 1, pointerType: "touch", button: 0 });
+  await flush(() => {
+    dispatchTouchUp(trigger);
+    input.blur();
+  });
+  await click(trigger);
   assert.equal(trigger.getAttribute("aria-expanded"), "false");
   assert.deepEqual(changes, [true, false]);
 });

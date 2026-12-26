@@ -14,7 +14,7 @@ const res = spawnSync(
     "--pretty",
     "false",
   ],
-  { encoding: "utf8" },
+  { encoding: "utf8", maxBuffer: 20 * 1024 * 1024 },
 );
 
 if (res.error) {
@@ -34,15 +34,20 @@ const lines = output.split(/\r?\n/);
 const fatal = [];
 const outsideOrigami = [];
 const insideOrigami = [];
+const outsideRegistry = [];
 
 for (const line of lines) {
   const fileMatch = /^([^:(]+)\(\d+,\d+\): error TS\d+:/.exec(line);
   if (fileMatch) {
     const file = fileMatch[1].replace(/\\/g, "/");
-    if (file.startsWith(ORIGAMI_PREFIX)) {
+    if (file === "tsconfig.json" || file.endsWith("/tsconfig.json")) {
+      fatal.push(line);
+    } else if (file.startsWith(ORIGAMI_PREFIX)) {
       insideOrigami.push(line);
     } else if (file.startsWith(REGISTRY_PREFIX) || EXTRA_SHIPPED_FILES.has(file)) {
       outsideOrigami.push(line);
+    } else {
+      outsideRegistry.push(line);
     }
     continue;
   }
@@ -60,7 +65,8 @@ if (
   res.status !== 0 &&
   fatal.length === 0 &&
   outsideOrigami.length === 0 &&
-  insideOrigami.length === 0
+  insideOrigami.length === 0 &&
+  outsideRegistry.length === 0
 ) {
   if (output.trim()) console.error(output.trim());
   console.error(`tsc exited with status ${res.status} without recognized diagnostics.`);
