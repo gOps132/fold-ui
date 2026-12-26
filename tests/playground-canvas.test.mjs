@@ -244,3 +244,47 @@ test("panning and zooming are not steps, and undo leaves the view where it is", 
   assert.deepEqual(undo(changed).now, panned.now);
   assert.equal(undo(start), start);
 });
+
+test("tilt stays within the engine range 0..75 on updates and old saved boards", () => {
+  const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const { id } = board.items[0];
+  assert.equal(updateItem(board, id, { tilt: -35 }).items[0].tilt, 0);
+  assert.equal(updateItem(board, id, { tilt: 120 }).items[0].tilt, 75);
+  assert.equal(updateItem(board, id, { tilt: 45 }).items[0].tilt, 45);
+
+  const raw = JSON.parse(JSON.stringify(board));
+  raw.items[0].tilt = -45;
+  assert.equal(parseBoard(JSON.stringify(raw)).items[0].tilt, 0);
+  raw.items[0].tilt = 99;
+  assert.equal(parseBoard(JSON.stringify(raw)).items[0].tilt, 75);
+});
+
+test("drag to look around starts off and travels through saved boards, undo and every export", () => {
+  const board = addItem(emptyBoard(), "shape", { x: 0, y: 0 });
+  const { id } = board.items[0];
+  assert.equal(Boolean(board.items[0].orbit), false);
+
+  const turned = updateItem(board, id, { tilt: 30, turn: -45, orbit: true });
+  const [shape] = turned.items;
+  assert.equal(shape.orbit, true);
+  assert.deepEqual(parseBoard(JSON.stringify(turned)), turned);
+
+  const afterUndo = undo(commit({ now: board, past: [] }, turned));
+  assert.equal(Boolean(afterUndo.now.items[0].orbit), false);
+
+  const colours = { ...theme, face: "#000000", back: "#ffffff" };
+  const one = itemConfig(shape, colours);
+  assert.equal(JSON.parse(one.json).orbit, true);
+  assert.deepEqual(JSON.parse(one.json).view, { tilt: 30, turn: -45 });
+  assert.equal(rendered(one.react)[0].orbit, true);
+  assert.deepEqual(rendered(one.react)[0].view, { tilt: 30, turn: -45 });
+
+  const all = rendered(sceneSnippet(turned, colours))[0];
+  assert.equal(all.orbit, true);
+  assert.deepEqual(all.view, { tilt: 30, turn: -45 });
+
+  const wordsBoard = updateItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "fold-1", { tilt: 30, turn: 20, orbit: true });
+  const wordsOne = itemConfig(wordsBoard.items[0], colours);
+  assert.equal(JSON.parse(wordsOne.json).view, undefined);
+  assert.equal(JSON.parse(wordsOne.json).orbit, undefined);
+});

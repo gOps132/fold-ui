@@ -21,7 +21,15 @@ export type Handle = {
   repaint(): void;
 };
 
-type Props = { item: Item; paper: Colours; fresh: boolean; active: boolean; register: (id: string, handle: Handle | null) => void };
+type Props = {
+  item: Item;
+  paper: Colours;
+  fresh: boolean;
+  active: boolean;
+  selected?: boolean;
+  onViewChange?: (view: { tilt: number; turn: number }) => void;
+  register: (id: string, handle: Handle | null) => void;
+};
 
 /** Keeps the canvas at the size it is shown at, so the paper stays sharp at any zoom. */
 function fit(el: HTMLCanvasElement) {
@@ -92,15 +100,24 @@ function Words({ item, paper, fresh, active, register }: Props) {
 }
 
 /** A shape, a chain or words that fold like pictures, by the SDK. */
-function Shapes({ item, paper, fresh, active, register }: Props) {
+function Shapes({ item, paper, fresh, active, selected = false, onViewChange, register }: Props) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const fold = React.useRef<OrigamiController | null>(null);
   const rest = React.useRef<number | undefined>(undefined);
   // The end a fold under way is heading for, true when folded: the SDK does not tell.
   const goal = React.useRef<boolean | undefined>(undefined);
+  const onViewRef = React.useRef(onViewChange);
   const style: Partial<ReturnType<typeof sceneOf>> = sceneOf(item, paper);
   delete style.text;
   delete style.mode;
+  const orbiting = Boolean(selected && item.orbit);
+  const label = orbiting
+    ? item.kind === "text"
+      ? `Text piece: ${item.text || "empty"}`
+      : item.kind === "shape"
+        ? "Shape piece"
+        : `Sequence of ${item.chain.length} shapes`
+    : undefined;
   const options: OrigamiOptions = {
     targets: targetsOf(item),
     startShape: item.startShape,
@@ -111,6 +128,8 @@ function Shapes({ item, paper, fresh, active, register }: Props) {
     scene: style,
     themed: false,
     view: { tilt: item.tilt, turn: item.turn },
+    orbit: orbiting,
+    label,
   };
   const key = JSON.stringify(options);
   const latest = React.useRef(options);
@@ -118,12 +137,17 @@ function Shapes({ item, paper, fresh, active, register }: Props) {
   React.useEffect(() => {
     latest.current = options;
     ends.current = targetsOf(item).length - 1;
+    onViewRef.current = onViewChange;
   });
 
   React.useEffect(() => {
     if (!active) return;
     const el = ref.current!;
-    const made = createOrigami(el, { ...latest.current, start: rest.current ?? (fresh ? 0 : ends.current) });
+    const made = createOrigami(el, {
+      ...latest.current,
+      start: rest.current ?? (fresh ? 0 : ends.current),
+      onViewChange: (view) => onViewRef.current?.(view),
+    });
     fold.current = made;
     const head = (folded: boolean) => {
       goal.current = folded;
@@ -156,10 +180,10 @@ function Shapes({ item, paper, fresh, active, register }: Props) {
   }, [item.id, fresh, register, active]);
 
   React.useEffect(() => {
-    if (active) fold.current?.update(latest.current);
+    if (active) fold.current?.update({ ...latest.current, onViewChange: (view) => onViewRef.current?.(view) });
   }, [key, active]);
 
-  return <canvas ref={ref} aria-hidden="true" />;
+  return <canvas ref={ref} aria-hidden={!orbiting || undefined} />;
 }
 
 export const Paper = React.memo(function Paper(props: Props) {

@@ -8,6 +8,7 @@ import {
   listStandardShapes, standardTarget, svgTarget, textTarget, type OrigamiTarget, type StandardShapeId,
 } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
 import { DEFAULT_FIDELITY } from "@/registry/fold-ui/lib/fold-ui/origami/svg";
+import { MAX_TILT } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { configJSON, customFidelity, reactSnippet, type Printed } from "./playground-export";
 
 export type Kind = "text" | "shape" | "chain";
@@ -42,6 +43,8 @@ export type Item = {
   colours?: Colours;
   tilt: number;
   turn: number;
+  /** Dragging the selected piece looks around it instead of moving it. */
+  orbit?: boolean;
 };
 
 export type Board = { version: 1; ground: Ground; view: View; items: Item[] };
@@ -156,6 +159,9 @@ export function updateItem(board: Board, id: string, change: Partial<Omit<Item, 
       next.y = between(next.y, -1e5, 1e5, item.y);
       next.w = between(next.w, SIZE.min, SIZE.max, item.w);
       next.h = between(next.h, SIZE.min, SIZE.max, item.h);
+      next.tilt = between(next.tilt, 0, MAX_TILT, item.tilt);
+      next.turn = between(next.turn, -180, 180, item.turn);
+      if (!next.orbit) delete next.orbit;
       return foldable(next);
     }),
   };
@@ -287,8 +293,9 @@ function readItem(value: unknown, taken: Item[]): Item | undefined {
   }
   const colours = record(given.colours);
   if (hex(colours.face) && hex(colours.back)) item.colours = { face: colours.face, back: colours.back };
-  item.tilt = between(given.tilt, -180, 180, 0);
+  item.tilt = between(given.tilt, 0, MAX_TILT, 0);
   item.turn = between(given.turn, -180, 180, 0);
+  if (given.orbit === true) item.orbit = true;
   return foldable(item);
 }
 
@@ -362,13 +369,14 @@ export function targetsOf(item: Item): OrigamiTarget[] {
 function source(item: Item, theme: Printed & Partial<Colours>) {
   const palette = theme.face && theme.back ? { face: theme.face, back: theme.back } : undefined;
   const scene = sceneOf(item, palette);
+  if (isWords(item)) return { scene, theme };
   const view = { tilt: item.tilt, turn: item.turn };
-  if (isWords(item)) return { scene, theme, view };
   const svg = item.kind === "shape" && drawing(item.shape) ? item.shape : undefined;
   return {
     scene,
     theme,
     view,
+    ...(item.orbit ? { orbit: true } : {}),
     ...(svg ? { svg } : { chain: targetsOf(item) }),
     svgOptions: { tolerance: item.tolerance, maxPanels: item.maxPanels, preserveColors: item.preserveColors },
     startShape: item.startShape,
@@ -407,7 +415,9 @@ export function sceneSnippet({ items }: Board, theme: Printed & Colours): string
       if (item.startShape !== "square") props.push(` startShape="${item.startShape}"`);
       const fidelity = customFidelity({ tolerance: item.tolerance, maxPanels: item.maxPanels });
       if (fidelity) props.push(` fidelity={${JSON.stringify(fidelity)}}`);
-      if (item.tilt || item.turn) props.push(` view={${JSON.stringify({ tilt: item.tilt, turn: item.turn })}}`);
+      const view = { tilt: Math.round(item.tilt), turn: Math.round(item.turn) };
+      if (view.tilt || view.turn) props.push(` view={${JSON.stringify(view)}}`);
+      if (item.orbit) props.push(" orbit");
       if (item.kind === "shape" && drawing(item.shape)) {
         used.set("OrigamiSvg", "origami-svg");
         element = `<OrigamiSvg svg={${JSON.stringify(item.shape)}} label="Folded drawing"${props.join("")} />`;

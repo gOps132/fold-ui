@@ -13,6 +13,7 @@ import {
 } from "@/lib/playground-canvas";
 import { download, savePicture } from "@/lib/save-fold";
 import { listStandardShapes } from "@/registry/fold-ui/lib/fold-ui/origami/morph";
+import { MAX_TILT } from "@/registry/fold-ui/lib/fold-ui/origami/view";
 import { EmojiRow, FontPicker } from "./editor/fonts";
 import { Act, Slip, Toggle } from "./editor/parts";
 import type { Handle } from "./fold";
@@ -284,8 +285,18 @@ export function FoldSettings({ item, printed, handle, onChange, onDuplicate, onD
             <Toggle label="Keep the drawing's colours" checked={item.preserveColors} onChange={(preserveColors) => onChange({ preserveColors })} />
             <Range label="Tolerance" min={0.0005} max={0.02} step={0.0005} value={item.tolerance} onChange={(tolerance) => onChange({ tolerance })} />
             <Range label="Most panels" min={8} max={600} step={1} value={item.maxPanels} onChange={(maxPanels) => onChange({ maxPanels })} />
-            <Range label="Tilt" min={-60} max={60} step={1} value={item.tilt} onChange={(tilt) => onChange({ tilt })} />
-            <Range label="Turn" min={-180} max={180} step={1} value={item.turn} onChange={(turn) => onChange({ turn })} />
+            <Range label="Tilt" min={0} max={MAX_TILT} step={1} value={Math.round(item.tilt)} onChange={(tilt) => onChange({ tilt })} />
+            <Range label="Turn" min={-180} max={180} step={1} value={Math.round(item.turn)} onChange={(turn) => onChange({ turn })} />
+            <div className="flex flex-wrap items-center gap-2">
+              <Toggle label="Drag to look around" checked={Boolean(item.orbit)} onChange={(orbit) => onChange({ orbit })} />
+              <Act
+                data-line=""
+                disabled={Math.round(item.tilt) === 0 && Math.round(item.turn) === 0}
+                onClick={() => onChange({ tilt: 0, turn: 0 })}
+              >
+                Straight above
+              </Act>
+            </div>
           </>
         )}
       </Group>

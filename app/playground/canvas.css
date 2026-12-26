@@ -19,6 +19,10 @@
 .c-grab { position: absolute; inset: 0; width: 100%; height: 100%; border: 1px solid transparent; cursor: move; touch-action: none; }
 .c-fold:hover .c-grab { border-color: var(--rule); }
 .c-fold[data-selected] .c-grab { border-color: var(--ink); }
+.c-fold[data-orbiting] { outline: 1px solid var(--ink); }
+.c-fold[data-orbiting] canvas { cursor: grab; }
+.c-fold[data-orbiting] canvas:active { cursor: grabbing; }
+.c-move { position: absolute; left: -1px; top: -1.75rem; z-index: 2; min-height: 1.75rem; padding-inline: 0.5rem; font-size: 0.75rem; line-height: 1.75rem; background: var(--ink); color: var(--sheet); cursor: move; touch-action: none; }
 .c-size { position: absolute; right: -0.625rem; bottom: -0.625rem; width: 1.25rem; height: 1.25rem; background: var(--ink); cursor: nwse-resize; touch-action: none; }
 
 .c-bar { position: absolute; z-index: 3; display: flex; max-width: calc(100% - 1.5rem); overflow-x: auto; border: 1px solid var(--rule-strong); background: var(--sheet); }

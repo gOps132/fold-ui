@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import {
-  addItem, commit, duplicateItem, emptyBoard, fitView, parseBoard, removeItem, reveal, undo, updateItem, zoomAt,
+  addItem, commit, duplicateItem, emptyBoard, fitView, isWords, parseBoard, removeItem, reveal, undo, updateItem, zoomAt,
   type Board, type Item, type Kind, type View,
 } from "@/lib/playground-canvas";
 import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
@@ -297,7 +297,15 @@ function Sheet({ active }: { active: boolean }) {
             onDuplicate={() => duplicate(item.id)}
             onToggle={() => handles.current.get(item.id)?.toggle()}
           >
-            <Paper item={item} paper={paper} fresh={added.has(item.id)} active={active} register={register} />
+            <Paper
+              item={item}
+              paper={paper}
+              fresh={added.has(item.id)}
+              active={active}
+              selected={item.id === picked}
+              onViewChange={(next) => change(item.id, next)}
+              register={register}
+            />
           </Frame>
         ))}
         {!items.length && <p className="c-empty">The sheet is bare. Add text, a shape or a sequence.</p>}
@@ -417,31 +425,48 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
     } else return;
     e.preventDefault();
   };
+  const orbiting = selected && Boolean(item.orbit) && !isWords(item);
   return (
     <div
       className="c-fold"
       data-selected={selected || undefined}
+      data-orbiting={orbiting || undefined}
       data-kind={item.kind}
       style={{ left: item.x * view.zoom + view.x, top: item.y * view.zoom + view.y, width: item.w * view.zoom, height: item.h * view.zoom }}
     >
       {children}
-      <button
-        type="button"
-        className="c-grab"
-        aria-label={describe(item)}
-        aria-pressed={selected}
-        onPointerDown={(e) => start(e, false)}
-        onPointerMove={move}
-        onPointerUp={end}
-        onPointerCancel={end}
-        onDoubleClick={onToggle}
-        onKeyDown={keys}
-        onClick={() => {
-          onSelect();
-          if (!dragged.current) onTap();
-          dragged.current = false;
-        }}
-      />
+      {orbiting ? (
+        <button
+          type="button"
+          className="c-move"
+          aria-label={`Move ${describe(item)}`}
+          onPointerDown={(e) => start(e, false)}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+          onKeyDown={keys}
+        >
+          Move
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="c-grab"
+          aria-label={describe(item)}
+          aria-pressed={selected}
+          onPointerDown={(e) => start(e, false)}
+          onPointerMove={move}
+          onPointerUp={end}
+          onPointerCancel={end}
+          onDoubleClick={onToggle}
+          onKeyDown={keys}
+          onClick={() => {
+            onSelect();
+            if (!dragged.current) onTap();
+            dragged.current = false;
+          }}
+        />
+      )}
       {selected && (
         <span
           className="c-size"
