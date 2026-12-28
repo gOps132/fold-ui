@@ -76,7 +76,6 @@
       "--fold-lit": "var(--lit, 255 252 244)",
       "--fold-shade": "var(--shade, 22 32 42)",
       "--fold-grain": "1",
-      "--fold-speed": "1",
       "--fold-sheet-dip": "rgb(var(--fold-shade) / 0.065)",
       "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
       "--fold-sheet-glint": "rgb(var(--fold-lit) / 0.08)",

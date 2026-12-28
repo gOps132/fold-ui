@@ -3,7 +3,9 @@
 // editing the stylesheet or registry files:
 //   node scripts/registry-css.mjs && pnpm registry:build
 import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
+import ts from "typescript";
 
 const SHEET = new URL("../registry/fold-ui/lib/fold-ui/fold-foundation.css", import.meta.url);
 const REGISTRY = new URL("../registry.json", import.meta.url);
@@ -12,36 +14,16 @@ const HEX_VARS = new Set(["--fold-face", "--fold-back", "--fold-on-back"]);
 
 // Shared library files whose exports are pulled selectively by components.
 // Scanning the whole file would copy every primitive/mechanic rule into every consumer.
-const SHARED_LIB = {
-  "registry/fold-ui/lib/fold-ui/fold-primitives.tsx": {
-    Sheet: { classes: ["fold-sheet"], props: ["--fold-crease", "--fold-grain", "--fold-speed", "--fold-pad"] },
-    useSheet: { classes: [], props: ["--fold-crease"] },
-    Crease: { classes: [], props: ["--fold-crease", "--fold-speed"] },
-    Face: { classes: ["fold-face", "fold-turn-stage", "fold-turn-leaf"], props: [] },
-  },
-  "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx": {
-    Flap: { classes: ["fold-flap"], props: [] },
-    Leaves: { classes: ["fold-leaf", "fold-leaf-face", "fold-leaf-back"], props: [] },
-    PleatBox: { classes: ["fold-pleats", "fold-pleat-panel"], props: [] },
-  },
-  "registry/fold-ui/lib/fold-ui/fold-piece.tsx": {
-    Grain: { classes: [], props: ["--fold-washi", "--fold-grain"] },
-    FoldPages: { classes: [], props: ["--fold-surface", "--fold-speed"] },
-    foldVars: { classes: [], props: [] },
-  },
-  "registry/fold-ui/lib/fold-ui/fold-motion.ts": {
-    readCssSpeed: { classes: [], props: ["--fold-speed"] },
-    useFoldMotion: { classes: [], props: ["--fold-speed"] },
-  },
-  "registry/fold-ui/lib/fold-ui/paper.ts": {
-    paper: { classes: [], props: ["--fold-crease"] },
-    themePaper: { classes: [], props: ["--fold-face", "--fold-back"] },
-  },
-};
+const SHARED_LIB_FILES = new Set([
+  "registry/fold-ui/lib/fold-ui/fold-primitives.tsx",
+  "registry/fold-ui/lib/fold-ui/fold-mechanics.tsx",
+  "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
+  "registry/fold-ui/lib/fold-ui/fold-motion.ts",
+  "registry/fold-ui/lib/fold-ui/paper.ts",
+]);
 
-const SHARED_BY_BASE = new Map(
-  Object.keys(SHARED_LIB).map((p) => [p.split("/").pop().replace(/\.tsx?$/, ""), p]),
-);
+const defaultReadSource = (relPath) =>
+  readFileSync(new URL(`../${relPath}`, import.meta.url), "utf8");
 
 /** Splits at `sep`, but never inside brackets or quotes. */
 function split(text, sep) {
@@ -101,30 +83,362 @@ export function parse(css) {
   return out;
 }
 
-function parseValueImports(code) {
-  const results = [];
-  const re = /^\s*import\s+(?!type\b)([\s\S]*?)\s+from\s+["']([^"']+)["']\s*;?/gm;
-  for (const m of code.matchAll(re)) {
-    const clause = m[1].trim();
-    const spec = m[2];
-    const names = [];
-    const brace = clause.match(/\{([\s\S]*?)\}/);
-    if (brace) {
-      for (const part of brace[1].split(",")) {
-        const p = part.trim();
-        if (!p || /^type\s+/.test(p)) continue;
-        names.push(p.split(/\s+as\s+/)[0].trim());
-      }
-    }
-    const bare = clause.replace(/\{[\s\S]*?\}/, "").replace(/,/g, "").trim();
-    if (bare) names.push(bare);
-    results.push({ spec, names });
-  }
-  return results;
-}
-
 const varRefs = (text) => [...text.matchAll(/var\(\s*(--fold-[a-z0-9-]+)\b/g)].map((m) => m[1]);
 const propReads = (text) => [...text.matchAll(/getPropertyValue\(\s*["'](--fold-[a-z0-9-]+)["']\s*\)/g)].map((m) => m[1]);
+
+function resolveShared(fromFile, spec) {
+  let base;
+  if (spec.startsWith("@/registry/")) base = spec.slice(2);
+  else if (spec.startsWith("@/lib/fold-ui/")) base = `registry/fold-ui/lib/fold-ui/${spec.slice("@/lib/fold-ui/".length)}`;
+  else if (spec.startsWith(".")) base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), spec));
+  else return undefined;
+  for (const cand of [base, `${base}.ts`, `${base}.tsx`]) {
+    if (SHARED_LIB_FILES.has(cand)) return cand;
+  }
+  return undefined;
+}
+
+function parseSourceFile(relPath, code) {
+  return ts.createSourceFile(
+    relPath,
+    code,
+    ts.ScriptTarget.Latest,
+    true,
+    relPath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+}
+
+function hasModifier(node, kind) {
+  return Boolean(ts.canHaveModifiers(node) && ts.getModifiers(node)?.some((m) => m.kind === kind));
+}
+
+function addBindingNames(nameNode, target) {
+  if (ts.isIdentifier(nameNode)) {
+    target.add(nameNode.text);
+  } else if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
+    for (const el of nameNode.elements) {
+      if (ts.isBindingElement(el)) addBindingNames(el.name, target);
+    }
+  }
+}
+
+function unwrapExpr(node) {
+  while (
+    node &&
+    (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node))
+  ) {
+    node = node.expression;
+  }
+  return node;
+}
+
+/** True when a `"--fold-*"` string literal is a CSS custom property write rather than a read. */
+function isCssPropWrite(node) {
+  const p = node.parent;
+  if (!p) return false;
+  if (ts.isPropertyAssignment(p) && p.name === node) return true;
+  if (ts.isElementAccessExpression(p) && p.argumentExpression === node) {
+    const gp = p.parent;
+    if (gp && ts.isBinaryExpression(gp) && gp.left === p && gp.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      return true;
+    }
+  }
+  if (
+    ts.isCallExpression(p) &&
+    p.arguments[0] === node &&
+    ts.isPropertyAccessExpression(p.expression) &&
+    p.expression.name.text === "setProperty"
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/** True if `localName` is ever used in `sf` in a way that could reach `mode="turn"`. */
+function mayUseTurnMode(sf, localName) {
+  let sawJsx = false;
+  let mayTurn = false;
+  const visit = (node) => {
+    if (mayTurn) return;
+    if (ts.isJsxOpeningLikeElement(node) && ts.isIdentifier(node.tagName) && node.tagName.text === localName) {
+      sawJsx = true;
+      for (const attr of node.attributes.properties) {
+        if (ts.isJsxSpreadAttribute(attr)) {
+          mayTurn = true;
+          return;
+        }
+        if (ts.isJsxAttribute(attr) && ts.isIdentifier(attr.name) && attr.name.text === "mode") {
+          if (!attr.initializer || !ts.isStringLiteral(attr.initializer) || attr.initializer.text === "turn") {
+            mayTurn = true;
+            return;
+          }
+        }
+      }
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return !sawJsx || mayTurn;
+}
+
+function createSharedAnalyzer(readSource) {
+  const cache = new Map();
+
+  function loadModule(relPath) {
+    if (cache.has(relPath)) return cache.get(relPath);
+    const sf = parseSourceFile(relPath, readSource(relPath));
+    const bindings = new Map();
+    const exports = new Map();
+    const imports = new Map();
+    const starReexports = [];
+
+    for (const stmt of sf.statements) {
+      if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier)) {
+        if (stmt.importClause?.isTypeOnly) continue;
+        const targetPath = resolveShared(relPath, stmt.moduleSpecifier.text);
+        if (!targetPath) continue;
+        const clause = stmt.importClause;
+        if (clause?.name) imports.set(clause.name.text, { targetPath, importedName: "default" });
+        if (clause?.namedBindings) {
+          if (ts.isNamedImports(clause.namedBindings)) {
+            for (const el of clause.namedBindings.elements) {
+              if (el.isTypeOnly) continue;
+              imports.set(el.name.text, {
+                targetPath,
+                importedName: el.propertyName?.text ?? el.name.text,
+              });
+            }
+          } else if (ts.isNamespaceImport(clause.namedBindings)) {
+            imports.set(clause.namedBindings.name.text, { targetPath, importedName: "*" });
+          }
+        }
+      } else if ((ts.isFunctionDeclaration(stmt) || ts.isClassDeclaration(stmt)) && stmt.name) {
+        bindings.set(stmt.name.text, stmt);
+        if (hasModifier(stmt, ts.SyntaxKind.ExportKeyword)) {
+          const name = hasModifier(stmt, ts.SyntaxKind.DefaultKeyword) ? "default" : stmt.name.text;
+          exports.set(name, { kind: "local", name: stmt.name.text });
+        }
+      } else if (ts.isExportAssignment(stmt) && !stmt.isExportEquals) {
+        bindings.set("default", stmt.expression);
+        exports.set("default", { kind: "local", name: "default" });
+      } else if (ts.isVariableStatement(stmt)) {
+        const exp = hasModifier(stmt, ts.SyntaxKind.ExportKeyword);
+        for (const decl of stmt.declarationList.declarations) {
+          const names = new Set();
+          addBindingNames(decl.name, names);
+          for (const name of names) {
+            bindings.set(name, decl.initializer ?? decl);
+            if (exp) exports.set(name, { kind: "local", name });
+          }
+        }
+      } else if (ts.isExportDeclaration(stmt) && !stmt.isTypeOnly) {
+        const targetPath =
+          stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)
+            ? resolveShared(relPath, stmt.moduleSpecifier.text)
+            : undefined;
+        if (stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+          for (const el of stmt.exportClause.elements) {
+            if (el.isTypeOnly) continue;
+            const orig = el.propertyName?.text ?? el.name.text;
+            if (targetPath) exports.set(el.name.text, { kind: "reexport", targetPath, importedName: orig });
+            else exports.set(el.name.text, { kind: "local", name: orig });
+          }
+        } else if (!stmt.exportClause && targetPath) {
+          starReexports.push(targetPath);
+        }
+      }
+    }
+
+    const mod = { sf, bindings, exports, imports, starReexports };
+    cache.set(relPath, mod);
+    return mod;
+  }
+
+  function resolveExport(modPath, name, seen = new Set()) {
+    const key = `${modPath}#${name}`;
+    if (seen.has(key)) return undefined;
+    seen.add(key);
+    const mod = loadModule(modPath);
+    const direct = mod.exports.get(name);
+    if (direct) {
+      if (direct.kind === "reexport") return resolveExport(direct.targetPath, direct.importedName, seen);
+      if (mod.bindings.has(direct.name)) return { modPath, bindingName: direct.name };
+      const imp = mod.imports.get(direct.name);
+      if (imp) return resolveExport(imp.targetPath, imp.importedName, seen);
+      return undefined;
+    }
+    for (const targetPath of mod.starReexports) {
+      const found = resolveExport(targetPath, name, seen);
+      if (found) return found;
+    }
+    return undefined;
+  }
+
+  function allExportNames(modPath, seen = new Set()) {
+    if (seen.has(modPath)) return [];
+    seen.add(modPath);
+    const mod = loadModule(modPath);
+    const names = new Set(mod.exports.keys());
+    for (const targetPath of mod.starReexports) {
+      for (const n of allExportNames(targetPath, seen)) names.add(n);
+    }
+    return [...names];
+  }
+
+  function analyzeExport(relPath, exportName, { itemName, excludeTurn = false } = {}) {
+    const classes = new Set();
+    const props = new Set();
+    const visited = new Set();
+
+    function visitBinding(modPath, name, propName = null) {
+      const key = `${modPath}#${name}${propName ? `.${propName}` : ""}`;
+      if (visited.has(key)) return;
+      visited.add(key);
+      const mod = loadModule(modPath);
+      const node = mod.bindings.get(name);
+      if (!node) {
+        const imp = mod.imports.get(name);
+        if (imp) visitExport(imp.targetPath, imp.importedName, propName);
+        return;
+      }
+      if (propName) {
+        const unwrapped = unwrapExpr(node);
+        if (unwrapped && ts.isObjectLiteralExpression(unwrapped)) {
+          const prop = unwrapped.properties.find(
+            (p) =>
+              (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) &&
+              p.name &&
+              (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) &&
+              p.name.text === propName,
+          );
+          if (prop) {
+            walk(modPath, ts.isPropertyAssignment(prop) ? prop.initializer : prop, new Set());
+            return;
+          }
+        }
+      }
+      walk(modPath, node, new Set());
+    }
+
+    function visitExport(modPath, name, propName = null) {
+      if (name === "*") {
+        for (const expName of allExportNames(modPath)) visitExport(modPath, expName);
+        return;
+      }
+      const resolved = resolveExport(modPath, name);
+      if (!resolved) {
+        throw new Error(`${itemName}: cannot resolve export "${name}" from ${modPath}`);
+      }
+      visitBinding(resolved.modPath, resolved.bindingName, propName);
+    }
+
+    function walk(modPath, node, locals) {
+      if (!node) return;
+      if (
+        ts.isTypeNode(node) ||
+        ts.isInterfaceDeclaration(node) ||
+        ts.isTypeAliasDeclaration(node) ||
+        ts.isTypeParameterDeclaration(node)
+      ) {
+        return;
+      }
+
+      if (excludeTurn && ts.isIfStatement(node) && /\.mode\s*===\s*["']turn["']/.test(node.expression.getText())) {
+        if (node.elseStatement) walk(modPath, node.elseStatement, locals);
+        return;
+      }
+
+      if (
+        ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)
+      ) {
+        const text = node.text;
+        for (const c of text.match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []) classes.add(c);
+        for (const p of varRefs(text)) props.add(p);
+        if (/^--fold-[a-z0-9-]+$/.test(text) && !isCssPropWrite(node)) props.add(text);
+        return;
+      }
+
+      if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
+        const base = node.expression.text;
+        if (!locals.has(base)) {
+          const mod = loadModule(modPath);
+          const imp = mod.imports.get(base);
+          if (imp?.importedName === "*") {
+            visitExport(imp.targetPath, node.name.text);
+            return;
+          }
+          if (mod.bindings.has(base) || imp) {
+            visitBinding(modPath, base, node.name.text);
+            return;
+          }
+        }
+      }
+
+      if (ts.isIdentifier(node)) {
+        const p = node.parent;
+        const isNonRef =
+          (ts.isPropertyAccessExpression(p) && p.name === node) ||
+          (ts.isPropertyAssignment(p) && p.name === node) ||
+          (ts.isParameter(p) && p.name === node) ||
+          (ts.isVariableDeclaration(p) && p.name === node) ||
+          (ts.isFunctionDeclaration(p) && p.name === node) ||
+          (ts.isClassDeclaration(p) && p.name === node) ||
+          (ts.isBindingElement(p) && p.name === node) ||
+          (ts.isJsxAttribute(p) && p.name === node);
+        if (!isNonRef && !locals.has(node.text)) {
+          const mod = loadModule(modPath);
+          if (mod.bindings.has(node.text) || mod.imports.has(node.text)) {
+            visitBinding(modPath, node.text);
+          }
+        }
+        return;
+      }
+
+      if (
+        ts.isFunctionLike(node) ||
+        ts.isBlock(node) ||
+        ts.isForStatement(node) ||
+        ts.isForOfStatement(node) ||
+        ts.isForInStatement(node) ||
+        ts.isCatchClause(node)
+      ) {
+        const nextLocals = new Set(locals);
+        if (ts.isFunctionLike(node)) {
+          for (const param of node.parameters) addBindingNames(param.name, nextLocals);
+        }
+        if (ts.isBlock(node)) {
+          for (const stmt of node.statements) {
+            if (ts.isVariableStatement(stmt)) {
+              for (const d of stmt.declarationList.declarations) addBindingNames(d.name, nextLocals);
+            } else if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+              nextLocals.add(stmt.name.text);
+            }
+          }
+        }
+        if ((ts.isForStatement(node) || ts.isForOfStatement(node) || ts.isForInStatement(node)) && node.initializer && ts.isVariableDeclarationList(node.initializer)) {
+          for (const d of node.initializer.declarations) addBindingNames(d.name, nextLocals);
+        }
+        if (ts.isCatchClause(node) && node.variableDeclaration) {
+          addBindingNames(node.variableDeclaration.name, nextLocals);
+        }
+        ts.forEachChild(node, (child) => walk(modPath, child, nextLocals));
+        return;
+      }
+
+      ts.forEachChild(node, (child) => walk(modPath, child, locals));
+    }
+
+    visitExport(relPath, exportName);
+    return { classes, props };
+  }
+
+  return { analyzeExport, allExportNames };
+}
 
 function animationNames(rule) {
   const out = [];
@@ -174,53 +488,84 @@ function collectFromRules(block, propsOut, animsOut) {
 }
 
 /** Classes and `--fold-*` properties actually used by an item's shipped source files. */
-function usageFor(item) {
+export function usageFor(item, readSource = defaultReadSource, analyzer = createSharedAnalyzer(readSource)) {
   const classes = new Set();
   const props = new Set();
-  const tsFiles = item.files.filter(({ path }) => /\.tsx?$/.test(path));
-  const isPrimitivesItem = item.name === "fold-primitives";
+  const tsFiles = item.files.filter(({ path: filePath }) => /\.tsx?$/.test(filePath));
 
-  if (isPrimitivesItem) {
+  if (item.name === "fold-primitives") {
     // fold-primitives exports every building block in its shipped library files.
-    for (const { path } of tsFiles) {
-      const code = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-      for (const c of code.match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []) classes.add(c);
-      for (const p of varRefs(code)) props.add(p);
-      for (const p of propReads(code)) props.add(p);
-      if (path in SHARED_LIB) {
-        for (const meta of Object.values(SHARED_LIB[path])) {
-          for (const c of meta.classes) classes.add(c);
-          for (const p of meta.props) props.add(p);
+    for (const { path: filePath } of tsFiles) {
+      if (SHARED_LIB_FILES.has(filePath)) {
+        for (const expName of analyzer.allExportNames(filePath)) {
+          const used = analyzer.analyzeExport(filePath, expName, { itemName: item.name });
+          for (const c of used.classes) classes.add(c);
+          for (const p of used.props) props.add(p);
         }
+      } else {
+        const code = readSource(filePath);
+        for (const c of code.match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []) classes.add(c);
+        for (const p of varRefs(code)) props.add(p);
+        for (const p of propReads(code)) props.add(p);
       }
     }
     return { classes, props };
   }
 
-  for (const { path } of tsFiles) {
-    if (path in SHARED_LIB || path === "lib/utils.ts") continue;
-    const code = readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  for (const { path: filePath } of tsFiles) {
+    if (SHARED_LIB_FILES.has(filePath) || filePath === "lib/utils.ts") continue;
+    const code = readSource(filePath);
     for (const c of code.match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []) classes.add(c);
     for (const p of varRefs(code)) props.add(p);
     for (const p of propReads(code)) props.add(p);
-    if (path === "registry/fold-ui/lib/fold-ui/origami/css-style.ts") {
+    if (filePath === "registry/fold-ui/lib/fold-ui/origami/css-style.ts") {
+      // cssProperty() builds --fold-back dynamically from STYLE via `--fold-${key}`.
       props.add("--fold-face");
       props.add("--fold-back");
     }
 
-    for (const { spec, names } of parseValueImports(code)) {
-      const base = spec.split("/").pop().replace(/\.tsx?$/, "");
-      const sharedPath = SHARED_BY_BASE.get(base);
-      if (!sharedPath) continue;
-      const exportMap = SHARED_LIB[sharedPath];
-      for (const name of names) {
-        const meta = exportMap[name];
-        if (!meta) continue;
-        for (const c of meta.classes) classes.add(c);
-        for (const p of meta.props) props.add(p);
-        if (name === "Crease" && /<Crease\b[^>]*\bmode\s*=\s*["']turn["']/.test(code)) {
-          classes.add("fold-turn-stage");
-          classes.add("fold-turn-leaf");
+    const sf = parseSourceFile(filePath, code);
+    for (const stmt of sf.statements) {
+      if (ts.isImportDeclaration(stmt) && ts.isStringLiteral(stmt.moduleSpecifier) && !stmt.importClause?.isTypeOnly) {
+        const targetPath = resolveShared(filePath, stmt.moduleSpecifier.text);
+        if (!targetPath) continue;
+        const clause = stmt.importClause;
+        if (clause?.name) {
+          const used = analyzer.analyzeExport(targetPath, "default", { itemName: item.name });
+          for (const c of used.classes) classes.add(c);
+          for (const p of used.props) props.add(p);
+        }
+        if (clause?.namedBindings) {
+          if (ts.isNamedImports(clause.namedBindings)) {
+            for (const el of clause.namedBindings.elements) {
+              if (el.isTypeOnly) continue;
+              const orig = el.propertyName?.text ?? el.name.text;
+              const excludeTurn = orig === "Crease" && !mayUseTurnMode(sf, el.name.text);
+              const used = analyzer.analyzeExport(targetPath, orig, { itemName: item.name, excludeTurn });
+              for (const c of used.classes) classes.add(c);
+              for (const p of used.props) props.add(p);
+            }
+          } else if (ts.isNamespaceImport(clause.namedBindings)) {
+            const used = analyzer.analyzeExport(targetPath, "*", { itemName: item.name });
+            for (const c of used.classes) classes.add(c);
+            for (const p of used.props) props.add(p);
+          }
+        }
+      } else if (ts.isExportDeclaration(stmt) && !stmt.isTypeOnly && stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier)) {
+        const targetPath = resolveShared(filePath, stmt.moduleSpecifier.text);
+        if (!targetPath) continue;
+        if (stmt.exportClause && ts.isNamedExports(stmt.exportClause)) {
+          for (const el of stmt.exportClause.elements) {
+            if (el.isTypeOnly) continue;
+            const orig = el.propertyName?.text ?? el.name.text;
+            const used = analyzer.analyzeExport(targetPath, orig, { itemName: item.name });
+            for (const c of used.classes) classes.add(c);
+            for (const p of used.props) props.add(p);
+          }
+        } else if (!stmt.exportClause) {
+          const used = analyzer.analyzeExport(targetPath, "*", { itemName: item.name });
+          for (const c of used.classes) classes.add(c);
+          for (const p of used.props) props.add(p);
         }
       }
     }
@@ -263,6 +608,7 @@ function subtractBlock(mine, dep) {
 export function synced(
   registry = JSON.parse(readFileSync(REGISTRY, "utf8")),
   cssSource = readFileSync(SHEET, "utf8"),
+  readSource = defaultReadSource,
 ) {
   const sheet = parse(cssSource.replace(/\/\*[\s\S]*?\*\//g, ""));
   const sheetRoot = sheet[":root"] ?? {};
@@ -275,6 +621,7 @@ export function synced(
   const styleBlocks = Object.entries(sheet).filter(
     ([k]) => k === "@layer components" || (k.startsWith("@media") && !k.includes("color-scheme")),
   );
+  const analyzer = createSharedAnalyzer(readSource);
 
   // Pass 1: build each item's full minimal css + cssVars before subtracting registryDependencies.
   const fullByName = new Map();
@@ -285,7 +632,7 @@ export function synced(
       continue;
     }
 
-    const { classes, props } = usageFor(item);
+    const { classes, props } = usageFor(item, readSource, analyzer);
     const anims = new Set();
     const keptBlocks = [];
 

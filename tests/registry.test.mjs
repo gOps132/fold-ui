@@ -128,7 +128,6 @@ const cssDecls = (node, trail = []) => {
 const lookupAtPath = (obj, path) => path.reduce((cur, key) => (cur && typeof cur === "object" ? cur[key] : undefined), obj);
 
 const varRefs = (text) => [...text.matchAll(/var\(\s*(--fold-[a-z0-9-]+)\b/g)].map((m) => m[1]);
-const getPropRefs = (text) => [...text.matchAll(/getPropertyValue\(\s*["'](--fold-[a-z0-9-]+)["']\s*\)/g)].map((m) => m[1]);
 const animationNames = (rule) => {
   const names = [];
   for (const [prop, value] of Object.entries(rule)) {
@@ -141,90 +140,17 @@ const animationNames = (rule) => {
   return names;
 };
 
-const SHARED_EXPORTS = {
-  "fold-primitives": {
-    Sheet: { classes: ["fold-sheet"], props: ["--fold-crease", "--fold-grain", "--fold-speed", "--fold-pad"] },
-    useSheet: { classes: [], props: ["--fold-crease"] },
-    Crease: { classes: [], props: ["--fold-crease", "--fold-speed"] },
-    Face: { classes: ["fold-face", "fold-turn-stage", "fold-turn-leaf"], props: [] },
-  },
-  "fold-mechanics": {
-    Flap: { classes: ["fold-flap"], props: [] },
-    Leaves: { classes: ["fold-leaf", "fold-leaf-face", "fold-leaf-back"], props: [] },
-    PleatBox: { classes: ["fold-pleats", "fold-pleat-panel"], props: [] },
-  },
-  "fold-piece": {
-    Grain: { classes: [], props: ["--fold-washi", "--fold-grain"] },
-    FoldPages: { classes: [], props: ["--fold-surface", "--fold-speed"] },
-  },
-  "fold-motion": {
-    readCssSpeed: { classes: [], props: ["--fold-speed"] },
-    useFoldMotion: { classes: [], props: ["--fold-speed"] },
-  },
-  paper: {
-    paper: { classes: [], props: ["--fold-crease"] },
-    themePaper: { classes: [], props: ["--fold-face", "--fold-back"] },
-  },
-};
-
-function scanItemUsage(item) {
-  const classes = new Set();
-  const props = new Set();
+const sharedUsageFor = async (item) => {
+  const { usageFor } = await import("../scripts/registry-css.mjs");
+  const { classes, props } = usageFor(item);
   const inlineDeclared = new Set();
-  const tsFiles = item.files.filter(({ path }) => /\.tsx?$/.test(path));
-
-  if (item.name === "fold-primitives") {
-    for (const { path } of tsFiles) {
-      const code = readFileSync(path, "utf8");
-      (code.match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []).forEach((c) => classes.add(c));
-      varRefs(code).forEach((p) => props.add(p));
-      getPropRefs(code).forEach((p) => props.add(p));
-      for (const [, p] of code.matchAll(/["'](--fold-[a-z0-9-]+)["']\s*:/g)) inlineDeclared.add(p);
-      const base = path.split("/").pop().replace(/\.tsx?$/, "");
-      for (const meta of Object.values(SHARED_EXPORTS[base] ?? {})) {
-        meta.classes.forEach((c) => classes.add(c));
-        meta.props.forEach((p) => props.add(p));
-      }
-    }
-    return { classes, props, inlineDeclared };
-  }
-
-  for (const { path } of tsFiles) {
-    const base = path.split("/").pop().replace(/\.tsx?$/, "");
-    if (path.startsWith(LIB) && base in SHARED_EXPORTS) continue;
-    if (path === "lib/utils.ts") continue;
+  for (const { path } of item.files) {
+    if (!/\.tsx?$/.test(path) || path === "lib/utils.ts") continue;
     const code = readFileSync(path, "utf8");
-    (code.match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []).forEach((c) => classes.add(c));
-    varRefs(code).forEach((p) => props.add(p));
-    getPropRefs(code).forEach((p) => props.add(p));
     for (const [, p] of code.matchAll(/["'](--fold-[a-z0-9-]+)["']\s*:/g)) inlineDeclared.add(p);
-    if (path === `${LIB}origami/css-style.ts`) {
-      props.add("--fold-face");
-      props.add("--fold-back");
-    }
-    for (const m of code.matchAll(/^\s*import\s+(?!type\b)([\s\S]*?)\s+from\s+["']([^"']+)["']\s*;?/gm)) {
-      const mod = m[2].split("/").pop().replace(/\.tsx?$/, "");
-      const table = SHARED_EXPORTS[mod];
-      if (!table) continue;
-      const brace = m[1].match(/\{([\s\S]*?)\}/);
-      if (!brace) continue;
-      for (const raw of brace[1].split(",")) {
-        const part = raw.trim();
-        if (!part || /^type\s+/.test(part)) continue;
-        const sym = part.split(/\s+as\s+/)[0].trim();
-        const meta = table[sym];
-        if (!meta) continue;
-        meta.classes.forEach((c) => classes.add(c));
-        meta.props.forEach((p) => props.add(p));
-        if (sym === "Crease" && /<Crease\b[^>]*\bmode\s*=\s*["']turn["']/.test(code)) {
-          classes.add("fold-turn-stage");
-          classes.add("fold-turn-leaf");
-        }
-      }
-    }
   }
   return { classes, props, inlineDeclared };
-}
+};
 
 for (const item of items) {
   test(`${item.name} installs the styles, keyframes and tokens its files use`, async () => {
@@ -236,7 +162,7 @@ for (const item of items) {
     const inlineDeclared = new Set();
 
     for (const part of all) {
-      const usage = scanItemUsage(part);
+      const usage = await sharedUsageFor(part);
       usage.classes.forEach((c) => named.add(c));
       usage.props.forEach((p) => read.add(p));
       usage.inlineDeclared.forEach((p) => inlineDeclared.add(p));
@@ -443,4 +369,159 @@ test("items exclude unused shared-primitive rules, unused tokens and unreachable
     const extra = item.files.map(({ path }) => path).filter((p) => !reached.has(p));
     assert.deepEqual(extra, [], `${item.name} has unreachable files`);
   }
+});
+
+test("shared export CSS matches literal expectations across shared library modules", () => {
+  const byName = (name) => items.find((i) => i.name === name);
+  const comp = (name) => byName(name).css?.["@layer components"] ?? {};
+  const root = (name) => byName(name).css?.[":root"] ?? {};
+
+  // Sheet -> .fold-sheet, --fold-pad, --fold-crease (via DEFAULT_MATERIAL), --fold-grain; no unused --fold-speed
+  assert.ok(comp("fold-sheet")[".fold-sheet"]);
+  assert.ok(root("fold-sheet")["--fold-crease"]);
+  assert.ok(root("fold-sheet")["--fold-pad"]);
+  assert.ok(root("fold-sheet")["--fold-grain"]);
+  assert.equal(root("fold-sheet")["--fold-speed"], undefined);
+
+  // Flap -> .fold-flap; Leaves -> .fold-leaf / .fold-leaf-face / .fold-leaf-back
+  assert.ok(comp("fold-button")[".fold-flap"]);
+  assert.ok(comp("fold-select")[".fold-leaf"]);
+  assert.ok(comp("fold-select")[".fold-leaf-face"]);
+  assert.ok(comp("fold-select")[".fold-leaf-back"]);
+
+  // PleatBox + hinge Crease -> .fold-pleats, .fold-pleat-panel, --fold-crease, --fold-speed (no turn classes)
+  assert.ok(comp("fold-accordion")[".fold-pleats"]);
+  assert.ok(comp("fold-accordion")[".fold-pleat-panel"]);
+  assert.ok(root("fold-accordion")["--fold-crease"]);
+  assert.ok(root("fold-accordion")["--fold-speed"]);
+  assert.equal(comp("fold-accordion")[".fold-turn-stage"], undefined);
+  assert.equal(comp("fold-accordion")[".fold-turn-leaf"], undefined);
+
+  // Turn Crease + Face -> .fold-face, .fold-turn-stage, .fold-turn-leaf, --fold-crease, --fold-speed
+  assert.ok(comp("fold-card")[".fold-face"]);
+  assert.ok(comp("fold-card")[".fold-turn-stage"]);
+  assert.ok(comp("fold-card")[".fold-turn-leaf"]);
+  assert.ok(root("fold-card")["--fold-crease"]);
+  assert.ok(root("fold-card")["--fold-speed"]);
+
+  // Grain -> --fold-washi, --fold-grain; FoldPages -> --fold-surface, --fold-speed (via readCssSpeed)
+  assert.ok(root("fold-switch")["--fold-washi"]);
+  assert.ok(root("fold-switch")["--fold-grain"]);
+  assert.ok(root("fold-questionnaire")["--fold-surface"]);
+  assert.ok(root("fold-questionnaire")["--fold-speed"]);
+
+  // themePaper -> --fold-face and --fold-back without pulling paper.crease
+  assert.ok(byName("origami-text").cssVars?.light?.["fold-face"]);
+  assert.ok(byName("origami-text").cssVars?.light?.["fold-back"]);
+  assert.equal(root("origami-text")["--fold-crease"], undefined);
+});
+
+test("shared export derivation tracks source changes in memory without editing repo files", async () => {
+  const { synced } = await import("../scripts/registry-css.mjs");
+  const cssSource = readFileSync(`${LIB}fold-foundation.css`, "utf8");
+  const withOverrides = (overrides) => (relPath) =>
+    relPath in overrides ? overrides[relPath] : readFileSync(relPath, "utf8");
+  const single = (name) => ({
+    items: [structuredClone(items.find((i) => i.name === name))],
+  });
+
+  // 1. Adding a class to Flap updates fold-button output
+  const mechanicsPath = `${LIB}fold-mechanics.tsx`;
+  const mechanicsOrig = readFileSync(mechanicsPath, "utf8");
+  assert.ok(mechanicsOrig.includes('className="fold-flap"'));
+  const flapEdited = mechanicsOrig.replace('className="fold-flap"', 'className="fold-flap fold-leaf-face"');
+  const buttonBase = synced(single("fold-button"), cssSource).items[0];
+  const buttonAfterFlap = synced(single("fold-button"), cssSource, withOverrides({ [mechanicsPath]: flapEdited })).items[0];
+  assert.equal(buttonBase.css["@layer components"][".fold-leaf-face"], undefined);
+  assert.ok(buttonAfterFlap.css["@layer components"][".fold-leaf-face"]);
+
+  // 2a. Adding a var(--fold-*) read to a shared hook (useSpring) propagates to its consumers
+  const useSpringWithVar = mechanicsOrig.replace(
+    "const [s] = React.useState(() => spring(target, draw, opts));",
+    'const _probe = "var(--fold-seam)"; void _probe; const [s] = React.useState(() => spring(target, draw, opts));',
+  );
+  const sheetBase = synced(single("fold-sheet"), cssSource).items[0];
+  const sheetAfterHook = synced(single("fold-sheet"), cssSource, withOverrides({ [mechanicsPath]: useSpringWithVar })).items[0];
+  assert.equal(sheetBase.css[":root"]["--fold-seam"], undefined);
+  assert.ok(sheetAfterHook.css[":root"]["--fold-seam"]);
+
+  // 2b. Adding a var(--fold-*) read to a shared helper (readCssSpeed) propagates transitively through FoldPages/Crease
+  const motionPath = `${LIB}fold-motion.ts`;
+  const motionOrig = readFileSync(motionPath, "utf8");
+  const motionWithVar = motionOrig.replace(
+    'getPropertyValue("--fold-speed")',
+    'getPropertyValue("--fold-speed"); void "var(--fold-nav)"',
+  );
+  const qBase = synced(single("fold-questionnaire"), cssSource).items[0];
+  const qAfterHelper = synced(single("fold-questionnaire"), cssSource, withOverrides({ [motionPath]: motionWithVar })).items[0];
+  assert.equal(qBase.css[":root"]["--fold-nav"], undefined);
+  assert.ok(qAfterHelper.css[":root"]["--fold-nav"]);
+
+  // 3. Adding a new shared export that uses a class propagates to a consumer that imports it
+  const withNewExport = `${mechanicsOrig}\nexport function FoldRibbon() { return <div className="fold-badge" />; }\n`;
+  const consumerPath = "registry/fold-ui/test-ribbon/test-ribbon.tsx";
+  const consumerCode = `import { FoldRibbon } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";\nexport function TestRibbon() { return <FoldRibbon />; }\n`;
+  const ribbonOut = synced(
+    {
+      items: [
+        {
+          name: "test-ribbon",
+          css: {},
+          files: [{ path: consumerPath, type: "registry:component" }],
+        },
+      ],
+    },
+    cssSource,
+    withOverrides({ [mechanicsPath]: withNewExport, [consumerPath]: consumerCode }),
+  ).items[0];
+  assert.ok(ribbonOut.css["@layer components"][".fold-badge"]);
+});
+
+test("unresolved shared exports fail loudly while CSS-free exports succeed", async () => {
+  const { synced } = await import("../scripts/registry-css.mjs");
+  const cssSource = readFileSync(`${LIB}fold-foundation.css`, "utf8");
+  const withOverrides = (overrides) => (relPath) =>
+    relPath in overrides ? overrides[relPath] : readFileSync(relPath, "utf8");
+
+  const brokenPath = "registry/fold-ui/test-broken/test-broken.tsx";
+  const brokenCode = `import { DoesNotExist } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";\nexport const x = DoesNotExist;\n`;
+  assert.throws(
+    () =>
+      synced(
+        {
+          items: [
+            {
+              name: "test-broken",
+              css: {},
+              files: [{ path: brokenPath, type: "registry:component" }],
+            },
+          ],
+        },
+        cssSource,
+        withOverrides({ [brokenPath]: brokenCode }),
+      ),
+    (err) => err instanceof Error && err.message.includes("test-broken") && err.message.includes("DoesNotExist"),
+  );
+
+  const cleanPath = "registry/fold-ui/test-clean/test-clean.tsx";
+  const cleanCode = [
+    'import { clamp, still, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";',
+    'import { foldVars } from "@/registry/fold-ui/lib/fold-ui/fold-piece";',
+    "export const check = [clamp, still, useSpring, foldVars];",
+  ].join("\n");
+  const cleanOut = synced(
+    {
+      items: [
+        {
+          name: "test-clean",
+          css: {},
+          files: [{ path: cleanPath, type: "registry:component" }],
+        },
+      ],
+    },
+    cssSource,
+    withOverrides({ [cleanPath]: cleanCode }),
+  ).items[0];
+  assert.equal(cleanOut.css, undefined);
+  assert.equal(cleanOut.cssVars, undefined);
 });
