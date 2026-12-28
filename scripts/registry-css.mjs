@@ -518,29 +518,72 @@ function collectFromRules(block, propsOut, animsOut) {
   }
 }
 
+function resolveItemTs(fromFile, spec, fileSet) {
+  let base;
+  if (spec.startsWith("@/registry/")) base = spec.slice(2);
+  else if (spec.startsWith("@/lib/fold-ui/")) base = `registry/fold-ui/lib/fold-ui/${spec.slice("@/lib/fold-ui/".length)}`;
+  else if (spec.startsWith("@/lib/")) base = spec.slice(2);
+  else if (spec.startsWith(".")) base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), spec));
+  else return undefined;
+  for (const cand of [base, `${base}.ts`, `${base}.tsx`]) {
+    if (fileSet.has(cand)) return cand;
+  }
+  return undefined;
+}
+
+/**
+ * True when an item exposes its shipped shared library files directly as a library or
+ * multi-component bundle, rather than pulling them transitively for a single entry component.
+ */
+function shipsAllSharedExports(item, tsFiles, readSource) {
+  if (!tsFiles.length) return false;
+  if (item.type === "registry:lib") return true;
+  if (SHARED_LIB_FILES.has(tsFiles[0].path)) return true;
+
+  const uiFiles = tsFiles.filter(
+    ({ path: p, type }) => !SHARED_LIB_FILES.has(p) && p !== "lib/utils.ts" && (type === "registry:ui" || type === "registry:component"),
+  );
+  if (uiFiles.length <= 1) return false;
+
+  const fileSet = new Set(tsFiles.map(({ path: p }) => p));
+  const reached = new Set();
+  const visit = (filePath) => {
+    if (reached.has(filePath)) return;
+    reached.add(filePath);
+    const code = readSource(filePath);
+    const sf = parseSourceFile(filePath, code);
+    for (const stmt of sf.statements) {
+      if (
+        (ts.isImportDeclaration(stmt) || ts.isExportDeclaration(stmt)) &&
+        stmt.moduleSpecifier &&
+        ts.isStringLiteral(stmt.moduleSpecifier)
+      ) {
+        const next = resolveItemTs(filePath, stmt.moduleSpecifier.text, fileSet);
+        if (next) visit(next);
+      }
+    }
+  };
+  visit(tsFiles[0].path);
+  return uiFiles.some(({ path: p }) => !reached.has(p));
+}
+
 /** Classes and `--fold-*` properties actually used by an item's shipped source files. */
 export function usageFor(item, readSource = defaultReadSource, analyzer = createSharedAnalyzer(readSource)) {
   const classes = new Set();
   const props = new Set();
   const tsFiles = item.files.filter(({ path: filePath }) => /\.tsx?$/.test(filePath));
+  const scanAllShared = shipsAllSharedExports(item, tsFiles, readSource);
 
-  if (item.name === "fold-primitives") {
-    // fold-primitives exports every building block in its shipped library files.
+  if (scanAllShared) {
+    // Library and bundle items expose every building block in their shipped shared library files.
     for (const { path: filePath } of tsFiles) {
-      if (SHARED_LIB_FILES.has(filePath)) {
-        for (const expName of analyzer.allExportNames(filePath)) {
-          const used = analyzer.analyzeExport(filePath, expName, { itemName: item.name });
-          for (const c of used.classes) classes.add(c);
-          for (const p of used.props) props.add(p);
-        }
-      } else {
-        const code = readSource(filePath);
-        for (const c of code.match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []) classes.add(c);
-        for (const p of varRefs(code)) props.add(p);
-        for (const p of propReads(code)) props.add(p);
+      if (!SHARED_LIB_FILES.has(filePath)) continue;
+      for (const expName of analyzer.allExportNames(filePath)) {
+        const used = analyzer.analyzeExport(filePath, expName, { itemName: item.name });
+        for (const c of used.classes) classes.add(c);
+        for (const p of used.props) props.add(p);
       }
     }
-    return { classes, props };
   }
 
   for (const { path: filePath } of tsFiles) {

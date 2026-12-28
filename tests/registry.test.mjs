@@ -593,3 +593,20 @@ test("unresolved shared exports fail loudly while CSS-free exports succeed", asy
   assert.equal(cleanOut.css, undefined);
   assert.equal(cleanOut.cssVars, undefined);
 });
+
+test("every bundle shipping Crease (fold-primitives.tsx) includes corner crease CSS", () => {
+  for (const name of ["fold-primitives", "fold-foundation", "fold-ui"]) {
+    const item = items.find((i) => i.name === name);
+    assert.ok(item, `missing ${name} in registry.json`);
+    const comp = item.css?.["@layer components"] ?? {};
+    assert.ok(comp[".fold-corner"], `${name} in registry.json must ship .fold-corner`);
+    assert.ok(comp[".fold-corner-leaf"], `${name} in registry.json must ship .fold-corner-leaf`);
+    assert.ok(comp[".fold-corner-front"], `${name} in registry.json must ship .fold-corner-front`);
+    assert.ok(comp[".fold-corner-back"], `${name} in registry.json must ship .fold-corner-back`);
+
+    const pub = JSON.parse(readFileSync(`public/r/${name}.json`, "utf8"));
+    const pubComp = pub.css?.["@layer components"] ?? {};
+    assert.ok(pubComp[".fold-corner"], `public/r/${name}.json must ship .fold-corner`);
+    assert.ok(pubComp[".fold-corner-leaf"], `public/r/${name}.json must ship .fold-corner-leaf`);
+  }
+});
