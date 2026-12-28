@@ -22,6 +22,9 @@ const SHARED_LIB_FILES = new Set([
   "registry/fold-ui/lib/fold-ui/paper.ts",
 ]);
 
+// Multi-component bundle items that intentionally expose every shipped shared export.
+const SHARED_EXPORT_BUNDLES = new Set(["fold-foundation", "fold-ui"]);
+
 const defaultReadSource = (relPath) =>
   readFileSync(new URL(`../${relPath}`, import.meta.url), "utf8");
 
@@ -531,40 +534,84 @@ function resolveItemTs(fromFile, spec, fileSet) {
   return undefined;
 }
 
+function isDirectivePrologue(stmt) {
+  return ts.isExpressionStatement(stmt) && ts.isStringLiteral(stmt.expression);
+}
+
 /**
  * True when an item exposes its shipped shared library files directly as a library or
  * multi-component bundle, rather than pulling them transitively for a single entry component.
+ * Independent of `item.files` order; handles barrel files and non-UI entry types such as
+ * `registry:block` and `registry:hook`.
  */
 function shipsAllSharedExports(item, tsFiles, readSource) {
-  if (!tsFiles.length) return false;
-  if (item.type === "registry:lib") return true;
-  if (SHARED_LIB_FILES.has(tsFiles[0].path)) return true;
+  const hasShared = tsFiles.some(({ path: p }) => SHARED_LIB_FILES.has(p));
+  if (!hasShared) return false;
+  if (item.type === "registry:lib" || SHARED_EXPORT_BUNDLES.has(item.name)) return true;
 
-  const uiFiles = tsFiles.filter(
-    ({ path: p, type }) => !SHARED_LIB_FILES.has(p) && p !== "lib/utils.ts" && (type === "registry:ui" || type === "registry:component"),
+  // Every non-shared, non-library file (ui, component, block, hook, page, etc.) is a candidate entry.
+  const entryFiles = tsFiles.filter(
+    ({ path: p, type }) => !SHARED_LIB_FILES.has(p) && p !== "lib/utils.ts" && type !== "registry:lib",
   );
-  if (uiFiles.length <= 1) return false;
+  if (entryFiles.length === 0) return true;
 
   const fileSet = new Set(tsFiles.map(({ path: p }) => p));
-  const reached = new Set();
-  const visit = (filePath) => {
-    if (reached.has(filePath)) return;
-    reached.add(filePath);
-    const code = readSource(filePath);
-    const sf = parseSourceFile(filePath, code);
+  const entrySet = new Set(entryFiles.map(({ path: p }) => p));
+  const edges = new Map();
+  const barrelFiles = new Set();
+
+  for (const { path: filePath } of tsFiles) {
+    if (SHARED_LIB_FILES.has(filePath) || filePath === "lib/utils.ts") continue;
+    const sf = parseSourceFile(filePath, readSource(filePath));
+    const deps = new Set();
+    const reexportedEntries = new Set();
+    let onlyReexports = sf.statements.length > 0;
+
     for (const stmt of sf.statements) {
+      if (isDirectivePrologue(stmt)) continue;
       if (
         (ts.isImportDeclaration(stmt) || ts.isExportDeclaration(stmt)) &&
         stmt.moduleSpecifier &&
         ts.isStringLiteral(stmt.moduleSpecifier)
       ) {
         const next = resolveItemTs(filePath, stmt.moduleSpecifier.text, fileSet);
-        if (next) visit(next);
+        if (next) {
+          deps.add(next);
+          if (ts.isExportDeclaration(stmt) && !stmt.isTypeOnly && entrySet.has(next)) {
+            reexportedEntries.add(next);
+          }
+        }
+        if (ts.isImportDeclaration(stmt)) onlyReexports = false;
+      } else {
+        onlyReexports = false;
       }
     }
+
+    edges.set(filePath, deps);
+    if (entrySet.has(filePath) && onlyReexports && reexportedEntries.size > 0) {
+      barrelFiles.add(filePath);
+      if (reexportedEntries.size >= 2) return true;
+    }
+  }
+
+  const nonBarrelEntries = entryFiles.filter(({ path: p }) => !barrelFiles.has(p));
+  if (nonBarrelEntries.length <= 1) return false;
+
+  const canReachAll = (start) => {
+    const reached = new Set();
+    const stack = [start];
+    while (stack.length) {
+      const cur = stack.pop();
+      if (reached.has(cur)) continue;
+      reached.add(cur);
+      for (const next of edges.get(cur) ?? []) {
+        if (!reached.has(next)) stack.push(next);
+      }
+    }
+    return nonBarrelEntries.every(({ path: p }) => reached.has(p));
   };
-  visit(tsFiles[0].path);
-  return uiFiles.some(({ path: p }) => !reached.has(p));
+
+  return !nonBarrelEntries.some(({ path: p }) => canReachAll(p));
 }
 
 /** Classes and `--fold-*` properties actually used by an item's shipped source files. */

@@ -610,3 +610,93 @@ test("every bundle shipping Crease (fold-primitives.tsx) includes corner crease 
     assert.ok(pubComp[".fold-corner-leaf"], `public/r/${name}.json must ship .fold-corner-leaf`);
   }
 });
+
+test("shipsAllSharedExports rule is independent of file order, barrel files, and registry:block/hook types", async () => {
+  const { synced } = await import("../scripts/registry-css.mjs");
+  const cssSource = readFileSync(`${LIB}fold-foundation.css`, "utf8");
+  const withOverrides = (overrides) => (relPath) =>
+    relPath in overrides ? overrides[relPath] : readFileSync(relPath, "utf8");
+
+  // 1. Reversing file order in a single-component item (fold-data-table) must NOT leak all shared CSS
+  const dataTable = structuredClone(items.find((i) => i.name === "fold-data-table"));
+  const dataTableNormal = synced({ items: [structuredClone(dataTable)] }, cssSource).items[0];
+  dataTable.files.reverse();
+  const dataTableReversed = synced({ items: [dataTable] }, cssSource).items[0];
+  assert.deepEqual(
+    dataTableReversed.css,
+    dataTableNormal.css,
+    "reversing fold-data-table file order must not change its CSS",
+  );
+
+  // 2. Reversing file order in fold-foundation (so fold-primitives.tsx is last) must still keep corner CSS
+  const foundation = structuredClone(items.find((i) => i.name === "fold-foundation"));
+  const foundationNormal = synced({ items: [structuredClone(foundation)] }, cssSource).items[0];
+  foundation.files.reverse();
+  const foundationReversed = synced({ items: [foundation] }, cssSource).items[0];
+  assert.deepEqual(
+    foundationReversed.css,
+    foundationNormal.css,
+    "reversing fold-foundation file order must not drop any CSS",
+  );
+
+  // 3. A bundle with a barrel index.ts that re-exports its components must still ship all shared exports
+  const barrelPath = "registry/fold-ui/test-barrel/index.ts";
+  const compAPath = "registry/fold-ui/test-barrel/comp-a.tsx";
+  const compBPath = "registry/fold-ui/test-barrel/comp-b.tsx";
+  const barrelOut = synced(
+    {
+      items: [
+        {
+          name: "test-barrel-bundle",
+          type: "registry:ui",
+          css: {},
+          files: [
+            { path: barrelPath, type: "registry:ui" },
+            { path: compAPath, type: "registry:ui" },
+            { path: compBPath, type: "registry:ui" },
+            { path: `${LIB}fold-primitives.tsx`, type: "registry:lib" },
+          ],
+        },
+      ],
+    },
+    cssSource,
+    withOverrides({
+      [barrelPath]: 'export * from "./comp-a";\nexport * from "./comp-b";\n',
+      [compAPath]: 'import { Sheet } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";\nexport const A = () => <Sheet />;\n',
+      [compBPath]: 'import { A } from "./comp-a";\nexport const B = () => <A />;\n',
+    }),
+  ).items[0];
+  assert.ok(
+    barrelOut.css?.["@layer components"]?.[".fold-corner"],
+    "bundle with a barrel index.ts must still ship all shared exports (including .fold-corner)",
+  );
+
+  // 4. A bundle whose files are registry:block and registry:hook must still ship all shared exports
+  const blockPath = "registry/fold-ui/test-bh/hero-block.tsx";
+  const hookPath = "registry/fold-ui/test-bh/use-demo.ts";
+  const blockHookOut = synced(
+    {
+      items: [
+        {
+          name: "test-block-hook-bundle",
+          type: "registry:block",
+          css: {},
+          files: [
+            { path: blockPath, type: "registry:block" },
+            { path: hookPath, type: "registry:hook" },
+            { path: `${LIB}fold-primitives.tsx`, type: "registry:lib" },
+          ],
+        },
+      ],
+    },
+    cssSource,
+    withOverrides({
+      [blockPath]: 'import { Sheet } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";\nexport const Hero = () => <Sheet />;\n',
+      [hookPath]: "export function useDemo() { return true; }\n",
+    }),
+  ).items[0];
+  assert.ok(
+    blockHookOut.css?.["@layer components"]?.[".fold-corner"],
+    "bundle with registry:block and registry:hook files must ship all shared exports",
+  );
+});
