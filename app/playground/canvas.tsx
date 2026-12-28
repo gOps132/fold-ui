@@ -80,15 +80,17 @@ function Sheet({ active }: { active: boolean }) {
   const board = history.now;
   // Each press, key or field entered starts a new gesture, and one gesture's changes to one thing undo together.
   const gesture = React.useRef(0);
-  const newGesture = () => void gesture.current++;
-  const edit = (change: (board: Board) => Board, what: string) => {
+  const newGesture = React.useCallback(() => {
+    gesture.current++;
+  }, []);
+  const edit = React.useCallback((change: (board: Board) => Board, what: string) => {
     const step = `${gesture.current} ${what}`;
     setHistory((h) => commit(h, change(h.now), step));
-  };
-  const back = () => {
+  }, []);
+  const back = React.useCallback(() => {
     newGesture();
     setHistory(undo);
-  };
+  }, [newGesture]);
   const [picked, setPicked] = React.useState<string>();
   const [panel, setPanel] = React.useState(() => matchMedia(WIDE).matches);
   const [added] = React.useState(() => new Set<string>());
@@ -97,6 +99,10 @@ function Sheet({ active }: { active: boolean }) {
   const stage = React.useRef<HTMLDivElement>(null);
   const side = React.useRef<HTMLElement>(null);
   const handles = React.useRef(new Map<string, Handle>());
+  const boardRef = React.useRef(board);
+  React.useLayoutEffect(() => {
+    boardRef.current = board;
+  }, [board]);
   const recorders = useRecorders(active);
   const register = React.useCallback((id: string, handle: Handle | null) => {
     if (handle) handles.current.set(id, handle);
@@ -160,19 +166,21 @@ function Sheet({ active }: { active: boolean }) {
   // On a phone the settings lie over the sheet, so a tap asks for them and the fold moves out from under.
   const [opened, setOpened] = React.useState(0);
   const several = React.useRef(false);
-  const open = () => {
+  const open = React.useCallback(() => {
     if (matchMedia(WIDE).matches || several.current) return;
     setPanel(true);
     setOpened((n) => n + 1);
-  };
+  }, []);
   const showPicked = React.useEffectEvent(() => {
     const item = board.items.find((i) => i.id === picked);
     if (!item || matchMedia(WIDE).matches) return;
     const box = room();
     setView((v) => reveal(v, item, { left: 8, top: 120, right: box.width - 8, bottom: box.height - 8 }));
   });
-  React.useLayoutEffect(() => {
-    if (panel) showPicked();
+  React.useEffect(() => {
+    if (!panel) return;
+    const frame = requestAnimationFrame(() => showPicked());
+    return () => cancelAnimationFrame(frame);
   }, [panel, opened]);
 
   // Fingers or the mouse on the bare sheet: one pans, two pinch.
@@ -240,22 +248,36 @@ function Sheet({ active }: { active: boolean }) {
     });
   };
 
-  const change = (id: string, next: Partial<Item>) => edit((b) => updateItem(b, id, next), `${id} ${Object.keys(next).join()}`);
-  const remove = (id: string) => {
-    recorders.discard(id);
-    newGesture();
-    edit((b) => removeItem(b, id), "remove");
-    setPicked(undefined);
-    stage.current?.focus();
-  };
-  const duplicate = (id: string) => {
-    const next = duplicateItem(board, id);
-    const copy = next.items.at(-1)!.id;
-    added.add(copy);
-    newGesture();
-    edit(() => next, "duplicate");
-    setPicked(copy);
-  };
+  const selectItem = React.useCallback((id: string) => setPicked(id), []);
+  const clearPicked = React.useCallback(() => setPicked(undefined), []);
+  const change = React.useCallback(
+    (id: string, next: Partial<Item>) => edit((b) => updateItem(b, id, next), `${id} ${Object.keys(next).join()}`),
+    [edit],
+  );
+  const remove = React.useCallback(
+    (id: string) => {
+      discardRecording(id);
+      newGesture();
+      edit((b) => removeItem(b, id), "remove");
+      setPicked(undefined);
+      stage.current?.focus();
+    },
+    [discardRecording, edit, newGesture],
+  );
+  const duplicate = React.useCallback(
+    (id: string) => {
+      const next = duplicateItem(boardRef.current, id);
+      const copy = next.items.at(-1)!.id;
+      added.add(copy);
+      newGesture();
+      edit(() => next, "duplicate");
+      setPicked(copy);
+    },
+    [added, edit, newGesture],
+  );
+  const toggleItem = React.useCallback((id: string) => {
+    handles.current.get(id)?.toggle();
+  }, []);
 
   // The usual shortcut, except in a field, where it takes back the typing.
   React.useEffect(() => {
@@ -268,7 +290,7 @@ function Sheet({ active }: { active: boolean }) {
     };
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
-  }, [active]);
+  }, [active, back]);
 
   return (
     <div
@@ -298,26 +320,19 @@ function Sheet({ active }: { active: boolean }) {
             key={item.id}
             item={item}
             view={view}
+            paper={paper}
+            fresh={added.has(item.id)}
             active={active}
             selected={item.id === picked}
-            onSelect={() => setPicked(item.id)}
+            onSelect={selectItem}
             onTap={open}
-            onClear={() => setPicked(undefined)}
-            onChange={(next) => change(item.id, next)}
-            onRemove={() => remove(item.id)}
-            onDuplicate={() => duplicate(item.id)}
-            onToggle={() => handles.current.get(item.id)?.toggle()}
-          >
-            <Paper
-              item={item}
-              paper={paper}
-              fresh={added.has(item.id)}
-              active={active}
-              selected={item.id === picked}
-              onViewChange={(next) => change(item.id, next)}
-              register={register}
-            />
-          </Frame>
+            onClear={clearPicked}
+            onChange={change}
+            onRemove={remove}
+            onDuplicate={duplicate}
+            onToggle={toggleItem}
+            register={register}
+          />
         ))}
         {!items.length && <p className="c-empty">The sheet is bare. Add text, a shape or a sequence.</p>}
       </div>
@@ -387,20 +402,37 @@ const describe = (item: Item) =>
   item.kind === "text" ? `Text piece: ${item.text || "empty"}` : item.kind === "shape" ? "Shape piece" : `Sequence of ${item.chain.length} shapes`;
 
 /** One fold's place on the sheet: it is selected, moved and sized here, above the paper. */
-function Frame({ item, view, active, selected, children, onSelect, onTap, onClear, onChange, onRemove, onDuplicate, onToggle }: {
+const Frame = React.memo(function Frame({
+  item,
+  view,
+  paper,
+  fresh,
+  active,
+  selected,
+  onSelect,
+  onTap,
+  onClear,
+  onChange,
+  onRemove,
+  onDuplicate,
+  onToggle,
+  register,
+}: {
   item: Item;
   view: View;
+  paper: { face: string; back: string };
+  fresh: boolean;
   active: boolean;
   selected: boolean;
-  children: React.ReactNode;
-  onSelect: () => void;
+  onSelect: (id: string) => void;
   /** A click or a tap that did not drag. */
   onTap: () => void;
   onClear: () => void;
-  onChange: (change: Partial<Item>) => void;
-  onRemove: () => void;
-  onDuplicate: () => void;
-  onToggle: () => void;
+  onChange: (id: string, change: Partial<Item>) => void;
+  onRemove: (id: string) => void;
+  onDuplicate: (id: string) => void;
+  onToggle: (id: string) => void;
+  register: (id: string, handle: Handle | null) => void;
 }) {
   const drag = React.useRef<{ id: number; x: number; y: number; from: Item; size: boolean }>(null);
   const dragged = React.useRef(false);
@@ -411,7 +443,7 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, from: item, size };
     dragged.current = false;
-    onSelect();
+    onSelect(item.id);
   };
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
@@ -421,7 +453,10 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
     if (!dragged.current) return;
     const dx = (e.clientX - d.x) / view.zoom;
     const dy = (e.clientY - d.y) / view.zoom;
-    onChange(d.size ? { w: Math.round(d.from.w + dx), h: Math.round(d.from.h + dy) } : { x: Math.round(d.from.x + dx), y: Math.round(d.from.y + dy) });
+    onChange(
+      item.id,
+      d.size ? { w: Math.round(d.from.w + dx), h: Math.round(d.from.h + dy) } : { x: Math.round(d.from.x + dx), y: Math.round(d.from.y + dy) },
+    );
   };
   const end = () => {
     drag.current = null;
@@ -430,13 +465,13 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
     if (!active) return;
     const by = e.shiftKey ? 32 : 8;
     const step = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[e.key];
-    if (step) onChange({ x: item.x + step[0], y: item.y + step[1] });
-    else if (e.key === "Delete" || e.key === "Backspace") onRemove();
+    if (step) onChange(item.id, { x: item.x + step[0], y: item.y + step[1] });
+    else if (e.key === "Delete" || e.key === "Backspace") onRemove(item.id);
     else if (e.key === "Escape") onClear();
-    else if (e.key === "d" && (e.metaKey || e.ctrlKey)) onDuplicate();
+    else if (e.key === "d" && (e.metaKey || e.ctrlKey)) onDuplicate(item.id);
     else if (e.key === "Enter" || e.key === " ") {
-      onSelect();
-      onToggle();
+      onSelect(item.id);
+      onToggle(item.id);
     } else return;
     e.preventDefault();
   };
@@ -449,7 +484,15 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
       data-kind={item.kind}
       style={{ left: item.x * view.zoom + view.x, top: item.y * view.zoom + view.y, width: item.w * view.zoom, height: item.h * view.zoom }}
     >
-      {children}
+      <Paper
+        item={item}
+        paper={paper}
+        fresh={fresh}
+        active={active}
+        selected={selected}
+        onItemViewChange={onChange}
+        register={register}
+      />
       {orbiting ? (
         <button
           type="button"
@@ -461,8 +504,8 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
           onPointerCancel={end}
           onKeyDown={keys}
           onClick={() => {
-            onSelect();
-            if (!dragged.current) onToggle();
+            onSelect(item.id);
+            if (!dragged.current) onToggle(item.id);
             dragged.current = false;
           }}
         >
@@ -478,10 +521,10 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
           onPointerMove={move}
           onPointerUp={end}
           onPointerCancel={end}
-          onDoubleClick={onToggle}
+          onDoubleClick={() => onToggle(item.id)}
           onKeyDown={keys}
           onClick={() => {
-            onSelect();
+            onSelect(item.id);
             if (!dragged.current) onTap();
             dragged.current = false;
           }}
@@ -499,4 +542,4 @@ function Frame({ item, view, active, selected, children, onSelect, onTap, onClea
       )}
     </div>
   );
-}
+});

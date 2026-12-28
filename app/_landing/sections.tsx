@@ -4,9 +4,24 @@ import * as React from "react";
 import Link from "next/link";
 import { FoldWord } from "@/components/fold-word";
 import { Code, Command, CopyButton } from "@/components/landing/copy";
-import { defineFoldOrigami, type FoldOrigamiElement } from "@/registry/fold-ui/lib/fold-ui/origami/element";
+import type { FoldOrigamiElement } from "@/registry/fold-ui/lib/fold-ui/origami/element";
 import { copyInto, parseMarkup } from "./markup";
 import { clamp, pleat, PleatBox, still, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
+
+let origamiElementReady: Promise<boolean> | null = null;
+/** Loads and registers `<fold-origami>`. False when it could not; the next call tries again. */
+function loadFoldOrigami(): Promise<boolean> {
+  origamiElementReady ??= import("@/registry/fold-ui/lib/fold-ui/origami/element")
+    .then((mod) => {
+      mod.defineFoldOrigami();
+      return true;
+    })
+    .catch(() => {
+      origamiElementReady = null;
+      return false;
+    });
+  return origamiElementReady;
+}
 
 declare module "react" {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -23,16 +38,23 @@ declare module "react" {
 const SITE = "https://fold-ui.cedrake.dev";
 const STAR_PATH = "M50 5 61 38 96 38 68 59 79 93 50 72 21 93 32 59 4 38 39 38Z";
 
-/** True once the element has come within `margin` of the screen. */
-function useNear(margin: string) {
+/**
+ * Loads `<fold-origami>` when the element comes within `margin` of the screen, and again on each
+ * later visit until that works. Returns how many visits it took: zero until the first.
+ */
+function useOrigami(margin: string) {
   const ref = React.useRef<HTMLDivElement>(null);
-  const [near, setNear] = React.useState(false);
+  const [visits, setVisits] = React.useState(0);
   React.useEffect(() => {
-    const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); seen.disconnect(); } }, { rootMargin: margin });
+    const seen = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      setVisits((n) => n + 1);
+      void loadFoldOrigami().then((loaded) => { if (loaded) seen.disconnect(); });
+    }, { rootMargin: margin });
     seen.observe(ref.current!);
     return () => seen.disconnect();
   }, [margin]);
-  return [ref, near] as const;
+  return [ref, visits] as const;
 }
 
 /* 1. The element, written live. */
@@ -64,28 +86,37 @@ export function Editor() {
   const [sample, setSample] = React.useState(0);
   const [markup, setMarkup] = React.useState(SAMPLES[0].markup);
   const [problems, setProblems] = React.useState<string[] | null>(null);
-  const [box, near] = useNear("300px");
+  const [revision, setRevision] = React.useState(0);
+  const [box, visits] = useOrigami("300px");
   const stage = React.useRef<HTMLDivElement>(null);
   const field = React.useId();
 
   React.useEffect(() => {
-    if (!near) return;
-    defineFoldOrigami();
+    if (!visits) return;
+    let active = true;
+    const ready = loadFoldOrigami();
     // Folding takes a moment to work out, so wait for a pause in the typing.
     const timer = window.setTimeout(() => {
-      const place = stage.current, next = parseMarkup(markup);
-      if (!place) return;
-      if (!next) { place.replaceChildren(); setProblems(["There is no <fold-origami> element in this markup."]); return; }
-      const old = place.querySelector<FoldOrigamiElement>("fold-origami");
-      const shown = old && place.dataset.sample === String(sample) ? old : document.createElement("fold-origami") as FoldOrigamiElement;
-      place.dataset.sample = String(sample);
-      copyInto(next, shown);
-      shown.classList.add("h-full");
-      if (shown !== old) place.replaceChildren(shown);
-      setProblems(shown.problems);
+      void ready.then((loaded) => {
+        if (!active || !loaded) return;
+        const place = stage.current, next = parseMarkup(markup);
+        if (!place) return;
+        if (!next) { place.replaceChildren(); setProblems(["There is no <fold-origami> element in this markup."]); return; }
+        const old = place.querySelector<FoldOrigamiElement>("fold-origami");
+        const shown = old && place.dataset.sample === String(sample) ? old : document.createElement("fold-origami") as FoldOrigamiElement;
+        place.dataset.sample = String(sample);
+        copyInto(next, shown);
+        shown.classList.add("h-full");
+        if (shown !== old) place.replaceChildren(shown);
+        setProblems(shown.problems);
+        setRevision((n) => n + 1);
+      });
     }, 250);
-    return () => window.clearTimeout(timer);
-  }, [markup, sample, near]);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [markup, sample, visits]);
 
   const shown = () => stage.current?.querySelector<FoldOrigamiElement>("fold-origami");
 
@@ -104,7 +135,7 @@ export function Editor() {
         <div className="s-paper">
           <div ref={stage} className="s-stage" />
           <button type="button" className="s-btn" onClick={() => shown()?.toggle()}>
-            <FoldWord read={() => {
+            <FoldWord signal={revision} read={() => {
               const paper = shown();
               return paper ? { progress: paper.progress ?? 0, max: paper.maxProgress || 1, animating: paper.animating } : undefined;
             }} />
@@ -133,27 +164,98 @@ const DRESSES: { name: string; css: string; style: Record<string, string> }[] = 
 export function StyleScreen() {
   const box = React.useRef<HTMLDivElement>(null);
   const panels = React.useRef<(HTMLElement | null)[]>([]);
-  const [flat, setFlat] = React.useState(false);
+  const [mountedHearts, setMountedHearts] = React.useState(0);
+
+  // Stagger mounting the three heart canvases across animation frames so they don't pile up in one long task.
+  React.useEffect(() => {
+    if (mountedHearts <= 0 || mountedHearts >= DRESSES.length) return;
+    const raf = requestAnimationFrame(() => setMountedHearts((n) => Math.min(DRESSES.length, n + 1)));
+    return () => cancelAnimationFrame(raf);
+  }, [mountedHearts]);
 
   // The screen opens as it is scrolled up to, and closes on the way back.
   React.useEffect(() => {
-    defineFoldOrigami();
+    const el = box.current;
+    if (!el) return;
+    const mq = matchMedia("(max-width: 51.99rem)");
+    let tall = mq.matches;
+    let sizes: number[] = [];
+    let boxHeight = 0;
+    let lastP = -1;
+    let lastTall: boolean | null = null;
     let raf = 0;
+    let listening = false;
+
+    const measure = () => {
+      const node = box.current;
+      if (!node || panels.current.length === 0 || panels.current.some((n) => !n)) return false;
+      tall = mq.matches;
+      boxHeight = node.offsetHeight;
+      sizes = panels.current.map((n) => (tall ? n!.offsetHeight : n!.offsetWidth));
+      return true;
+    };
+
     const draw = () => {
       raf = 0;
-      const el = box.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect(), H = innerHeight, tall = matchMedia("(max-width: 51.99rem)").matches;
-      const p = still() ? 1 : clamp((H * 0.98 - r.top) / Math.min(H * 0.62, r.height));
-      const a = (1 - p) ** 1.4 * 80, sizes = panels.current.map((n) => (tall ? n!.offsetHeight : n!.offsetWidth));
-      pleat(panels.current, sizes, sizes.map(() => a), tall ? "y" : "x");
-      if (p === 1) setFlat(true);
+      const node = box.current;
+      if (!node || panels.current.length === 0 || panels.current.some((n) => !n)) return;
+      if (!sizes.length && !measure()) return;
+      const r = node.getBoundingClientRect();
+      const H = innerHeight;
+      const height = boxHeight || r.height;
+      const p = still() ? 1 : clamp((H * 0.98 - r.top) / Math.min(H * 0.62, height || 1));
+      if (p !== lastP || tall !== lastTall) {
+        lastP = p;
+        lastTall = tall;
+        const a = (1 - p) ** 1.4 * 80;
+        pleat(panels.current, sizes, sizes.map(() => a), tall ? "y" : "x");
+      }
+      if (p === 1) setMountedHearts((n) => (n > 0 ? n : still() ? DRESSES.length : 1));
     };
     const ask = () => { raf ||= requestAnimationFrame(draw); };
+    const onLayout = () => {
+      if (!measure()) return;
+      lastTall = null;
+      ask();
+    };
+    const setScrollListening = (on: boolean) => {
+      if (on === listening) return;
+      listening = on;
+      if (on) addEventListener("scroll", ask, { passive: true });
+      else removeEventListener("scroll", ask);
+    };
+
+    measure();
     draw();
-    addEventListener("scroll", ask, { passive: true });
-    addEventListener("resize", ask);
-    return () => { cancelAnimationFrame(raf); removeEventListener("scroll", ask); removeEventListener("resize", ask); };
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          void loadFoldOrigami();
+          setScrollListening(true);
+          ask();
+        } else {
+          setScrollListening(false);
+          // Snap endpoints (p=0 or p=1) once when leaving the active band.
+          ask();
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
+    io.observe(el);
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onLayout) : null;
+    ro?.observe(el);
+    mq.addEventListener?.("change", onLayout);
+    addEventListener("resize", onLayout);
+    return () => {
+      cancelAnimationFrame(raf);
+      setScrollListening(false);
+      io.disconnect();
+      ro?.disconnect();
+      mq.removeEventListener?.("change", onLayout);
+      removeEventListener("resize", onLayout);
+    };
   }, []);
 
   return (
@@ -166,7 +268,7 @@ export function StyleScreen() {
         {DRESSES.map(({ name, css, style }, i) => (
           <div key={name} ref={(el) => { panels.current[i] = el; }} className="s-panel k-panel" data-i={i}>
             <div className="s-heart">
-              {flat && (
+              {i < mountedHearts && (
                 <fold-origami label={`Heart, ${name.toLowerCase()}`} autoplay="" style={style as React.CSSProperties} className="block h-full">
                   <svg viewBox="0 0 24 24" className="h-full w-full" fill="var(--fold-face)"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13Z" /></svg>
                 </fold-origami>
@@ -190,8 +292,7 @@ const SCROLL = `<section class="track">
 
 
 export function ScrollFold() {
-  const [track, near] = useNear("600px");
-  React.useEffect(() => defineFoldOrigami(), []);
+  const [track, visits] = useOrigami("600px");
   return (
     <section aria-labelledby="s-scroll" className="s-scroll">
       <div ref={track} className="s-track" data-scroll-track="">
@@ -202,7 +303,7 @@ export function ScrollFold() {
             <Code code={SCROLL} file="index.html" />
           </div>
           <div className="s-star">
-            {near && (
+            {visits > 0 && (
               <fold-origami scroll="[data-scroll-track]" label="Star" surface="table" className="block h-full">
                 <svg viewBox="0 0 100 100" className="h-full w-full" fill="var(--fold-face)"><path d={STAR_PATH} /></svg>
                 <fold-step at="sheet" tilt="50" turn="-30" />
@@ -257,11 +358,11 @@ export function Install({ settings }: { settings: { css: string; step: string; v
 
 /* The two ways in are a choice, and the word between them is folded from one sheet as it comes into view. */
 export function Or() {
-  const [box, seen] = useNear("0px 0px -22% 0px");
+  const [box, visits] = useOrigami("0px 0px -22% 0px");
+  const seen = visits > 0;
   const [font, setFont] = React.useState("");
   React.useEffect(() => {
     if (!seen) return;
-    defineFoldOrigami();
     const frame = requestAnimationFrame(() => setFont(getComputedStyle(box.current!).fontFamily));
     return () => cancelAnimationFrame(frame);
   }, [seen, box]);

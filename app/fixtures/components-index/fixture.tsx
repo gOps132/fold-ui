@@ -4,7 +4,7 @@ import * as React from "react";
 import { FoldButton } from "@/registry/fold-ui/fold-button/fold-button";
 import type { DemoComponent, ShowcaseEntry, ShowcaseGroup } from "@/app/_landing/entries";
 import type { Fold } from "@/registry/fold-ui/lib/fold-ui/fold-swap";
-import { ShowcaseSection } from "@/app/_landing/showcase";
+import { ShowcaseSection, useLandingDocument } from "@/app/_landing/showcase";
 
 type FoldPreset = "turn" | "book" | "gate" | "slats" | "envelope" | "crease";
 
@@ -232,6 +232,7 @@ function buildFixtureGroups(): readonly ShowcaseGroup[] {
 export const FIXTURE_GROUPS: readonly ShowcaseGroup[] = buildFixtureGroups();
 
 export function ComponentsIndexFixture() {
+  useLandingDocument();
   return (
     <div className="d d-landing" data-fixture="components-index-70">
       <main id="top">

@@ -259,7 +259,27 @@ export function ShowcaseSection({
   );
 }
 
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
+
+let activeLandingMounts = 0;
+
+/** Marks <html data-landing> while a landing surface is active (and clears on unmount or Activity hide). */
+export function useLandingDocument() {
+  useIsomorphicLayoutEffect(() => {
+    activeLandingMounts += 1;
+    document.documentElement.setAttribute("data-landing", "");
+    return () => {
+      activeLandingMounts = Math.max(0, activeLandingMounts - 1);
+      if (activeLandingMounts === 0) {
+        document.documentElement.removeAttribute("data-landing");
+      }
+    };
+  }, []);
+}
+
 export function Showcase({ children }: { children?: React.ReactNode }) {
+  useLandingDocument();
   return (
     <div className="d d-landing">
       <SiteHeader page="home" />
