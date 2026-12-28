@@ -3,8 +3,6 @@ import { presets, type Scene } from "@/registry/fold-ui/lib/fold-ui/origami/engi
 /** The paper faces come from the chosen Wada combination, not from a preset. */
 const base: Scene = { ...presets.crisp, text: "Origami", stagger: 0.22 };
 
-export const DEFAULT: Scene = base;
-
 /** Everything but the text, so a preset keeps what you typed. */
 export const PRESETS: { name: string; scene: Omit<Scene, "text"> }[] = [
   { name: "Strip", scene: base },
