@@ -35,6 +35,44 @@ function useNear(margin: string) {
   return [ref, near] as const;
 }
 
+/** Pauses any animating `<fold-origami>` inside `ref` while scrolled off-screen or in a hidden tab. */
+function usePauseOffscreen(ref: React.RefObject<HTMLElement | null>) {
+  React.useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const paused = new WeakSet<FoldOrigamiElement>();
+    let inView = true;
+    const sync = () => {
+      const els = root.querySelectorAll<FoldOrigamiElement>("fold-origami");
+      if (!inView || document.hidden) {
+        for (const el of els) {
+          if (el.animating && typeof el.pause === "function") {
+            paused.add(el);
+            el.pause();
+          }
+        }
+      } else {
+        for (const el of els) {
+          if (paused.has(el) && typeof el.play === "function") {
+            paused.delete(el);
+            el.play();
+          }
+        }
+      }
+    };
+    const io = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      sync();
+    });
+    io.observe(root);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [ref]);
+}
+
 /* 1. The element, written live. */
 const STAR = `  <svg viewBox="0 0 100 100">
     <path d="M50 5 61 38 96 38 68 59
@@ -66,6 +104,7 @@ export function Editor() {
   const [problems, setProblems] = React.useState<string[] | null>(null);
   const [revision, setRevision] = React.useState(0);
   const [box, near] = useNear("300px");
+  usePauseOffscreen(box);
   const stage = React.useRef<HTMLDivElement>(null);
   const field = React.useId();
 
@@ -135,27 +174,96 @@ const DRESSES: { name: string; css: string; style: Record<string, string> }[] = 
 export function StyleScreen() {
   const box = React.useRef<HTMLDivElement>(null);
   const panels = React.useRef<(HTMLElement | null)[]>([]);
-  const [flat, setFlat] = React.useState(false);
+  const [mountedHearts, setMountedHearts] = React.useState(0);
+  usePauseOffscreen(box);
+
+  // Stagger mounting the three heart canvases across animation frames so they don't pile up in one long task.
+  React.useEffect(() => {
+    if (mountedHearts <= 0 || mountedHearts >= DRESSES.length) return;
+    const raf = requestAnimationFrame(() => setMountedHearts((n) => Math.min(DRESSES.length, n + 1)));
+    return () => cancelAnimationFrame(raf);
+  }, [mountedHearts]);
 
   // The screen opens as it is scrolled up to, and closes on the way back.
   React.useEffect(() => {
-    defineFoldOrigami();
+    const el = box.current;
+    if (!el) return;
+    const mq = matchMedia("(max-width: 51.99rem)");
+    let tall = mq.matches;
+    let sizes: number[] = [];
+    let boxHeight = 0;
+    let lastP = -1;
+    let lastTall: boolean | null = null;
     let raf = 0;
+    let listening = false;
+
+    const measure = () => {
+      tall = mq.matches;
+      boxHeight = el.offsetHeight;
+      sizes = panels.current.map((n) => (tall ? n!.offsetHeight : n!.offsetWidth));
+    };
+
     const draw = () => {
       raf = 0;
-      const el = box.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect(), H = innerHeight, tall = matchMedia("(max-width: 51.99rem)").matches;
-      const p = still() ? 1 : clamp((H * 0.98 - r.top) / Math.min(H * 0.62, r.height));
-      const a = (1 - p) ** 1.4 * 80, sizes = panels.current.map((n) => (tall ? n!.offsetHeight : n!.offsetWidth));
-      pleat(panels.current, sizes, sizes.map(() => a), tall ? "y" : "x");
-      if (p === 1) setFlat(true);
+      const node = box.current;
+      if (!node) return;
+      if (!sizes.length) measure();
+      const r = node.getBoundingClientRect();
+      const H = innerHeight;
+      const height = boxHeight || r.height;
+      const p = still() ? 1 : clamp((H * 0.98 - r.top) / Math.min(H * 0.62, height || 1));
+      if (p !== lastP || tall !== lastTall) {
+        lastP = p;
+        lastTall = tall;
+        const a = (1 - p) ** 1.4 * 80;
+        pleat(panels.current, sizes, sizes.map(() => a), tall ? "y" : "x");
+      }
+      if (p === 1) setMountedHearts((n) => (n > 0 ? n : still() ? DRESSES.length : 1));
     };
     const ask = () => { raf ||= requestAnimationFrame(draw); };
+    const onLayout = () => {
+      measure();
+      lastTall = null;
+      ask();
+    };
+    const setScrollListening = (on: boolean) => {
+      if (on === listening) return;
+      listening = on;
+      if (on) addEventListener("scroll", ask, { passive: true });
+      else removeEventListener("scroll", ask);
+    };
+
+    measure();
     draw();
-    addEventListener("scroll", ask, { passive: true });
-    addEventListener("resize", ask);
-    return () => { cancelAnimationFrame(raf); removeEventListener("scroll", ask); removeEventListener("resize", ask); };
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          defineFoldOrigami();
+          setScrollListening(true);
+          ask();
+        } else {
+          setScrollListening(false);
+          // Snap endpoints (p=0 or p=1) once when leaving the active band.
+          ask();
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
+    io.observe(el);
+
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(onLayout) : null;
+    ro?.observe(el);
+    mq.addEventListener?.("change", onLayout);
+    addEventListener("resize", onLayout);
+    return () => {
+      cancelAnimationFrame(raf);
+      setScrollListening(false);
+      io.disconnect();
+      ro?.disconnect();
+      mq.removeEventListener?.("change", onLayout);
+      removeEventListener("resize", onLayout);
+    };
   }, []);
 
   return (
@@ -168,7 +276,7 @@ export function StyleScreen() {
         {DRESSES.map(({ name, css, style }, i) => (
           <div key={name} ref={(el) => { panels.current[i] = el; }} className="s-panel k-panel" data-i={i}>
             <div className="s-heart">
-              {flat && (
+              {i < mountedHearts && (
                 <fold-origami label={`Heart, ${name.toLowerCase()}`} autoplay="" style={style as React.CSSProperties} className="block h-full">
                   <svg viewBox="0 0 24 24" className="h-full w-full" fill="var(--fold-face)"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13Z" /></svg>
                 </fold-origami>
@@ -193,7 +301,9 @@ const SCROLL = `<section class="track">
 
 export function ScrollFold() {
   const [track, near] = useNear("600px");
-  React.useEffect(() => defineFoldOrigami(), []);
+  React.useEffect(() => {
+    if (near) defineFoldOrigami();
+  }, [near]);
   return (
     <section aria-labelledby="s-scroll" className="s-scroll">
       <div ref={track} className="s-track" data-scroll-track="">
@@ -260,6 +370,7 @@ export function Install({ settings }: { settings: { css: string; step: string; v
 /* The two ways in are a choice, and the word between them is folded from one sheet as it comes into view. */
 export function Or() {
   const [box, seen] = useNear("0px 0px -22% 0px");
+  usePauseOffscreen(box);
   const [font, setFont] = React.useState("");
   React.useEffect(() => {
     if (!seen) return;
