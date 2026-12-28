@@ -49,6 +49,7 @@ type Props = {
   active: boolean;
   selected?: boolean;
   onViewChange?: (view: { tilt: number; turn: number }) => void;
+  onItemViewChange?: (id: string, view: { tilt: number; turn: number }) => void;
   register: (id: string, handle: Handle | null) => void;
 };
 
@@ -72,17 +73,17 @@ function Words({ item, paper, fresh, active, register }: Props) {
   const goal = React.useRef<number | undefined>(undefined);
   const watchers = React.useRef(new Set<(progress: number, max: number) => void>());
   const scene = React.useMemo(() => sceneOf(item, paper), [item, paper]);
-  const key = JSON.stringify(scene);
+  const key = React.useMemo(() => JSON.stringify(scene), [scene]);
   const fonts = useFonts([scene]);
 
   React.useEffect(() => {
     if (!active) return;
     const el = ref.current!;
-    const made = sceneOf(item, paper);
-    const words = { ...made, text: made.text.trim() || " " };
+    const words = { ...scene, text: scene.text.trim() || " " };
     const engine = new OrigamiEngine(words);
     const draw = renderer(el, engine.glyphs, words, 0.45);
     let mounted = false;
+    let pausedByVisibility: number | undefined;
     const resume = goal.current;
     engine.onFrame = (values, progress, fade) => {
       const p = Math.min(1, Math.max(0, progress));
@@ -103,9 +104,31 @@ function Words({ item, paper, fresh, active, register }: Props) {
     mounted = true;
     observer.observe(el);
     const go = (target: number) => {
+      pausedByVisibility = undefined;
       goal.current = target;
+      if (typeof document !== "undefined" && document.hidden) {
+        pausedByVisibility = target;
+        engine.pause();
+        return;
+      }
       engine.animateTo(target);
     };
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (engine.animating) {
+          pausedByVisibility = engine.goal ?? goal.current ?? (engine.progress >= 0.5 ? 1 : 0);
+          engine.pause();
+        }
+      } else if (pausedByVisibility !== undefined) {
+        const target = pausedByVisibility;
+        pausedByVisibility = undefined;
+        goal.current = target;
+        engine.animateTo(target);
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
     // A rebuild (new words, a preset or a loaded font) finishes the fold it interrupts.
     if (resume !== undefined) go(resume);
     else if (!started.current && at.current === 0) {
@@ -119,6 +142,7 @@ function Words({ item, paper, fresh, active, register }: Props) {
       report: () => undefined,
       player: () => engine,
       seek: (progress) => {
+        pausedByVisibility = undefined;
         goal.current = undefined;
         at.current = Math.min(1, Math.max(0, progress));
         engine.seek(at.current);
@@ -131,6 +155,7 @@ function Words({ item, paper, fresh, active, register }: Props) {
         go(1);
       },
       pause: () => {
+        pausedByVisibility = undefined;
         goal.current = undefined;
         engine.pause();
       },
@@ -141,9 +166,10 @@ function Words({ item, paper, fresh, active, register }: Props) {
       },
       fold: () => go(1),
       flatten: () => go(0),
-      toggle: () => go((engine.goal ?? goal.current ?? engine.progress) >= 0.5 ? 0 : 1),
+      toggle: () => go((engine.goal ?? pausedByVisibility ?? goal.current ?? engine.progress) >= 0.5 ? 0 : 1),
       stepTo: (step) => go(step <= 0 ? 0 : 1),
       jump: (folded) => {
+        pausedByVisibility = undefined;
         goal.current = undefined;
         at.current = folded ? 1 : 0;
         engine.seek(at.current);
@@ -165,8 +191,11 @@ function Words({ item, paper, fresh, active, register }: Props) {
       },
     });
     return () => {
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
       observer.disconnect();
-      goal.current = engine.goal ?? (engine.animating ? goal.current : undefined);
+      goal.current = engine.goal ?? pausedByVisibility ?? (engine.animating ? goal.current : undefined);
       engine.onFrame = undefined;
       engine.pause();
       register(item.id, null);
@@ -178,13 +207,14 @@ function Words({ item, paper, fresh, active, register }: Props) {
 }
 
 /** A shape, a chain or words that fold like pictures, by the SDK. */
-function Shapes({ item, paper, fresh, active, selected = false, onViewChange, register }: Props) {
+function Shapes({ item, paper, fresh, active, selected = false, onViewChange, onItemViewChange, register }: Props) {
   const ref = React.useRef<HTMLCanvasElement>(null);
   const fold = React.useRef<OrigamiController | null>(null);
   const rest = React.useRef<number | undefined>(undefined);
   // The end a fold under way is heading for, true when folded: the SDK does not tell.
   const goal = React.useRef<boolean | undefined>(undefined);
   const onViewRef = React.useRef(onViewChange);
+  const onItemViewRef = React.useRef(onItemViewChange);
   const mark = React.useRef<FoldMark | undefined>(undefined);
   const watchers = React.useRef(new Set<(progress: number, max: number) => void>());
   const reportWatchers = React.useRef(new Set<(ready: boolean, report: ChainReport | undefined) => void>());
@@ -196,25 +226,38 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
         ? "Shape piece"
         : `Sequence of ${item.chain.length} shapes`
     : undefined;
-  const options: OrigamiOptions = {
-    ...canvasFoldOptions(item, paper),
-    autoplay: undefined,
-    scroll: undefined,
-    orbit: orbiting,
-    label,
-  };
-  const key = JSON.stringify(options);
+  const options: OrigamiOptions = React.useMemo(
+    () => ({
+      ...canvasFoldOptions(item, paper),
+      autoplay: undefined,
+      scroll: undefined,
+      orbit: orbiting,
+      label,
+    }),
+    [item, paper, orbiting, label],
+  );
+  const key = React.useMemo(() => JSON.stringify(options), [options]);
+  const endCount = React.useMemo(() => targetsOf(item).length - 1, [item]);
   const latest = React.useRef(options);
-  const ends = React.useRef(targetsOf(item).length - 1);
-  React.useEffect(() => {
+  const latestKey = React.useRef(key);
+  const appliedKey = React.useRef<string | null>(null);
+  const ends = React.useRef(endCount);
+  React.useLayoutEffect(() => {
     latest.current = options;
-    ends.current = targetsOf(item).length - 1;
+    latestKey.current = key;
+    ends.current = endCount;
     onViewRef.current = onViewChange;
-  });
+    onItemViewRef.current = onItemViewChange;
+  }, [options, key, endCount, onViewChange, onItemViewChange]);
 
   React.useEffect(() => {
     if (!active) return;
     const el = ref.current!;
+    let pausedByVisibility: boolean | undefined;
+    const emitView = (view: { tilt: number; turn: number }) => {
+      onViewRef.current?.(view);
+      onItemViewRef.current?.(item.id, view);
+    };
     const notify = (progress: number) => {
       const max = fold.current?.maxProgress || ends.current || 1;
       const clamped = Math.min(max, Math.max(0, progress));
@@ -230,16 +273,40 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
       ...latest.current,
       mark: mark.current,
       start: rest.current ?? (fresh ? 0 : ends.current),
-      onBaseViewChange: (view) => onViewRef.current?.(view),
+      onBaseViewChange: emitView,
       onProgress: notify,
       onReport: (report) => notifyReport(report),
     });
     fold.current = made;
+    appliedKey.current = latestKey.current;
     const head = (folded: boolean) => {
+      pausedByVisibility = undefined;
       goal.current = folded;
+      if (typeof document !== "undefined" && document.hidden) {
+        pausedByVisibility = folded;
+        made.pause();
+        return;
+      }
       if (folded) made.play();
       else made.reverse();
     };
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (made.animating) {
+          pausedByVisibility = goal.current ?? Math.round(made.progress) < made.maxProgress;
+          made.pause();
+        }
+      } else if (pausedByVisibility !== undefined) {
+        const folded = pausedByVisibility;
+        pausedByVisibility = undefined;
+        goal.current = folded;
+        if (folded) made.play();
+        else made.reverse();
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
     // Paper left mid-fold goes on to where it was going.
     if (goal.current !== undefined) head(goal.current);
     else if (rest.current === undefined && fresh) head(true);
@@ -247,12 +314,14 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
       get progress() { return made.progress; },
       get animating() { return made.animating; },
       seek: (progress) => {
+        pausedByVisibility = undefined;
         goal.current = undefined;
         made.seek(progress);
       },
       setProgress: (progress) => made.seek(progress),
       play: () => head(true),
       pause: () => {
+        pausedByVisibility = undefined;
         goal.current = undefined;
         made.pause();
       },
@@ -264,6 +333,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
       report: () => made.report,
       player: () => player,
       seek: (progress) => {
+        pausedByVisibility = undefined;
         goal.current = undefined;
         const max = made.maxProgress || 1;
         made.seek(Math.min(max, Math.max(0, progress)));
@@ -274,6 +344,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
         head(true);
       },
       pause: () => {
+        pausedByVisibility = undefined;
         goal.current = undefined;
         made.pause();
       },
@@ -284,12 +355,14 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
       },
       fold: () => head(true),
       flatten: () => head(false),
-      toggle: () => head(made.animating && goal.current !== undefined ? !goal.current : Math.round(made.progress) < made.maxProgress),
+      toggle: () => head((made.animating || pausedByVisibility !== undefined) && goal.current !== undefined ? !goal.current : Math.round(made.progress) < made.maxProgress),
       stepTo: (step) => {
+        pausedByVisibility = undefined;
         goal.current = undefined;
         made.stepTo(step);
       },
       jump: (folded) => {
+        pausedByVisibility = undefined;
         goal.current = undefined;
         made.seek(folded ? made.maxProgress : 0);
       },
@@ -317,21 +390,29 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
       },
     });
     return () => {
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
       rest.current = made.progress;
       // Arrived: nothing left to head for.
-      if (made.ready && !made.animating) goal.current = undefined;
+      if (made.ready && !made.animating && pausedByVisibility === undefined) goal.current = undefined;
       made.destroy();
       fold.current = null;
+      appliedKey.current = null;
       register(item.id, null);
     };
   }, [item.id, fresh, register, active]);
 
   React.useEffect(() => {
-    if (!active) return;
-    fold.current?.update({
+    if (!active || !fold.current || appliedKey.current === key) return;
+    appliedKey.current = key;
+    fold.current.update({
       ...latest.current,
       mark: mark.current,
-      onBaseViewChange: (view) => onViewRef.current?.(view),
+      onBaseViewChange: (view) => {
+        onViewRef.current?.(view);
+        onItemViewRef.current?.(item.id, view);
+      },
       onProgress: (progress) => {
         const max = fold.current?.maxProgress || ends.current || 1;
         const clamped = Math.min(max, Math.max(0, progress));
@@ -342,17 +423,16 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, re
         reportWatchers.current.forEach((fn) => fn(current ? current.ready : true, report));
       },
     });
-    if (fold.current) {
-      const current = fold.current;
-      reportWatchers.current.forEach((fn) => fn(current.ready, current.report));
-    }
-  }, [key, active]);
+    const current = fold.current;
+    reportWatchers.current.forEach((fn) => fn(current.ready, current.report));
+  }, [key, active, item.id]);
 
   // Home in the playground also drops the angle set with the sliders, back to straight above.
   const onKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
     if (!orbiting || e.key !== "Home" || e.altKey || e.ctrlKey || e.metaKey) return;
     e.stopPropagation();
     onViewRef.current?.({ tilt: 0, turn: 0 });
+    onItemViewRef.current?.(item.id, { tilt: 0, turn: 0 });
   };
 
   return <canvas ref={ref} aria-hidden={!orbiting || undefined} onKeyDown={onKeyDown} />;
