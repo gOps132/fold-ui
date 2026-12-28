@@ -62,7 +62,7 @@ export default function Demo() {
           >
             <Sheet
               tone="surface"
-              className="grid h-full w-full place-items-center border border-[var(--fold-rule-strong)] p-3 text-center"
+              className="grid h-full w-full place-items-center p-3 text-center"
             >
               <span className="font-[family-name:var(--d-serif)] text-sm text-[var(--fold-ink)]">
                 Cloth square
