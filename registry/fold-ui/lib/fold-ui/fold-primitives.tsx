@@ -358,6 +358,7 @@ function initialCornerLeafSizeCss(size: string | number | undefined): string {
     const px = Number.isFinite(size) ? Math.max(0, size) : 0;
     return px === 0 ? "0px" : `min(${px}px, 50cqmin)`;
   }
+  if (typeof size !== "string") return "25cqmin";
   const trimmed = size.trim();
   if (/^-\d*\.?\d+/.test(trimmed)) return "0px";
   return `min(${trimmed}, 50cqmin)`;
@@ -369,6 +370,7 @@ function initialCornerSsrLengthCss(size: string | number | undefined): string | 
     const px = Number.isFinite(size) ? Math.max(0, size) : 0;
     return px === 0 ? "0px" : `min(${px}px, 50%)`;
   }
+  if (typeof size !== "string") return null;
   const trimmed = size.trim();
   if (/^-\d*\.?\d+/.test(trimmed)) return "0px";
   return `min(${trimmed}, 50%)`;
@@ -909,6 +911,8 @@ function CornerCrease({
         else leaf.removeAttribute("data-seam-right");
         if (shareBottom) leaf.setAttribute("data-seam-bottom", "shared");
         else leaf.removeAttribute("data-seam-bottom");
+        if (isFlatClosed) leaf.setAttribute("data-corner-rest", "closed");
+        else leaf.removeAttribute("data-corner-rest");
 
         if (showingBack) {
           front.setAttribute("inert", "");
@@ -1163,6 +1167,7 @@ function CornerCrease({
                 leafRefs.current[c] = el;
               }}
               data-fold-corner={c}
+              data-corner-rest={mountSnapshot.isFlatClosed ? "closed" : undefined}
               className="fold-corner-leaf"
               style={initialLeafStyles[c]}
             >
