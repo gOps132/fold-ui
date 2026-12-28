@@ -68,7 +68,7 @@ test("wada-palettes registry item ships data, CSS and attribution without site i
   assert.deepEqual(built.css, item.css);
 });
 
-test("blocker 1: MIT license notice ships in WADA_ATTRIBUTION.licenseText (not comments only)", () => {
+test("MIT license notice ships in WADA_ATTRIBUTION.licenseText, not comments only", () => {
   const dataPath = "registry/fold-ui/lib/fold-ui/wada-palettes.ts";
   const source = readFileSync(new URL(`../${dataPath}`, import.meta.url), "utf8");
   const thirdPartyNotices = readFileSync(new URL("../THIRD_PARTY_NOTICES", import.meta.url), "utf8");
@@ -181,7 +181,7 @@ test("every palette defines face, back, onBack and crease for light and dark", (
   }
 });
 
-test("blocker 2: dark root selector outranks :root[data-fold-palette] light overrides", () => {
+test("dark root selector outranks :root[data-fold-palette] light overrides", () => {
   const darkHost = ':is(.dark, [data-theme="dark"], [data-color-mode="dark"])';
   const rules = wadaPaletteCssRules();
   const selectors = Object.keys(rules);
@@ -196,7 +196,7 @@ test("blocker 2: dark root selector outranks :root[data-fold-palette] light over
   }
 });
 
-test("blocker 3: descendant dark selector excludes elements setting their own palette (without @scope)", () => {
+test("descendant dark selector excludes elements setting their own palette without @scope", () => {
   const darkHost = ':is(.dark, [data-theme="dark"], [data-color-mode="dark"])';
   const rules = wadaPaletteCssRules();
   const selectors = Object.keys(rules);

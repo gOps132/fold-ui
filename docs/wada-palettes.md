@@ -56,7 +56,7 @@ Nested dark sections inside a palette container and palette containers inside a 
 
 If a dark element with no `data-fold-palette` of its own sits inside two nested palette containers, CSS cannot tell which ancestor palette is closer without `@scope`. Set `data-fold-palette` directly on that dark element so it picks the inner palette.
 
-CSS-styled components update right away when `data-fold-palette` changes at runtime. Canvas-drawn origami (`<OrigamiText>`, `<OrigamiSvg>`, and `<origami-paper>`) does not repaint when `data-fold-palette` changes on an ancestor at runtime; pass colour props or remount the canvas when switching palettes live.
+CSS-styled components update right away when `data-fold-palette` changes at runtime. Canvas-drawn origami (`<OrigamiText>`, `<OrigamiSvg>`, `<OrigamiChain>`, and the `<fold-origami>` element) does not repaint when `data-fold-palette` changes on an ancestor at runtime. In React, remount the component (for example with a `key` that changes with the palette) or pass `themed={false}` with hex colours in `scene={{ paper, back }}`. On `<fold-origami>`, call `refresh()` on the element after changing the attribute, or set its `options` property with `themed: false` and `scene: { paper, back }`.
 
 ### Use the typed data in React
 
