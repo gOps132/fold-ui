@@ -4,9 +4,24 @@ import * as React from "react";
 import Link from "next/link";
 import { FoldWord } from "@/components/fold-word";
 import { Code, Command, CopyButton } from "@/components/landing/copy";
-import { defineFoldOrigami, type FoldOrigamiElement } from "@/registry/fold-ui/lib/fold-ui/origami/element";
+import type { FoldOrigamiElement } from "@/registry/fold-ui/lib/fold-ui/origami/element";
 import { copyInto, parseMarkup } from "./markup";
 import { clamp, pleat, PleatBox, still, useSpring } from "@/registry/fold-ui/lib/fold-ui/fold-mechanics";
+
+let origamiElementReady: Promise<void> | null = null;
+/** Lazily load and register `<fold-origami>` only when a below-the-fold origami section nears the viewport. */
+function loadFoldOrigami(): Promise<void> {
+  if (!origamiElementReady) {
+    origamiElementReady = import("@/registry/fold-ui/lib/fold-ui/origami/element")
+      .then((mod) => {
+        mod.defineFoldOrigami();
+      })
+      .catch(() => {
+        origamiElementReady = null;
+      });
+  }
+  return origamiElementReady;
+}
 
 declare module "react" {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -110,22 +125,29 @@ export function Editor() {
 
   React.useEffect(() => {
     if (!near) return;
-    defineFoldOrigami();
+    let active = true;
+    const ready = loadFoldOrigami();
     // Folding takes a moment to work out, so wait for a pause in the typing.
     const timer = window.setTimeout(() => {
-      const place = stage.current, next = parseMarkup(markup);
-      if (!place) return;
-      if (!next) { place.replaceChildren(); setProblems(["There is no <fold-origami> element in this markup."]); return; }
-      const old = place.querySelector<FoldOrigamiElement>("fold-origami");
-      const shown = old && place.dataset.sample === String(sample) ? old : document.createElement("fold-origami") as FoldOrigamiElement;
-      place.dataset.sample = String(sample);
-      copyInto(next, shown);
-      shown.classList.add("h-full");
-      if (shown !== old) place.replaceChildren(shown);
-      setProblems(shown.problems);
-      setRevision((n) => n + 1);
+      void ready.then(() => {
+        if (!active) return;
+        const place = stage.current, next = parseMarkup(markup);
+        if (!place) return;
+        if (!next) { place.replaceChildren(); setProblems(["There is no <fold-origami> element in this markup."]); return; }
+        const old = place.querySelector<FoldOrigamiElement>("fold-origami");
+        const shown = old && place.dataset.sample === String(sample) ? old : document.createElement("fold-origami") as FoldOrigamiElement;
+        place.dataset.sample = String(sample);
+        copyInto(next, shown);
+        shown.classList.add("h-full");
+        if (shown !== old) place.replaceChildren(shown);
+        setProblems(shown.problems);
+        setRevision((n) => n + 1);
+      });
     }, 250);
-    return () => window.clearTimeout(timer);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
   }, [markup, sample, near]);
 
   const shown = () => stage.current?.querySelector<FoldOrigamiElement>("fold-origami");
@@ -239,7 +261,7 @@ export function StyleScreen() {
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          defineFoldOrigami();
+          void loadFoldOrigami();
           setScrollListening(true);
           ask();
         } else {
@@ -302,7 +324,7 @@ const SCROLL = `<section class="track">
 export function ScrollFold() {
   const [track, near] = useNear("600px");
   React.useEffect(() => {
-    if (near) defineFoldOrigami();
+    if (near) void loadFoldOrigami();
   }, [near]);
   return (
     <section aria-labelledby="s-scroll" className="s-scroll">
@@ -374,7 +396,7 @@ export function Or() {
   const [font, setFont] = React.useState("");
   React.useEffect(() => {
     if (!seen) return;
-    defineFoldOrigami();
+    void loadFoldOrigami();
     const frame = requestAnimationFrame(() => setFont(getComputedStyle(box.current!).fontFamily));
     return () => cancelAnimationFrame(frame);
   }, [seen, box]);

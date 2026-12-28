@@ -6,6 +6,18 @@ globalThis.addEventListener ??= window.addEventListener.bind(window);
 globalThis.removeEventListener ??= window.removeEventListener.bind(window);
 globalThis.innerHeight ??= 800;
 
+// Spy on customElements.define so we verify lazy registration without running
+// FoldOrigami's full Canvas2D renderer inside jsdom.
+const definedElements = new Map();
+const fakeCustomElements = {
+  get: (name) => definedElements.get(name),
+  define: (name, ctor) => {
+    definedElements.set(name, ctor);
+  },
+};
+Object.defineProperty(globalThis, "customElements", { value: fakeCustomElements, configurable: true });
+Object.defineProperty(window, "customElements", { value: fakeCustomElements, configurable: true });
+
 const { StyleScreen, ScrollFold } = await import("@/app/_landing/sections");
 
 afterEach(cleanup);
@@ -102,6 +114,33 @@ function installIoHarness() {
   };
 }
 
+test("ScrollFold does not register <fold-origami> until entering the near-screen band", async () => {
+  const io = installIoHarness();
+  try {
+    const box = await render(h(ScrollFold));
+    assert.equal(box.querySelector("fold-origami"), null, "ScrollFold does not mount fold-origami before near");
+    assert.equal(
+      window.customElements.get("fold-origami"),
+      undefined,
+      "fold-origami custom element stays unregistered before scrolling near an origami section",
+    );
+    const nearIo = io.instances.find((i) => i.options.rootMargin === "600px");
+    assert.ok(nearIo, "ScrollFold registers a 600px IntersectionObserver");
+    await nearIo.emit(true);
+    assert.ok(box.querySelector("fold-origami"), "ScrollFold mounts fold-origami when entering near band");
+    // Flush the dynamic import microtask chain so defineFoldOrigami runs.
+    for (let i = 0; i < 20 && !window.customElements.get("fold-origami"); i++) {
+      await new Promise((r) => setImmediate(r));
+    }
+    assert.ok(
+      window.customElements.get("fold-origami"),
+      "fold-origami custom element registers on demand once near the viewport",
+    );
+  } finally {
+    io.restore();
+  }
+});
+
 test("StyleScreen ignores scroll when off-screen, staggers hearts when flat, and pauses off-screen hearts", async () => {
   const raf = installRafHarness();
   const io = installIoHarness();
@@ -191,19 +230,5 @@ test("StyleScreen ignores scroll when off-screen, staggers hearts when flat, and
     else delete window.document.hidden;
     io.restore();
     raf.restore();
-  }
-});
-
-test("ScrollFold mounts <fold-origami> only after entering the near-screen band", async () => {
-  const io = installIoHarness();
-  try {
-    const box = await render(h(ScrollFold));
-    assert.equal(box.querySelector("fold-origami"), null, "ScrollFold does not mount fold-origami before near");
-    const nearIo = io.instances.find((i) => i.options.rootMargin === "600px");
-    assert.ok(nearIo, "ScrollFold registers a 600px IntersectionObserver");
-    await nearIo.emit(true);
-    assert.ok(box.querySelector("fold-origami"), "ScrollFold mounts fold-origami when entering near band");
-  } finally {
-    io.restore();
   }
 });
