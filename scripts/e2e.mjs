@@ -431,22 +431,18 @@ for (const path of ["/", "/playground"]) {
     `${path}: preloads at most 6 font files (${uniquePreloads.size}: ${htmlPreloads.length} html, ${headerPreloads.length} Link header)`,
   );
   if (path === "/") {
-    // Japanese glyph subsets must still load on demand via unicode-range @font-face rules.
-    const jpLoaded = await page.evaluate(async () => {
-      const [mincho, kaku, code] = await Promise.all([
-        document.fonts.load('500 16px "Shippori Mincho"', "折り紙"),
-        document.fonts.load('400 16px "Zen Kaku Gothic New"', "折り紙"),
-        document.fonts.load('400 16px "M PLUS 1 Code"', "折り紙"),
-      ]);
-      return {
-        mincho: mincho.filter((f) => f.status === "loaded").length,
-        kaku: kaku.filter((f) => f.status === "loaded").length,
-        code: code.filter((f) => f.status === "loaded").length,
+    // The self-hosted faces (Latin plus the symbol subsets) must load under the site's variables.
+    const loaded = await page.evaluate(async () => {
+      const count = async (weight, name) => {
+        const family = getComputedStyle(document.documentElement).getPropertyValue(name);
+        const faces = await document.fonts.load(`${weight} 16px ${family}`, "a←");
+        return faces.filter((f) => f.status === "loaded").length;
       };
+      return { mincho: await count(500, "--font-mincho"), kaku: await count(400, "--font-kaku"), code: await count(400, "--font-code") };
     });
     check(
-      jpLoaded.mincho > 0 && jpLoaded.kaku > 0 && jpLoaded.code > 0,
-      `${path}: Japanese glyph subsets load on demand (${JSON.stringify(jpLoaded)})`,
+      loaded.mincho > 0 && loaded.kaku > 0 && loaded.code > 0,
+      `${path}: the site's fonts load (${JSON.stringify(loaded)})`,
     );
   }
   check(errors.length === 0, `${path}: font preload check has no console errors ${errors.join(" / ")}`);

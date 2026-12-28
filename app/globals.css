@@ -3,6 +3,11 @@
 @import "./theme.css";
 @import "../registry/fold-ui/lib/fold-ui/fold-foundation.css";
 
+/* Metric-matched stand-ins shown until the fonts in app/layout.tsx load. */
+@font-face { font-family: "Shippori Mincho Fallback"; src: local("Times New Roman"); ascent-override: 98.59%; descent-override: 24.48%; line-gap-override: 0%; size-adjust: 117.66%; }
+@font-face { font-family: "Zen Kaku Gothic New Fallback"; src: local("Arial"); ascent-override: 117%; descent-override: 29.05%; line-gap-override: 0%; size-adjust: 99.15%; }
+@font-face { font-family: "M PLUS 1 Code Fallback"; src: local("Arial"); ascent-override: 89.16%; descent-override: 20.95%; line-gap-override: 0%; size-adjust: 112.16%; }
+
 /* The site themes its accent through the Wada palettes (--accent / --accent-ink),
    not shadcn --primary, so point the registry tokens back at them here. */
 :root,

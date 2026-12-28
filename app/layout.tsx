@@ -1,63 +1,116 @@
 import type { Metadata, Viewport } from "next";
-import { M_PLUS_1_Code, Shippori_Mincho, Zen_Kaku_Gothic_New } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeScript } from "@/components/landing/theme-switch";
 
-// Next.js's Google Fonts CSS parser tracks `currentSubset` across lines without
-// resetting it after an @font-face block ends. For multi-weight static CJK fonts,
-// Google Fonts emits ~120 uncommented Japanese unicode-range slices at the start
-// of each weight and puts `/* latin */` last, causing every weight after the
-// first to inherit `currentSubset = "latin"` and preload every Japanese slice.
-// Loading one weight per call keeps each response single-weight so only the
-// first-view Latin faces preload; secondary weights and all Japanese slices load
-// on demand via @font-face unicode-range.
-const mincho = Shippori_Mincho({
+// Google Fonts' Latin slices, unmodified, plus small subsets for the symbols the
+// site shows that those slices lack. The symbol faces come first so the browser
+// tries the Latin face before them and fetches them only for a missing glyph.
+// Each weight is its own call so preload can differ per weight. next/font names a
+// family after its const, so `declarations` puts every weight under the first
+// name, and the other weights' variables fall back to it. Metric-matched
+// fallback faces are in globals.css.
+const minchoSymbols = localFont({
+  src: [
+    { path: "./fonts/shippori-mincho/500-symbols.woff2", weight: "500" },
+    { path: "./fonts/shippori-mincho/600-symbols.woff2", weight: "600" },
+    { path: "./fonts/shippori-mincho/700-symbols.woff2", weight: "700" },
+  ],
+  declarations: [{ prop: "font-family", value: "mincho" }],
+  adjustFontFallback: false,
+  preload: false,
+});
+
+const kakuSymbols = localFont({
+  src: [
+    { path: "./fonts/zen-kaku-gothic-new/400-symbols.woff2", weight: "400" },
+    { path: "./fonts/zen-kaku-gothic-new/500-symbols.woff2", weight: "500" },
+    { path: "./fonts/zen-kaku-gothic-new/700-symbols.woff2", weight: "700" },
+  ],
+  declarations: [{ prop: "font-family", value: "kaku" }],
+  adjustFontFallback: false,
+  preload: false,
+});
+
+const codeSymbols = localFont({
+  src: [
+    { path: "./fonts/m-plus-1-code/symbols.woff2", weight: "400" },
+    { path: "./fonts/m-plus-1-code/symbols.woff2", weight: "500" },
+  ],
+  declarations: [{ prop: "font-family", value: "code" }],
+  adjustFontFallback: false,
+  preload: false,
+});
+
+const mincho = localFont({
+  src: "./fonts/shippori-mincho/500-latin.woff2",
+  weight: "500",
   variable: "--font-mincho",
-  subsets: ["latin"],
-  weight: "500",
+  declarations: [{ prop: "font-family", value: "mincho" }],
+  adjustFontFallback: false,
+  fallback: ["'Shippori Mincho Fallback'"],
 });
 
-const minchoSemibold = Shippori_Mincho({
-  variable: "--font-mincho-600",
-  subsets: ["latin"],
+const minchoSemibold = localFont({
+  src: "./fonts/shippori-mincho/600-latin.woff2",
   weight: "600",
+  variable: "--font-mincho-600",
+  declarations: [{ prop: "font-family", value: "mincho" }],
   adjustFontFallback: false,
+  fallback: ["mincho"],
 });
 
-const minchoBold = Shippori_Mincho({
+const minchoBold = localFont({
+  src: "./fonts/shippori-mincho/700-latin.woff2",
+  weight: "700",
   variable: "--font-mincho-700",
-  subsets: ["latin"],
-  weight: "700",
-  preload: false,
+  declarations: [{ prop: "font-family", value: "mincho" }],
   adjustFontFallback: false,
+  fallback: ["mincho"],
+  preload: false,
 });
 
-const kaku = Zen_Kaku_Gothic_New({
-  variable: "--font-kaku",
-  subsets: ["latin"],
+const kaku = localFont({
+  src: "./fonts/zen-kaku-gothic-new/400-latin.woff2",
   weight: "400",
+  variable: "--font-kaku",
+  declarations: [{ prop: "font-family", value: "kaku" }],
+  adjustFontFallback: false,
+  fallback: ["'Zen Kaku Gothic New Fallback'"],
 });
 
-const kakuMedium = Zen_Kaku_Gothic_New({
-  variable: "--font-kaku-500",
-  subsets: ["latin"],
+const kakuMedium = localFont({
+  src: "./fonts/zen-kaku-gothic-new/500-latin.woff2",
   weight: "500",
+  variable: "--font-kaku-500",
+  declarations: [{ prop: "font-family", value: "kaku" }],
   adjustFontFallback: false,
+  fallback: ["kaku"],
 });
 
-const kakuBold = Zen_Kaku_Gothic_New({
-  variable: "--font-kaku-700",
-  subsets: ["latin"],
+const kakuBold = localFont({
+  src: "./fonts/zen-kaku-gothic-new/700-latin.woff2",
   weight: "700",
-  preload: false,
+  variable: "--font-kaku-700",
+  declarations: [{ prop: "font-family", value: "kaku" }],
   adjustFontFallback: false,
+  fallback: ["kaku"],
+  preload: false,
 });
 
-const code = M_PLUS_1_Code({
+const code = localFont({
+  src: [
+    { path: "./fonts/m-plus-1-code/latin.woff2", weight: "400" },
+    { path: "./fonts/m-plus-1-code/latin.woff2", weight: "500" },
+  ],
   variable: "--font-code",
-  subsets: ["latin"],
-  weight: ["400", "500"],
+  declarations: [{ prop: "font-family", value: "code" }],
+  adjustFontFallback: false,
+  fallback: ["'M PLUS 1 Code Fallback'"],
 });
+
+// Loaded for their @font-face rules only.
+void [minchoSymbols, kakuSymbols, codeSymbols];
 
 export const metadata: Metadata = {
   title: "fold-ui: folding components for React and shadcn/ui",
