@@ -21,17 +21,23 @@
 .c-move { position: absolute; left: -1px; top: -1.75rem; z-index: 2; min-height: 1.75rem; padding-inline: 0.5rem; font-size: 0.75rem; line-height: 1.75rem; background: var(--ink); color: var(--sheet); cursor: move; touch-action: none; }
 .c-size { position: absolute; right: -0.625rem; bottom: -0.625rem; width: 1.25rem; height: 1.25rem; background: var(--ink); cursor: nwse-resize; touch-action: none; }
 
-.c-bar { position: absolute; z-index: 3; display: flex; max-width: calc(100% - 1.5rem); overflow-x: auto; border: 1px solid var(--rule-strong); background: var(--sheet); }
+.c-bar { position: absolute; z-index: 3; display: flex; max-width: calc(100% - 1.5rem); border: 1px solid var(--rule-strong); background: var(--sheet); }
 .c-tools { left: 0.75rem; top: 0.75rem; }
 .c-zoom { left: 0.75rem; bottom: 0.75rem; }
 .c-tool { flex: none; min-height: 2.75rem; min-width: 2.75rem; padding-inline: 0.875rem; font-size: 0.875rem; cursor: pointer; border-left: 1px solid var(--rule); }
 .c-tool:first-child { border-left: 0; }
-.c-tool[data-add] { font-weight: 500; }
+.c-add > button { min-height: 2.75rem; min-width: 2.75rem; font-size: 0.875rem; font-weight: 500; }
+/* Both of its words take the same room, so Undo does not move under a finger. */
+.c-switch { min-width: 6.75rem; }
+.c-zoom-more { display: none; font-variant-numeric: tabular-nums; }
+.c-hint { position: absolute; z-index: 2; inset: 4.5rem var(--gutter) auto; margin: 0; text-align: center; font-size: 0.875rem; color: var(--ink-2); pointer-events: none; }
 .c-tool[aria-expanded="true"] { background: var(--ink); color: var(--sheet); }
 .c-tool:disabled { opacity: 0.4; cursor: default; }
 @media (hover: hover) { .c-tool:enabled:hover { background: var(--ink); color: var(--sheet); } }
+.c-panel-head { position: sticky; top: -0.5rem; z-index: 1; display: flex; justify-content: flex-end; margin: -0.5rem -0.5rem 0; background: var(--paper); }
+.c-done { min-height: 2.75rem; min-width: 2.75rem; padding-inline: 0.5rem; font-size: 0.875rem; font-weight: 500; cursor: pointer; }
 
-.c-panel { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; width: 23rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 1.25rem 1.5rem; background: var(--paper); border-left: 1px solid var(--rule-strong); }
+.c-panel { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; width: 20rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 1.25rem 1.5rem; background: var(--paper); border-left: 1px solid var(--rule-strong); }
 .p-group { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 0.9375rem; padding-block: 1.125rem 1.25rem; border-top: 1px solid var(--rule); }
 .p-group h2 { font-size: 1.1875rem; line-height: 1.2; font-weight: 500; }
 .p-group [aria-haspopup="menu"] { font-size: 1rem; color: var(--ink); padding-inline: 0; }
@@ -107,11 +113,14 @@ fieldset:disabled .p-slip[aria-pressed="true"] > span { transform: rotateX(180de
 .c-code { max-height: 18rem; overflow: auto; padding: 0.875rem; background: var(--sheet); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.6; }
 
 @media (max-width: 51.99rem) {
-  .c-zoom { bottom: auto; top: 4.25rem; }
   .c-tools { left: 0.5rem; }
   .c-zoom { left: 0.5rem; }
   .c-bar { max-width: calc(100% - 1rem); }
-  .c-tools .c-tool { padding-inline: 0.5rem; font-size: 0.8125rem; }
+  .c-tools .c-tool, .c-add > button { padding-inline: 0.625rem; font-size: 0.8125rem; }
+  /* Zoom is one button until it is asked for, and rides above the settings sheet. */
+  .c-zoom-more { display: block; }
+  .c-zoom[data-open="false"] .c-zoom-tool { display: none; }
+  .c-board:has(.c-panel) .c-zoom { bottom: calc(46% + 0.5rem); }
   .c-panel { top: auto; left: 0; width: auto; height: 46%; border-left: 0; border-top: 1px solid var(--rule-strong); }
 }
 @media (prefers-reduced-motion: reduce) {

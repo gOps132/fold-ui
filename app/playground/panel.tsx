@@ -387,22 +387,20 @@ export function CanvasSettings({ board, printed, onChange, onClear }: {
   return (
     <>
       <Group title="Canvas">
-        <ul className="t-small grid gap-1 text-ink-2 pointer-coarse:hidden">
-          <li>Click a piece to set it.</li>
-          <li>Drag it to move it, or its corner to size it.</li>
-          <li>Double click it to fold or unfold.</li>
-          <li>Drag the sheet to pan. Ctrl and scroll to zoom.</li>
-        </ul>
-        <ul className="t-small hidden gap-1 text-ink-2 pointer-coarse:grid">
-          <li>Tap a piece to set it. Fold it from there.</li>
-          <li>Drag it to move it, or its corner to size it.</li>
-          <li>Drag the sheet to pan. Pinch to zoom.</li>
-        </ul>
         <div role="region" aria-label="Colours" className="grid gap-1.5">
           <span className="t-small text-ink-2">Colours</span>
           <ThemeSwitch inline className="min-w-0" />
         </div>
         <Choice label="Background" value={board.ground} options={GROUNDS} name={(ground) => GROUND_NAMES[ground]} onChange={(ground) => onChange({ ...board, ground })} />
+      </Group>
+      <CollapsibleGroup title="Scene">
+        <Copy
+          label="Every piece, where it sits"
+          sources={[
+            { name: "React", code: () => sceneSnippet(board, printed) },
+            { name: "JSON", code: () => JSON.stringify({ theme: printed.id, ...board }, null, 2) },
+          ]}
+        />
         <FoldAlertDialog>
           <FoldAlertDialogTrigger asChild>
             <Act data-line="" disabled={!board.items.length}>Remove every piece</Act>
@@ -418,16 +416,7 @@ export function CanvasSettings({ board, printed, onChange, onClear }: {
             </FoldAlertDialogFooter>
           </FoldAlertDialogContent>
         </FoldAlertDialog>
-      </Group>
-      <Group title="Scene">
-        <Copy
-          label="Every piece, where it sits"
-          sources={[
-            { name: "React", code: () => sceneSnippet(board, printed) },
-            { name: "JSON", code: () => JSON.stringify({ theme: printed.id, ...board }, null, 2) },
-          ]}
-        />
-      </Group>
+      </CollapsibleGroup>
     </>
   );
 }
@@ -1355,6 +1344,11 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
             {(text || item.kind === "chain") && (
               <Toggle label="A sheet for every letter" checked={Boolean(item.perLetter)} onChange={(perLetter) => onChange({ perLetter })} />
             )}
+          </>
+        )}
+      </Group>
+      {!plain && (
+        <CollapsibleGroup title="Start">
             <Choice
               label="Start sheet"
               value={item.startShape}
@@ -1384,10 +1378,9 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
                 </div>
               </div>
             )}
-          </>
-        )}
-      </Group>
-      <CollapsibleGroup title="Presets" defaultOpen>
+        </CollapsibleGroup>
+      )}
+      <CollapsibleGroup title="Presets">
         <ul className="flex flex-wrap gap-1.5">
           {PRESETS.map(({ name, scene: preset }) => (
             <li key={name}>
@@ -1396,7 +1389,7 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
           ))}
         </ul>
       </CollapsibleGroup>
-      <CollapsibleGroup title="Paper" defaultOpen>
+      <CollapsibleGroup title="Paper">
         <Toggle
           label="Its own colours"
           checked={Boolean(item.colours)}
@@ -1454,7 +1447,7 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
           {item.kind === "shape" && <DecompositionReport markup={item.shape} />}
         </CollapsibleGroup>
       )}
-      <CollapsibleGroup title="Take it with you" defaultOpen>
+      <CollapsibleGroup title="Take it with you">
         <Copy
           label="This piece"
           sources={[

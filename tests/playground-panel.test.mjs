@@ -351,13 +351,12 @@ test("panel groups rarely used settings closed and hides paper settings that do 
   const triggerByName = (name) =>
     [...box.querySelectorAll('button[data-slot="collapsible-trigger"]')].find((b) => b.textContent?.includes(name));
 
-  // Rarely used groups start closed, core Paper group starts open.
-  for (const closed of ["Light", "Motion", "View", "Detail"]) {
+  // Every section waits closed behind the few controls above it.
+  for (const closed of ["Presets", "Paper", "Light", "Motion", "View", "Detail", "Take it with you"]) {
     const btn = triggerByName(closed);
     assert.ok(btn, `${closed} collapsible group exists`);
     assert.equal(btn.getAttribute("aria-expanded"), "false", `${closed} starts closed`);
   }
-  assert.equal(triggerByName("Paper")?.getAttribute("aria-expanded"), "true", "Paper starts open");
 
   // Clicking a closed group opens it.
   await click(triggerByName("Motion"));

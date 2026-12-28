@@ -9,9 +9,19 @@ import { DEFAULT_THEME, THEMES, bookColours } from "@/lib/themes";
 import { Paper, type Handle } from "./fold";
 import { CanvasSettings, FoldSettings, type Printed } from "./panel";
 import { useRecorders } from "./save";
+import { FoldMenu } from "@/registry/fold-ui/fold-menu/fold-menu";
 
 const STORAGE = "fold-ui:canvas";
 const WIDE = "(min-width: 52rem)";
+/** Set once the sheet has been used, so the hint is only for the first visit. */
+const HINT = "fold-ui:canvas-hint";
+const seen = () => {
+  try {
+    return localStorage.getItem(HINT) !== null;
+  } catch {
+    return false;
+  }
+};
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: "text", label: "Text" },
   { kind: "shape", label: "Shape" },
@@ -40,7 +50,7 @@ function usePrinted(): Printed {
 
 /** Fits the folds into what the two toolbars leave of a space, so none starts under them. */
 function show(board: Board, width: number, height: number): View {
-  const top = matchMedia(WIDE).matches ? 72 : 120;
+  const top = 72;
   const view = fitView(board, { width, height: height - top - (matchMedia(WIDE).matches ? 64 : 0) });
   return { ...view, y: view.y + top };
 }
@@ -72,7 +82,7 @@ function load() {
   // The first sheet is shown whole, in what the header and panel leave of the window.
   const board = starter();
   const wide = matchMedia(WIDE).matches;
-  return { ...board, view: show(board, innerWidth - (wide ? 368 : 0), innerHeight - 80) };
+  return { ...board, view: show(board, innerWidth - (wide ? 320 : 0), innerHeight - 80) };
 }
 
 function Sheet({ active }: { active: boolean }) {
@@ -94,6 +104,33 @@ function Sheet({ active }: { active: boolean }) {
   const [picked, setPicked] = React.useState<string>();
   const [panel, setPanel] = React.useState(() => matchMedia(WIDE).matches);
   const [added] = React.useState(() => new Set<string>());
+  const [hint, setHint] = React.useState(() => !seen());
+  const used = () => {
+    if (!hint) return;
+    setHint(false);
+    try {
+      localStorage.setItem(HINT, "1");
+    } catch {
+      // Private storage: the hint comes back next visit.
+    }
+  };
+  const [zooming, setZooming] = React.useState(false);
+  const settings = React.useRef<HTMLButtonElement>(null);
+  const closeSettings = () => {
+    setPanel(false);
+    settings.current?.focus();
+  };
+  // Which pieces rest flat, so the one fold button offers what it would change.
+  const [flat, setFlat] = React.useState<ReadonlySet<string>>(() => new Set());
+  const note = React.useCallback((id: string, open: boolean) => {
+    setFlat((now) => {
+      if (now.has(id) === open) return now;
+      const next = new Set(now);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const printed = usePrinted();
   const paper = React.useMemo(() => ({ face: printed.face, back: printed.back }), [printed]);
   const stage = React.useRef<HTMLDivElement>(null);
@@ -104,10 +141,21 @@ function Sheet({ active }: { active: boolean }) {
     boardRef.current = board;
   }, [board]);
   const recorders = useRecorders(active);
+  const watched = React.useRef(new Map<string, () => void>());
   const register = React.useCallback((id: string, handle: Handle | null) => {
-    if (handle) handles.current.set(id, handle);
-    else handles.current.delete(id);
-  }, []);
+    watched.current.get(id)?.();
+    watched.current.delete(id);
+    if (!handle) {
+      handles.current.delete(id);
+      return;
+    }
+    handles.current.set(id, handle);
+    // Only the two ends count: paper on its way keeps the answer it had.
+    watched.current.set(id, handle.watch((progress, max) => {
+      if (progress <= 0.001) note(id, true);
+      else if (progress >= max - 0.001) note(id, false);
+    }));
+  }, [note]);
 
   const { view, items } = board;
   const selected = items.find((item) => item.id === picked);
@@ -175,7 +223,7 @@ function Sheet({ active }: { active: boolean }) {
     const item = board.items.find((i) => i.id === picked);
     if (!item || matchMedia(WIDE).matches) return;
     const box = room();
-    setView((v) => reveal(v, item, { left: 8, top: 120, right: box.width - 8, bottom: box.height - 8 }));
+    setView((v) => reveal(v, item, { left: 8, top: 72, right: box.width - 8, bottom: box.height - 64 }));
   });
   React.useEffect(() => {
     if (!panel) return;
@@ -214,9 +262,10 @@ function Sheet({ active }: { active: boolean }) {
   };
 
   const add = (kind: Kind) => {
+    used();
     const box = room();
     // Keep the new fold clear of the bars laid over the sheet.
-    const [top, bottom] = matchMedia(WIDE).matches ? [72, 68] : [128, 12];
+    const [top, bottom] = [72, 68];
     const onSheet = (x: number, y: number) => ({ x: (x - view.x) / view.zoom, y: (y - view.y) / view.zoom });
     const from = onSheet(12, top);
     const to = onSheet(box.width - 12, box.height - bottom);
@@ -238,6 +287,7 @@ function Sheet({ active }: { active: boolean }) {
 
   /** Folds or unfolds everything. Paper off the screen is set there at once. */
   const all = (folded: boolean) => {
+    setFlat(new Set(folded ? [] : items.map((item) => item.id)));
     const box = stage.current!.getBoundingClientRect();
     handles.current.forEach((handle) => {
       const r = handle.canvas.getBoundingClientRect();
@@ -248,6 +298,7 @@ function Sheet({ active }: { active: boolean }) {
     });
   };
 
+  const allFlat = items.length > 0 && items.every((item) => flat.has(item.id));
   const selectItem = React.useCallback((id: string) => setPicked(id), []);
   const clearPicked = React.useCallback(() => setPicked(undefined), []);
   const change = React.useCallback(
@@ -309,7 +360,12 @@ function Sheet({ active }: { active: boolean }) {
         tabIndex={-1}
         role="region"
         aria-label={`Canvas with ${items.length} ${items.length === 1 ? "piece" : "pieces"}`}
-        onPointerDownCapture={(e) => (several.current = !e.isPrimary)}
+        onPointerDownCapture={(e) => {
+          several.current = !e.isPrimary;
+          setZooming(false);
+          used();
+        }}
+        onKeyDownCapture={used}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -337,31 +393,72 @@ function Sheet({ active }: { active: boolean }) {
         {!items.length && <p className="c-empty">The sheet is bare. Add text, a shape or a sequence.</p>}
       </div>
 
-      <div className="c-bar c-tools" role="toolbar" aria-label="Add and fold">
-        {KINDS.map(({ kind, label }) => (
-          <button key={kind} type="button" className="c-tool target" data-add="" onClick={() => add(kind)}>
-            Add {label.toLowerCase()}
-          </button>
-        ))}
-        <button type="button" className="c-tool target" onClick={() => all(true)}>Fold all</button>
-        <button type="button" className="c-tool target" onClick={() => all(false)}>Unfold all</button>
-      </div>
+      {hint && (
+        <p className="c-hint">
+          <span className="pointer-coarse:hidden">Click a piece to set it. Drag to move; Ctrl and scroll to zoom.</span>
+          <span className="hidden pointer-coarse:inline">Tap a piece to set it. Drag to move; pinch to zoom.</span>
+        </p>
+      )}
 
-      <div className="c-bar c-zoom" role="toolbar" aria-label="Undo and zoom">
-        <button type="button" className="c-tool target" disabled={!history.past.length} onClick={back}>Undo</button>
-        <button type="button" className="c-tool target" aria-label="Zoom out" onClick={() => zoomBy(0.8)}>−</button>
-        <button type="button" className="c-tool target" aria-label="Zoom to 100%" onClick={() => zoomBy(1 / view.zoom)}>
-          {Math.round(view.zoom * 100)}%
+      <div className="c-bar c-tools" role="toolbar" aria-label="Add and fold">
+        <FoldMenu
+          className="c-add"
+          variant="ghost"
+          label="Add"
+          items={KINDS.map(({ kind, label }) => ({ id: kind, label, onSelect: () => add(kind) }))}
+        />
+        <button type="button" className="c-tool c-switch target" onClick={() => all(allFlat)}>
+          {allFlat ? "Fold all" : "Unfold all"}
         </button>
-        <button type="button" className="c-tool target" aria-label="Zoom in" onClick={() => zoomBy(1.25)}>+</button>
-        <button type="button" className="c-tool target" onClick={showAll}>Show all</button>
-        <button type="button" className="c-tool target" aria-expanded={panel} onClick={() => setPanel((p) => !p)}>
+        <button type="button" className="c-tool target" disabled={!history.past.length} onClick={back}>Undo</button>
+        <button ref={settings} type="button" className="c-tool target" aria-expanded={panel} onClick={() => setPanel((p) => !p)}>
           Settings
         </button>
       </div>
 
+      <div
+        className="c-bar c-zoom"
+        role="toolbar"
+        aria-label="Zoom"
+        data-open={zooming}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || !zooming) return;
+          e.stopPropagation();
+          setZooming(false);
+          e.currentTarget.querySelector<HTMLElement>(".c-zoom-more")?.focus();
+        }}
+      >
+        <button type="button" className="c-tool c-zoom-tool target" aria-label="Zoom out" onClick={() => zoomBy(0.8)}>−</button>
+        <button type="button" className="c-tool c-zoom-tool target" aria-label="Zoom to 100%" onClick={() => zoomBy(1 / view.zoom)}>
+          {Math.round(view.zoom * 100)}%
+        </button>
+        <button type="button" className="c-tool c-zoom-tool target" aria-label="Zoom in" onClick={() => zoomBy(1.25)}>+</button>
+        <button type="button" className="c-tool c-zoom-tool target" onClick={showAll}>Show all</button>
+        <button
+          type="button"
+          className="c-tool c-zoom-more target"
+          aria-label="Zoom controls"
+          aria-expanded={zooming}
+          onClick={() => setZooming((z) => !z)}
+        >
+          {zooming ? "×" : `${Math.round(view.zoom * 100)}%`}
+        </button>
+      </div>
+
       {panel && (
-        <aside ref={side} className="c-panel" aria-label="Settings">
+        <aside
+          ref={side}
+          className="c-panel"
+          aria-label="Settings"
+          onKeyDown={(e) => {
+            // A menu or a question inside has its own Escape, and takes it first.
+            if (e.key !== "Escape" || e.defaultPrevented || !e.currentTarget.contains(e.target as Node)) return;
+            closeSettings();
+          }}
+        >
+          <div className="c-panel-head">
+            <button type="button" className="c-done target" onClick={closeSettings}>Done</button>
+          </div>
           {selected ? (
             <FoldSettings
               key={selected.id}

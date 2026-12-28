@@ -24,7 +24,8 @@ async function piece(kind, { width = 1280, height = 900, theme } = {}) {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`${BASE}/playground`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: `Add ${kind}`, exact: true }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("menuitem", { name: kind[0].toUpperCase() + kind.slice(1), exact: true }).click();
   const settings = page.getByRole("button", { name: "Settings", exact: true });
   const group = page.getByRole("button", { name: "Folds", exact: true });
   if (!(await group.isVisible().catch(() => false)) && (await settings.count())) await settings.first().click();
@@ -70,6 +71,8 @@ async function stepping() {
   await group.click();
   await ready(rows);
 
+  const take = page.getByRole("button", { name: "Take it with you", exact: true });
+  if ((await take.getAttribute("aria-expanded")) !== "true") await take.click();
   const picture = async () => {
     const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save picture" }).click()]);
     return (await readFile(await file.path())).toString("base64");

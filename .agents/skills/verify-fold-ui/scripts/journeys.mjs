@@ -116,11 +116,18 @@ async function watchPreview(page, press, wait = 2500) {
   });
 }
 
+/** Opens one of the settings' closed sections, unless it is open already. */
+async function openSection(settings, name) {
+  const trigger = settings.getByRole("region", { name, exact: true }).getByRole("button", { name, exact: true }).first();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+}
+
 /** Every preset, the one already chosen and Play at 100% fold the paper again from flat. */
 async function replays(h, page, tag = "") {
   const settings = page.getByRole("complementary", { name: "Settings" });
   const full = () => h.waitFor(async () => (await settings.locator("output").first().textContent()).trim() === "100%", { timeout: 8000 });
   await full();
+  await openSection(settings, "Presets");
   const presetsRegion = settings.getByRole("region", { name: "Presets", exact: true });
   const presets = presetsRegion.getByRole("list").getByRole("button");
   const names = await presets.allTextContents();
@@ -168,13 +175,17 @@ async function plainWords(h) {
     const { page } = await h.open("/playground", touch ? { width: 390, height: 844, touch } : { width: 1280 });
     await page.locator(".c-grab").first().waitFor();
     const settings = page.getByRole("complementary", { name: "Settings" });
-    if (!(await settings.count())) await page.getByRole("button", { name: "Settings" }).click();
-    const lines = (await settings.getByRole("listitem").allInnerTexts()).filter(Boolean);
-    const how = lines.join(" ");
-    h.check(`${touch ? "touch" : "mouse"}: the canvas instructions are short lines`,
-      lines.length >= 3 && lines.every((line) => line.length <= 60), JSON.stringify(lines));
-    h.check(`${touch ? "touch" : "mouse"}: they speak only of it`,
+    const who = touch ? "touch" : "mouse";
+    const hint = page.locator(".c-hint");
+    const how = (await hint.count()) ? await hint.innerText() : "";
+    const lines = how.split(/(?<=\.)\s+/).filter(Boolean);
+    h.check(`${who}: the canvas instructions are short lines`,
+      lines.length >= 1 && lines.length <= 2 && lines.every((line) => line.length <= 60), JSON.stringify(lines));
+    h.check(`${who}: they speak only of it`,
       touch ? /\btap\b/i.test(how) && !/click|ctrl|scroll|mouse/i.test(how) : /click/i.test(how) && !/\btap\b|pinch/i.test(how), how);
+    await page.locator(".c-stage").click({ position: { x: 8, y: 300 } });
+    h.check(`${who}: the instructions go once the canvas is used`, (await hint.count()) === 0);
+    if (!(await settings.count())) await page.getByRole("button", { name: "Settings" }).click();
     if (!touch) {
       for (const name of ["Textured", "Plain", "Tinted"])
         h.check(`the background "${name}" says how it looks`, (await settings.getByRole("button", { name, exact: true }).count()) === 1);
@@ -230,7 +241,10 @@ async function phoneSettings(h) {
   at = await middle(folds.nth(1));
   await swipe([at, at], [bare, by(bare, 60, -60)]);
   h.check("390px: pinching leaves the settings closed", (await settings.count()) === 0);
+  const zoom = page.getByRole("button", { name: "Zoom controls" });
+  await zoom.tap();
   await page.getByRole("button", { name: "Show all" }).tap();
+  await zoom.tap();
 
   await folds.nth(1).tap();
   await page.waitForTimeout(500);
@@ -239,9 +253,11 @@ async function phoneSettings(h) {
   const inSight = async () => {
     const fold = await folds.nth(1).boundingBox();
     const sheet = await settings.boundingBox();
-    const bars = await page.locator(".c-zoom").boundingBox();
-    return [fold.y >= bars.y + bars.height - 1 && fold.y + fold.height <= sheet.y + 1 && fold.x >= -1 && fold.x + fold.width <= 391,
-      JSON.stringify({ fold, sheet: sheet.y, bars: bars.y + bars.height })];
+    const bars = await page.locator(".c-tools").boundingBox();
+    const corner = await page.locator(".c-zoom").boundingBox();
+    const clear = fold.x >= corner.x + corner.width || fold.x + fold.width <= corner.x || fold.y >= corner.y + corner.height || fold.y + fold.height <= corner.y;
+    return [clear && fold.y >= bars.y + bars.height - 1 && fold.y + fold.height <= sheet.y + 1 && fold.x >= -1 && fold.x + fold.width <= 391,
+      JSON.stringify({ fold, sheet: sheet.y, bars: bars.y + bars.height, corner })];
   };
   if (await settings.count()) h.check("390px: the selected fold stays in sight above its settings", ...(await inSight()));
   await h.shot(page, "phone-fold-settings");
@@ -334,6 +350,7 @@ async function undoing(h) {
   h.check("and there is nothing left to undo", await undo.isDisabled());
 
   await page.locator(".c-grab").first().click();
+  await openSection(settings, "Paper");
   const width = settings.getByRole("slider", { name: "Width", exact: true });
   await width.scrollIntoViewIfNeeded();
   const track = await width.boundingBox();
@@ -353,6 +370,7 @@ async function undoing(h) {
   h.check("in a field the shortcut undoes the typing, not the canvas", (await text.inputValue()) === "Fold");
 
   await page.locator(".c-stage").click({ position: { x: 5, y: 400 } });
+  await openSection(settings, "Scene");
   const clear = settings.getByRole("button", { name: "Remove every piece" });
   let native = false;
   page.once("dialog", (d) => { native = true; d.dismiss(); });
@@ -765,7 +783,10 @@ export const FEATURES = [
       const folds = page.locator(".c-fold");
       await folds.first().waitFor();
       h.check("a first visit shows three folds", (await folds.count()) === 3, `${await folds.count()}`);
-      for (const name of ["Add text", "Add shape", "Add sequence"]) await page.getByRole("button", { name }).click();
+      for (const name of ["Text", "Shape", "Sequence"]) {
+        await page.getByRole("button", { name: "Add", exact: true }).click();
+        await page.getByRole("menuitem", { name, exact: true }).click();
+      }
       h.check("the toolbar adds text, a shape and a sequence", (await folds.count()) === 6, `${await folds.count()}`);
       const sheet = await page.locator(".c-stage").boundingBox();
       const panel = await page.getByRole("complementary", { name: "Settings" }).boundingBox();
@@ -784,6 +805,7 @@ export const FEATURES = [
 
       const settings = page.getByRole("complementary", { name: "Settings" });
       h.check("the selected fold has its settings", (await settings.getByRole("heading", { name: "Sequence" }).count()) === 1);
+      await openSection(settings, "Take it with you");
       await settings.getByRole("button", { name: "Copy React" }).click();
       const code = () => settings.locator(".c-code").textContent();
       h.check("its React code is shown", /<OrigamiChain/.test((await code()) ?? ""));
@@ -808,6 +830,7 @@ export const FEATURES = [
 
       await page.locator(".c-grab").nth(5).press("Delete");
       h.check("Delete removes the selected fold", (await folds.count()) === 5);
+      await openSection(settings, "Scene");
       await settings.getByRole("button", { name: "Copy React" }).click();
       const all = (await code()) ?? "";
       h.check("the whole scene's code carries every kind",
@@ -828,7 +851,10 @@ export const FEATURES = [
       await phone.page.getByRole("button", { name: "Settings" }).click();
       h.check("390px: Settings opens a sheet", (await phone.page.getByRole("complementary", { name: "Settings" }).count()) === 1);
       h.check("390px: no sideways scroll", await phone.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      h.check("390px: the toolbar shows every button", await phone.page.locator(".c-tools").evaluate((el) => el.scrollWidth <= el.clientWidth));
+      const row = await phone.page.locator(".c-tools button:visible").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+      h.check("390px: the toolbar shows its four buttons on one row, each a 44px target",
+        row.length === 4 && row.every((b) => b.left >= 0 && b.right <= 390 && b.width >= 44 && b.height >= 44 && Math.abs(b.top - row[0].top) < 1),
+        JSON.stringify(row.map((b) => [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)])));
       await h.shot(phone.page, "phone");
       noErrors(h, "canvas phone", phone.errors);
 
@@ -885,6 +911,7 @@ export const FEATURES = [
       await take.getByRole("button", { name: "Copy React", exact: true }).click();
       const react = take.locator(".c-code");
       const snippet = async () => {
+        await openGroup("Take it with you"); // another piece's sections start closed
         if (!(await react.count())) await take.getByRole("button", { name: "Copy React", exact: true }).click();
         return (await react.textContent()) ?? "";
       };
