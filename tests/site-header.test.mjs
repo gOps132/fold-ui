@@ -45,6 +45,8 @@ test("playground header uses the same links, GitHub mark, marks Playground curre
   assert.equal(brand.getAttribute("href"), "/");
   assert.equal(brand.querySelector("i[data-dock]"), null);
   assert.equal(brand.textContent, "fold-ui");
+  // The folded mark beside the name, which is paint only.
+  assert.equal(brand.querySelector('.d-crease-mark[aria-hidden="true"]') !== null, true, "the header shows the mark");
 
   const links = navLinks(box);
   assert.deepEqual(

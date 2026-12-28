@@ -26,6 +26,8 @@
 .c-zoom { left: 0.75rem; bottom: 0.75rem; }
 .c-tool { flex: none; min-height: 2.75rem; min-width: 2.75rem; padding-inline: 0.875rem; font-size: 0.875rem; cursor: pointer; border-left: 1px solid var(--rule); }
 .c-tool:first-child { border-left: 0; }
+/* The phone's zoom button is first in the bar; where it is hidden the next one is the edge. */
+.c-zoom-more + .c-tool { border-left: 0; }
 .c-add > button { min-height: 2.75rem; min-width: 2.75rem; font-size: 0.875rem; font-weight: 500; }
 /* Both of its words take the same room, so Undo does not move under a finger. */
 .c-switch { min-width: 6.75rem; }
@@ -43,7 +45,7 @@
 .p-group [aria-haspopup="menu"] { font-size: 1rem; color: var(--ink); padding-inline: 0; }
 .p-group [aria-haspopup="menu"] > .truncate { display: inline; }
 .p-sub { padding-top: 1.125rem; border-top: 1px solid var(--rule); }
-.c-panel .p-group:first-child { border-top: 0; padding-block: 0.75rem 1.25rem; }
+.c-panel-head + .p-group { border-top: 0; padding-block: 0.75rem 1.25rem; }
 
 /* A slip lies face up. The chosen one is turned over about its middle crease. */
 .p-slip { perspective: 24rem; cursor: pointer; min-height: 2.25rem; font-size: 0.875rem; line-height: 1.2; color: var(--ink); }
@@ -112,6 +114,11 @@ fieldset:disabled .p-slip[aria-pressed="true"] > span { transform: rotateX(180de
 .c-scroll-track { display: flex; flex-direction: column; justify-content: space-between; min-height: 18rem; padding: 0.5rem 0.75rem; }
 .c-code { max-height: 18rem; overflow: auto; padding: 0.875rem; background: var(--sheet); font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.6; }
 
+/* The panel stands on the right here; the hint centres in what it leaves. */
+@media (min-width: 52rem) {
+  .c-board:has(.c-panel) .c-hint { right: calc(20rem + var(--gutter)); }
+}
+
 @media (max-width: 51.99rem) {
   .c-tools { left: 0.5rem; }
   .c-zoom { left: 0.5rem; }
@@ -119,6 +126,7 @@ fieldset:disabled .p-slip[aria-pressed="true"] > span { transform: rotateX(180de
   .c-tools .c-tool, .c-add > button { padding-inline: 0.625rem; font-size: 0.8125rem; }
   /* Zoom is one button until it is asked for, and rides above the settings sheet. */
   .c-zoom-more { display: block; }
+  .c-zoom-more + .c-tool { border-left: 1px solid var(--rule); }
   .c-zoom[data-open="false"] .c-zoom-tool { display: none; }
   .c-board:has(.c-panel) .c-zoom { bottom: calc(46% + 0.5rem); }
   .c-panel { top: auto; left: 0; width: auto; height: 46%; border-left: 0; border-top: 1px solid var(--rule-strong); }

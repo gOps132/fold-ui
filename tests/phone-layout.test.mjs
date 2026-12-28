@@ -22,3 +22,32 @@ test("the hero has a pleated still that needs no script", () => {
 test("phone component cards are short enough to show their content as they come into view", () => {
   assert.match(landing, /@media \(max-width: 51\.99rem\)\s*\{\s*\.d-face\s*\{\s*min-height:\s*2[0-4]rem/);
 });
+
+/** The arguments of the first repeating-linear-gradient in a rule, split at its own commas. */
+function stripes(css) {
+  const from = css.indexOf("repeating-linear-gradient(") + "repeating-linear-gradient(".length;
+  const parts = [""];
+  for (let i = from, depth = 0; i < css.length; i++) {
+    if (css[i] === "(") depth++;
+    if (css[i] === ")" && depth-- === 0) break;
+    if (css[i] === "," && depth === 0) parts.push("");
+    else parts[parts.length - 1] += css[i];
+  }
+  return parts.map((part) => part.trim());
+}
+
+test("the pleated still is flat panels with hard edges, never a smooth gradient", () => {
+  const rule = landing.match(/\.d-pleats:not\(\[data-painted\]\)\s*\{([^}]*)\}/)[1];
+  const panels = stripes(rule).slice(1).map((stop) => stop.match(/^(.*?)\s+([\d.]+(?:rem)?)\s+([\d.]+(?:rem)?)$/));
+  assert.ok(panels.length >= 2);
+  panels.forEach((panel, i) => {
+    assert.ok(panel, "each panel is one colour from where it starts to where it ends");
+    if (i) assert.equal(parseFloat(panel[2]), parseFloat(panels[i - 1][3]), "with no run between panels");
+  });
+});
+
+test("the header mark takes the theme's colours", () => {
+  const rule = paper.match(/\.d-crease-mark\s*\{([^}]*)\}/)[1];
+  assert.match(rule, /var\(--fold-face\)/);
+  assert.doesNotMatch(rule, /#[0-9a-f]{3,8}/i);
+});

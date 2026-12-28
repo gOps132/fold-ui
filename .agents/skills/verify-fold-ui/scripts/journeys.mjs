@@ -488,7 +488,7 @@ export const FEATURES = [
       await h.shot(m, "mobile");
       noErrors(h, "front page mobile", mobile.errors);
 
-      for (const width of [320, 375]) {
+      for (const width of [320, 344, 367, 375]) {
         await m.setViewportSize({ width, height: 720 });
         await m.evaluate(() => scrollTo({ top: 420, behavior: "instant" }));
         await m.waitForTimeout(2500);
@@ -499,7 +499,9 @@ export const FEATURES = [
             const r = a.getBoundingClientRect();
             return r.top + r.height / 2;
           });
+          const nav = [...document.querySelectorAll('nav[aria-label="Main"] a')].map((a) => a.getBoundingClientRect());
           return {
+            overlap: Math.max(...nav.slice(1).map((r, i) => nav[i].right - r.left)),
             rows: Math.max(...mids, name.top + name.height / 2) - Math.min(...mids, name.top + name.height / 2),
             beside: mark.right <= name.left + 1 && mark.top >= 0 && mark.top < name.bottom && mark.bottom > name.top,
             label: getComputedStyle(document.querySelector(".d-label")).visibility,
@@ -508,6 +510,7 @@ export const FEATURES = [
         });
         h.check(`${width}px: the name and the nav share one line`, at.rows < 10, `spread ${Math.round(at.rows)}px`);
         h.check(`${width}px: the docked mark sits beside the name`, at.beside);
+        h.check(`${width}px: no header link covers its neighbour`, at.overlap <= 0.5, `overlap ${at.overlap.toFixed(1)}px`);
         h.check(`${width}px: the headline stays painted while the sheet folds`, at.label === "visible", at.label);
         h.check(`${width}px: no horizontal overflow after scrolling`, at.overflow <= 0, `overflow ${at.overflow}px`);
       }

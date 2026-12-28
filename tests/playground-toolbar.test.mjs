@@ -1,6 +1,6 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { cleanup, click, pointer, render, React, window } from "./helpers/dom.mjs";
+import { cleanup, click, pointer, render, React, wait, window } from "./helpers/dom.mjs";
 import { addItem, emptyBoard } from "@/lib/playground-canvas";
 
 // Minimal 2D canvas stub so Canvas / Paper can mount in jsdom.
@@ -23,6 +23,7 @@ globalThis.DOMMatrix = window.DOMMatrix = function () {
   return made;
 };
 globalThis.Path2D = window.Path2D = class { moveTo() {} lineTo() {} closePath() {} addPath() {} rect() {} };
+globalThis.IntersectionObserver = window.IntersectionObserver = class { observe() {} disconnect() {} };
 
 const { Canvas } = await import("@/app/playground/canvas");
 
@@ -31,7 +32,7 @@ afterEach(async () => {
   window.localStorage.clear();
 });
 
-const { key } = await import("./helpers/dom.mjs");
+const { assertFocus, focus, key } = await import("./helpers/dom.mjs");
 const h = React.createElement;
 
 const button = (box, name) =>
@@ -51,6 +52,60 @@ test("the main toolbar holds four controls: Add, one fold switch, Undo and Setti
   assert.deepEqual(names(bar), ["Add", "Unfold all", "Undo", "Settings"]);
   await click(button(bar, "Unfold all"));
   assert.deepEqual(names(bar), ["Add", "Fold all", "Undo", "Settings"]);
+});
+
+const fold = (box) => box.querySelector(".c-switch");
+
+/** Runs `check` while every frame reads a clock that has not moved, so the paper is still where it started. */
+async function onTheFirstFrame(check) {
+  const real = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = window.requestAnimationFrame = (fn) => setTimeout(() => fn(0), 1);
+  try {
+    await check();
+  } finally {
+    globalThis.requestAnimationFrame = window.requestAnimationFrame = real;
+  }
+}
+
+test("the switch names the way the paper is heading, and a second press during the movement turns it round", async () => {
+  for (const kind of ["text", "shape"]) {
+    const box = await canvasWith(kind);
+    assert.equal(fold(box).textContent, "Unfold all", kind);
+    await onTheFirstFrame(async () => {
+      await click(fold(box));
+      await wait(10);
+      assert.equal(fold(box).textContent, "Fold all", `${kind}: still heading flat just after it started`);
+    });
+    await wait(60);
+    assert.equal(fold(box).textContent, "Fold all", kind);
+    await onTheFirstFrame(async () => {
+      await click(fold(box));
+      await wait(10);
+      assert.equal(fold(box).textContent, "Unfold all", `${kind}: heading folded again`);
+    });
+    await wait(60);
+    assert.equal(fold(box).textContent, "Unfold all", kind);
+    await cleanup();
+    window.localStorage.clear();
+  }
+});
+
+test("with one piece flat and one folded the switch reads Fold all, and folds them both", async () => {
+  const box = await canvasWith("text", "shape");
+  await pointer(box.querySelector(".c-grab"), "dblclick");
+  await wait(2);
+  assert.equal(fold(box).textContent, "Fold all");
+  await click(fold(box));
+  assert.equal(fold(box).textContent, "Unfold all");
+});
+
+test("the fold switch is off while the sheet is bare", async () => {
+  const box = await canvasWith("text");
+  assert.equal(fold(box).disabled, false);
+  await key(box.querySelector(".c-grab"), "Delete");
+  assert.equal(fold(box).disabled, true);
+  await click(button(box, "Undo"));
+  assert.equal(fold(box).disabled, false);
 });
 
 test("Add opens a menu that puts text, a shape or a sequence on the sheet", async () => {
@@ -116,4 +171,68 @@ test("settings show the common controls first and keep the rest in closed, named
   const piece = sections();
   assert.ok(["Start", "Presets", "Paper", "Take it with you"].every((title) => piece.some(([t]) => t === title)), JSON.stringify(piece));
   assert.ok(piece.every(([, open]) => open === "false"), JSON.stringify(piece));
+});
+
+const zoomBar = (box) => box.querySelector('[role="toolbar"][aria-label="Zoom"]');
+
+test("the Zoom controls button comes before what it opens, and Escape closes them and returns to it", async () => {
+  const box = await canvasWith("text");
+  const bar = zoomBar(box);
+  const more = button(bar, "Zoom controls");
+  assert.equal(bar.querySelector("button") === more, true, "Tab goes on from the button into what it opened");
+  await click(more);
+  const zoomIn = button(bar, "Zoom in");
+  await focus(zoomIn);
+  await key(zoomIn, "Escape");
+  assert.equal(more.getAttribute("aria-expanded"), "false");
+  assertFocus(more);
+});
+
+test("Escape closes Settings from the button that opened it and from the closed Colours button", async () => {
+  const box = await canvasWith("text");
+  const settings = button(box, "Settings");
+  const panel = () => box.querySelector(".c-panel") !== null;
+  await focus(settings);
+  await click(settings);
+  await key(settings, "Escape");
+  assert.equal(panel(), false, "from the Settings button");
+
+  await click(settings);
+  const colours = () => box.querySelector('.c-panel button[aria-label^="Colours:"]');
+  await click(button(box, "Scene"));
+  await focus(colours());
+  await click(colours());
+  await key(document.activeElement, "Escape");
+  assert.equal(panel(), true, "the open list takes the first Escape");
+  assert.equal(colours().getAttribute("aria-expanded"), "false");
+  assertFocus(colours());
+  await key(colours(), "Escape");
+  assert.equal(panel(), false, "from the closed Colours button");
+  assertFocus(settings);
+});
+
+test("on a phone, Show all leaves the bottom of the sheet to the zoom button", async () => {
+  // A column of pieces, so that height is what limits the fit.
+  let board = emptyBoard();
+  for (const y of [0, 700, 1400]) board = addItem(board, "text", { x: 0, y });
+  window.localStorage.setItem("fold-ui:canvas", JSON.stringify(board));
+  const box = await render(h(Canvas));
+  box.querySelector(".c-stage").getBoundingClientRect = () => ({ left: 0, top: 0, width: 360, height: 640 });
+  await click(button(zoomBar(box), "Show all"));
+  const lowest = Math.max(...[...box.querySelectorAll(".c-fold")].map((el) => parseFloat(el.style.top) + parseFloat(el.style.height)));
+  // The button is 46px tall and sits 12px up; fitView's own margin is 48px.
+  assert.ok(lowest <= 640 - 58 - 48 + 0.5, `the lowest piece ends at ${lowest}`);
+});
+
+const css = (await import("node:fs")).readFileSync("app/playground/canvas.css", "utf8");
+
+test("the first settings group sits under Done with no rule or padding of its own", async () => {
+  const box = await canvasWith("text");
+  await click(button(box, "Settings"));
+  const selector = css.match(/^([^{}\n]*\.p-group[^{}\n]*)\{ border-top: 0; padding-block: 0\.75rem 1\.25rem; \}/m)[1].trim();
+  assert.equal(box.querySelector(selector) !== null, true, `${selector} matches the first group`);
+});
+
+test("beside the settings panel the hint keeps clear of it", () => {
+  assert.match(css, /@media \(min-width: 52rem\)\s*\{\s*\.c-board:has\(\.c-panel\) \.c-hint \{ right: calc\(20rem \+ var\(--gutter\)\); \}/);
 });

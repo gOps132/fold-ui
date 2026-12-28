@@ -247,7 +247,8 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
     const nameEl = dockAt?.nextElementSibling as HTMLElement | null;
     const labelEl = box.nextElementSibling as HTMLElement | null;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const gl = painter(el);
+    let gl = painter(el);
+    let lost = false; // the GPU took the context: nothing may draw until it is back
     const leftRgb = rgb(left.ground);
     const rightsRgb = rights.map((r) => rgb(r.ground));
     const midVec = new Float32Array(3);
@@ -283,7 +284,7 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
 
     const ink = (p: Print) => picture(p.text, p.ground, p.paper, p.back, FIBRE, ...size, area);
     const flushReprint = () => {
-      if (!pendingReprint || !gl || held || document.hidden) return;
+      if (!pendingReprint || !gl || lost || held || document.hidden) return;
       pendingReprint = false;
       gl.print(ink(rights[++turn % rights.length]), 1);
       fresh.x = 0;
@@ -291,7 +292,7 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
     };
     const setup = () => {
       const nw = el.clientWidth, nh = el.clientHeight;
-      if (!nw || (nw === W && nh === H)) return;
+      if (lost || !nw || (nw === W && nh === H)) return;
       const d = Math.min(2, devicePixelRatio);
       W = nw; H = nh; el.width = Math.round(W * d); el.height = Math.round(H * d);
       const small = W < 700;
@@ -335,7 +336,7 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
       // Once the right-hand side is hidden again, print the next one on it.
       if (to > 0 && gl && !still) {
         later = window.setTimeout(() => {
-          if (held || document.hidden) { pendingReprint = true; return; }
+          if (!gl || held || lost || document.hidden) { pendingReprint = true; return; }
           gl.print(ink(rights[++turn % rights.length]), 1);
           fresh.x = 0;
           wake();
@@ -519,7 +520,7 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
     };
     const wake = () => {
       if (document.hidden) { suspended = true; return; }
-      if (!frame && gl && N) { last = 0; frame = requestAnimationFrame(draw); }
+      if (!frame && gl && N && !lost) { last = 0; frame = requestAnimationFrame(draw); }
     };
 
     const where = (e: { clientX: number; clientY: number }) => {
@@ -573,8 +574,23 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
       send(-now, p.x, p.y);
     };
 
-    const lost = () => { delete box.dataset.painted; };
-    el.addEventListener("webglcontextlost", lost);
+    const onLost = (e: Event) => {
+      e.preventDefault(); // or the browser never gives it back
+      lost = true;
+      cancelAnimationFrame(frame); frame = 0;
+      delete box.dataset.painted;
+    };
+    const onRestored = () => {
+      gl = painter(el);
+      if (!gl) return; // stay on the still
+      lost = false;
+      W = 0; // print everything again
+      fresh.x = fresh.to = 1;
+      setup();
+      flushReprint();
+    };
+    el.addEventListener("webglcontextlost", onLost);
+    el.addEventListener("webglcontextrestored", onRestored);
     setup();
     if (!still && gl) { pack.to = 1; begin = window.setTimeout(() => { pack.to = 0; if (!held || dock.x < 0.9) wake(); }, 250); send(1, 0, 1, 1500); }
     scroll();
@@ -587,7 +603,7 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelAnimationFrame(frame); clearTimeout(begin); clearTimeout(later); seen.disconnect();
-      el.removeEventListener("webglcontextlost", lost); delete box.dataset.painted;
+      el.removeEventListener("webglcontextlost", onLost); el.removeEventListener("webglcontextrestored", onRestored); delete box.dataset.painted;
       for (const k in on) box.removeEventListener(k, on[k] as EventListener);
       removeEventListener("scroll", scroll); removeEventListener("pointermove", attract);
       document.removeEventListener("visibilitychange", onVisibility);

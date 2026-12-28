@@ -25,6 +25,8 @@ export type Handle = {
   fold(): void;
   flatten(): void;
   toggle(): void;
+  /** Folded, or on the way there. */
+  folded(): boolean;
   stepTo(step: number): void;
   /** Shows either end at once, for paper nobody can see. */
   jump(folded: boolean): void;
@@ -103,15 +105,16 @@ function Words({ item, paper, fresh, active, register }: Props) {
     engine.seek(at.current);
     mounted = true;
     observer.observe(el);
+    // A new heading, or none, is news before the next frame draws.
+    const tell = () => watchers.current.forEach((fn) => fn(at.current, 1));
     const go = (target: number) => {
       pausedByVisibility = undefined;
       goal.current = target;
       if (typeof document !== "undefined" && document.hidden) {
         pausedByVisibility = target;
         engine.pause();
-        return;
-      }
-      engine.animateTo(target);
+      } else engine.animateTo(target);
+      tell();
     };
     const onVisibility = () => {
       if (document.hidden) {
@@ -158,6 +161,7 @@ function Words({ item, paper, fresh, active, register }: Props) {
         pausedByVisibility = undefined;
         goal.current = undefined;
         engine.pause();
+        tell();
       },
       replay: () => {
         at.current = 0;
@@ -168,6 +172,10 @@ function Words({ item, paper, fresh, active, register }: Props) {
       flatten: () => go(0),
       toggle: () => go((engine.goal ?? pausedByVisibility ?? goal.current ?? engine.progress) >= 0.5 ? 0 : 1),
       stepTo: (step) => go(step <= 0 ? 0 : 1),
+      folded: () => {
+        const to = engine.goal ?? pausedByVisibility ?? goal.current;
+        return to !== undefined ? to >= 0.5 : engine.progress >= 0.999;
+      },
       jump: (folded) => {
         pausedByVisibility = undefined;
         goal.current = undefined;
@@ -278,10 +286,13 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
     });
     fold.current = made;
     appliedKey.current = latestKey.current;
+    // A new heading, or none, is news before the next frame draws.
+    const tell = () => notify(made.progress);
     const head = (folded: boolean) => {
       goal.current = folded;
       if (folded) made.play();
       else made.reverse();
+      tell();
     };
     // Paper left mid-fold goes on to where it was going.
     if (goal.current !== undefined) head(goal.current);
@@ -298,6 +309,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
       pause: () => {
         goal.current = undefined;
         made.pause();
+        tell();
       },
     };
     register(item.id, {
@@ -319,6 +331,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
       pause: () => {
         goal.current = undefined;
         made.pause();
+        tell();
       },
       replay: () => {
         rest.current = 0;
@@ -329,9 +342,11 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
       flatten: () => head(false),
       toggle: () => head(made.animating && goal.current !== undefined ? !goal.current : Math.round(made.progress) < made.maxProgress),
       stepTo: (step) => {
-        goal.current = undefined;
+        goal.current = step >= (made.maxProgress || 1) ? true : undefined;
         made.stepTo(step);
+        tell();
       },
+      folded: () => goal.current ?? made.progress >= (made.maxProgress || 1) - 0.001,
       jump: (folded) => {
         goal.current = undefined;
         made.seek(folded ? made.maxProgress : 0);

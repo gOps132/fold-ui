@@ -9,10 +9,11 @@
 /* Until the live sheet is drawn, and if it never is: the same paper, folded, in plain CSS. */
 .d-pleats:not([data-painted]) {
   border: 0;
-  background-color: #a5c8d1;
+  background-color: var(--fold-back);
+  /* Flat panels with hard edges: the face of each pleat, then the side turned from the light. */
   background-image: var(--washi), repeating-linear-gradient(100deg,
-    rgb(var(--shade) / 0.02) 0 2.5rem, rgb(var(--shade) / 0.16) 4.5rem,
-    rgb(255 255 255 / 0.34) 4.5rem, rgb(255 255 255 / 0.04) 7rem);
+    var(--fold-back) 0 3.5rem,
+    color-mix(in srgb, var(--fold-back) 82%, rgb(var(--shade))) 3.5rem 7rem);
 }
 .d-pleats canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; z-index: 4; pointer-events: none; }
 /* The headline is a paper label stuck on the sheet, like the title slip on a bound book. */

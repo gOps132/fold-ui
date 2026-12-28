@@ -397,6 +397,30 @@ test("the hero keeps its still until the paper is really drawn, and gets it back
     assert.equal(hero.hasAttribute("data-painted"), false);
   }));
 
+test("after the context is lost nothing draws or hides the still until the paper is rebuilt", () =>
+  withPleats(async ({ box, raf, hero }) => {
+    const canvas = box.querySelector("canvas");
+    await raf.step(1);
+    const loss = new window.Event("webglcontextlost", { cancelable: true });
+    canvas.dispatchEvent(loss);
+    assert.equal(loss.defaultPrevented, true, "without this the browser never restores the context");
+
+    await raf.step(1);
+    await scrollTo(100);
+    await React.act(async () => {
+      window.dispatchEvent(Object.assign(new window.Event("pointermove"), { clientX: 40, clientY: 30, pointerType: "mouse" }));
+      hero.dispatchEvent(Object.assign(new window.Event("pointerdown", { bubbles: true }), { pointerType: "mouse" }));
+      hero.click();
+    });
+    await raf.step(3);
+    assert.equal(raf.pending(), 0);
+    assert.equal(hero.hasAttribute("data-painted"), false);
+
+    await React.act(async () => { canvas.dispatchEvent(new window.Event("webglcontextrestored")); });
+    await raf.step(1);
+    assert.equal(hero.hasAttribute("data-painted"), true);
+  }));
+
 test("a shader that fails to build leaves the still in place instead of breaking the page", () => {
   let getContext;
   return withPleats(
