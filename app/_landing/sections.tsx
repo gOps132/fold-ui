@@ -64,6 +64,7 @@ export function Editor() {
   const [sample, setSample] = React.useState(0);
   const [markup, setMarkup] = React.useState(SAMPLES[0].markup);
   const [problems, setProblems] = React.useState<string[] | null>(null);
+  const [revision, setRevision] = React.useState(0);
   const [box, near] = useNear("300px");
   const stage = React.useRef<HTMLDivElement>(null);
   const field = React.useId();
@@ -83,6 +84,7 @@ export function Editor() {
       shown.classList.add("h-full");
       if (shown !== old) place.replaceChildren(shown);
       setProblems(shown.problems);
+      setRevision((n) => n + 1);
     }, 250);
     return () => window.clearTimeout(timer);
   }, [markup, sample, near]);
@@ -104,7 +106,7 @@ export function Editor() {
         <div className="s-paper">
           <div ref={stage} className="s-stage" />
           <button type="button" className="s-btn" onClick={() => shown()?.toggle()}>
-            <FoldWord read={() => {
+            <FoldWord signal={revision} read={() => {
               const paper = shown();
               return paper ? { progress: paper.progress ?? 0, max: paper.maxProgress || 1, animating: paper.animating } : undefined;
             }} />
