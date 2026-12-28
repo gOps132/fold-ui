@@ -148,6 +148,7 @@ Every item in [`registry.json`](registry.json) is copied directly into your proj
 | `fold-foundation` | Plain CSS 3D bundle: primitives plus all 70 plain components, zero origami solver files. | [Docs](docs/fold-foundation.md#1-architecture-and-source-layout) |
 | `fold-primitives` | Core building blocks (`Sheet`, `Crease`, `Face`, `useFoldMotion`) and portable CSS tokens. | [Docs](docs/fold-foundation.md#2-the-primitives) |
 | `origami-sdk` | Framework-free `createOrigami` API and `<fold-origami>` custom element. | [Docs](docs/origami-sdk.md) |
+| `wada-palettes` | Optional Sanzo Wada colour palettes: typed data, attribution, and opt-in light and dark `--fold-*` CSS variables. | [Docs](docs/wada-palettes.md) |
 
 ### Actions
 
@@ -286,6 +287,7 @@ The live [Playground](https://fold-ui.cedrake.dev/playground) is one pan-and-zoo
 ## Theming, reduced motion and accessibility
 
 - **Portable CSS tokens**: installing a Fold Foundation component writes `--fold-*` custom properties (`--fold-face`, `--fold-back`, `--fold-crease`, `--fold-surface`, `--fold-ink`, `--fold-accent`, `--fold-grain`, `--fold-speed`) that fall back to standard shadcn tokens and dark mode. See [Theming and Portable CSS Variables](docs/fold-foundation.md#4-theming-and-portable-css-variables).
+- **Sanzo Wada palettes**: install the optional [`wada-palettes`](docs/wada-palettes.md) item to opt in to any of the seven Sanzo Wada palettes used on the site (light and dark). See [docs/wada-palettes.md](docs/wada-palettes.md).
 - **Site palettes**: the front page uses cool washi, sumi ink, red, and pale blue; the playground switches between combinations from Sanzo Wada's *A Dictionary of Color Combinations*. See [docs/design/PRINCIPLES.md](docs/design/PRINCIPLES.md).
 - **Reduced motion**: with `prefers-reduced-motion: reduce`, 3D folds turn into a 180 ms cross-fade with zero 3D rotation.
 - **Accessibility**: closed hinges and turned-away faces set `inert` and `aria-hidden="true"`, overlays share a LIFO Escape stack and restore focus on close, and settled surfaces clear `transform` and `will-change` so text remains sharp and selectable. See [Real HTML, Accessibility, and Lifecycle Guarantees](docs/fold-foundation.md#5-real-html-accessibility-and-lifecycle-guarantees).

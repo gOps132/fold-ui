@@ -1,8 +1,12 @@
 /** The first plate is also the stable storage key. Each palette draws five or six
  * colours from two Wada plates; roles are ordered for the swatch strip. */
-import wada from "./wada/combinations.json" with { type: "json" };
+import {
+  WADA_COMBINATIONS,
+  WADA_PALETTES,
+  type WadaCombinationId,
+} from "../registry/fold-ui/lib/fold-ui/wada-palettes.ts";
 
-type Combination = keyof typeof wada.combinations;
+type Combination = WadaCombinationId;
 
 export type Theme = {
   id: Combination;
@@ -17,57 +21,25 @@ export type Theme = {
   back: string;
 };
 
-export const THEMES: Theme[] = [
-  {
-    id: "221", companion: "178", name: "Lacquer",
-    blocks: ["Black", "Carmine Red", "Neutral Gray"],
-    ground: "Ivory Buff", nav: "Light Glaucous Blue", thread: "Green Blue",
-    accent: "Carmine Red", face: "Carmine Red", back: "Light Glaucous Blue",
-  },
-  {
-    id: "117", companion: "176", name: "Camellia",
-    blocks: ["Carmine", "Black", "Calamine BLue"],
-    ground: "Seashell Pink", nav: "Hermosa Pink", thread: "Carmine",
-    accent: "Carmine", face: "Carmine", back: "Calamine BLue",
-  },
-  {
-    id: "177", companion: "169", name: "Autumn mist",
-    blocks: ["Pale Burnt Lake", "Buffy Citrine", "Grayish Lavender - A"],
-    ground: "Pale Lemon Yellow", nav: "Corinthian Pink", thread: "Warm Gray",
-    accent: "Pale Burnt Lake", face: "Pale Burnt Lake", back: "Grayish Lavender - A",
-  },
-  {
-    id: "219", companion: "150", name: "Tea garden",
-    blocks: ["Dusky Green", "Jasper Red", "Chromium Green"],
-    ground: "Glaucous Green", nav: "Seashell Pink", thread: "Citron Yellow",
-    accent: "Dusky Green", face: "Jasper Red", back: "Seashell Pink",
-  },
-  {
-    id: "212", companion: "72", name: "Porcelain",
-    blocks: ["Pompeian Red", "Orange Citrine", "Salvia Blue"],
-    ground: "Pale King's Blue", nav: "Sulpher Yellow", thread: "Orange Citrine",
-    accent: "Pompeian Red", face: "Pompeian Red", back: "Sulpher Yellow",
-  },
-  {
-    id: "211", companion: "330", name: "Tidal pool",
-    blocks: ["Deep Indigo", "Apricot Orange", "Green Blue"],
-    ground: "Nile Blue", nav: "Olive Buff", thread: "Olive Yellow",
-    accent: "Green Blue", face: "Apricot Orange", back: "Deep Indigo",
-  },
-  {
-    id: "307", companion: "317", name: "Wisteria",
-    blocks: ["Cotinga Purple", "Aconite Violet", "Grayish Lavender - A"],
-    ground: "Turquoise Green", nav: "Light Pinkish Cinnamon", thread: "Lemon Yellow",
-    accent: "Cotinga Purple", face: "Aconite Violet", back: "Lemon Yellow",
-  },
-];
+export const THEMES: Theme[] = WADA_PALETTES.map((palette) => ({
+  id: palette.id,
+  companion: palette.companion,
+  name: palette.name,
+  blocks: [palette.roles.blocks[0], palette.roles.blocks[1], palette.roles.blocks[2]],
+  ground: palette.roles.ground,
+  nav: palette.roles.nav,
+  thread: palette.roles.thread,
+  accent: palette.roles.accent,
+  face: palette.roles.face,
+  back: palette.roles.back,
+}));
 
 export const DEFAULT_THEME = THEMES[0].id;
 export const THEME_IDS = THEMES.map((theme) => theme.id);
 export const STORAGE_KEY = "fold-ui:theme";
 
 function book(theme: Theme, name: string) {
-  const colour = [...wada.combinations[theme.id], ...wada.combinations[theme.companion]].find((c) => c.name === name);
+  const colour = [...WADA_COMBINATIONS[theme.id], ...WADA_COMBINATIONS[theme.companion]].find((c) => c.name === name);
   if (!colour) throw new Error(`Palette ${theme.name} has no "${name}"`);
   return colour;
 }
@@ -279,7 +251,7 @@ export function themeCss() {
  * change lib/themes.ts and run \`pnpm themes\`.
  *
  * Palettes inspired by Sanzo Wada, "A Dictionary of Color Combinations",
- * Vol. 1. Book values come from lib/wada/combinations.json
+ * Vol. 1. Book values come from registry/fold-ui/lib/fold-ui/wada-palettes.ts
  * (MIT, Matt DesLauriers).
 ${list}
  *

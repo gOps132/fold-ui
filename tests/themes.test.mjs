@@ -2,13 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { THEMES, contrast, themeCss, tokens, bookColours } from "../lib/themes.ts";
-
-const source = JSON.parse(readFileSync(new URL("../lib/wada/combinations.json", import.meta.url)));
+import { WADA_COMBINATIONS } from "../registry/fold-ui/lib/fold-ui/wada-palettes.ts";
 
 test("the switch lists every dye from the paired Wada plates", () => {
   for (const theme of THEMES) {
     const palette = bookColours(theme.id);
-    const sourceColours = [...source.combinations[theme.id], ...source.combinations[theme.companion]];
+    const sourceColours = [...WADA_COMBINATIONS[theme.id], ...WADA_COMBINATIONS[theme.companion]];
     const dyes = new Set(palette.map((c) => c.hex));
     assert.ok(dyes.size >= 5, theme.name);
     const { tokens: t } = tokens(theme);

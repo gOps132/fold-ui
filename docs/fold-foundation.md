@@ -99,6 +99,8 @@ Override appearance globally, per section, or per `<Sheet>` using props or CSS c
 | `--fold-grain` | `1` (`0` to `1`) | SVG paper fibre texture opacity |
 | `--fold-speed` | `1` (`0.25` to `4`) | Motion speed multiplier for springs and transitions |
 
+To apply the seven Sanzo Wada palettes from the fold-ui site with light and dark `--fold-face`, `--fold-back`, `--fold-on-back`, and `--fold-crease` tokens, install the optional [`wada-palettes`](wada-palettes.md) registry item.
+
 ---
 
 ## 5. Real HTML, Accessibility, and Lifecycle Guarantees

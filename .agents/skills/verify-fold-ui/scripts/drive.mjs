@@ -14,7 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../../../..");
 
 function countThemes() {
-  const src = readFileSync(join(repo, "lib/themes.ts"), "utf8");
+  const src = readFileSync(join(repo, "registry/fold-ui/lib/fold-ui/wada-palettes.ts"), "utf8");
   return [...src.matchAll(/^\s*id: "\d+"/gm)].length;
 }
 
