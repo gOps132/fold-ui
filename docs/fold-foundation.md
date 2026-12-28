@@ -13,7 +13,7 @@ Plain building blocks and all seventy components use pure CSS 3D transforms and 
 | Layer | Source path | Registry item | Depends on origami solver? |
 | :--- | :--- | :--- | :--- |
 | Shared spring, drag, scroll & scroll-lock driver | `registry/fold-ui/lib/fold-ui/fold-motion.ts` | `fold-primitives` | No (uses only self-contained `origami/scroll.ts`) |
-| Portable paper tokens & `@layer components` CSS | `registry/fold-ui/lib/fold-ui/fold-foundation.css` | `fold-primitives` (inlined via `registry.json` `cssVars` & `css`) | No |
+| Portable paper tokens & `@layer components` CSS | `registry/fold-ui/lib/fold-ui/fold-foundation.css` | Single CSS source; `scripts/registry-css.mjs` writes only each item's used tokens, rules, media queries and keyframes into `registry.json` | No |
 | Core building blocks (`Sheet`, `Crease`, `Face`) | `registry/fold-ui/lib/fold-ui/fold-primitives.tsx` | `fold-primitives` | No |
 | Seventy plain components (one file per component) | `registry/fold-ui/fold-*/fold-*.tsx` | `fold-button`, `fold-nav`, `fold-card`, `fold-dialog`, `fold-accordion`, `fold-tabs`, `fold-menu`, `fold-field`, `fold-section` and the rest | No |
 | Complete plain bundle (primitives + all 70 components) | All plain items above | `fold-foundation` | No |
@@ -80,7 +80,25 @@ Each component maps an interface state to a physical paper state and lives in it
 
 ## 4. Theming and Portable CSS Variables
 
-Installing any plain item adds the required tokens and component rules to the project's stylesheet via `registry.json` (`cssVars` for hex colours and `css` for theme-aware fallbacks and `@layer components`). No manual stylesheet import is required in consumer apps.
+Installing any plain item writes only the tokens, component rules, media queries and keyframes that item uses into your project's main stylesheet via `registry.json` (`cssVars` for hex paper colours and `css` for theme-aware tokens, `@layer components`, `@media` and `@keyframes`). All rules come from one source (`registry/fold-ui/lib/fold-ui/fold-foundation.css`), synced by `scripts/registry-css.mjs`. No manual stylesheet import is required in consumer apps.
+
+### Why styles go into the main stylesheet
+
+We tested shipping component CSS as a separate file and sharing common rules through `registryDependencies` (`shadcn@4.23.1`, `@shadcn/registry@0.2.2`, Next.js 16.5.0, Vite 6, Tailwind CSS 4.3.5). Keeping pruned per-item CSS in the app's main stylesheet is the simplest option that works everywhere:
+
+- **Separate `.css` file imported by the component (`import "./fold-sheet.css"`)**:
+  - **Next.js Pages Router (Turbopack and webpack)**: build fails with `Global CSS cannot be imported from files other than your Custom <App>`.
+  - **Next.js App Router (Turbopack) and Vite + Tailwind 4 (`@tailwindcss/vite`)**: builds pass, but when the component CSS loads before `globals.css` or `index.css`, both bundlers emit `@layer components` before `@layer theme` and `@layer base`. That changes the CSS cascade-layer order so Tailwind Preflight (`@layer base`) overrides `@layer components`.
+  - **CSS Modules (`*.module.css`)**: avoids the Pages Router error, but hashes `.fold-*` class names and breaks existing app overrides.
+  - **Separate `.css` file added via `@import` in `globals.css`**: `@shadcn/registry` copies `@import` paths verbatim without rewriting aliases or computing relative paths from `resolvedPaths.tailwindCss`, so one path cannot work across `app/globals.css`, `src/app/globals.css`, `styles/globals.css` and `src/index.css`.
+- **Shared rules through `registryDependencies` on `fold-primitives`**:
+  - Bare `"fold-primitives"` resolves against `ui.shadcn.com` (404).
+  - Relative `"./fold-primitives.json"` reads from local disk (ENOENT).
+  - Namespace `"@fold-ui/fold-primitives"` works only when `components.json` maps `@fold-ui`, and fails with `Unknown registry "@fold-ui"` on plain URL installs.
+  - Absolute URL `"https://fold-ui.cedrake.dev/r/fold-primitives.json"` is skipped by `@shadcn/registry`'s namespace rewriter, so local-server installs bypass the local server and fetch production instead.
+  - Depending on `fold-primitives` also installs every primitive rule (`.fold-sheet`, `.fold-turn-*`, `.fold-flap`, `.fold-leaf`, `.fold-pleats`) into small components like `fold-button` that use only one piece.
+
+Writing each item's exact CSS into the main stylesheet via `css` and `cssVars` preserves Tailwind 4 layer order (after `@import "tailwindcss";`), keeps every selector and override unchanged, works across Next.js App Router, Next.js Pages Router and Vite, and works for plain URL, `@fold-ui` namespace and local-server installs. `scripts/registry-css.mjs` also strips any rule, keyframe or token already provided by an item's declared `registryDependencies`.
 
 Override appearance globally, per section, or per `<Sheet>` using props or CSS custom properties:
 

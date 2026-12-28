@@ -85,18 +85,22 @@ for (const item of items.filter((i) => i.css?.["@layer components"]?.[".fold-she
   });
 }
 
-test("every item installs the component rules that fold-foundation.css has", async () => {
+test("every item in registry.json and public/r stays in sync with fold-foundation.css", async () => {
   const { synced } = await import("../scripts/registry-css.mjs");
   const want = synced(JSON.parse(readFileSync("registry.json", "utf8")));
-  for (const item of items.filter((i) => i.css)) {
-    assert.deepEqual(item.css, want.items.find((i) => i.name === item.name).css, `${item.name}: run node scripts/registry-css.mjs`);
+  for (const item of items) {
+    const expected = want.items.find((i) => i.name === item.name);
+    assert.deepEqual(item.css, expected.css, `${item.name} css: run node scripts/registry-css.mjs && pnpm registry:build`);
+    assert.deepEqual(item.cssVars, expected.cssVars, `${item.name} cssVars: run node scripts/registry-css.mjs && pnpm registry:build`);
+    const built = JSON.parse(readFileSync(`public/r/${item.name}.json`, "utf8"));
+    assert.deepEqual(built.css, item.css, `public/r/${item.name}.json css: run pnpm registry:build`);
+    assert.deepEqual(built.cssVars, item.cssVars, `public/r/${item.name}.json cssVars: run pnpm registry:build`);
   }
 });
 
-// What an installer gets must cover what the installed files name. A rule is needed when
-// every class in one of its selectors is named by a file the item (or a registry
-// dependency) installs; a --fold-* property is needed when a file or a needed rule
-// reads it with no fallback.
+// What an installer gets must cover what the installed files actually use, including
+// nested @media rules, @keyframes animations, and --fold-* custom properties (even when
+// a rule also provides a fallback, so dark-mode and theme overrides still apply).
 const installs = (name, seen = new Set()) => {
   const item = items.find((i) => i.name === name);
   if (!item || seen.has(item)) return seen;
@@ -104,35 +108,339 @@ const installs = (name, seen = new Set()) => {
   for (const dep of item.registryDependencies ?? []) installs(dep.replace(/^.*\/|\.json$/g, ""), seen);
   return seen;
 };
-const reads = (text) => [...text.matchAll(/var\(\s*(--fold-[a-z0-9-]+)\s*\)/g)].map((m) => m[1]);
+
+const cssDecls = (node, trail = []) => {
+  const out = [];
+  if (!node || typeof node !== "object") return out;
+  for (const [k, v] of Object.entries(node)) {
+    if (v && typeof v === "object") {
+      const vals = Object.values(v);
+      if (vals.length > 0 && vals.every((x) => typeof x === "string")) {
+        out.push({ path: [...trail, k], rule: v });
+      } else {
+        out.push(...cssDecls(v, [...trail, k]));
+      }
+    }
+  }
+  return out;
+};
+
+const lookupAtPath = (obj, path) => path.reduce((cur, key) => (cur && typeof cur === "object" ? cur[key] : undefined), obj);
+
+const varRefs = (text) => [...text.matchAll(/var\(\s*(--fold-[a-z0-9-]+)\b/g)].map((m) => m[1]);
+const getPropRefs = (text) => [...text.matchAll(/getPropertyValue\(\s*["'](--fold-[a-z0-9-]+)["']\s*\)/g)].map((m) => m[1]);
+const animationNames = (rule) => {
+  const names = [];
+  for (const [prop, value] of Object.entries(rule)) {
+    if (prop === "animation-name" || prop === "animation") {
+      for (const token of String(value).split(/[\s,]+/)) {
+        if (/^[a-zA-Z_-][a-zA-Z0-9_-]*$/.test(token) && token !== "none") names.push(token);
+      }
+    }
+  }
+  return names;
+};
+
+const SHARED_EXPORTS = {
+  "fold-primitives": {
+    Sheet: { classes: ["fold-sheet"], props: ["--fold-crease", "--fold-grain", "--fold-speed", "--fold-pad"] },
+    useSheet: { classes: [], props: ["--fold-crease"] },
+    Crease: { classes: [], props: ["--fold-crease", "--fold-speed"] },
+    Face: { classes: ["fold-face", "fold-turn-stage", "fold-turn-leaf"], props: [] },
+  },
+  "fold-mechanics": {
+    Flap: { classes: ["fold-flap"], props: [] },
+    Leaves: { classes: ["fold-leaf", "fold-leaf-face", "fold-leaf-back"], props: [] },
+    PleatBox: { classes: ["fold-pleats", "fold-pleat-panel"], props: [] },
+  },
+  "fold-piece": {
+    Grain: { classes: [], props: ["--fold-washi", "--fold-grain"] },
+    FoldPages: { classes: [], props: ["--fold-surface", "--fold-speed"] },
+  },
+  "fold-motion": {
+    readCssSpeed: { classes: [], props: ["--fold-speed"] },
+    useFoldMotion: { classes: [], props: ["--fold-speed"] },
+  },
+  paper: {
+    paper: { classes: [], props: ["--fold-crease"] },
+    themePaper: { classes: [], props: ["--fold-face", "--fold-back"] },
+  },
+};
+
+function scanItemUsage(item) {
+  const classes = new Set();
+  const props = new Set();
+  const inlineDeclared = new Set();
+  const tsFiles = item.files.filter(({ path }) => /\.tsx?$/.test(path));
+
+  if (item.name === "fold-primitives") {
+    for (const { path } of tsFiles) {
+      const code = readFileSync(path, "utf8");
+      (code.match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []).forEach((c) => classes.add(c));
+      varRefs(code).forEach((p) => props.add(p));
+      getPropRefs(code).forEach((p) => props.add(p));
+      for (const [, p] of code.matchAll(/["'](--fold-[a-z0-9-]+)["']\s*:/g)) inlineDeclared.add(p);
+      const base = path.split("/").pop().replace(/\.tsx?$/, "");
+      for (const meta of Object.values(SHARED_EXPORTS[base] ?? {})) {
+        meta.classes.forEach((c) => classes.add(c));
+        meta.props.forEach((p) => props.add(p));
+      }
+    }
+    return { classes, props, inlineDeclared };
+  }
+
+  for (const { path } of tsFiles) {
+    const base = path.split("/").pop().replace(/\.tsx?$/, "");
+    if (path.startsWith(LIB) && base in SHARED_EXPORTS) continue;
+    if (path === "lib/utils.ts") continue;
+    const code = readFileSync(path, "utf8");
+    (code.match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []).forEach((c) => classes.add(c));
+    varRefs(code).forEach((p) => props.add(p));
+    getPropRefs(code).forEach((p) => props.add(p));
+    for (const [, p] of code.matchAll(/["'](--fold-[a-z0-9-]+)["']\s*:/g)) inlineDeclared.add(p);
+    if (path === `${LIB}origami/css-style.ts`) {
+      props.add("--fold-face");
+      props.add("--fold-back");
+    }
+    for (const m of code.matchAll(/^\s*import\s+(?!type\b)([\s\S]*?)\s+from\s+["']([^"']+)["']\s*;?/gm)) {
+      const mod = m[2].split("/").pop().replace(/\.tsx?$/, "");
+      const table = SHARED_EXPORTS[mod];
+      if (!table) continue;
+      const brace = m[1].match(/\{([\s\S]*?)\}/);
+      if (!brace) continue;
+      for (const raw of brace[1].split(",")) {
+        const part = raw.trim();
+        if (!part || /^type\s+/.test(part)) continue;
+        const sym = part.split(/\s+as\s+/)[0].trim();
+        const meta = table[sym];
+        if (!meta) continue;
+        meta.classes.forEach((c) => classes.add(c));
+        meta.props.forEach((p) => props.add(p));
+        if (sym === "Crease" && /<Crease\b[^>]*\bmode\s*=\s*["']turn["']/.test(code)) {
+          classes.add("fold-turn-stage");
+          classes.add("fold-turn-leaf");
+        }
+      }
+    }
+  }
+  return { classes, props, inlineDeclared };
+}
 
 for (const item of items) {
-  test(`${item.name} installs the styles its files use`, async () => {
+  test(`${item.name} installs the styles, keyframes and tokens its files use`, async () => {
     const { parse } = await import("../scripts/registry-css.mjs");
     const sheet = parse(readFileSync(`${LIB}fold-foundation.css`, "utf8").replace(/\/\*[\s\S]*?\*\//g, ""));
     const all = [...installs(item.name)];
-    const code = all.flatMap((i) => i.files.filter(({ path }) => /\.tsx?$/.test(path)).map(({ path }) => readFileSync(path, "utf8"))).join("\n");
-    const named = new Set(code.match(/(?<![\w./-])fold-[a-z0-9-]+/g));
+    const named = new Set();
+    const read = new Set();
+    const inlineDeclared = new Set();
+
+    for (const part of all) {
+      const usage = scanItemUsage(part);
+      usage.classes.forEach((c) => named.add(c));
+      usage.props.forEach((p) => read.add(p));
+      usage.inlineDeclared.forEach((p) => inlineDeclared.add(p));
+    }
+
     const needed = (selector) => selector.split(/,(?![^(]*\))/).some((part) => {
       const classes = [...part.matchAll(/\.(fold-[a-z0-9-]+)/g)].map((m) => m[1]);
       return classes.length > 0 && classes.every((c) => named.has(c));
     });
+
     const missing = [];
-    const read = new Set(reads(code));
-    for (const [at, block] of Object.entries(sheet).filter(([key]) => key.startsWith("@"))) {
-      for (const [selector, rule] of Object.entries(block)) {
+    const keyframes = new Map();
+    for (const [k, v] of Object.entries(sheet)) {
+      if (k.startsWith("@keyframes ")) keyframes.set(k.slice("@keyframes ".length).trim(), v);
+    }
+    const neededKeyframes = new Set();
+
+    for (const [at, block] of Object.entries(sheet).filter(([key]) => (key.startsWith("@layer") || (key.startsWith("@media") && !key.includes("color-scheme"))))) {
+      for (const { path, rule } of cssDecls(block, [at])) {
+        const selector = path[path.length - 1];
         if (!needed(selector)) continue;
-        reads(JSON.stringify(rule)).forEach((p) => read.add(p));
-        if (!all.some((i) => i.css?.[at]?.[selector])) missing.push(`${at} ${selector}`);
+        const ruleJson = JSON.stringify(rule);
+        varRefs(ruleJson).forEach((p) => read.add(p));
+        for (const name of animationNames(rule)) {
+          if (keyframes.has(name)) neededKeyframes.add(name);
+        }
+        if (!all.some((i) => lookupAtPath(i.css, path))) missing.push(path.join(" > "));
       }
     }
+
+    for (const kf of neededKeyframes) {
+      const key = `@keyframes ${kf}`;
+      varRefs(JSON.stringify(keyframes.get(kf))).forEach((p) => read.add(p));
+      if (!all.some((i) => i.css?.[key])) missing.push(key);
+    }
+
+    const sheetRoot = sheet[":root"] ?? {};
+    const sheetDark = Object.entries(sheet).find(([k]) => k.includes(".dark"))?.[1] ?? {};
+    // Transitive --fold-* properties referenced by needed :root / .dark declarations
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const prop of [...read]) {
+        for (const src of [sheetRoot[prop], sheetDark[prop]]) {
+          if (!src) continue;
+          for (const ref of varRefs(src)) {
+            if (!read.has(ref)) {
+              read.add(ref);
+              grew = true;
+            }
+          }
+        }
+      }
+    }
+
     const declared = new Set(all.flatMap((i) => [
       ...Object.values(i.cssVars ?? {}).flatMap((vars) => Object.keys(vars).map((k) => `--${k}`)),
       ...(JSON.stringify(i.css ?? {}).match(/"--fold-[a-z0-9-]+(?=":)/g) ?? []).map((k) => k.slice(1)),
     ]));
-    // A component may also set one itself, inline.
-    for (const [, p] of code.matchAll(/["'](--fold-[a-z0-9-]+)["']/g)) declared.add(p);
-    missing.push(...[...read].filter((p) => !declared.has(p)));
+    for (const p of inlineDeclared) declared.add(p);
+
+    // Every --fold-* property defined in fold-foundation.css and read by this item must be declared.
+    for (const p of read) {
+      if ((p in sheetRoot || p in sheetDark) && !declared.has(p)) missing.push(p);
+    }
     assert.deepEqual(missing, []);
   });
 }
+
+test("no item carries a rule, keyframe or token that its registryDependencies already provide", async () => {
+  const { synced } = await import("../scripts/registry-css.mjs");
+  // Check real registry items
+  for (const item of items) {
+    const depItems = (item.registryDependencies ?? [])
+      .flatMap((dep) => [...installs(dep.replace(/^.*\/|\.json$/g, ""))])
+      .filter((d) => d.name !== item.name);
+    if (!depItems.length) continue;
+    for (const { path } of cssDecls(item.css)) {
+      if (path[0] === ":root" || path[0].includes(".dark")) {
+        for (const prop of Object.keys(lookupAtPath(item.css, path) ?? {})) {
+          assert.equal(
+            depItems.some((d) => d.css?.[path[0]] && prop in d.css[path[0]]),
+            false,
+            `${item.name} repeats ${path[0]} ${prop} from dependency`,
+          );
+        }
+      } else {
+        assert.equal(
+          depItems.some((d) => lookupAtPath(d.css, path) !== undefined),
+          false,
+          `${item.name} repeats ${path.join(" > ")} from dependency`,
+        );
+      }
+    }
+  }
+
+  // Unit check of dependency deduplication, nested @media, and @keyframes extraction
+  const syntheticCss = `
+    :root {
+      --fold-surface: #fff;
+      --fold-ink: #111;
+      --fold-unused: #999;
+      --fold-face: #a62c37;
+    }
+    .dark {
+      --fold-surface: #111;
+      --fold-ink: #fff;
+      --fold-face: #d85a47;
+    }
+    @keyframes fold-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes fold-unused-kf {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @layer components {
+      .fold-sep { color: var(--fold-ink); background: var(--fold-surface); }
+      .fold-sep-line { animation: fold-spin 1s linear; }
+      @media (max-width: 479px) {
+        .fold-sep-label { display: none; }
+      }
+    }
+  `;
+  const baseItem = {
+    name: "base-sep",
+    cssVars: { light: { "fold-face": "#a62c37" }, dark: { "fold-face": "#d85a47" } },
+    css: {},
+    files: [{ path: "registry/fold-ui/fold-separator/fold-separator.tsx", type: "registry:component" }],
+  };
+  const childItem = {
+    name: "child-sep",
+    registryDependencies: ["@fold-ui/base-sep"],
+    cssVars: { light: { "fold-face": "#a62c37" }, dark: { "fold-face": "#d85a47" } },
+    css: {},
+    files: [{ path: "registry/fold-ui/fold-separator/fold-separator.tsx", type: "registry:component" }],
+  };
+  const out = synced({ items: [baseItem, childItem] }, syntheticCss);
+  const [baseOut, childOut] = out.items;
+  assert.ok(baseOut.css["@keyframes fold-spin"], "keeps referenced @keyframes");
+  assert.equal(baseOut.css["@keyframes fold-unused-kf"], undefined, "drops unreferenced @keyframes");
+  assert.ok(baseOut.css["@layer components"]["@media (max-width: 479px)"][".fold-sep-label"], "keeps nested @media");
+  assert.equal(baseOut.css[":root"]["--fold-unused"], undefined, "drops unused custom property");
+  assert.equal(baseOut.cssVars, undefined, "drops unused cssVars");
+  assert.equal(childOut.css, undefined, "child drops every rule and token provided by base-sep");
+  assert.equal(childOut.cssVars, undefined, "child drops cssVars provided by base-sep");
+});
+
+test("items exclude unused shared-primitive rules, unused tokens and unreachable files", () => {
+  const byName = (name) => items.find((i) => i.name === name);
+  const hasSel = (name, sel) => Boolean(byName(name).css?.["@layer components"]?.[sel]);
+
+  // fold-sheet uses Sheet, not Flap / Leaves / PleatBox / Crease(turn) / Face
+  for (const unused of [".fold-flap", ".fold-leaf", ".fold-pleats", ".fold-turn-stage", ".fold-face"]) {
+    assert.equal(hasSel("fold-sheet", unused), false, `fold-sheet should not ship ${unused}`);
+  }
+  assert.equal(byName("fold-sheet").css[":root"]["--fold-nav"], undefined);
+  assert.equal(byName("fold-sheet").css[":root"]["--fold-seam"], undefined);
+
+  // fold-button uses Flap, not Sheet / Leaves / PleatBox / Face
+  for (const unused of [".fold-sheet", ".fold-leaf", ".fold-pleats", ".fold-turn-stage", ".fold-face"]) {
+    assert.equal(hasSel("fold-button", unused), false, `fold-button should not ship ${unused}`);
+  }
+  assert.equal(byName("fold-button").css[":root"]["--fold-washi"], undefined);
+
+  // fold-dialog uses Sheet, not Flap / Leaves / PleatBox / Face
+  for (const unused of [".fold-flap", ".fold-leaf", ".fold-pleats", ".fold-turn-stage", ".fold-face"]) {
+    assert.equal(hasSel("fold-dialog", unused), false, `fold-dialog should not ship ${unused}`);
+  }
+
+  // fold-data-table only type-imports SheetTone; must not ship .fold-sheet, and must keep nested pagination @media
+  assert.equal(hasSel("fold-data-table", ".fold-sheet"), false, "fold-data-table should not ship .fold-sheet");
+  assert.ok(
+    byName("fold-data-table").css["@layer components"]["@media (max-width: 479px)"]?.[".fold-pagination-nav .fold-pagination-label > span"],
+    "fold-data-table should keep nested @media (max-width: 479px)",
+  );
+  assert.ok(
+    byName("fold-pagination").css["@layer components"]["@media (max-width: 479px)"]?.[".fold-pagination-nav .fold-pagination-label > span"],
+    "fold-pagination should keep nested @media (max-width: 479px)",
+  );
+
+  // fold-foundation does not ship fold-drawer, so must not ship .fold-drawer-panel
+  assert.equal(hasSel("fold-foundation", ".fold-drawer-panel"), false, "fold-foundation should not ship .fold-drawer-panel");
+
+  // fold-separator does not use hex paper colours or paper grain
+  assert.equal(byName("fold-separator").cssVars, undefined, "fold-separator should not ship unused cssVars");
+  assert.equal(byName("fold-separator").css[":root"]["--fold-washi"], undefined);
+
+  // No non-origami item ships unreachable files (like fold-tooltip shipping fold-foundation.css)
+  for (const item of items) {
+    if (["fold-foundation", "fold-ui", "fold-primitives", "origami-sdk", "origami-svg", "origami-chain"].includes(item.name)) continue;
+    const entry = item.files[0].path;
+    const reached = new Set();
+    const visit = (file) => {
+      if (reached.has(file)) return;
+      reached.add(file);
+      for (const name of imports(file)) {
+        const next = local(file, name);
+        if (next) visit(next);
+      }
+    };
+    visit(entry);
+    const extra = item.files.map(({ path }) => path).filter((p) => !reached.has(p));
+    assert.deepEqual(extra, [], `${item.name} has unreachable files`);
+  }
+});

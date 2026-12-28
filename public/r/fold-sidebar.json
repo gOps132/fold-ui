@@ -26,11 +26,6 @@
       "type": "registry:lib"
     },
     {
-      "path": "registry/fold-ui/lib/fold-ui/fold-piece.tsx",
-      "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport { clampSpeed, readCssSpeed, useReducedMotion } from \"./fold-motion\";\n\n/** The `--fold-grain` and `--fold-speed` a piece sets from its props, so CSS can set them too. */\nexport function foldVars(grain?: number, speed?: number, style?: React.CSSProperties): React.CSSProperties {\n  return {\n    ...(grain === undefined ? {} : { \"--fold-grain\": Math.min(1, Math.max(0, grain)) }),\n    ...(speed === undefined ? {} : { \"--fold-speed\": clampSpeed(speed) }),\n    ...style,\n  } as React.CSSProperties;\n}\n\n/** Paper fibre over a small flat colour. Put it inside a positioned face. */\nexport function Grain() {\n  return (\n    <span\n      aria-hidden=\"true\"\n      className=\"pointer-events-none absolute inset-0\"\n      style={{ backgroundImage: \"var(--fold-washi)\", opacity: \"var(--fold-grain, 1)\" }}\n    />\n  );\n}\n\ntype Turn = { page: number; from: number | null };\n\nexport type FoldPagesProps = {\n  /** Order of the page. A higher number than before turns forward. */\n  page: number;\n  /** Draws a page. `live` is false for the copies that are only paper in motion. */\n  render: (page: number, live: boolean) => React.ReactNode;\n  /** Which half folds over when the number goes up. */\n  forward?: \"top\" | \"bottom\";\n  ms?: number;\n  className?: string;\n};\n\n/**\n * Half a page folds over to show the next one. The live page stays in place\n * underneath, so focus and screen readers never see the paper copies.\n * Reduced motion cross-fades in 180 ms.\n */\nexport function FoldPages({ page, render, forward = \"top\", ms = 380, className }: FoldPagesProps) {\n  const reduced = useReducedMotion();\n  const [turn, setTurn] = React.useState<Turn>({ page, from: null });\n  if (turn.page !== page) setTurn({ page, from: turn.page });\n  const box = React.useRef<HTMLDivElement>(null);\n  const leaf = React.useRef<HTMLDivElement>(null);\n  const old = turn.from;\n  const top = old !== null && (page > old) === (forward === \"top\");\n\n  React.useLayoutEffect(() => {\n    if (old === null) return;\n    const duration = reduced ? 180 : ms / readCssSpeed(box.current);\n    leaf.current?.animate?.(\n      reduced\n        ? [{ opacity: 1 }, { opacity: 0 }]\n        : [{ transform: \"rotateX(0deg)\" }, { transform: `rotateX(${top ? -180 : 180}deg)` }],\n      { duration, easing: \"cubic-bezier(.5,.05,.2,1)\", fill: \"forwards\" },\n    );\n    const done = setTimeout(() => setTurn((t) => ({ ...t, from: null })), duration);\n    return () => clearTimeout(done);\n  }, [old, page, reduced, ms, top]);\n\n  const paper = \"bg-[var(--fold-surface)]\";\n  const half = (which: \"top\" | \"bottom\", p: number) => (\n    <div className={cn(\"absolute inset-0 overflow-hidden\", paper)}>\n      <div className={cn(\"absolute inset-x-0 h-[200%]\", which === \"top\" ? \"top-0\" : \"bottom-0\")}>{render(p, false)}</div>\n    </div>\n  );\n\n  return (\n    <div ref={box} className={cn(\"relative\", className)} style={{ perspective: \"700px\" }}>\n      <div className={paper}>{render(page, true)}</div>\n      {old !== null && (\n        <div key={`${old}>${page}`} data-fold-turning=\"\" aria-hidden=\"true\" inert className=\"pointer-events-none absolute inset-0 [transform-style:preserve-3d]\">\n          {reduced ? (\n            <div ref={leaf} className={cn(\"absolute inset-0\", paper)}>{render(old, false)}</div>\n          ) : (\n            <>\n              {/* The half not yet folded over still shows the old page. */}\n              <div className={cn(\"absolute inset-0\", paper)} style={{ clipPath: top ? \"inset(50% 0 0 0)\" : \"inset(0 0 50% 0)\" }}>\n                {render(old, false)}\n              </div>\n              <div\n                ref={leaf}\n                className={cn(\"absolute inset-x-0 h-1/2 [transform-style:preserve-3d]\", top ? \"top-0\" : \"bottom-0\")}\n                style={{ transformOrigin: top ? \"50% 100%\" : \"50% 0%\" }}\n              >\n                <div className=\"absolute inset-0 [backface-visibility:hidden]\">{half(top ? \"top\" : \"bottom\", old)}</div>\n                <div className=\"absolute inset-0 [backface-visibility:hidden] [transform:rotateX(180deg)]\">\n                  {half(top ? \"bottom\" : \"top\", page)}\n                </div>\n              </div>\n            </>\n          )}\n        </div>\n      )}\n    </div>\n  );\n}\n",
-      "type": "registry:lib"
-    },
-    {
       "path": "registry/fold-ui/lib/fold-ui/fold-primitives.tsx",
       "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\nimport {\n  angleForLength,\n  clamp01,\n  paper,\n  shade,\n  type SpringConfig,\n} from \"./paper\";\nimport {\n  clampSpeed,\n  useFoldMotion,\n  useReducedMotion,\n  type FoldAxis,\n} from \"./fold-motion\";\n\n/* -------------------------------------------------------------------------- */\n/* 1. <Sheet> — Material, two-sided paper palette & unified light coordinate  */\n/* -------------------------------------------------------------------------- */\n\nexport type SheetTone =\n  | \"surface\"\n  | \"cream\"\n  | \"stage\"\n  | \"ink\"\n  | \"indigo\"\n  | \"accent\"\n  | \"vermilion\"\n  | \"cypress\"\n  | \"celadon\"\n  | \"ochre\";\n\nexport type SheetMaterial = {\n  back: string;\n  light: number;\n  grain: number;\n  speed: number;\n  perspective: number;\n  creaseColor: string;\n};\n\nconst DEFAULT_MATERIAL: SheetMaterial = {\n  back: paper.back,\n  light: 55,\n  grain: 1,\n  speed: 1,\n  perspective: 1000,\n  creaseColor: \"var(--fold-crease, 17 19 20)\",\n};\n\nconst SheetContext = React.createContext<SheetMaterial>(DEFAULT_MATERIAL);\n\nexport function useSheet(): SheetMaterial {\n  return React.useContext(SheetContext);\n}\n\nexport type SheetProps<T extends React.ElementType = \"div\"> = {\n  as?: T;\n  tone?: SheetTone;\n  /** Colour of the turned-back side (dog-ears, hinge undersides). */\n  back?: string;\n  light?: number;\n  /** Paper fibre grain opacity multiplier (`0` smooth stock to `1` full washi). */\n  grain?: number;\n  /** Spring speed multiplier (`0.25` slower to `4` snappier). Inherited by child folds. */\n  speed?: number;\n  perspective?: number;\n  /** `\"r g b\"` triplet or CSS variable used inside `rgb(...)` for crease shadows. */\n  creaseColor?: string;\n  padded?: boolean;\n  className?: string;\n  style?: React.CSSProperties;\n  children?: React.ReactNode;\n} & Omit<React.ComponentPropsWithoutRef<T>, \"as\" | \"children\" | \"className\" | \"style\">;\n\n/**\n * Primitive 1: `<Sheet>`.\n * One cut-paper plane establishing the turned-back colour (`back`),\n * unified light direction, paper grain, fold speed, and 3D perspective for\n * every child `<Crease>` and `<OrigamiFigure>`.\n */\nexport function Sheet<T extends React.ElementType = \"div\">({\n  as,\n  tone = \"surface\",\n  back,\n  light,\n  grain,\n  speed,\n  perspective,\n  creaseColor,\n  padded = false,\n  className,\n  style,\n  children,\n  ...rest\n}: SheetProps<T>) {\n  const parent = useSheet();\n  const material = React.useMemo<SheetMaterial>(\n    () => ({\n      back: back ?? parent.back,\n      light: light ?? parent.light,\n      grain: grain !== undefined ? clamp01(grain) : parent.grain,\n      speed: speed !== undefined ? clampSpeed(speed) : parent.speed,\n      perspective: perspective ?? parent.perspective,\n      creaseColor: creaseColor ?? parent.creaseColor,\n    }),\n    [back, light, grain, speed, perspective, creaseColor, parent],\n  );\n\n  const Comp = (as ?? \"div\") as React.ElementType;\n  const cssVars: Record<string, string | number | undefined> = {};\n  if (back !== undefined) {\n    cssVars[\"--paper-back\"] = back;\n    cssVars[\"--fold-back\"] = back;\n  }\n  if (grain !== undefined) {\n    cssVars[\"--fold-grain\"] = clamp01(grain);\n  }\n  if (speed !== undefined) {\n    cssVars[\"--fold-speed\"] = clampSpeed(speed);\n  }\n  if (creaseColor !== undefined) {\n    cssVars[\"--fold-crease\"] = creaseColor;\n  }\n\n  return (\n    <SheetContext.Provider value={material}>\n      <Comp\n        data-fold-primitive=\"sheet\"\n        data-tone={tone}\n        className={cn(\"fold-sheet\", padded && \"p-[var(--fold-pad)]\", className)}\n        style={{ ...(cssVars as React.CSSProperties), ...style }}\n        {...rest}\n      >\n        {children}\n      </Comp>\n    </SheetContext.Provider>\n  );\n}\n\n/* -------------------------------------------------------------------------- */\n/* 2 & 3. <Crease> & <Face> — Layout-coupled hinge & two-sided turning leaf   */\n/* -------------------------------------------------------------------------- */\n\nexport type HingeEdge = \"top\" | \"bottom\" | \"left\" | \"right\";\n\nconst HINGE_ORIGIN: Record<HingeEdge, string> = {\n  top: \"50% 0%\",\n  bottom: \"50% 100%\",\n  left: \"0% 50%\",\n  right: \"100% 50%\",\n};\n\nconst HINGE_ROTATE: Record<HingeEdge, (deg: number) => string> = {\n  top: (a) => `rotateX(${-a}deg)`,\n  bottom: (a) => `rotateX(${a}deg)`,\n  left: (a) => `rotateY(${a}deg)`,\n  right: (a) => `rotateY(${-a}deg)`,\n};\n\nconst SHADE_DIRECTION: Record<HingeEdge, string> = {\n  top: \"to bottom\",\n  bottom: \"to top\",\n  left: \"to right\",\n  right: \"to left\",\n};\n\ntype TurnContextValue = {\n  axis: FoldAxis;\n  showingBack: boolean;\n};\n\nconst TurnContext = React.createContext<TurnContextValue | null>(null);\n\nexport type CreaseHingeProps = {\n  mode?: \"hinge\";\n  /** Open state: `true` lies flat (0deg), `false` folds shut (90deg). */\n  open: boolean;\n  /** Optional continuous progress override (e.g. from scroll). */\n  progress?: number;\n  edge?: HingeEdge;\n  perspective?: number;\n  spring?: Partial<SpringConfig>;\n  /** Override spring speed multiplier (`0.25` to `4`). */\n  speed?: number;\n  creaseOpacity?: number;\n  /** Allow dragging along the fold axis to open/close directly. */\n  draggable?: boolean;\n  onOpenChange?: (open: boolean) => void;\n  /** Called when the hinge spring settles at 0 (closed) or 1 (open). */\n  onSettle?: (progress: number) => void;\n  className?: string;\n  flapClassName?: string;\n  children?: React.ReactNode;\n};\n\nexport type CreaseTurnProps = {\n  mode: \"turn\";\n  /** `false` shows `<Face side=\"front\">`, `true` turns 180deg to `<Face side=\"back\">`. */\n  flipped: boolean;\n  axis?: FoldAxis;\n  perspective?: number;\n  spring?: Partial<SpringConfig>;\n  /** Override spring speed multiplier (`0.25` to `4`). */\n  speed?: number;\n  /** Enable 1:1 pointer dragging across the leaf to turn it over. */\n  draggable?: boolean;\n  onFlippedChange?: (flipped: boolean) => void;\n  className?: string;\n  children?: React.ReactNode;\n};\n\nexport type CreaseProps = CreaseHingeProps | CreaseTurnProps;\n\n/**\n * Primitive 2: `<Crease>`.\n * - `mode=\"hinge\"`: A single layout-coupled hinge (`top | bottom | left | right`).\n *   Computes exact foreshortening via `angleForLength` so neighbouring elements\n *   glide with the paper edge with zero gap and zero 2D scaling.\n * - `mode=\"turn\"`: A reversible two-sided leaf carrying `<Face side=\"front\">`\n *   and `<Face side=\"back\">`, supporting 1:1 pointer drag, momentum flick,\n *   crease lighting across 0deg->90deg->180deg, and automatic `inert` handoff at 90deg.\n */\nexport function Crease(props: CreaseProps) {\n  if (props.mode === \"turn\") {\n    return <TurnCrease {...props} />;\n  }\n  return <HingeCrease {...props} />;\n}\n\nfunction HingeCrease({\n  open,\n  progress,\n  edge = \"top\",\n  perspective,\n  spring,\n  speed,\n  creaseOpacity = 0.36,\n  draggable = false,\n  onOpenChange,\n  onSettle,\n  className,\n  flapClassName,\n  children,\n}: CreaseHingeProps) {\n  const sheet = useSheet();\n  const persp = perspective ?? sheet.perspective;\n  const resolvedSpeed = speed ?? (sheet.speed !== 1 ? sheet.speed : undefined);\n  const horizontal = edge === \"left\" || edge === \"right\";\n  const initialProgress = progress ?? (open ? 1 : 0);\n\n  const boxRef = React.useRef<HTMLDivElement>(null);\n  const flapRef = React.useRef<HTMLDivElement>(null);\n  const contentRef = React.useRef<HTMLDivElement>(null);\n  const shadeRef = React.useRef<HTMLDivElement>(null);\n  const fullSizeRef = React.useRef(0);\n  const [initialOpen] = React.useState(initialProgress > 0.5);\n\n  const paint = React.useCallback(\n    (p: number, reduced: boolean) => {\n      const box = boxRef.current;\n      const flap = flapRef.current;\n      const content = contentRef.current;\n      if (!box || !flap || !content) return;\n\n      const clamped = clamp01(p);\n      const full = fullSizeRef.current;\n      const isFlatOpen = clamped >= 1 - 1e-4;\n      const isShut = clamped <= 1e-4;\n\n      if (reduced) {\n        box.style[horizontal ? \"width\" : \"height\"] = isShut ? \"0px\" : \"\";\n        box.style.visibility = isShut ? \"hidden\" : \"\";\n        box.style.overflow = isShut ? \"hidden\" : \"visible\";\n        flap.style.transform = \"\";\n        flap.style.willChange = \"\";\n        content.style.opacity = String(clamped);\n        if (shadeRef.current) shadeRef.current.style.opacity = \"0\";\n        box.dataset.foldAngle = \"0\";\n        return;\n      }\n\n      const shown = clamped * full;\n      const angle = isFlatOpen ? 0 : angleForLength(full, shown, persp);\n      box.style[horizontal ? \"width\" : \"height\"] = isFlatOpen ? \"\" : `${shown}px`;\n      box.style.visibility = isShut ? \"hidden\" : \"\";\n      box.style.overflow = isShut ? \"hidden\" : \"visible\";\n      // Strip transform completely when flat so text selection & subpixel AA stay native.\n      flap.style.transform = isFlatOpen ? \"\" : HINGE_ROTATE[edge](angle);\n      flap.style.willChange = isFlatOpen || isShut ? \"\" : \"transform\";\n      content.style.opacity = \"\";\n      if (shadeRef.current) {\n        shadeRef.current.style.opacity = isFlatOpen ? \"0\" : String(shade(angle));\n      }\n      box.dataset.foldAngle = angle.toFixed(1);\n    },\n    [edge, horizontal, persp],\n  );\n\n  const motion = useFoldMotion({\n    initial: initialProgress,\n    spring,\n    speed: resolvedSpeed,\n    elementRef: boxRef,\n    onFrame: paint,\n    onSettle,\n  });\n\n  // Keep layout measurement fresh when content resizes while open or mid-fold.\n  React.useLayoutEffect(() => {\n    const content = contentRef.current;\n    if (!content) return;\n    const measure = () => {\n      fullSizeRef.current = horizontal ? content.offsetWidth : content.offsetHeight;\n      paint(\n        motion.get(),\n        window.matchMedia?.(\"(prefers-reduced-motion: reduce)\").matches ?? false,\n      );\n    };\n    measure();\n    const ro = new ResizeObserver(measure);\n    ro.observe(content);\n    return () => ro.disconnect();\n  }, [horizontal, motion, paint]);\n\n  React.useLayoutEffect(() => {\n    if (open && boxRef.current) {\n      boxRef.current.style.visibility = \"\";\n    }\n  }, [open]);\n\n  React.useEffect(() => {\n    if (progress !== undefined) {\n      motion.seek(progress);\n    } else {\n      motion.to(open ? 1 : 0);\n    }\n  }, [open, progress, motion]);\n\n  React.useEffect(() => {\n    if (!draggable || !boxRef.current) return;\n    const axis: FoldAxis = horizontal ? \"x\" : \"y\";\n    const inverted = edge === \"bottom\" || edge === \"right\";\n    return motion.bindDrag(boxRef.current, {\n      axis,\n      inverted,\n      span: () => Math.max(80, fullSizeRef.current || 180),\n      onCommit: (target) => onOpenChange?.(target === 1),\n    });\n  }, [draggable, edge, horizontal, motion, onOpenChange]);\n\n  const hidden = progress !== undefined ? progress <= 0.01 : !open;\n\n  return (\n    <div\n      ref={boxRef}\n      data-fold-primitive=\"crease\"\n      data-fold-mode=\"hinge\"\n      data-fold-edge={edge}\n      data-state={hidden ? \"closed\" : \"open\"}\n      aria-hidden={hidden || undefined}\n      inert={hidden || undefined}\n      className={cn(\"relative\", className)}\n      style={{\n        perspective: `${persp}px`,\n        perspectiveOrigin: HINGE_ORIGIN[edge],\n        ...(initialOpen\n          ? {}\n          : { [horizontal ? \"width\" : \"height\"]: 0, visibility: \"hidden\", overflow: \"hidden\" }),\n      }}\n    >\n      <div\n        ref={flapRef}\n        className={cn(\n          \"relative [backface-visibility:hidden]\",\n          horizontal ? \"h-full w-max\" : \"w-full\",\n          edge === \"bottom\" && \"absolute inset-x-0 bottom-0\",\n          edge === \"right\" && \"absolute inset-y-0 right-0\",\n          flapClassName,\n        )}\n        style={{ transformOrigin: HINGE_ORIGIN[edge] }}\n      >\n        <div ref={contentRef} className={cn(\"relative\", horizontal ? \"h-full w-max\" : \"min-w-0\")}>\n          {children}\n        </div>\n        {creaseOpacity > 0 && (\n          <div\n            ref={shadeRef}\n            aria-hidden=\"true\"\n            className=\"pointer-events-none absolute inset-0 z-10\"\n            style={{\n              opacity: initialOpen ? 0 : 1,\n              background: `linear-gradient(${SHADE_DIRECTION[edge]}, rgb(${sheet.creaseColor} / ${creaseOpacity}), rgb(${sheet.creaseColor} / ${(creaseOpacity * 0.55).toFixed(3)}))`,\n            }}\n          />\n        )}\n      </div>\n    </div>\n  );\n}\n\nfunction TurnCrease({\n  flipped,\n  axis = \"y\",\n  perspective,\n  spring,\n  speed,\n  draggable = true,\n  onFlippedChange,\n  className,\n  children,\n}: CreaseTurnProps) {\n  const sheet = useSheet();\n  const persp = perspective ?? sheet.perspective;\n  const resolvedSpeed = speed ?? (sheet.speed !== 1 ? sheet.speed : undefined);\n  const reduced = useReducedMotion();\n\n  const stageRef = React.useRef<HTMLDivElement>(null);\n  const leafRef = React.useRef<HTMLDivElement>(null);\n  const sheenRef = React.useRef<HTMLDivElement>(null);\n  const [showingBack, setShowingBack] = React.useState(flipped);\n  const showingBackRef = React.useRef(flipped);\n  // True when the turn that is about to swap faces started with focus inside the\n  // stage: the face being turned away goes `inert`, so focus is handed over.\n  const restoreFocusRef = React.useRef(false);\n\n  const paint = React.useCallback(\n    (p: number, isReduced: boolean) => {\n      const leaf = leafRef.current;\n      const sheen = sheenRef.current;\n      if (!leaf) return;\n\n      const overBack = p >= 0.5;\n      if (overBack !== showingBackRef.current) {\n        showingBackRef.current = overBack;\n        const stage = stageRef.current;\n        restoreFocusRef.current = !!stage && stage.contains(document.activeElement);\n        setShowingBack(overBack);\n      }\n\n      if (isReduced) {\n        leaf.style.transform = \"\";\n        leaf.style.willChange = \"\";\n        if (sheen) sheen.style.opacity = \"0\";\n        return;\n      }\n\n      const angle = p * 180;\n      const resting = Math.abs(p) < 1e-4 || Math.abs(p - 1) < 1e-4;\n      if (resting && p < 0.5) {\n        // Perfectly flat front: remove transform so text stays razor sharp.\n        leaf.style.transform = \"\";\n        leaf.style.willChange = \"\";\n      } else {\n        leaf.style.transform =\n          axis === \"y\" ? `rotateY(${angle.toFixed(2)}deg)` : `rotateX(${angle.toFixed(2)}deg)`;\n        leaf.style.willChange = resting ? \"\" : \"transform\";\n      }\n\n      if (sheen) {\n        // Darkest near 90deg edge-on turn, bright when flat.\n        const edgeFactor = Math.sin(Math.min(Math.PI, Math.max(0, p * Math.PI)));\n        sheen.style.opacity = (edgeFactor * 0.34).toFixed(3);\n      }\n    },\n    [axis],\n  );\n\n  const motion = useFoldMotion({\n    initial: flipped ? 1 : 0,\n    spring: { damping: 1, response: 0.44, ...spring },\n    speed: resolvedSpeed,\n    elementRef: stageRef,\n    onFrame: paint,\n  });\n\n  React.useEffect(() => {\n    motion.to(flipped ? 1 : 0);\n  }, [flipped, motion]);\n\n  React.useEffect(() => {\n    if (!draggable || !stageRef.current) return;\n    // Rotating around Y is a horizontal page turn (drag X); around X is vertical (drag Y).\n    const dragAxis: FoldAxis = axis === \"y\" ? \"x\" : \"y\";\n    return motion.bindDrag(stageRef.current, {\n      axis: dragAxis,\n      span: () =>\n        Math.max(\n          120,\n          (dragAxis === \"x\" ? stageRef.current?.clientWidth : stageRef.current?.clientHeight) ??\n            260,\n        ) * 0.72,\n      onCommit: (target) => {\n        onFlippedChange?.(target === 1);\n      },\n    });\n  }, [axis, draggable, motion, onFlippedChange]);\n\n  // After the faces swap, keep keyboard users in the card: move focus to the\n  // newly active face (its `data-fold-turn-focus` control, else first focusable).\n  React.useLayoutEffect(() => {\n    if (!restoreFocusRef.current) return;\n    restoreFocusRef.current = false;\n    const face = stageRef.current?.querySelector<HTMLElement>(\n      '[data-fold-primitive=\"face\"][data-active=\"true\"]',\n    );\n    const target =\n      face?.querySelector<HTMLElement>(\"[data-fold-turn-focus]\") ??\n      face?.querySelector<HTMLElement>(\n        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])',\n      );\n    target?.focus();\n  }, [showingBack]);\n\n  const contextValue = React.useMemo<TurnContextValue>(\n    () => ({ axis, showingBack }),\n    [axis, showingBack],\n  );\n\n  return (\n    <TurnContext.Provider value={contextValue}>\n      <div\n        ref={stageRef}\n        data-fold-primitive=\"crease\"\n        data-fold-mode=\"turn\"\n        data-flipped={flipped ? \"true\" : \"false\"}\n        className={cn(\n          \"fold-turn-stage select-none sm:select-text\",\n          draggable &&\n            (axis === \"y\"\n              ? \"touch-pan-y cursor-grab active:cursor-grabbing\"\n              : \"touch-pan-x cursor-grab active:cursor-grabbing\"),\n          className,\n        )}\n        style={{ perspective: `${persp}px` }}\n      >\n        <div\n          ref={leafRef}\n          className=\"fold-turn-leaf\"\n          style={\n            reduced\n              ? undefined\n              : flipped\n                ? { transform: axis === \"y\" ? \"rotateY(180deg)\" : \"rotateX(180deg)\" }\n                : undefined\n          }\n        >\n          {children}\n          <div\n            ref={sheenRef}\n            aria-hidden=\"true\"\n            className=\"pointer-events-none absolute inset-0 z-20\"\n            style={{\n              opacity: 0,\n              background: `linear-gradient(125deg, rgb(${sheet.creaseColor} / 0.55), transparent 55%, rgb(${sheet.creaseColor} / 0.35))`,\n            }}\n          />\n        </div>\n      </div>\n    </TurnContext.Provider>\n  );\n}\n\nexport type FaceProps = React.HTMLAttributes<HTMLDivElement> & {\n  side: \"front\" | \"back\";\n};\n\n/**\n * Primitive 3: `<Face>`.\n * One side of a turning `<Crease mode=\"turn\">`. Holds real interactive HTML,\n * selectable copy, and focusable controls. Automatically becomes `inert` and\n * `aria-hidden` when turned away past 90deg, and cross-fades cleanly under\n * `prefers-reduced-motion`.\n */\nexport function Face({ side, className, style, children, ...rest }: FaceProps) {\n  const turn = React.useContext(TurnContext);\n  const reduced = useReducedMotion();\n  const axis = turn?.axis ?? \"y\";\n  const isActive = turn ? (side === \"back\" ? turn.showingBack : !turn.showingBack) : side === \"front\";\n\n  return (\n    <div\n      data-fold-primitive=\"face\"\n      data-side={side}\n      data-axis={axis}\n      data-active={isActive ? \"true\" : \"false\"}\n      aria-hidden={!isActive || undefined}\n      inert={!isActive || undefined}\n      className={cn(\"fold-face\", className)}\n      style={{\n        ...(reduced\n          ? {\n              transform: \"none\",\n              opacity: isActive ? 1 : 0,\n              zIndex: isActive ? 1 : 0,\n              transition: \"opacity 180ms ease\",\n              pointerEvents: isActive ? \"auto\" : \"none\",\n            }\n          : {}),\n        ...style,\n      }}\n      {...rest}\n    >\n      {children}\n    </div>\n  );\n}\n",
       "type": "registry:lib"
@@ -53,12 +48,10 @@
   ],
   "cssVars": {
     "light": {
-      "fold-face": "#a62c37",
       "fold-back": "#a5c8d1",
       "fold-on-back": "#111314"
     },
     "dark": {
-      "fold-face": "#d85a47",
       "fold-back": "#86aba2",
       "fold-on-back": "#111618"
     }
@@ -66,7 +59,6 @@
   "css": {
     ":root": {
       "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
-      "--fold-nav": "var(--nav, var(--fold-surface))",
       "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
       "--fold-ink": "var(--ink, var(--foreground, #111314))",
       "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
@@ -85,18 +77,16 @@
       "--fold-shade": "var(--shade, 22 32 42)",
       "--fold-grain": "1",
       "--fold-speed": "1",
-      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
-      "--fold-seam": "var(--seam, 6px)",
-      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
-      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))",
       "--fold-sheet-dip": "rgb(var(--fold-shade) / 0.065)",
       "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
       "--fold-sheet-glint": "rgb(var(--fold-lit) / 0.08)",
-      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.3)"
+      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.3)",
+      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
     },
     ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
       "--fold-surface": "#1b2026",
-      "--fold-nav": "#171c22",
       "--fold-stage": "#242b33",
       "--fold-ink": "#efe7d8",
       "--fold-ink-muted": "#b7afa0",
@@ -139,7 +129,7 @@
         "min-width": "0",
         "border-radius": "0",
         "background-color": "var(--sheet-bg)",
-        "background-image": "linear-gradient( var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem) )",
+        "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
         "color": "var(--sheet-fg)",
         "box-shadow": "inset 1px 1px 0 var(--fold-sheet-edge, rgb(var(--fold-lit) / 0.3)), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
       },
@@ -213,122 +203,6 @@
         "--ink": "var(--fold-on-block-3)",
         "--ink-2": "color-mix(in srgb, var(--fold-on-block-3) 80%, transparent)",
         "--rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)"
-      },
-      ".fold-flap": {
-        "position": "absolute",
-        "inset": "0",
-        "width": "100%",
-        "height": "100%",
-        "overflow": "visible",
-        "visibility": "hidden",
-        "pointer-events": "none"
-      },
-      ".fold-flap polygon": {
-        "fill": "rgb(var(--fold-shade) / 0.18)"
-      },
-      ".fold-flap polygon + polygon": {
-        "fill": "var(--fold-flap, var(--fold-back))",
-        "stroke": "rgb(var(--fold-shade) / 0.55)",
-        "stroke-width": "1",
-        "stroke-linejoin": "round"
-      },
-      ".fold-flap polygon + polygon + polygon": {
-        "fill": "rgb(var(--fold-shade) / 0.06)",
-        "stroke": "none"
-      },
-      ".fold-leaf": {
-        "position": "absolute",
-        "left": "0",
-        "right": "0",
-        "top": "100%",
-        "height": "var(--fold-leaf, 4.5rem)",
-        "transform-origin": "top",
-        "transform-style": "preserve-3d"
-      },
-      ".fold-leaf[data-dir=\"up\"]": {
-        "top": "auto",
-        "bottom": "100%",
-        "transform-origin": "bottom"
-      },
-      ".fold-leaf[data-dir=\"right\"]": {
-        "transform-origin": "left"
-      },
-      ".fold-leaf[data-dir=\"left\"]": {
-        "transform-origin": "right"
-      },
-      ".fold-leaf-face, .fold-leaf-back": {
-        "position": "absolute",
-        "inset": "0",
-        "backface-visibility": "hidden",
-        "border": "1px solid var(--fold-ink)"
-      },
-      ".fold-leaf-face": {
-        "background": "var(--fold-surface)",
-        "color": "var(--fold-ink)"
-      },
-      ".fold-leaf-back": {
-        "background": "var(--fold-back)",
-        "transform": "rotateX(180deg)"
-      },
-      ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
-        "transform": "rotateY(180deg)"
-      },
-      ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
-        "border-top-width": "0"
-      },
-      ".fold-leaf[data-dir=\"up\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
-        "border-bottom-width": "0"
-      },
-      ".fold-leaf-face::after, .fold-leaf-back::after, .fold-pleat-panel::after": {
-        "content": "\"\"",
-        "position": "absolute",
-        "inset": "0",
-        "background": "rgb(var(--fold-shade))",
-        "opacity": "var(--dim, 0)",
-        "pointer-events": "none"
-      },
-      ".fold-pleats": {
-        "position": "relative",
-        "perspective": "1100px"
-      },
-      ".fold-pleat-panel": {
-        "position": "absolute",
-        "inset-inline": "0",
-        "top": "0",
-        "height": "var(--fold-panel, 4rem)",
-        "display": "flex",
-        "align-items": "center",
-        "gap": "1.5rem",
-        "padding-inline": "1.5rem",
-        "transform-origin": "top",
-        "background": "var(--fold-surface)",
-        "border-inline": "1px solid var(--fold-ink)"
-      },
-      ".fold-turn-stage": {
-        "position": "relative",
-        "display": "grid",
-        "perspective": "1100px"
-      },
-      ".fold-turn-leaf": {
-        "position": "relative",
-        "display": "grid",
-        "width": "100%",
-        "transform-style": "preserve-3d"
-      },
-      ".fold-face": {
-        "grid-area": "1 / 1",
-        "position": "relative",
-        "display": "grid",
-        "min-width": "0",
-        "width": "100%",
-        "backface-visibility": "hidden",
-        "-webkit-backface-visibility": "hidden"
-      },
-      ".fold-face[data-axis=\"y\"][data-side=\"back\"]": {
-        "transform": "rotateY(180deg)"
-      },
-      ".fold-face[data-axis=\"x\"][data-side=\"back\"]": {
-        "transform": "rotateX(180deg)"
       },
       ".fold-overlay-scroll": {
         "overscroll-behavior": "contain"
