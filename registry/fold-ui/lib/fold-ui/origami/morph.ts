@@ -352,6 +352,8 @@ export type EvaluatedPanel = {
   area3d: number;
   /** The only side a viewer can see, when the other is pressed against paper (see `ShownFace`). */
   outward?: 1 | -1;
+  /** Which side of `pose[2]` layers increase along, when the stack turns with the panel (see `ShownFace`). */
+  stack?: 1 | -1;
   /** One of a run of equal pleats, listed in order along the sheet. */
   pleat?: boolean;
   /** How its own sheet is printed and seen, where that is not the same for the whole frame. */
@@ -4123,6 +4125,7 @@ export function evaluateSheet(
         foldAmount: foldAmt,
         area3d: a3,
         outward: s?.outward,
+        stack: s?.stack,
         pleat: s?.pleat,
       });
     }

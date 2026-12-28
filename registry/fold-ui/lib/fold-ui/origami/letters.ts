@@ -357,6 +357,7 @@ export function compileLetters(
           foldAmount: panel.foldAmount,
           area3d: panel.area3d * k * k,
           outward: panel.outward,
+          stack: panel.stack,
           pleat: panel.pleat,
           sheet: lookOf(panel.sheet ?? frame),
           marked: panel.marked?.map((crease) => crease.map(([x, y]) => [x * k, y * k]) as Joint),
