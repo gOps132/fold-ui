@@ -39,17 +39,25 @@ html:root[data-landing] {
 .d-head-bar { position: sticky; top: 0; z-index: 6; background: var(--paper); }
 .d-brand { position: relative; display: inline-block; }
 .d-brand i { position: absolute; left: 0; top: 50%; width: 1.625rem; height: 1.625rem; margin-top: -0.6875rem; }
+.d-crease-mark { display: inline-block; width: 1.25rem; height: 1.25rem; margin-inline-end: 0.5rem; vertical-align: -0.2em; background: linear-gradient(90deg, #a62c37 25%, #7f202a 0 50%, #a62c37 0 75%, #7f202a 0); clip-path: polygon(10% 0, 35% 6%, 60% 0, 90% 6%, 100% 50%, 90% 100%, 60% 94%, 35% 100%, 10% 94%, 20% 50%); }
 .d-brand span { display: inline-block; }
 .d-link[aria-current="page"] { color: var(--accent); }
 @media (max-width: 51.99rem) {
   .d-head { flex-wrap: wrap; column-gap: 0.75rem; }
   .d-head nav { gap: 0.75rem; }
+  /* The docked mark parks beside the name; keep that room free of the nav. */
+  .d-brand:has(i[data-dock]) { margin-inline-end: 2.25rem; }
   .d-head nav .d-link { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; }
 }
-@media (max-width: 22.9375rem) {
-  .d-head nav { gap: 0.375rem; font-size: 0.875rem; }
-}
-/* No room beside the name: the mark parks above it, and the name stays put. */
+/* One line down to 320px: the name, the room for its mark, then the nav. */
 @media (max-width: 26rem) {
-  .d-brand i { top: auto; bottom: 100%; margin-top: 0; }
+  .d-head { column-gap: 0.5rem; }
+  .d-head nav { gap: 0.5rem; font-size: 0.8125rem; }
+  .d-brand { font-size: 1rem; }
+}
+@media (max-width: 22.9375rem) {
+  .d-head.d-wrap { width: calc(100% - 1.25rem); }
+  .d-head { column-gap: 0.25rem; }
+  .d-head nav { gap: 0.25rem; font-size: 0.75rem; }
+  .d-head nav .d-link:first-child { margin-inline-end: 0.25rem; }
 }

@@ -148,7 +148,8 @@ function painter(el: HTMLCanvasElement) {
   for (const [kind, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
     const s = gl.createShader(kind)!;
     gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(prog, s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "shader");
+    // A driver that cannot build the shader keeps the page's still; throwing would take the page down.
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s) ?? "shader"); return null; }
   }
   gl.linkProgram(prog); gl.useProgram(prog);
   const at = (n: string) => gl.getUniformLocation(prog, n);
@@ -277,8 +278,7 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
       if (!dockAt) { slotRect = null; way = 0; return; }
       const r = dockAt.getBoundingClientRect();
       slotRect = { left: r.left, top: r.top, width: r.width, height: r.height };
-      // The name makes way only for a mark that parks beside it; on narrow phones it parks above.
-      way = dockAt.offsetTop >= 0 ? MARK + 10 : 0;
+      way = MARK + 10; // the name makes way for the mark that parks beside it
     };
 
     const ink = (p: Print) => picture(p.text, p.ground, p.paper, p.back, FIBRE, ...size, area);
@@ -307,7 +307,11 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
       size = [Math.round(wide * fine), Math.round(tall * fine)];
       area = { w: W * 0.84 * fine, h: (label - head) * 0.72 * fine, y: ((label - head) / 2) * fine };
       const first = ink(left);
-      if (!gl) { el.getContext("2d")?.drawImage(first, (W - wide) / 2 * d, head * d, wide * d, tall * d); return; }
+      if (!gl) {
+        const flat = el.getContext("2d");
+        if (flat) { flat.drawImage(first, (W - wide) / 2 * d, head * d, wide * d, tall * d); box.dataset.painted = ""; }
+        return;
+      }
       gl.print(first, 0);
       gl.print(ink(rights[turn % rights.length]), 1);
       if (n !== N || m !== M) {
@@ -510,6 +514,7 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
       }
       midVec[0] = goX; midVec[1] = goY; midVec[2] = 0;
       gl!.paint(data, W, H, Math.hypot(wide, tall) * 0.62 * size1, midVec, clamp(fresh.x), mark, leftRgb, rightsRgb[turn % rightsRgb.length]);
+      box.dataset.painted = ""; // the CSS still under the canvas can go
       frame = busy ? requestAnimationFrame(draw) : 0;
     };
     const wake = () => {
@@ -530,7 +535,8 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
     const down = () => { if (!still) { grip.to = 1; wake(); } };
     const up = () => { grip.to = 0; wake(); };
     const scroll = () => {
-      if (still) { el.style.transform = `translateY(${-scrollY}px)`; return; }
+      // A still picture scrolls with the page; only the live sheet stays put and folds.
+      if (still || !gl) { el.style.transform = `translateY(${-scrollY}px)`; return; }
       const v = clamp((scrollY - H * 0.03) / (H * 0.85));
       if (v === shut) return;
       shut = away.to = v;
@@ -541,11 +547,6 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
       dock.to = held ? 1 : near * near * 0.08;
       leanY.to = held ? (1 - near) * 9 : 0; leanX.to = 0;
       if (v > 0.02) lens.to = 0;
-      // The label clears before the packet flies up, so the packet can pass in front of everything.
-      if (labelEl) {
-        labelEl.style.opacity = String(1 - smooth((v - 0.12) / 0.26));
-        labelEl.style.visibility = v > 0.38 ? "hidden" : "";
-      }
       wake();
     };
     // The parked mark reaches for a pointer that comes close, and springs back when it goes.
@@ -572,6 +573,8 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
       send(-now, p.x, p.y);
     };
 
+    const lost = () => { delete box.dataset.painted; };
+    el.addEventListener("webglcontextlost", lost);
     setup();
     if (!still && gl) { pack.to = 1; begin = window.setTimeout(() => { pack.to = 0; if (!held || dock.x < 0.9) wake(); }, 250); send(1, 0, 1, 1500); }
     scroll();
@@ -584,6 +587,7 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       cancelAnimationFrame(frame); clearTimeout(begin); clearTimeout(later); seen.disconnect();
+      el.removeEventListener("webglcontextlost", lost); delete box.dataset.painted;
       for (const k in on) box.removeEventListener(k, on[k] as EventListener);
       removeEventListener("scroll", scroll); removeEventListener("pointermove", attract);
       document.removeEventListener("visibilitychange", onVisibility);

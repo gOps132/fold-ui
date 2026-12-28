@@ -357,3 +357,80 @@ test("Pleats pauses rAF when tab is hidden, reuses VBO via bufferSubData, skips 
     raf.restore();
   }
 });
+
+async function withPleats(run, { before } = {}) {
+  const raf = installRafHarness();
+  const env = installCanvasAndEnv();
+  try {
+    globalThis.scrollY = 0;
+    before?.();
+    const box = await render(h(Fixture));
+    await run({ box, raf, hero: box.querySelector(".d-pleats"), label: box.querySelector(".d-label") });
+  } finally {
+    await cleanup();
+    env.restore();
+    raf.restore();
+  }
+}
+
+const scrollTo = async (y) => {
+  globalThis.scrollY = y;
+  await React.act(async () => {
+    window.dispatchEvent(new window.Event("scroll"));
+  });
+};
+
+test("the headline stays in the hero after the paper folds away, so the hero is never blank", () =>
+  withPleats(async ({ raf, label }) => {
+    await scrollTo(420);
+    await raf.step(300);
+    assert.notEqual(label.style.visibility, "hidden");
+    assert.notEqual(label.style.opacity, "0");
+  }));
+
+test("the hero keeps its still until the paper is really drawn, and gets it back if the context is lost", () =>
+  withPleats(async ({ box, raf, hero }) => {
+    assert.equal(hero.hasAttribute("data-painted"), false);
+    await raf.step(1);
+    assert.equal(hero.hasAttribute("data-painted"), true);
+    box.querySelector("canvas").dispatchEvent(new window.Event("webglcontextlost"));
+    assert.equal(hero.hasAttribute("data-painted"), false);
+  }));
+
+test("a shader that fails to build leaves the still in place instead of breaking the page", () => {
+  let getContext;
+  return withPleats(
+    async ({ raf, hero }) => {
+      await raf.step(2);
+      assert.equal(hero.hasAttribute("data-painted"), false);
+    },
+    {
+      before: () => {
+        getContext = window.HTMLCanvasElement.prototype.getContext;
+        window.HTMLCanvasElement.prototype.getContext = function (type) {
+          // A canvas that handed out WebGL2 refuses a 2D context afterwards.
+          if (type !== "webgl2") return null;
+          return { ...getContext.call(this, type), getShaderParameter: () => false, getShaderInfoLog: () => "bad" };
+        };
+      },
+    },
+  );
+});
+
+test("without WebGL the flat still scrolls away with the page instead of covering it", () => {
+  let getContext;
+  return withPleats(
+    async ({ box }) => {
+      await scrollTo(420);
+      assert.equal(box.querySelector("canvas").style.transform, "translateY(-420px)");
+    },
+    {
+      before: () => {
+        getContext = window.HTMLCanvasElement.prototype.getContext;
+        window.HTMLCanvasElement.prototype.getContext = function (type) {
+          return type === "webgl2" ? null : getContext.call(this, type);
+        };
+      },
+    },
+  );
+});
