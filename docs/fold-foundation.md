@@ -3236,7 +3236,7 @@ export default function Demo() {
 
 ### Corner crease (`Crease mode="corner"`)
 
-Turns one or more equal-leg right triangles 0 to 180 degrees about their 45 degree diagonal onto the sheet, tip pointing inward. The vacated corner shows whatever sits behind the sheet, while `children` remain live HTML on the body and are never duplicated into the turning corner. Included in `fold-primitives`.
+Turns one or more equal-leg right triangles 0 to 180 degrees about their 45 degree diagonal onto the sheet, tip pointing inward. The vacated corner shows whatever sits behind the sheet, while `children` remain live HTML on the body and are never duplicated into the turning corner. When four 50% corners lie flat over a square sheet, the fully covered body is hidden and marked `inert` and `aria-hidden` until the first frame of opening; a partly covered body stays reachable. Included in `fold-primitives`.
 
 ```sh
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-primitives.json

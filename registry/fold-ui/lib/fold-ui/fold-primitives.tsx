@@ -11,6 +11,7 @@ import {
 } from "./paper";
 import {
   clampSpeed,
+  setElementInert,
   useFoldMotion,
   useReducedMotion,
   type FoldAxis,
@@ -781,6 +782,15 @@ function TurnCrease({
   );
 }
 
+function hasAllFourCorners(corners: readonly CornerPosition[]): boolean {
+  return (
+    corners.includes("top-left") &&
+    corners.includes("top-right") &&
+    corners.includes("bottom-left") &&
+    corners.includes("bottom-right")
+  );
+}
+
 function CornerCrease({
   mode: _mode,
   corner = "top-right",
@@ -801,7 +811,11 @@ function CornerCrease({
   const sheet = useSheet();
   const persp = perspective ?? sheet.perspective;
   const resolvedSpeed = speed ?? (sheet.speed !== 1 ? sheet.speed : undefined);
-  const corners = React.useMemo(() => normalizeCorners(corner), [corner]);
+  const cornersKey = normalizeCorners(corner).join(",");
+  const corners = React.useMemo(
+    () => cornersKey.split(",") as CornerPosition[],
+    [cornersKey],
+  );
   const clipExpr = React.useMemo(
     () => cornerBodyClipPath(corners, "var(--fold-corner-size, var(--fold-corner-ssr-size, 0px))"),
     [corners],
@@ -815,11 +829,23 @@ function CornerCrease({
   // and rest attribute after mount.
   const [mountSnapshot] = React.useState(() => {
     const p = clamp01(progress ?? (open ? 1 : 0));
+    const isFlatOpen = p >= 1 - CORNER_FLAT_EPS;
+    const isFlatClosed = p <= CORNER_FLAT_EPS;
+    const fullyCovered =
+      isFlatClosed && hasAllFourCorners(corners) && ssrPct !== null && ssrPct >= 50;
+    let initialBodyStyle: React.CSSProperties | undefined;
+    if (!isFlatOpen) {
+      const base =
+        ssrPct !== null ? ssrPercentageMaskStyle(corners, ssrPct) : { clipPath: clipExpr };
+      initialBodyStyle = fullyCovered ? { ...base, visibility: "hidden" } : base;
+    }
     return {
       progress: p,
       isClosedState: progress !== undefined ? progress <= 0.5 : !open,
-      isFlatOpen: p >= 1 - CORNER_FLAT_EPS,
-      isFlatClosed: p <= CORNER_FLAT_EPS,
+      isFlatOpen,
+      isFlatClosed,
+      fullyCovered,
+      initialBodyStyle,
       angle: (1 - p) * 180,
       showingBack: p < 0.5,
     };
@@ -868,14 +894,10 @@ function CornerCrease({
       const meetsY = measured && h > 0 && legPx * 2 >= h;
       const fullyCovered =
         isFlatClosed &&
-        meetsX &&
-        meetsY &&
-        cornerSet.has("top-left") &&
-        cornerSet.has("top-right") &&
-        cornerSet.has("bottom-left") &&
-        cornerSet.has("bottom-right");
+        hasAllFourCorners(corners) &&
+        (measured ? meetsX && meetsY : ssrPct !== null && ssrPct >= 50);
 
-      if (measured) {
+      if (measured || isFlatOpen) {
         body.style.maskImage = "";
         body.style.webkitMaskImage = "";
         body.style.maskComposite = "";
@@ -888,6 +910,7 @@ function CornerCrease({
 
       body.style.clipPath = isFlatOpen ? "" : clipExpr;
       body.style.visibility = fullyCovered ? "hidden" : "";
+      setElementInert(body, fullyCovered);
       root.dataset.state = clamped <= 0.5 ? "closed" : "open";
       root.dataset.foldAngle = isReduced ? "0" : angle.toFixed(1);
 
@@ -981,7 +1004,7 @@ function CornerCrease({
         }
       }
     },
-    [clipExpr, corners, creaseOpacity],
+    [clipExpr, corners, creaseOpacity, ssrPct],
   );
 
   const motion = useFoldMotion({
@@ -1062,12 +1085,6 @@ function CornerCrease({
 
   const needsProbe =
     typeof size === "string" && !/^-?\d*\.?\d+(%|px|r?em)?$/i.test(size.trim());
-
-  const initialBodyStyle = React.useMemo<React.CSSProperties | undefined>(() => {
-    if (mountSnapshot.isFlatOpen) return undefined;
-    if (ssrPct !== null) return ssrPercentageMaskStyle(corners, ssrPct);
-    return { clipPath: clipExpr };
-  }, [mountSnapshot.isFlatOpen, ssrPct, corners, clipExpr]);
 
   const initialStageStyle = React.useMemo<React.CSSProperties>(
     () => ({
@@ -1153,7 +1170,9 @@ function CornerCrease({
       <div
         ref={bodyRef}
         className="fold-corner-body"
-        style={initialBodyStyle}
+        aria-hidden={mountSnapshot.fullyCovered || undefined}
+        inert={mountSnapshot.fullyCovered || undefined}
+        style={mountSnapshot.initialBodyStyle}
       >
         {children}
       </div>

@@ -235,6 +235,46 @@ test("Crease mode=corner does not paint destination state before next rAF on tog
     assert.equal(body.style.clipPath, midClip, "mid-fold reversal must not clear body clip before rAF");
     assert.deepEqual(mutations, [], `mid-fold reversal must not mutate paint-owned styles/attrs before rAF, got: ${JSON.stringify(mutations)}`);
     mo.disconnect();
+
+    // Also test closed -> open from flat closed rest, BEFORE next rAF: stays visually closed!
+    await cleanup();
+    queued.splice(0);
+    function ClosedHarness() {
+      const [open, setOpen] = React.useState(false);
+      return h(
+        "div",
+        null,
+        h("button", { type: "button", id: "toggle-closed", onClick: () => setOpen((v) => !v) }, "Toggle"),
+        h(
+          Crease,
+          {
+            mode: "corner",
+            corner: "top-right",
+            size: "40px",
+            open,
+            "data-test-width": "160",
+            "data-test-height": "160",
+          },
+          h(Sheet, null, "Body"),
+        ),
+      );
+    }
+    const closedBox = await render(h(ClosedHarness));
+    const closedRoot = closedBox.querySelector('[data-fold-mode="corner"]');
+    const closedBody = closedRoot.querySelector(".fold-corner-body");
+    const closedLeaf = closedRoot.querySelector(".fold-corner-leaf");
+    const closedBack = closedLeaf.querySelector('[data-side="back"]');
+    const beforeClip = closedBody.style.clipPath;
+    assert.equal(closedRoot.getAttribute("data-state"), "closed");
+    assert.equal(closedLeaf.style.visibility, "");
+    assert.equal(closedBack.style.visibility, "");
+    assert.ok(beforeClip.includes("polygon("), "closed corner must clip body at rest");
+
+    await click(closedBox.querySelector("#toggle-closed"));
+    assert.equal(closedRoot.getAttribute("data-state"), "closed", "closed -> open must not jump data-state before first rAF");
+    assert.equal(closedLeaf.style.visibility, "", "closed -> open must not hide leaf before first rAF");
+    assert.equal(closedBack.style.visibility, "", "closed -> open must not hide back face before first rAF");
+    assert.equal(closedBody.style.clipPath, beforeClip, "closed -> open must not clear body clip before first rAF");
   } finally {
     globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;
     globalThis.cancelAnimationFrame = window.cancelAnimationFrame = origCancel;
@@ -412,4 +452,299 @@ test("Crease mode=corner calls onSettle when transitioning open to closed", asyn
   await click(box.querySelector("#toggle"));
   await wait(350);
   assert.ok(settled.includes(0), `expected settle at 0, got ${JSON.stringify(settled)}`);
+});
+
+test("Crease mode=corner interrupted reduced-motion fade continues from live opacity", async () => {
+  setReducedMotion(true);
+  const queued = [];
+  const origRaf = globalThis.requestAnimationFrame;
+  const origCancel = globalThis.cancelAnimationFrame;
+  let nextId = 1;
+  globalThis.requestAnimationFrame = window.requestAnimationFrame = (fn) => {
+    const id = nextId++;
+    queued.push({ id, fn });
+    return id;
+  };
+  globalThis.cancelAnimationFrame = window.cancelAnimationFrame = (id) => {
+    const idx = queued.findIndex((q) => q.id === id);
+    if (idx >= 0) queued.splice(idx, 1);
+  };
+
+  try {
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return h(
+        "div",
+        null,
+        h("button", { type: "button", id: "toggle", onClick: () => setOpen((v) => !v) }, "Toggle"),
+        h(
+          Crease,
+          {
+            mode: "corner",
+            corner: "top-right",
+            size: "40px",
+            open,
+            "data-test-width": "160",
+            "data-test-height": "160",
+          },
+          h(Sheet, null, "Card"),
+        ),
+      );
+    }
+
+    const box = await render(h(Harness));
+    const front = box.querySelector('[data-side="front"]');
+    const back = box.querySelector('[data-side="back"]');
+
+    // Start reduced-motion fade closed (0) -> open (1).
+    await click(box.querySelector("#toggle"));
+    let now = performance.now();
+    for (let i = 0; i < 3; i++) {
+      now += 16;
+      const batch = queued.splice(0);
+      for (const item of batch) item.fn(now);
+    }
+    const midFrontOp = Number.parseFloat(front.style.opacity);
+    const midBackOp = Number.parseFloat(back.style.opacity);
+    assert.ok(midFrontOp > 0.1 && midFrontOp < 0.9, `expected mid front opacity, got ${midFrontOp}`);
+    assert.ok(midFrontOp + midBackOp >= 0.95, `combined opacity must be >= 0.95, got ${midFrontOp + midBackOp}`);
+
+    // Interrupt back to closed (0): opacity must continue smoothly from current opacity.
+    await click(box.querySelector("#toggle"));
+    now += 16;
+    const batch = queued.splice(0);
+    for (const item of batch) item.fn(now);
+    const nextFrontOp = Number.parseFloat(front.style.opacity);
+    const nextBackOp = Number.parseFloat(back.style.opacity);
+    assert.ok(
+      Math.abs(nextFrontOp - midFrontOp) < 0.25 && nextFrontOp < midFrontOp,
+      `front opacity must continue smoothly from ${midFrontOp}, got ${nextFrontOp}`,
+    );
+    assert.ok(
+      Math.abs(nextBackOp - midBackOp) < 0.25 && nextBackOp > midBackOp,
+      `back opacity must continue smoothly from ${midBackOp}, got ${nextBackOp}`,
+    );
+  } finally {
+    globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;
+    globalThis.cancelAnimationFrame = window.cancelAnimationFrame = origCancel;
+  }
+});
+
+test("Crease mode=corner freezes initialBodyStyle across size changes, clears mask when unmeasured+open, and keeps ResizeObserver stable for inline corner arrays", async () => {
+  // 1. Inline corner={[...]} array across parent re-renders must NOT rebuild ResizeObserver.
+  let roCreated = 0;
+  let roDisconnected = 0;
+  const OrigRO = globalThis.ResizeObserver;
+  class SpyRO {
+    constructor(cb) {
+      roCreated += 1;
+      this.cb = cb;
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {
+      roDisconnected += 1;
+    }
+  }
+  globalThis.ResizeObserver = window.ResizeObserver = SpyRO;
+
+  try {
+    function InlineHarness() {
+      const [tick, setTick] = React.useState(0);
+      const [size, setSize] = React.useState("30%");
+      const [open, setOpen] = React.useState(false);
+      return h(
+        "div",
+        null,
+        h("button", { type: "button", id: "rerender", onClick: () => setTick((t) => t + 1) }, `R:${tick}`),
+        h("button", { type: "button", id: "resize", onClick: () => setSize("40%") }, "Resize"),
+        h("button", { type: "button", id: "open", onClick: () => setOpen(true) }, "Open"),
+        h(
+          Crease,
+          {
+            mode: "corner",
+            corner: ["top-left", "bottom-right"],
+            size,
+            open,
+            "data-test-width": "160",
+            "data-test-height": "160",
+          },
+          h(Sheet, null, `Body ${tick}`),
+        ),
+      );
+    }
+
+    const box = await render(h(InlineHarness));
+    assert.equal(roCreated, 1, "expected 1 ResizeObserver on mount");
+    assert.equal(roDisconnected, 0);
+
+    await click(box.querySelector("#rerender"));
+    await click(box.querySelector("#rerender"));
+    assert.equal(roCreated, 1, "inline corner array on parent re-render must not rebuild ResizeObserver");
+    assert.equal(roDisconnected, 0, "inline corner array on parent re-render must not disconnect ResizeObserver");
+
+    // 2. Changing size after mount must NOT cause React to re-write SSR mask onto body.
+    const body = box.querySelector(".fold-corner-body");
+    assert.equal(body.style.maskImage, "", "measured body should have no SSR mask");
+    await click(box.querySelector("#resize"));
+    assert.equal(body.style.maskImage, "", "size change after mount must not rewrite SSR mask onto body");
+    assert.equal(body.style.webkitMaskImage, "", "size change after mount must not rewrite webkitMaskImage onto body");
+  } finally {
+    globalThis.ResizeObserver = window.ResizeObserver = OrigRO;
+  }
+
+  // 3. Unmeasured corner (0x0 dimensions) starting closed with % size clears SSR mask when flat open.
+  await cleanup();
+  const origW = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth");
+  const origH = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+  Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: () => 0 });
+  Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => 0 });
+  try {
+    function UnmeasuredHarness() {
+      const [progress, setProgress] = React.useState(0);
+      const [size, setSize] = React.useState("25%");
+      return h(
+        "div",
+        null,
+        h("button", { type: "button", id: "half", onClick: () => setProgress(0.5) }, "Half"),
+        h("button", { type: "button", id: "grow", onClick: () => setSize("35%") }, "Grow"),
+        h("button", { type: "button", id: "open", onClick: () => setProgress(1) }, "Open"),
+        h(
+          Crease,
+          {
+            mode: "corner",
+            corner: "top-right",
+            size,
+            open: progress === 1,
+            progress,
+          },
+          h(Sheet, null, "Unmeasured"),
+        ),
+      );
+    }
+    const box = await render(h(UnmeasuredHarness));
+    const body = box.querySelector(".fold-corner-body");
+    const initialMask = body.style.maskImage || body.style.webkitMaskImage;
+    assert.ok(
+      initialMask.includes("linear-gradient"),
+      "unmeasured closed percentage corner starts with SSR mask",
+    );
+    await click(box.querySelector("#half"));
+    await click(box.querySelector("#grow"));
+    assert.equal(
+      body.style.maskImage || body.style.webkitMaskImage,
+      initialMask,
+      "size change after mount must not rewrite frozen initialBodyStyle mask",
+    );
+    await click(box.querySelector("#open"));
+    assert.equal(body.style.maskImage, "", "unmeasured corner must clear maskImage when flat open");
+    assert.equal(body.style.webkitMaskImage, "", "unmeasured corner must clear webkitMaskImage when flat open");
+  } finally {
+    if (origW) Object.defineProperty(HTMLElement.prototype, "offsetWidth", origW);
+    if (origH) Object.defineProperty(HTMLElement.prototype, "offsetHeight", origH);
+  }
+});
+
+test("Crease mode=corner marks fully covered 4x50% body inert + aria-hidden + hidden on SSR and client, restores on first opening frame, and keeps partly covered body reachable", async () => {
+  const allFour = ["top-left", "top-right", "bottom-left", "bottom-right"];
+
+  // 1. SSR output for fully covered 4x50% closed vs partly covered.
+  const coveredHtml = renderToStaticMarkup(
+    h(
+      Crease,
+      { mode: "corner", corner: allFour, size: "50%", open: false },
+      h(Sheet, null, h("button", { type: "button" }, "Hidden")),
+    ),
+  );
+  assert.match(coveredHtml, /class="fold-corner-body"[^>]*aria-hidden="true"/, "SSR fully covered body must have aria-hidden=true");
+  assert.match(coveredHtml, /class="fold-corner-body"[^>]*inert/, "SSR fully covered body must be inert");
+  assert.match(coveredHtml, /class="fold-corner-body"[^>]*visibility:hidden/, "SSR fully covered body must have visibility:hidden");
+
+  const partialHtml = renderToStaticMarkup(
+    h(
+      Crease,
+      { mode: "corner", corner: allFour, size: "25%", open: false },
+      h(Sheet, null, h("button", { type: "button" }, "Reachable")),
+    ),
+  );
+  assert.ok(!/class="fold-corner-body"[^>]*inert/.test(partialHtml), "partly covered SSR body must stay reachable");
+  assert.ok(!/class="fold-corner-body"[^>]*aria-hidden="true"/.test(partialHtml), "partly covered SSR body must not be aria-hidden");
+
+  // 2. Client: fully covered square sheet is inert + aria-hidden + hidden, and restores on first frame of opening.
+  const queued = [];
+  const origRaf = globalThis.requestAnimationFrame;
+  const origCancel = globalThis.cancelAnimationFrame;
+  let nextId = 1;
+  globalThis.requestAnimationFrame = window.requestAnimationFrame = (fn) => {
+    const id = nextId++;
+    queued.push({ id, fn });
+    return id;
+  };
+  globalThis.cancelAnimationFrame = window.cancelAnimationFrame = (id) => {
+    const idx = queued.findIndex((q) => q.id === id);
+    if (idx >= 0) queued.splice(idx, 1);
+  };
+
+  try {
+    function SquareHarness() {
+      const [open, setOpen] = React.useState(false);
+      return h(
+        "div",
+        null,
+        h("button", { type: "button", id: "open", onClick: () => setOpen(true) }, "Open"),
+        h(
+          Crease,
+          {
+            mode: "corner",
+            corner: allFour,
+            size: "50%",
+            open,
+            "data-test-width": "145",
+            "data-test-height": "145",
+          },
+          h(Sheet, null, h("button", { type: "button", id: "inside" }, "Inside")),
+        ),
+      );
+    }
+
+    const box = await render(h(SquareHarness));
+    const body = box.querySelector(".fold-corner-body");
+    assert.equal(body.style.visibility, "hidden");
+    assert.ok(body.hasAttribute("inert"), "fully covered body must be inert");
+    assert.equal(body.getAttribute("aria-hidden"), "true", "fully covered body must be aria-hidden");
+
+    // Toggle open: still hidden/inert before rAF; restored on first opening frame!
+    await click(box.querySelector("#open"));
+    assert.ok(body.hasAttribute("inert"), "must remain inert before first opening frame");
+    const firstNow = performance.now() + 16;
+    const batch = queued.splice(0);
+    for (const item of batch) item.fn(firstNow);
+    assert.equal(body.style.visibility, "", "visibility must restore on first opening frame");
+    assert.ok(!body.hasAttribute("inert"), "inert must clear on first opening frame");
+    assert.equal(body.getAttribute("aria-hidden"), null, "aria-hidden must clear on first opening frame");
+
+    // 3. Non-square 200x100 sheet with 4x50% corners is only partly covered: must stay reachable!
+    await cleanup();
+    const rectBox = await render(
+      h(
+        Crease,
+        {
+          mode: "corner",
+          corner: allFour,
+          size: "50%",
+          open: false,
+          "data-test-width": "200",
+          "data-test-height": "100",
+        },
+        h(Sheet, null, h("button", { type: "button", id: "inside-rect" }, "Reachable")),
+      ),
+    );
+    const rectBody = rectBox.querySelector(".fold-corner-body");
+    assert.equal(rectBody.style.visibility, "", "non-square 4x50% body is only partly covered and must stay visible");
+    assert.ok(!rectBody.hasAttribute("inert"), "non-square 4x50% body must not be inert");
+    assert.equal(rectBody.getAttribute("aria-hidden"), null, "non-square 4x50% body must not be aria-hidden");
+  } finally {
+    globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;
+    globalThis.cancelAnimationFrame = window.cancelAnimationFrame = origCancel;
+  }
 });
