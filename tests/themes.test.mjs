@@ -1,14 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import colors from "dictionary-of-colour-combinations/colors.json" with { type: "json" };
 import { THEMES, contrast, themeCss, tokens, bookColours } from "../lib/themes.ts";
 
-const source = JSON.parse(readFileSync(new URL("../lib/wada/combinations.json", import.meta.url)));
+const plate = (id) => colors.filter((colour) => colour.combinations.includes(Number(id)));
 
 test("the switch lists every dye from the paired Wada plates", () => {
   for (const theme of THEMES) {
     const palette = bookColours(theme.id);
-    const sourceColours = [...source.combinations[theme.id], ...source.combinations[theme.companion]];
+    const sourceColours = [...plate(theme.id), ...plate(theme.companion)];
     const dyes = new Set(palette.map((c) => c.hex));
     assert.ok(dyes.size >= 5, theme.name);
     const { tokens: t } = tokens(theme);
@@ -17,6 +18,75 @@ test("the switch lists every dye from the paired Wada plates", () => {
       assert.ok(dyes.has(value), `${theme.name}: ${role} missing from switch`);
       assert.ok(sourceColours.some((c) => c.hex === value), `${theme.name}: ${role} missing from plates`);
     }
+  }
+});
+
+test("the seven themes resolve to the colours they have today", () => {
+  const expected = {
+    "221": [
+      ["Black", "#111314"],
+      ["Carmine Red", "#a62c37"],
+      ["Neutral Gray", "#b6bfc1"],
+      ["Ivory Buff", "#ebd3a2"],
+      ["Light Glaucous Blue", "#a5c8d1"],
+      ["Green Blue", "#099197"],
+    ],
+    "117": [
+      ["Carmine", "#cc1236"],
+      ["Black", "#111314"],
+      ["Calamine BLue", "#78cdd0"],
+      ["Seashell Pink", "#fdd4bd"],
+      ["Hermosa Pink", "#f9c1ce"],
+    ],
+    "177": [
+      ["Pale Burnt Lake", "#802626"],
+      ["Buffy Citrine", "#96874d"],
+      ["Grayish Lavender - A", "#b5b1d8"],
+      ["Pale Lemon Yellow", "#ffefae"],
+      ["Corinthian Pink", "#f8b6ba"],
+      ["Warm Gray", "#a1a39a"],
+    ],
+    "219": [
+      ["Dusky Green", "#004f46"],
+      ["Jasper Red", "#eb5324"],
+      ["Chromium Green", "#719470"],
+      ["Glaucous Green", "#b4cdc2"],
+      ["Seashell Pink", "#fdd4bd"],
+      ["Citron Yellow", "#b2b73e"],
+    ],
+    "212": [
+      ["Pompeian Red", "#ab2439"],
+      ["Orange Citrine", "#986f2d"],
+      ["Salvia Blue", "#97acc8"],
+      ["Pale King's Blue", "#a7d4e4"],
+      ["Sulpher Yellow", "#f5ecc2"],
+    ],
+    "211": [
+      ["Deep Indigo", "#051230"],
+      ["Apricot Orange", "#f68c50"],
+      ["Green Blue", "#099197"],
+      ["Nile Blue", "#bce4e5"],
+      ["Olive Buff", "#c1c494"],
+      ["Olive Yellow", "#a6a159"],
+    ],
+    "307": [
+      ["Cotinga Purple", "#501345"],
+      ["Aconite Violet", "#a36aa5"],
+      ["Grayish Lavender - A", "#b5b1d8"],
+      ["Turquoise Green", "#b5decc"],
+      ["Light Pinkish Cinnamon", "#fcc79b"],
+      ["Lemon Yellow", "#f8ed43"],
+    ],
+  };
+
+  assert.deepEqual(THEMES.map((theme) => theme.id), ["221", "117", "177", "219", "212", "211", "307"]);
+  assert.deepEqual(Object.keys(expected).sort(), [...THEMES.map((theme) => theme.id)].sort());
+  for (const theme of THEMES) {
+    assert.deepEqual(
+      bookColours(theme.id).map(({ name, hex }) => [name, hex]),
+      expected[theme.id],
+      theme.name,
+    );
   }
 });
 

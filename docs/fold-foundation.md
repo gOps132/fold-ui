@@ -99,6 +99,19 @@ Override appearance globally, per section, or per `<Sheet>` using props or CSS c
 | `--fold-grain` | `1` (`0` to `1`) | SVG paper fibre texture opacity |
 | `--fold-speed` | `1` (`0.25` to `4`) | Motion speed multiplier for springs and transitions |
 
+To use colours from Sanzo Wada's combinations, read them from the `dictionary-of-colour-combinations` package and set the four paper variables. `--fold-crease` takes an `R G B` triplet so creases can vary alpha.
+
+```ts
+import colours from "dictionary-of-colour-combinations/colors.json" with { type: "json" };
+
+const colour = (name: string) => colours.find((entry) => entry.name === name)!;
+const root = document.documentElement.style;
+root.setProperty("--fold-face", colour("Carmine Red").hex);
+root.setProperty("--fold-back", colour("Light Glaucous Blue").hex);
+root.setProperty("--fold-on-back", colour("Black").hex);
+root.setProperty("--fold-crease", colour("Black").rgb.join(" "));
+```
+
 ---
 
 ## 5. Real HTML, Accessibility, and Lifecycle Guarantees

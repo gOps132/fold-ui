@@ -3,8 +3,8 @@
  * change lib/themes.ts and run `pnpm themes`.
  *
  * Palettes inspired by Sanzo Wada, "A Dictionary of Color Combinations",
- * Vol. 1. Book values come from lib/wada/combinations.json
- * (MIT, Matt DesLauriers).
+ * Vol. 1. Book values come from the dictionary-of-colour-combinations
+ * package, colors.json (MIT, Matt DesLauriers).
  *   221 + 178 Lacquer            Black #111314, Carmine Red #a62c37, Neutral Gray #b6bfc1, Ivory Buff #ebd3a2, Light Glaucous Blue #a5c8d1, Green Blue #099197
  *   117 + 176 Camellia           Carmine #cc1236, Black #111314, Calamine BLue #78cdd0, Seashell Pink #fdd4bd, Hermosa Pink #f9c1ce
  *   177 + 169 Autumn mist        Pale Burnt Lake #802626, Buffy Citrine #96874d, Grayish Lavender - A #b5b1d8, Pale Lemon Yellow #ffefae, Corinthian Pink #f8b6ba, Warm Gray #a1a39a
