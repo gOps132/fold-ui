@@ -7,7 +7,7 @@ import { FoldDrawer } from "@/registry/fold-ui/fold-drawer/fold-drawer";
 import { DEFAULT_THEME, STORAGE_KEY, THEMES, THEME_IDS, bookColours } from "@/lib/themes";
 
 /** Runs before first paint so a saved theme never flashes the default. */
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});if(t&&${JSON.stringify(THEME_IDS)}.indexOf(t)>-1)document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;
+export const THEME_SCRIPT = `(function(){try{var d=document.documentElement,p=location.pathname,t=localStorage.getItem(${JSON.stringify(STORAGE_KEY)});if(t&&${JSON.stringify(THEME_IDS)}.indexOf(t)>-1)d.setAttribute("data-theme",t);if(p==="/"||p==="/fixtures/components-index")d.setAttribute("data-landing","")}catch(e){}})()`;
 
 /** An inline script React does not warn about: it only runs from the server HTML. */
 export function ThemeScript() {

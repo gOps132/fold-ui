@@ -244,9 +244,8 @@
 /* ---- portaled panels ----
    Panels go to the body, outside the face, so they are matched by their own class.
    This sheet stays loaded after a client navigation, so they match only while the
-   landing is shown: a route that is left stays in the DOM with display: none.
-   :where() adds no specificity. */
-:where(body:has(.d-landing:not([style*="display: none"]))) {
+   landing is active (marked on <html> via data-landing). :where() adds no specificity. */
+:where(html[data-landing] body) {
   .fold-ctx-list { width: 17rem; max-width: calc(100vw - 1.5rem); --fold-leaf: 4rem; }
   .fold-ctx-item, .fold-menubar-item, .fold-crumb-menu-item { font-family: var(--d-serif); font-size: 1.25rem; }
   .fold-ctx-label, .fold-menubar-label, .fold-ctx-shortcut, .fold-menubar-shortcut { font-family: var(--d-sans); font-size: 0.875rem; }

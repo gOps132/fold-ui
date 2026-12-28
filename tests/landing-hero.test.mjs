@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test, { afterEach } from "node:test";
 import { cleanup, React, render, window } from "./helpers/dom.mjs";
 
@@ -59,4 +60,17 @@ test("components section renders a visible level-2 heading wired to the section"
   assert.ok(!heading.classList.contains("sr-only"), "components heading should be visible");
   assert.ok(heading.id, "components heading should have an id");
   assert.equal(section.getAttribute("aria-labelledby"), heading.id);
+});
+
+test("Showcase marks documentElement with data-landing while mounted and cleans it up on unmount", async () => {
+  assert.equal(window.document.documentElement.hasAttribute("data-landing"), false);
+  await render(h(Showcase));
+  assert.equal(window.document.documentElement.hasAttribute("data-landing"), true);
+  await cleanup();
+  assert.equal(window.document.documentElement.hasAttribute("data-landing"), false);
+
+  for (const rel of ["../app/paper.css", "../app/_landing/stage.css"]) {
+    const css = readFileSync(new URL(rel, import.meta.url), "utf8");
+    assert.doesNotMatch(css, /:has\(\.d-landing/, `${rel} should not use document-wide :has(.d-landing)`);
+  }
 });
