@@ -378,8 +378,10 @@ export function useFoldMotion({
   const springConfigRef = React.useRef<SpringConfig>({ ...settle, ...spring });
   const speedRef = React.useRef<number | undefined>(speed);
   const elementRefRef = React.useRef<React.RefObject<Element | null> | undefined>(elementRef);
+  const hasRangeRef = React.useRef<boolean>(range !== undefined);
   const rangeRef = React.useRef<readonly [number, number]>(range ?? [0, 1]);
-  const targetRef = React.useRef<number>(initial);
+  const targetRef = React.useRef<number | null>(null);
+  const animatingRef = React.useRef<boolean>(false);
 
   React.useLayoutEffect(() => {
     onFrameRef.current = onFrame;
@@ -387,6 +389,7 @@ export function useFoldMotion({
     springConfigRef.current = { ...settle, ...spring };
     speedRef.current = speed;
     elementRefRef.current = elementRef;
+    hasRangeRef.current = range !== undefined;
     rangeRef.current = range ?? [0, 1];
   });
 
@@ -404,8 +407,12 @@ export function useFoldMotion({
         (val) => {
           const reduced = prefersReducedMotion();
           onFrameRef.current(val, reduced);
-          const [min, max] = rangeRef.current;
-          if (val === targetRef.current || val === min || val === max) {
+          if (hasRangeRef.current) {
+            if (animatingRef.current && val === targetRef.current) {
+              animatingRef.current = false;
+              onSettleRef.current?.(val);
+            }
+          } else if (val === 0 || val === 1) {
             onSettleRef.current?.(val);
           }
         },
@@ -417,15 +424,18 @@ export function useFoldMotion({
 
   React.useEffect(() => {
     return () => {
+      animatingRef.current = false;
       springRef.current?.stop();
     };
   }, []);
 
   const to = React.useCallback(
     (target: number, override?: Partial<SpringConfig> & { velocity?: number }) => {
-      const [min, max] = rangeRef.current;
-      const clamped = Math.min(max, Math.max(min, target));
+      const clamped = hasRangeRef.current
+        ? Math.min(rangeRef.current[1], Math.max(rangeRef.current[0], target))
+        : clamp01(target);
       targetRef.current = clamped;
+      animatingRef.current = true;
       const s = ensureSpring();
       if (prefersReducedMotion()) {
         s.to(clamped, { damping: 1, response: FADE_MS / 1000, velocity: 0 });
@@ -445,6 +455,8 @@ export function useFoldMotion({
 
   const seek = React.useCallback(
     (value: number) => {
+      animatingRef.current = false;
+      targetRef.current = null;
       const s = ensureSpring();
       s.set(value);
     },
@@ -456,6 +468,8 @@ export function useFoldMotion({
   }, [initial]);
 
   const stop = React.useCallback(() => {
+    animatingRef.current = false;
+    targetRef.current = null;
     springRef.current?.stop();
   }, []);
 
