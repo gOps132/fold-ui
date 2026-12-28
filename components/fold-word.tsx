@@ -34,23 +34,23 @@ export function FoldWord({
 
     const look = () => {
       frame = 0;
-      if (!inView || !visible) return;
+      if (!visible) return;
       const fold = now();
       if (fold) {
         offered = offersUnfold(fold, before, offered);
         before = fold.progress;
         setUnfolds(offered);
-        if (fold.animating) frame = requestAnimationFrame(look);
+        if (fold.animating && inView) frame = requestAnimationFrame(look);
       }
     };
 
     const wake = () => {
-      if (!inView || !visible || frame) return;
+      if (!visible || frame) return;
       frame = requestAnimationFrame(look);
     };
     scheduleRef.current = wake;
     wakeRef.current = () => {
-      if (!inView || !visible) return;
+      if (!visible) return;
       stop();
       look();
     };

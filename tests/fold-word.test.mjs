@@ -218,12 +218,18 @@ test("FoldWord wakes on foldstep, foldreport, and subscribe notifications withou
     assert.equal(visibleWord(), "Unfold");
     assert.equal(raf.pending(), 0, "resting after foldstep schedules zero rAFs");
 
-    // Programmatic unfold (e.g. Unfold all) notifies via subscribe -> updates to Fold without a user click on the button.
-    state = { progress: 0, max: 1, animating: false };
+    // Programmatic unfold (e.g. Unfold all while sidebar is scrolled so FoldWord is off-screen) notifies via subscribe -> updates to Fold without polling.
+    await io.emit(false);
+    state = { progress: 0.9, max: 1, animating: true };
     await React.act(async () => {
       listeners.forEach((fn) => fn());
     });
-    assert.equal(raf.pending(), 1, "subscribe notification wakes FoldWord");
+    assert.equal(raf.pending(), 1, "subscribe notification wakes FoldWord even when scrolled out of view");
+    await raf.flushOne();
+    assert.equal(visibleWord(), "Fold");
+    assert.equal(raf.pending(), 0, "off-screen FoldWord does not start continuous rAF polling");
+    await io.emit(true);
+    state = { progress: 0, max: 1, animating: false };
     await raf.flushOne();
     assert.equal(visibleWord(), "Fold");
     assert.equal(raf.pending(), 0, "resting after subscribe notification schedules zero rAFs");
