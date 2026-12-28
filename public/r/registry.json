@@ -1200,6 +1200,19 @@
           ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
             "border-bottom": "0"
           },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-corner-rest=\"closed\"][data-seam-right=\"shared\"] > .fold-corner-back": {
+            "right": "-1px",
+            "clip-path": "polygon(calc(100% - 1px) 0, 100% 1px, 100% 100%, 0 100%)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-corner-rest=\"closed\"][data-seam-bottom=\"shared\"] > .fold-corner-back": {
+            "bottom": "-1px",
+            "clip-path": "polygon(100% 0, 100% 100%, 1px 100%, 0 calc(100% - 1px))"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-corner-rest=\"closed\"][data-seam-right=\"shared\"][data-seam-bottom=\"shared\"] > .fold-corner-back": {
+            "right": "-1px",
+            "bottom": "-1px",
+            "clip-path": "polygon(calc(100% - 1px) 0, 100% 1px, 100% 100%, 1px 100%, 0 calc(100% - 1px))"
+          },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 100% 0, 100% 100%)"
           },
@@ -1213,6 +1226,10 @@
           ".fold-corner-leaf[data-fold-corner=\"top-right\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
             "border-bottom": "0"
           },
+          ".fold-corner-leaf[data-fold-corner=\"top-right\"][data-corner-rest=\"closed\"][data-seam-bottom=\"shared\"] > .fold-corner-back": {
+            "bottom": "-1px",
+            "clip-path": "polygon(0 0, 100% calc(100% - 1px), calc(100% - 1px) 100%, 0 100%)"
+          },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)"
           },
@@ -1225,6 +1242,10 @@
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"][data-seam-right=\"shared\"] > .fold-corner-back::after": {
             "border-right": "0"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"bottom-left\"][data-corner-rest=\"closed\"][data-seam-right=\"shared\"] > .fold-corner-back": {
+            "right": "-1px",
+            "clip-path": "polygon(0 0, 100% 0, 100% calc(100% - 1px), calc(100% - 1px) 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-front": {
             "clip-path": "polygon(100% 0, 100% 100%, 0 100%)"
@@ -1244,10 +1265,11 @@
           },
           ".fold-corner-crease": {
             "position": "absolute",
-            "inset": "0",
+            "top": "0",
+            "left": "0",
             "z-index": "2",
-            "width": "100%",
-            "height": "100%",
+            "width": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
+            "height": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
             "overflow": "visible",
             "pointer-events": "none"
           },
@@ -19275,6 +19297,19 @@
           ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
             "border-bottom": "0"
           },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-corner-rest=\"closed\"][data-seam-right=\"shared\"] > .fold-corner-back": {
+            "right": "-1px",
+            "clip-path": "polygon(calc(100% - 1px) 0, 100% 1px, 100% 100%, 0 100%)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-corner-rest=\"closed\"][data-seam-bottom=\"shared\"] > .fold-corner-back": {
+            "bottom": "-1px",
+            "clip-path": "polygon(100% 0, 100% 100%, 1px 100%, 0 calc(100% - 1px))"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-corner-rest=\"closed\"][data-seam-right=\"shared\"][data-seam-bottom=\"shared\"] > .fold-corner-back": {
+            "right": "-1px",
+            "bottom": "-1px",
+            "clip-path": "polygon(calc(100% - 1px) 0, 100% 1px, 100% 100%, 1px 100%, 0 calc(100% - 1px))"
+          },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 100% 0, 100% 100%)"
           },
@@ -19288,6 +19323,10 @@
           ".fold-corner-leaf[data-fold-corner=\"top-right\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
             "border-bottom": "0"
           },
+          ".fold-corner-leaf[data-fold-corner=\"top-right\"][data-corner-rest=\"closed\"][data-seam-bottom=\"shared\"] > .fold-corner-back": {
+            "bottom": "-1px",
+            "clip-path": "polygon(0 0, 100% calc(100% - 1px), calc(100% - 1px) 100%, 0 100%)"
+          },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)"
           },
@@ -19300,6 +19339,10 @@
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"][data-seam-right=\"shared\"] > .fold-corner-back::after": {
             "border-right": "0"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"bottom-left\"][data-corner-rest=\"closed\"][data-seam-right=\"shared\"] > .fold-corner-back": {
+            "right": "-1px",
+            "clip-path": "polygon(0 0, 100% 0, 100% calc(100% - 1px), calc(100% - 1px) 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-front": {
             "clip-path": "polygon(100% 0, 100% 100%, 0 100%)"
@@ -19319,10 +19362,11 @@
           },
           ".fold-corner-crease": {
             "position": "absolute",
-            "inset": "0",
+            "top": "0",
+            "left": "0",
             "z-index": "2",
-            "width": "100%",
-            "height": "100%",
+            "width": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
+            "height": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
             "overflow": "visible",
             "pointer-events": "none"
           },
@@ -27008,6 +27052,19 @@
           ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
             "border-bottom": "0"
           },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-corner-rest=\"closed\"][data-seam-right=\"shared\"] > .fold-corner-back": {
+            "right": "-1px",
+            "clip-path": "polygon(calc(100% - 1px) 0, 100% 1px, 100% 100%, 0 100%)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-corner-rest=\"closed\"][data-seam-bottom=\"shared\"] > .fold-corner-back": {
+            "bottom": "-1px",
+            "clip-path": "polygon(100% 0, 100% 100%, 1px 100%, 0 calc(100% - 1px))"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-corner-rest=\"closed\"][data-seam-right=\"shared\"][data-seam-bottom=\"shared\"] > .fold-corner-back": {
+            "right": "-1px",
+            "bottom": "-1px",
+            "clip-path": "polygon(calc(100% - 1px) 0, 100% 1px, 100% 100%, 1px 100%, 0 calc(100% - 1px))"
+          },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 100% 0, 100% 100%)"
           },
@@ -27021,6 +27078,10 @@
           ".fold-corner-leaf[data-fold-corner=\"top-right\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
             "border-bottom": "0"
           },
+          ".fold-corner-leaf[data-fold-corner=\"top-right\"][data-corner-rest=\"closed\"][data-seam-bottom=\"shared\"] > .fold-corner-back": {
+            "bottom": "-1px",
+            "clip-path": "polygon(0 0, 100% calc(100% - 1px), calc(100% - 1px) 100%, 0 100%)"
+          },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)"
           },
@@ -27033,6 +27094,10 @@
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"][data-seam-right=\"shared\"] > .fold-corner-back::after": {
             "border-right": "0"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"bottom-left\"][data-corner-rest=\"closed\"][data-seam-right=\"shared\"] > .fold-corner-back": {
+            "right": "-1px",
+            "clip-path": "polygon(0 0, 100% 0, 100% calc(100% - 1px), calc(100% - 1px) 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-front": {
             "clip-path": "polygon(100% 0, 100% 100%, 0 100%)"
@@ -27052,10 +27117,11 @@
           },
           ".fold-corner-crease": {
             "position": "absolute",
-            "inset": "0",
+            "top": "0",
+            "left": "0",
             "z-index": "2",
-            "width": "100%",
-            "height": "100%",
+            "width": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
+            "height": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
             "overflow": "visible",
             "pointer-events": "none"
           },
