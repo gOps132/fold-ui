@@ -3,8 +3,13 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Sheet, useSheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
-import { clamp01 } from "@/registry/fold-ui/lib/fold-ui/paper";
-import { useFoldMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { clamp01, shade } from "@/registry/fold-ui/lib/fold-ui/paper";
+import {
+  assignRef,
+  renderFoldTrigger,
+  setElementInert,
+  useFoldMotion,
+} from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 export type FoldBoxLidState = "closed" | "open" | "off";
 export type FoldBoxHinge = "top" | "bottom" | "left" | "right";
@@ -195,24 +200,6 @@ function lidInsideBackface(hinge: FoldBoxHinge): string {
   return hinge === "left" || hinge === "right" ? "rotateY(180deg)" : "rotateX(180deg)";
 }
 
-function assignRef<T>(ref: React.Ref<T> | undefined, node: T | null) {
-  if (typeof ref === "function") ref(node);
-  else if (ref && typeof ref === "object") {
-    (ref as React.MutableRefObject<T | null>).current = node;
-  }
-}
-
-function setAttrInert(el: HTMLElement | null, inert: boolean) {
-  if (!el) return;
-  if (inert) {
-    el.setAttribute("inert", "");
-    el.setAttribute("aria-hidden", "true");
-  } else {
-    el.removeAttribute("inert");
-    el.removeAttribute("aria-hidden");
-  }
-}
-
 export type FoldBoxProps = Omit<React.ComponentPropsWithoutRef<"div">, "children"> & {
   /** Controlled lid state: `"closed"`, `"open"` (hinged 180deg), or `"off"` (lifted and laid beside). */
   lidState?: FoldBoxLidState;
@@ -269,26 +256,31 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
     React.useState<FoldBoxLidState>(defaultLidState);
   const isControlled = controlledState !== undefined;
   const lidState = isControlled ? controlledState : uncontrolledState;
-  const lidStateRef = React.useRef(lidState);
-  const prevProgressRef = React.useRef<number>(lidStateToProgress(lidState));
-  const targetProgressRef = React.useRef<number>(lidStateToProgress(lidState));
-  const prevStateRef = React.useRef<FoldBoxLidState>(lidState);
-
-  if (lidStateRef.current !== lidState) {
-    prevStateRef.current = lidStateRef.current;
-    prevProgressRef.current = lidStateToProgress(lidStateRef.current);
-    targetProgressRef.current = lidStateToProgress(lidState);
-    lidStateRef.current = lidState;
-  }
 
   const contentId = React.useId();
   const depth = Math.max(4, Math.round(Number.isFinite(rawDepth) ? rawDepth : 24));
   const resolvedSpeed = speed ?? (sheet.speed !== 1 ? sheet.speed : undefined);
-  const initialProgress = lidStateToProgress(lidState);
+
+  // Freeze mount-time snapshot so React never overwrites paint()-owned styles or attributes on toggle/re-render.
+  const [mountSnapshot] = React.useState(() => ({
+    lidState,
+    progress: lidStateToProgress(lidState),
+    showingInside: lidState === "open",
+    isExpanded: lidState !== "closed",
+  }));
+
+  const lidStateRef = React.useRef<FoldBoxLidState>(mountSnapshot.lidState);
+  const lastTargetRef = React.useRef<number>(mountSnapshot.progress);
+  const didMountPaintRef = React.useRef(false);
+  const boxSizeRef = React.useRef<{ width: number; height: number }>({
+    width: 240,
+    height: 160,
+  });
 
   const rootRef = React.useRef<HTMLDivElement>(null);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const lidRef = React.useRef<HTMLDivElement>(null);
+  const ghostRef = React.useRef<HTMLDivElement>(null);
   const outsideRef = React.useRef<HTMLDivElement>(null);
   const insideRef = React.useRef<HTMLDivElement>(null);
   const shadeOutsideRef = React.useRef<HTMLDivElement>(null);
@@ -319,11 +311,33 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
     }
   }, []);
 
+  const measureBox = React.useCallback(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const rect = body.getBoundingClientRect();
+    if (rect.width > 1 && rect.height > 1) {
+      boxSizeRef.current = { width: rect.width, height: rect.height };
+    }
+  }, []);
+
+  React.useLayoutEffect(() => {
+    measureBox();
+    const body = bodyRef.current;
+    if (!body) return;
+    if (typeof ResizeObserver === "function") {
+      const ro = new ResizeObserver(() => measureBox());
+      ro.observe(body);
+      return () => ro.disconnect();
+    }
+    window.addEventListener("resize", measureBox);
+    return () => window.removeEventListener("resize", measureBox);
+  }, [measureBox]);
+
   const paint = React.useCallback(
     (p: number, isReduced: boolean) => {
       const root = rootRef.current;
-      const body = bodyRef.current;
       const lidEl = lidRef.current;
+      const ghostEl = ghostRef.current;
       const outsideEl = outsideRef.current;
       const insideEl = insideRef.current;
       const content = contentRef.current;
@@ -333,47 +347,129 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
       root.dataset.foldProgress = clamped.toFixed(4);
 
       if (isReduced) {
-        const fromP = prevProgressRef.current;
-        const toP = targetProgressRef.current;
-        const span = toP - fromP;
-        const u = Math.abs(span) < 1e-4 ? 1 : clamp01((clamped - fromP) / span);
-        const showingTarget = u >= 0.5;
-        const activeState = showingTarget ? lidStateRef.current : prevStateRef.current;
-        const alpha =
-          Math.abs(span) < 1e-4
-            ? 1
-            : showingTarget
-              ? (u - 0.5) * 2
-              : 1 - u * 2;
-        const showingInside = activeState === "open";
-        const covered = lidStateRef.current === "closed" || activeState === "closed";
-
-        if (covered) handFocusToTriggerIfInside();
-        setAttrInert(content, covered);
-
-        lidEl.dataset.lidRest = activeState;
         lidEl.style.transform = "";
         lidEl.style.willChange = "";
-        lidEl.style.opacity = alpha.toFixed(3);
-        lidEl.style.zIndex = activeState === "closed" ? "4" : "3";
-
-        outsideEl.style.transform = "none";
-        insideEl.style.transform = "none";
-        outsideEl.style.visibility = showingInside ? "hidden" : "";
-        outsideEl.style.opacity = showingInside ? "0" : "1";
-        insideEl.style.visibility = showingInside ? "" : "hidden";
-        insideEl.style.opacity = showingInside ? "1" : "0";
-        setAttrInert(outsideEl, showingInside);
-        setAttrInert(insideEl, !showingInside);
-
+        outsideEl.style.transform = "";
+        insideEl.style.transform = "";
         if (shadeOutsideRef.current) shadeOutsideRef.current.style.opacity = "0";
         if (shadeInsideRef.current) shadeInsideRef.current.style.opacity = "0";
+
+        if (clamped <= -1 + EPS) {
+          const covered = lidStateRef.current === "closed";
+          if (covered) handFocusToTriggerIfInside();
+          setElementInert(content, covered);
+          lidEl.removeAttribute("data-reduced-fade");
+          lidEl.dataset.lidRest = "open";
+          lidEl.style.opacity = "";
+          lidEl.style.zIndex = "3";
+          outsideEl.style.visibility = "hidden";
+          outsideEl.style.opacity = "0";
+          insideEl.style.visibility = "";
+          insideEl.style.opacity = "1";
+          setElementInert(outsideEl, true);
+          setElementInert(insideEl, false);
+          if (ghostEl) {
+            ghostEl.style.visibility = "hidden";
+            ghostEl.style.opacity = "0";
+          }
+          return;
+        }
+
+        if (Math.abs(clamped) <= EPS) {
+          handFocusToTriggerIfInside();
+          setElementInert(content, true);
+          lidEl.removeAttribute("data-reduced-fade");
+          lidEl.dataset.lidRest = "closed";
+          lidEl.style.opacity = "";
+          lidEl.style.zIndex = "4";
+          outsideEl.style.visibility = "";
+          outsideEl.style.opacity = "1";
+          insideEl.style.visibility = "hidden";
+          insideEl.style.opacity = "0";
+          setElementInert(outsideEl, false);
+          setElementInert(insideEl, true);
+          if (ghostEl) {
+            ghostEl.style.visibility = "hidden";
+            ghostEl.style.opacity = "0";
+          }
+          return;
+        }
+
+        if (clamped >= 1 - EPS) {
+          const covered = lidStateRef.current === "closed";
+          if (covered) handFocusToTriggerIfInside();
+          setElementInert(content, covered);
+          lidEl.removeAttribute("data-reduced-fade");
+          lidEl.dataset.lidRest = "off";
+          lidEl.style.opacity = "";
+          lidEl.style.zIndex = "3";
+          outsideEl.style.visibility = "";
+          outsideEl.style.opacity = "1";
+          insideEl.style.visibility = "hidden";
+          insideEl.style.opacity = "0";
+          setElementInert(outsideEl, false);
+          setElementInert(insideEl, true);
+          if (ghostEl) {
+            ghostEl.style.visibility = "hidden";
+            ghostEl.style.opacity = "0";
+          }
+          return;
+        }
+
+        if (clamped < 0) {
+          // Cross-fade directly between closed (outside at box) and open (inside beside hinge).
+          const t = -clamped;
+          const showingInside = t >= 0.5;
+          const covered = lidStateRef.current === "closed" || !showingInside;
+          if (covered) handFocusToTriggerIfInside();
+          setElementInert(content, covered);
+
+          lidEl.dataset.reducedFade = "open-closed";
+          lidEl.dataset.lidRest = showingInside ? "open" : "closed";
+          lidEl.style.opacity = "";
+          lidEl.style.zIndex = "4";
+          outsideEl.style.visibility = "";
+          insideEl.style.visibility = "";
+          outsideEl.style.opacity = (1 - t).toFixed(3);
+          insideEl.style.opacity = t.toFixed(3);
+          setElementInert(outsideEl, showingInside);
+          setElementInert(insideEl, !showingInside);
+          if (ghostEl) {
+            ghostEl.style.visibility = "hidden";
+            ghostEl.style.opacity = "0";
+          }
+          return;
+        }
+
+        // Cross-fade directly between closed (plain ghost over box) and off (outside beside box).
+        const t = clamped;
+        const covered = lidStateRef.current === "closed" || t < 0.5;
+        if (covered) handFocusToTriggerIfInside();
+        setElementInert(content, covered);
+
+        lidEl.removeAttribute("data-reduced-fade");
+        lidEl.dataset.lidRest = "off";
+        lidEl.style.opacity = t.toFixed(3);
+        lidEl.style.zIndex = "4";
+        outsideEl.style.visibility = "";
+        outsideEl.style.opacity = "1";
+        insideEl.style.visibility = "hidden";
+        insideEl.style.opacity = "0";
+        setElementInert(outsideEl, false);
+        setElementInert(insideEl, true);
+        if (ghostEl) {
+          ghostEl.style.visibility = "";
+          ghostEl.style.opacity = (1 - t).toFixed(3);
+        }
         return;
       }
 
-      const rect = body?.getBoundingClientRect();
-      const width = rect && rect.width > 1 ? rect.width : 240;
-      const height = rect && rect.height > 1 ? rect.height : 160;
+      if (ghostEl) {
+        ghostEl.style.visibility = "hidden";
+        ghostEl.style.opacity = "0";
+      }
+
+      const { width, height } = boxSizeRef.current;
       const frame = computeBoxFrame(clamped, {
         hinge,
         depth,
@@ -384,10 +480,11 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
 
       const covered = lidStateRef.current === "closed" || frame.contentCovered;
       if (covered) handFocusToTriggerIfInside();
-      setAttrInert(content, covered);
-      setAttrInert(outsideEl, frame.showingInside);
-      setAttrInert(insideEl, !frame.showingInside);
+      setElementInert(content, covered);
+      setElementInert(outsideEl, frame.showingInside);
+      setElementInert(insideEl, !frame.showingInside);
 
+      lidEl.removeAttribute("data-reduced-fade");
       lidEl.style.opacity = "";
 
       if (frame.rest !== null) {
@@ -402,11 +499,11 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
           outsideEl.style.transform = "";
           insideEl.style.visibility = "";
           insideEl.style.opacity = "1";
-          insideEl.style.transform = "none";
+          insideEl.style.transform = "";
         } else {
           outsideEl.style.visibility = "";
           outsideEl.style.opacity = "1";
-          outsideEl.style.transform = "none";
+          outsideEl.style.transform = "";
           insideEl.style.visibility = "hidden";
           insideEl.style.opacity = "0";
           insideEl.style.transform = "";
@@ -432,14 +529,15 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
         insideEl.style.opacity = "";
         insideEl.style.transform = lidInsideBackface(hinge);
 
-        const edgeShade = (Math.sin((frame.angle * Math.PI) / 180) * 0.28).toFixed(3);
+        const angleFromFlat = frame.angle <= 90 ? frame.angle : 180 - frame.angle;
+        const edgeShade = (shade(angleFromFlat) * 0.28).toFixed(3);
         if (shadeOutsideRef.current) shadeOutsideRef.current.style.opacity = edgeShade;
         if (shadeInsideRef.current) shadeInsideRef.current.style.opacity = edgeShade;
       } else {
         lidEl.style.transform = `translate3d(${frame.tx.toFixed(2)}px, ${frame.ty.toFixed(2)}px, ${frame.z.toFixed(2)}px)`;
         outsideEl.style.visibility = "";
         outsideEl.style.opacity = "1";
-        outsideEl.style.transform = "none";
+        outsideEl.style.transform = "";
         insideEl.style.visibility = "hidden";
         insideEl.style.opacity = "0";
         insideEl.style.transform = "";
@@ -452,7 +550,7 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
   );
 
   const motion = useFoldMotion({
-    initial: initialProgress,
+    initial: mountSnapshot.progress,
     range: BOX_RANGE,
     spring: { damping: 1, response: 0.44 },
     speed: resolvedSpeed,
@@ -460,73 +558,66 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
     onFrame: paint,
   });
 
-  // Hand focus back immediately when closing so focus is never trapped inside an inert tree.
+  // Sync lidStateRef outside render and hand focus back immediately when closing.
   React.useLayoutEffect(() => {
+    lidStateRef.current = lidState;
     if (lidState === "closed") {
       handFocusToTriggerIfInside();
-      setAttrInert(contentRef.current, true);
+      setElementInert(contentRef.current, true);
     }
   }, [lidState, handFocusToTriggerIfInside]);
 
   React.useEffect(() => {
-    motion.to(lidStateToProgress(lidState));
+    const nextTarget = lidStateToProgress(lidState);
+    if (nextTarget === lastTargetRef.current) return;
+    lastTargetRef.current = nextTarget;
+    motion.to(nextTarget);
   }, [lidState, motion]);
 
-  // Repaint if hinge or depth changes while resting.
+  // Repaint only if hinge or depth changes after mount.
   React.useLayoutEffect(() => {
+    if (!didMountPaintRef.current) {
+      didMountPaintRef.current = true;
+      return;
+    }
     paint(
       motion.get(),
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
     );
   }, [motion, paint]);
 
-  const isExpanded = lidState !== "closed";
-  const initialShowingInside = lidState === "open";
+  const initialStyles = React.useMemo(() => {
+    return {
+      lid: { zIndex: mountSnapshot.lidState === "closed" ? 4 : 3 } as React.CSSProperties,
+      outside: (mountSnapshot.showingInside
+        ? { visibility: "hidden", opacity: 0 }
+        : { opacity: 1 }) as React.CSSProperties,
+      inside: (mountSnapshot.showingInside
+        ? { opacity: 1 }
+        : { visibility: "hidden", opacity: 0 }) as React.CSSProperties,
+      ghost: { visibility: "hidden", opacity: 0 } as React.CSSProperties,
+    };
+  }, [mountSnapshot]);
 
-  const renderTrigger = () => {
-    if (trigger === undefined || trigger === null) return null;
-    if (
-      React.isValidElement<Record<string, unknown>>(trigger) &&
-      (trigger.type === "button" || typeof trigger.type !== "string")
-    ) {
-      const childProps = trigger.props;
-      const childRef = childProps.ref as React.Ref<HTMLElement> | undefined;
-      const childOnClick = childProps.onClick as
-        | ((e: React.MouseEvent<HTMLElement>) => void)
-        | undefined;
-      return React.cloneElement(trigger, {
-        ...childProps,
-        ref: (node: HTMLElement | null) => {
-          triggerRef.current = node;
-          assignRef(childRef, node);
-        },
-        "data-slot": "box-trigger",
-        "data-lid-state": lidState,
-        "aria-expanded": isExpanded,
-        "aria-controls": contentId,
-        onClick: (event: React.MouseEvent<HTMLElement>) => {
-          childOnClick?.(event);
-          if (!event.defaultPrevented) toggle();
-        },
-      });
-    }
-    return (
-      <button
-        ref={(node) => {
-          triggerRef.current = node;
-        }}
-        type="button"
-        data-slot="box-trigger"
-        data-lid-state={lidState}
-        aria-expanded={isExpanded}
-        aria-controls={contentId}
-        className="fold-box-trigger"
-        onClick={toggle}
-      >
-        {trigger}
-      </button>
-    );
-  };
+  const initialShadeStyle = React.useMemo<React.CSSProperties>(
+    () => ({ opacity: 0, backgroundColor: `rgb(${sheet.creaseColor})` }),
+    [sheet.creaseColor],
+  );
+
+  const isExpanded = lidState !== "closed";
+  const hasCustomTrigger = trigger !== undefined && trigger !== null;
+  const renderedTrigger = hasCustomTrigger
+    ? renderFoldTrigger({
+        trigger,
+        triggerRef,
+        slot: "box-trigger",
+        className: "fold-box-trigger",
+        expanded: isExpanded,
+        controlsId: contentId,
+        onToggle: toggle,
+        dataAttributes: { "data-lid-state": lidState },
+      })
+    : null;
 
   const rootVars: React.CSSProperties = {
     ...(grain === undefined ? {} : { "--fold-grain": clamp01(grain) }),
@@ -546,14 +637,12 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
       data-fold-component="box"
       data-lid-state={lidState}
       data-hinge={hinge}
-      data-fold-progress={initialProgress.toFixed(4)}
+      data-fold-progress={mountSnapshot.progress.toFixed(4)}
       className={cn("fold-box", className)}
       style={rootVars}
       {...rest}
     >
-      {trigger !== undefined && trigger !== null && (
-        <div className="fold-box-controls">{renderTrigger()}</div>
-      )}
+      {hasCustomTrigger && <div className="fold-box-controls">{renderedTrigger}</div>}
 
       <div className="fold-box-stage" data-hinge={hinge}>
         <div
@@ -578,8 +667,8 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
                 id={contentId}
                 data-slot="box-content"
                 data-lid-state={lidState}
-                aria-hidden={!isExpanded || undefined}
-                inert={!isExpanded || undefined}
+                aria-hidden={!mountSnapshot.isExpanded || undefined}
+                inert={!mountSnapshot.isExpanded || undefined}
                 className="fold-box-content"
               >
                 {children}
@@ -588,29 +677,27 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
           </div>
 
           <div
+            ref={ghostRef}
+            aria-hidden="true"
+            className="fold-box-reduced-ghost"
+            style={initialStyles.ghost}
+          />
+
+          <div
             ref={lidRef}
             data-slot="box-lid"
             data-hinge={hinge}
-            data-lid-rest={lidState}
+            data-lid-rest={mountSnapshot.lidState}
             className="fold-box-lid"
-            style={{ zIndex: lidState === "closed" ? 4 : 3 }}
-            onClick={(event) => {
-              if (lidState === "closed" && !event.defaultPrevented) {
-                setLidState("open");
-              }
-            }}
+            style={initialStyles.lid}
           >
             <div
               ref={outsideRef}
               data-side="outside"
-              aria-hidden={initialShowingInside || undefined}
-              inert={initialShowingInside || undefined}
+              aria-hidden={mountSnapshot.showingInside || undefined}
+              inert={mountSnapshot.showingInside || undefined}
               className="fold-box-lid-face fold-box-lid-outside"
-              style={
-                initialShowingInside
-                  ? { visibility: "hidden", opacity: 0 }
-                  : { transform: "none", opacity: 1 }
-              }
+              style={initialStyles.outside}
             >
               <Sheet tone={tone} grain={grain} className="h-full w-full">
                 <div className="fold-box-lid-inner">{lid}</div>
@@ -618,7 +705,7 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
                   ref={shadeOutsideRef}
                   aria-hidden="true"
                   className="fold-box-shade"
-                  style={{ opacity: 0, backgroundColor: `rgb(${sheet.creaseColor})` }}
+                  style={initialShadeStyle}
                 />
               </Sheet>
             </div>
@@ -626,21 +713,17 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
             <div
               ref={insideRef}
               data-side="inside"
-              aria-hidden={!initialShowingInside || undefined}
-              inert={!initialShowingInside || undefined}
+              aria-hidden={!mountSnapshot.showingInside || undefined}
+              inert={!mountSnapshot.showingInside || undefined}
               className="fold-box-lid-face fold-box-lid-inside"
-              style={
-                initialShowingInside
-                  ? { transform: "none", opacity: 1 }
-                  : { visibility: "hidden", opacity: 0 }
-              }
+              style={initialStyles.inside}
             >
               <div className="fold-box-lid-inner">{lidInside}</div>
               <div
                 ref={shadeInsideRef}
                 aria-hidden="true"
                 className="fold-box-shade"
-                style={{ opacity: 0, backgroundColor: `rgb(${sheet.creaseColor})` }}
+                style={initialShadeStyle}
               />
             </div>
           </div>

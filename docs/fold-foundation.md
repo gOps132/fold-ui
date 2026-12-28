@@ -3349,6 +3349,11 @@ export default function Demo() {
       onLidStateChange={setLidState}
       hinge="top"
       depth={24}
+      trigger={
+        <button type="button">
+          {lidState === "closed" ? "Open lid" : "Close lid"}
+        </button>
+      }
       lid={<div className="p-4">Sample box</div>}
       lidInside={<div className="p-4">Keep flat and dry</div>}
     >

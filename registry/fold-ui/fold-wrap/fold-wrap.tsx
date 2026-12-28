@@ -3,8 +3,13 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { Sheet, useSheet, type SheetTone } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";
-import { clamp01 } from "@/registry/fold-ui/lib/fold-ui/paper";
-import { useFoldMotion } from "@/registry/fold-ui/lib/fold-ui/fold-motion";
+import { clamp01, shade } from "@/registry/fold-ui/lib/fold-ui/paper";
+import {
+  assignRef,
+  renderFoldTrigger,
+  setElementInert,
+  useFoldMotion,
+} from "@/registry/fold-ui/lib/fold-ui/fold-motion";
 
 export type WrapEdge = "left" | "right" | "bottom" | "top";
 
@@ -130,24 +135,6 @@ function flapOutsideBackface(edge: WrapEdge): string {
   return edge === "left" || edge === "right" ? "rotateY(180deg)" : "rotateX(180deg)";
 }
 
-function assignRef<T>(ref: React.Ref<T> | undefined, node: T | null) {
-  if (typeof ref === "function") ref(node);
-  else if (ref && typeof ref === "object") {
-    (ref as React.MutableRefObject<T | null>).current = node;
-  }
-}
-
-function setAttrInert(el: HTMLElement | null, inert: boolean) {
-  if (!el) return;
-  if (inert) {
-    el.setAttribute("inert", "");
-    el.setAttribute("aria-hidden", "true");
-  } else {
-    el.removeAttribute("inert");
-    el.removeAttribute("aria-hidden");
-  }
-}
-
 export type FoldWrapProps = Omit<React.ComponentPropsWithoutRef<"div">, "children"> & {
   /** Controlled open state (`true` = unwrapped, `false` = folded shut). */
   open?: boolean;
@@ -199,18 +186,32 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen);
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : uncontrolledOpen;
-  const openRef = React.useRef(open);
-  openRef.current = open;
 
   const contentId = React.useId();
-  const seq = React.useMemo(() => normalizeWrapOrder(order), [order]);
+  const seqKey = normalizeWrapOrder(order).join(",");
+  const seq = React.useMemo(() => seqKey.split(",") as WrapEdge[], [seqKey]);
   const reach = clampWrapReach(rawReach);
   const hasSeal = seal !== undefined && seal !== null;
+  const hasCustomTrigger = trigger !== undefined && trigger !== null;
   const resolvedSpeed = speed ?? (sheet.speed !== 1 ? sheet.speed : undefined);
-  const initialProgress = open ? 0 : 1;
+
+  // Freeze mount-time snapshot so React never overwrites paint()-owned styles or attributes on toggle/re-render.
+  const [mountSnapshot] = React.useState(() => {
+    const progress = open ? 0 : 1;
+    return {
+      open,
+      progress,
+      frame: computeWrapFrame(progress, seq, hasSeal),
+    };
+  });
+
+  const openRef = React.useRef(mountSnapshot.open);
+  const lastTargetRef = React.useRef(mountSnapshot.progress);
+  const didMountPaintRef = React.useRef(false);
 
   const rootRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLElement | null>(null);
+  const coverTriggerRef = React.useRef<HTMLButtonElement | null>(null);
   const contentRef = React.useRef<HTMLDivElement>(null);
   const sealRef = React.useRef<HTMLDivElement>(null);
   const flapRefs = React.useRef<Partial<Record<WrapEdge, HTMLDivElement | null>>>({});
@@ -252,13 +253,12 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
       root.dataset.foldProgress = clamped.toFixed(4);
 
       if (isReduced) {
+        const isFlatOpen = clamped <= 1e-4;
+        const isFlatClosed = clamped >= 1 - 1e-4;
         const closedSide = clamped >= 0.5;
         const covered = !openRef.current || closedSide;
         if (covered) handFocusToTriggerIfInside();
-        setAttrInert(content, covered);
-
-        const openAlpha = closedSide ? 0 : 1 - clamped * 2;
-        const closedAlpha = closedSide ? (clamped - 0.5) * 2 : 0;
+        setElementInert(content, covered);
 
         for (let i = 0; i < seq.length; i += 1) {
           const edge = seq[i]!;
@@ -269,30 +269,53 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
           const sOut = shadeOutsideRefs.current[edge];
           if (!flap || !inside || !outside) continue;
 
-          flap.dataset.flapRest = closedSide ? "closed" : "open";
           flap.style.transform = "";
           flap.style.willChange = "";
-          flap.style.zIndex = String(closedSide ? 3 + i : 2);
-
           inside.style.transform = "";
-          outside.style.transform = "none";
-          inside.style.visibility = closedSide ? "hidden" : "";
-          outside.style.visibility = closedSide ? "" : "hidden";
-          inside.style.opacity = String(openAlpha);
-          outside.style.opacity = String(closedAlpha);
-          setAttrInert(inside, closedSide);
-          setAttrInert(outside, !closedSide);
-
+          outside.style.transform = "";
           if (sIn) sIn.style.opacity = "0";
           if (sOut) sOut.style.opacity = "0";
+
+          if (isFlatOpen) {
+            flap.removeAttribute("data-reduced-fade");
+            flap.dataset.flapRest = "open";
+            flap.style.zIndex = "2";
+            inside.style.visibility = "";
+            inside.style.opacity = "1";
+            outside.style.visibility = "hidden";
+            outside.style.opacity = "0";
+            setElementInert(inside, false);
+            setElementInert(outside, true);
+          } else if (isFlatClosed) {
+            flap.removeAttribute("data-reduced-fade");
+            flap.dataset.flapRest = "closed";
+            flap.style.zIndex = String(3 + i);
+            inside.style.visibility = "hidden";
+            inside.style.opacity = "0";
+            outside.style.visibility = "";
+            outside.style.opacity = "1";
+            setElementInert(inside, true);
+            setElementInert(outside, false);
+          } else {
+            // Single ~180 ms cross-fade between open and closed resting footprints: combined opacity is always 1.
+            flap.dataset.reducedFade = "true";
+            flap.dataset.flapRest = closedSide ? "closed" : "open";
+            flap.style.zIndex = String(3 + i);
+            inside.style.visibility = "";
+            outside.style.visibility = "";
+            inside.style.opacity = (1 - clamped).toFixed(3);
+            outside.style.opacity = clamped.toFixed(3);
+            setElementInert(inside, closedSide);
+            setElementInert(outside, !closedSide);
+          }
         }
 
         const sealEl = sealRef.current;
         if (sealEl) {
-          const sealAlpha = hasSeal ? closedAlpha : 0;
-          sealEl.style.opacity = String(sealAlpha);
+          const sealAlpha = hasSeal ? clamped : 0;
+          sealEl.style.opacity = sealAlpha.toFixed(3);
           sealEl.style.visibility = sealAlpha <= 0.01 ? "hidden" : "";
-          setAttrInert(sealEl, sealAlpha <= 0.01);
+          setElementInert(sealEl, sealAlpha <= 0.01);
         }
         return;
       }
@@ -300,7 +323,7 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
       const frame = computeWrapFrame(clamped, seq, hasSeal);
       const covered = !openRef.current || frame.contentCovered;
       if (covered) handFocusToTriggerIfInside();
-      setAttrInert(content, covered);
+      setElementInert(content, covered);
 
       for (const edge of ALL_EDGES) {
         const f = frame.flaps[edge];
@@ -314,9 +337,10 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
         const isFlatOpen = f.fold <= 1e-4;
         const isFlatClosed = f.fold >= 1 - 1e-4;
 
+        flap.removeAttribute("data-reduced-fade");
         flap.style.zIndex = String(f.zIndex);
-        setAttrInert(inside, f.showingOutside);
-        setAttrInert(outside, !f.showingOutside);
+        setElementInert(inside, f.showingOutside);
+        setElementInert(outside, !f.showingOutside);
 
         if (isFlatOpen) {
           flap.dataset.flapRest = "open";
@@ -337,7 +361,7 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
           inside.style.transform = "";
           outside.style.visibility = "";
           outside.style.opacity = "1";
-          outside.style.transform = "none";
+          outside.style.transform = "";
         } else {
           flap.dataset.flapRest = "open";
           flap.style.transform = flapRotateTransform(edge, f.angle);
@@ -350,10 +374,11 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
           outside.style.transform = flapOutsideBackface(edge);
         }
 
+        const angleFromFlat = f.angle <= 90 ? f.angle : 180 - f.angle;
         const edgeShade =
           isFlatOpen || isFlatClosed
             ? "0"
-            : (Math.sin((f.angle * Math.PI) / 180) * 0.28).toFixed(3);
+            : (shade(angleFromFlat) * 0.28).toFixed(3);
         if (sIn) sIn.style.opacity = edgeShade;
         if (sOut) sOut.style.opacity = edgeShade;
       }
@@ -363,86 +388,78 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
         const hiddenSeal = frame.sealOpacity <= 0.01;
         sealEl.style.opacity = frame.sealOpacity.toFixed(3);
         sealEl.style.visibility = hiddenSeal ? "hidden" : "";
-        setAttrInert(sealEl, hiddenSeal);
+        setElementInert(sealEl, hiddenSeal);
       }
     },
     [handFocusToTriggerIfInside, hasSeal, seq],
   );
 
   const motion = useFoldMotion({
-    initial: initialProgress,
+    initial: mountSnapshot.progress,
     spring: { damping: 1, response: 0.56 },
     speed: resolvedSpeed,
     elementRef: rootRef,
     onFrame: paint,
   });
 
-  // Hand focus back immediately when closing so focus is never trapped inside an inert tree.
+  // Keep openRef in sync outside render, manage cover trigger availability, and hand focus back on close.
   React.useLayoutEffect(() => {
+    openRef.current = open;
+    const coverTrigger = coverTriggerRef.current;
     if (!open) {
+      if (coverTrigger) {
+        coverTrigger.hidden = false;
+        setElementInert(coverTrigger, false);
+      }
       handFocusToTriggerIfInside();
-      setAttrInert(contentRef.current, true);
+      setElementInert(contentRef.current, true);
+    } else if (coverTrigger) {
+      coverTrigger.hidden = true;
+      setElementInert(coverTrigger, true);
     }
   }, [open, handFocusToTriggerIfInside]);
 
   React.useEffect(() => {
-    motion.to(open ? 0 : 1);
+    const nextTarget = open ? 0 : 1;
+    if (nextTarget === lastTargetRef.current) return;
+    lastTargetRef.current = nextTarget;
+    motion.to(nextTarget);
   }, [open, motion]);
 
-  // Repaint if order or seal presence changes while resting.
+  // Repaint only if order or seal presence changes after mount.
   React.useLayoutEffect(() => {
+    if (!didMountPaintRef.current) {
+      didMountPaintRef.current = true;
+      return;
+    }
     paint(
       motion.get(),
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
     );
   }, [motion, paint]);
 
-  const initialFrame = computeWrapFrame(initialProgress, seq, hasSeal);
-
-  const renderTrigger = () => {
-    if (trigger === undefined || trigger === null) return null;
-    if (
-      React.isValidElement<Record<string, unknown>>(trigger) &&
-      (trigger.type === "button" || typeof trigger.type !== "string")
-    ) {
-      const childProps = trigger.props;
-      const childRef = childProps.ref as React.Ref<HTMLElement> | undefined;
-      const childOnClick = childProps.onClick as
-        | ((e: React.MouseEvent<HTMLElement>) => void)
-        | undefined;
-      return React.cloneElement(trigger, {
-        ...childProps,
-        ref: (node: HTMLElement | null) => {
-          triggerRef.current = node;
-          assignRef(childRef, node);
-        },
-        "data-slot": "wrap-trigger",
-        "data-state": open ? "open" : "closed",
-        "aria-expanded": open,
-        "aria-controls": contentId,
-        onClick: (event: React.MouseEvent<HTMLElement>) => {
-          childOnClick?.(event);
-          if (!event.defaultPrevented) toggle();
-        },
-      });
+  const initialStyles = React.useMemo(() => {
+    const flaps = {} as Record<WrapEdge, React.CSSProperties>;
+    const insides = {} as Record<WrapEdge, React.CSSProperties>;
+    const outsides = {} as Record<WrapEdge, React.CSSProperties>;
+    for (const edge of ALL_EDGES) {
+      const f = mountSnapshot.frame.flaps[edge];
+      const isClosed = f.fold >= 1 - 1e-4;
+      flaps[edge] = { zIndex: f.zIndex };
+      insides[edge] = isClosed ? { visibility: "hidden", opacity: 0 } : { opacity: 1 };
+      outsides[edge] = isClosed ? { opacity: 1 } : { visibility: "hidden", opacity: 0 };
     }
-    return (
-      <button
-        ref={(node) => {
-          triggerRef.current = node;
-        }}
-        type="button"
-        data-slot="wrap-trigger"
-        data-state={open ? "open" : "closed"}
-        aria-expanded={open}
-        aria-controls={contentId}
-        className="fold-wrap-trigger"
-        onClick={toggle}
-      >
-        {trigger}
-      </button>
-    );
-  };
+    const sealStyle: React.CSSProperties = {
+      opacity: mountSnapshot.frame.sealOpacity,
+      visibility: mountSnapshot.frame.sealOpacity <= 0.01 ? "hidden" : undefined,
+    };
+    return { flaps, insides, outsides, sealStyle };
+  }, [mountSnapshot]);
+
+  const initialShadeStyle = React.useMemo<React.CSSProperties>(
+    () => ({ opacity: 0, backgroundColor: `rgb(${sheet.creaseColor})` }),
+    [sheet.creaseColor],
+  );
 
   const stageStyle: React.CSSProperties = {
     gridTemplateColumns: `minmax(0, ${reach}fr) minmax(0, 1fr) minmax(0, ${reach}fr)`,
@@ -456,6 +473,19 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
     ...style,
   } as React.CSSProperties;
 
+  const renderedTrigger = hasCustomTrigger
+    ? renderFoldTrigger({
+        trigger,
+        triggerRef,
+        slot: "wrap-trigger",
+        className: "fold-wrap-trigger",
+        expanded: open,
+        controlsId: contentId,
+        onToggle: toggle,
+        dataAttributes: { "data-state": open ? "open" : "closed" },
+      })
+    : null;
+
   return (
     <div
       ref={(node) => {
@@ -465,14 +495,12 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
       data-slot="wrap"
       data-fold-component="wrap"
       data-state={open ? "open" : "closed"}
-      data-fold-progress={initialProgress.toFixed(4)}
+      data-fold-progress={mountSnapshot.progress.toFixed(4)}
       className={cn("fold-wrap", className)}
       style={rootVars}
       {...rest}
     >
-      {trigger !== undefined && trigger !== null && (
-        <div className="fold-wrap-controls">{renderTrigger()}</div>
-      )}
+      {hasCustomTrigger && <div className="fold-wrap-controls">{renderedTrigger}</div>}
       <div className="fold-wrap-stage" style={stageStyle}>
         <div
           data-slot="wrap-base"
@@ -483,7 +511,7 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
             perspectiveOrigin: "50% 50%",
           }}
           onClick={(event) => {
-            if (!open && !event.defaultPrevented) {
+            if (!openRef.current && !event.defaultPrevented) {
               setOpen(true);
             }
           }}
@@ -498,16 +526,38 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
               id={contentId}
               data-slot="wrap-content"
               data-state={open ? "open" : "closed"}
-              aria-hidden={!open || undefined}
-              inert={!open || undefined}
+              aria-hidden={!mountSnapshot.open || undefined}
+              inert={!mountSnapshot.open || undefined}
               className="fold-wrap-content"
             >
               {children}
             </div>
           </Sheet>
 
+          {!hasCustomTrigger && (
+            <button
+              ref={(node) => {
+                coverTriggerRef.current = node;
+                triggerRef.current = node;
+              }}
+              type="button"
+              data-slot="wrap-trigger"
+              data-state={open ? "open" : "closed"}
+              aria-label="Unwrap"
+              aria-expanded={open}
+              aria-controls={contentId}
+              hidden={mountSnapshot.open || undefined}
+              inert={mountSnapshot.open || undefined}
+              className="fold-wrap-cover-trigger"
+              onClick={(event) => {
+                event.stopPropagation();
+                setOpen(true);
+              }}
+            />
+          )}
+
           {ALL_EDGES.map((edge) => {
-            const f = initialFrame.flaps[edge];
+            const f = mountSnapshot.frame.flaps[edge];
             const isClosed = f.fold >= 1 - 1e-4;
             return (
               <div
@@ -518,7 +568,7 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
                 data-fold-flap={edge}
                 data-flap-rest={isClosed ? "closed" : "open"}
                 className="fold-wrap-flap"
-                style={{ zIndex: f.zIndex }}
+                style={initialStyles.flaps[edge]}
               >
                 <div
                   ref={(el) => {
@@ -528,11 +578,7 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
                   aria-hidden={f.showingOutside || undefined}
                   inert={f.showingOutside || undefined}
                   className="fold-wrap-face fold-wrap-inside"
-                  style={
-                    isClosed
-                      ? { visibility: "hidden", opacity: 0 }
-                      : { opacity: 1 }
-                  }
+                  style={initialStyles.insides[edge]}
                 >
                   <div
                     ref={(el) => {
@@ -540,7 +586,7 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
                     }}
                     aria-hidden="true"
                     className="fold-wrap-shade"
-                    style={{ opacity: 0, backgroundColor: `rgb(${sheet.creaseColor})` }}
+                    style={initialShadeStyle}
                   />
                 </div>
                 <div
@@ -551,11 +597,7 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
                   aria-hidden={!f.showingOutside || undefined}
                   inert={!f.showingOutside || undefined}
                   className="fold-wrap-face fold-wrap-outside"
-                  style={
-                    isClosed
-                      ? { transform: "none", opacity: 1 }
-                      : { visibility: "hidden", opacity: 0 }
-                  }
+                  style={initialStyles.outsides[edge]}
                 >
                   <Sheet tone={tone} grain={grain} className="h-full w-full">
                     <div
@@ -564,7 +606,7 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
                       }}
                       aria-hidden="true"
                       className="fold-wrap-shade"
-                      style={{ opacity: 0, backgroundColor: `rgb(${sheet.creaseColor})` }}
+                      style={initialShadeStyle}
                     />
                   </Sheet>
                 </div>
@@ -576,13 +618,10 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
             <div
               ref={sealRef}
               data-slot="wrap-seal"
-              aria-hidden={initialFrame.sealOpacity <= 0.01 || undefined}
-              inert={initialFrame.sealOpacity <= 0.01 || undefined}
+              aria-hidden={mountSnapshot.frame.sealOpacity <= 0.01 || undefined}
+              inert={mountSnapshot.frame.sealOpacity <= 0.01 || undefined}
               className="fold-wrap-seal"
-              style={{
-                opacity: initialFrame.sealOpacity,
-                visibility: initialFrame.sealOpacity <= 0.01 ? "hidden" : undefined,
-              }}
+              style={initialStyles.sealStyle}
             >
               {seal}
             </div>

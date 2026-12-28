@@ -66,6 +66,101 @@ const HYSTERESIS_PX = 6;
 const MIN_SPEED = 0.25;
 const MAX_SPEED = 4;
 
+/** Assign a node to a callback or object React ref. */
+export function assignRef<T>(ref: React.Ref<T> | undefined, node: T | null): void {
+  if (typeof ref === "function") ref(node);
+  else if (ref && typeof ref === "object") {
+    (ref as React.MutableRefObject<T | null>).current = node;
+  }
+}
+
+/** Toggle `inert` and `aria-hidden` together on a DOM element. */
+export function setElementInert(el: HTMLElement | null, inert: boolean): void {
+  if (!el) return;
+  if (inert) {
+    el.setAttribute("inert", "");
+    el.setAttribute("aria-hidden", "true");
+  } else {
+    el.removeAttribute("inert");
+    el.removeAttribute("aria-hidden");
+  }
+}
+
+export type FoldTriggerOptions = {
+  trigger: React.ReactNode;
+  triggerRef: React.MutableRefObject<HTMLElement | null>;
+  slot: string;
+  className: string;
+  expanded: boolean;
+  controlsId: string;
+  onToggle: () => void;
+  dataAttributes?: Record<string, string>;
+};
+
+/**
+ * Render an optional keyboard trigger control for a folding container,
+ * wiring `aria-expanded`, `aria-controls`, ref capture, and click toggling.
+ * Rejects `React.Fragment` because fragments cannot accept refs or ARIA props.
+ */
+export function renderFoldTrigger({
+  trigger,
+  triggerRef,
+  slot,
+  className,
+  expanded,
+  controlsId,
+  onToggle,
+  dataAttributes,
+}: FoldTriggerOptions): React.ReactNode {
+  if (trigger === undefined || trigger === null) return null;
+  if (React.isValidElement(trigger) && trigger.type === React.Fragment) {
+    throw new Error(
+      "Fold trigger cannot be a React.Fragment. Pass a button element, component, or label node instead.",
+    );
+  }
+  if (
+    React.isValidElement<Record<string, unknown>>(trigger) &&
+    (trigger.type === "button" || typeof trigger.type !== "string")
+  ) {
+    const childProps = trigger.props;
+    const childRef = childProps.ref as React.Ref<HTMLElement> | undefined;
+    const childOnClick = childProps.onClick as
+      | ((e: React.MouseEvent<HTMLElement>) => void)
+      | undefined;
+    return React.cloneElement(trigger, {
+      ...childProps,
+      ...dataAttributes,
+      ref: (node: HTMLElement | null) => {
+        triggerRef.current = node;
+        assignRef(childRef, node);
+      },
+      "data-slot": slot,
+      "aria-expanded": expanded,
+      "aria-controls": controlsId,
+      onClick: (event: React.MouseEvent<HTMLElement>) => {
+        childOnClick?.(event);
+        if (!event.defaultPrevented) onToggle();
+      },
+    });
+  }
+  return React.createElement(
+    "button",
+    {
+      ref: (node: HTMLElement | null) => {
+        triggerRef.current = node;
+      },
+      type: "button",
+      "data-slot": slot,
+      ...dataAttributes,
+      "aria-expanded": expanded,
+      "aria-controls": controlsId,
+      className,
+      onClick: onToggle,
+    },
+    trigger,
+  );
+}
+
 /** Clamp a fold speed multiplier to a safe range `[0.25, 4]`. */
 export function clampSpeed(speed?: number): number {
   if (typeof speed !== "number" || !Number.isFinite(speed)) return 1;

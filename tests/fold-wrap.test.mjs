@@ -1,5 +1,6 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   assertFocus,
@@ -255,4 +256,214 @@ test("FoldWrap server markup matches both initial states", () => {
 
   assert.ok(openHtml.includes('data-state="open"'));
   assert.ok(openHtml.includes('aria-expanded="true"'));
+});
+
+test("FoldWrap does not paint destination state before next rAF on toggle, parent re-render, or mid-fold reversal, and leaves no transform: none at rest", async () => {
+  const queued = [];
+  const origRaf = globalThis.requestAnimationFrame;
+  const origCancel = globalThis.cancelAnimationFrame;
+  let nextId = 1;
+  globalThis.requestAnimationFrame = window.requestAnimationFrame = (fn) => {
+    const id = nextId++;
+    queued.push({ id, fn });
+    return id;
+  };
+  globalThis.cancelAnimationFrame = window.cancelAnimationFrame = (id) => {
+    const idx = queued.findIndex((q) => q.id === id);
+    if (idx >= 0) queued.splice(idx, 1);
+  };
+
+  try {
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      const [tick, setTick] = React.useState(0);
+      return h(
+        "div",
+        null,
+        h("button", { type: "button", id: "rerender", onClick: () => setTick((t) => t + 1) }, `R:${tick}`),
+        h(
+          FoldWrap,
+          {
+            open,
+            onOpenChange: setOpen,
+            trigger: h("button", { type: "button", id: "toggle" }, open ? "Close" : "Open"),
+            seal: h("span", null, "SEAL"),
+          },
+          h("p", null, `Parcel ${tick}`),
+        ),
+      );
+    }
+
+    const box = await render(h(Harness));
+    const flaps = [...box.querySelectorAll("[data-fold-flap]")];
+    const seal = box.querySelector('[data-slot="wrap-seal"]');
+    const topOutside = box.querySelector('[data-fold-flap="top"] [data-side="outside"]');
+
+    // Closed at rest: no transform: none left on any resting face.
+    for (const flap of flaps) {
+      assert.equal(flap.getAttribute("data-flap-rest"), "closed");
+      assert.equal(flap.style.transform, "");
+      assert.equal(flap.querySelector('[data-side="outside"]').style.transform, "");
+      assert.equal(flap.querySelector('[data-side="inside"]').style.transform, "");
+    }
+
+    // Toggle closed -> open, BEFORE next rAF: flaps & seal must stay visually closed!
+    await click(box.querySelector("#toggle"));
+    for (const flap of flaps) {
+      assert.equal(flap.getAttribute("data-flap-rest"), "closed", "flap must not jump to open rest before first rAF");
+    }
+    assert.equal(seal.style.visibility, "", "seal must not vanish before first rAF");
+    assert.equal(topOutside.style.visibility, "", "outside face must stay visible before first rAF");
+
+    // Advance several frames into mid-fold.
+    let now = performance.now();
+    for (let i = 0; i < 10; i++) {
+      now += 16;
+      const batch = queued.splice(0);
+      for (const item of batch) item.fn(now);
+    }
+    const snapshot = flaps.map((f) => ({
+      rest: f.getAttribute("data-flap-rest"),
+      transform: f.style.transform,
+      zIndex: f.style.zIndex,
+    }));
+    assert.ok(snapshot.some((s) => s.transform.includes("rotate")), "expected a moving flap mid-fold");
+
+    // Parent re-render mid-fold changes nothing on screen.
+    await click(box.querySelector("#rerender"));
+    assert.deepEqual(
+      flaps.map((f) => ({ rest: f.getAttribute("data-flap-rest"), transform: f.style.transform, zIndex: f.style.zIndex })),
+      snapshot,
+      "parent re-render during fold must not overwrite live styles",
+    );
+
+    // Reverse mid-fold (open -> closed), BEFORE next rAF: stays at live mid-fold snapshot.
+    await click(box.querySelector("#toggle"));
+    assert.deepEqual(
+      flaps.map((f) => ({ rest: f.getAttribute("data-flap-rest"), transform: f.style.transform, zIndex: f.style.zIndex })),
+      snapshot,
+      "mid-fold reversal must not jump before next rAF",
+    );
+  } finally {
+    globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;
+    globalThis.cancelAnimationFrame = window.cancelAnimationFrame = origCancel;
+  }
+});
+
+test("FoldWrap without trigger is keyboard-operable with button semantics and does not nest children in a button", async () => {
+  const box = await render(
+    h(
+      FoldWrap,
+      { defaultOpen: false, speed: 4 },
+      h("button", { type: "button", id: "inner-btn" }, "Inner action"),
+    ),
+  );
+
+  const coverTrigger = box.querySelector('button[data-slot="wrap-trigger"]');
+  const innerBtn = box.querySelector("#inner-btn");
+  assert.ok(coverTrigger, "FoldWrap without trigger must expose a real <button> control");
+  assert.ok(
+    coverTrigger.getAttribute("aria-label") || coverTrigger.textContent.trim(),
+    "cover trigger button must have an accessible name",
+  );
+  assert.equal(coverTrigger.getAttribute("aria-expanded"), "false");
+  assert.ok(!coverTrigger.contains(innerBtn), "interactive children must never be nested inside the button");
+
+  // Keyboard activation via click/Enter opens the wrap.
+  await focus(coverTrigger);
+  assertFocus(coverTrigger);
+  await click(coverTrigger);
+  assert.equal(box.querySelector('[data-fold-component="wrap"]').getAttribute("data-state"), "open");
+  await wait(350);
+  assert.ok(coverTrigger.hidden || coverTrigger.hasAttribute("inert"), "cover trigger must step aside when open");
+
+  // CSS has focus-visible ring and lives outside batch: chat.
+  const css = readFileSync("registry/fold-ui/lib/fold-ui/fold-foundation.css", "utf8");
+  assert.match(css, /\.fold-wrap-cover-trigger:focus-visible/);
+  const chatStart = css.indexOf("/* === batch: chat === */");
+  const chatEnd = css.indexOf("/* === /batch: chat === */");
+  const chatSlice = css.slice(chatStart, chatEnd);
+  assert.ok(!chatSlice.includes(".fold-wrap"), "wrap CSS must be outside batch: chat");
+  assert.ok(!chatSlice.includes(".fold-box"), "box CSS must be outside batch: chat");
+});
+
+test("FoldWrap rejects React.Fragment passed as trigger with a clear error", () => {
+  assert.throws(
+    () =>
+      renderToStaticMarkup(
+        h(
+          FoldWrap,
+          { trigger: h(React.Fragment, null, "Open") },
+          h("div", null, "Contents"),
+        ),
+      ),
+    /Fragment/i,
+  );
+});
+
+test("FoldWrap reduced motion cross-fades without empty frame and handles mid-fade interruption from live progress", async () => {
+  setReducedMotion(true);
+  const queued = [];
+  const origRaf = globalThis.requestAnimationFrame;
+  const origCancel = globalThis.cancelAnimationFrame;
+  let nextId = 1;
+  globalThis.requestAnimationFrame = window.requestAnimationFrame = (fn) => {
+    const id = nextId++;
+    queued.push({ id, fn });
+    return id;
+  };
+  globalThis.cancelAnimationFrame = window.cancelAnimationFrame = (id) => {
+    const idx = queued.findIndex((q) => q.id === id);
+    if (idx >= 0) queued.splice(idx, 1);
+  };
+
+  try {
+    const box = await render(
+      h(
+        FoldWrap,
+        {
+          defaultOpen: false,
+          trigger: h("button", { type: "button", id: "t" }, "Toggle"),
+        },
+        h("p", null, "Bento"),
+      ),
+    );
+    const root = box.querySelector('[data-fold-component="wrap"]');
+    const leftInside = box.querySelector('[data-fold-flap="left"] [data-side="inside"]');
+    const leftOutside = box.querySelector('[data-fold-flap="left"] [data-side="outside"]');
+
+    // Start reduced-motion fade from closed (1) -> open (0).
+    await click(box.querySelector("#t"));
+    let now = performance.now();
+    let minCombinedOpacity = Infinity;
+    for (let i = 0; i < 3; i++) {
+      now += 16;
+      const batch = queued.splice(0);
+      for (const item of batch) item.fn(now);
+      const inOp = Number.parseFloat(leftInside.style.opacity || "0");
+      const outOp = Number.parseFloat(leftOutside.style.opacity || "0");
+      minCombinedOpacity = Math.min(minCombinedOpacity, inOp + outOp);
+    }
+    assert.ok(
+      minCombinedOpacity >= 0.9,
+      `reduced-motion cross-fade must never show an empty frame; min combined opacity was ${minCombinedOpacity}`,
+    );
+
+    const midP = Number.parseFloat(root.dataset.foldProgress);
+    assert.ok(midP > 0.15 && midP < 0.85, `expected mid-fade progress, got ${midP}`);
+
+    // Interrupt mid-fade back toward closed (1): must continue from live progress without jumping.
+    await click(box.querySelector("#t"));
+    now += 16;
+    const batch = queued.splice(0);
+    for (const item of batch) item.fn(now);
+    const afterInterrupt = Number.parseFloat(root.dataset.foldProgress);
+    assert.ok(
+      Math.abs(afterInterrupt - midP) < 0.25 && afterInterrupt > midP,
+      `interrupted fade must reverse smoothly from ${midP}, got ${afterInterrupt}`,
+    );
+  } finally {
+    globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;
+    globalThis.cancelAnimationFrame = window.cancelAnimationFrame = origCancel;
+  }
 });

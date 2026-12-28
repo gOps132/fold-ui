@@ -1,5 +1,6 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   assertFocus,
@@ -244,4 +245,306 @@ test("FoldBox server markup matches all three initial lid states", () => {
       assert.ok(html.includes('aria-expanded="true"'));
     }
   }
+});
+
+test("FoldBox does not paint destination state before next rAF on toggle, parent re-render, or mid-fold reversal, and clears transform at rest", async () => {
+  const queued = [];
+  const origRaf = globalThis.requestAnimationFrame;
+  const origCancel = globalThis.cancelAnimationFrame;
+  let nextId = 1;
+  globalThis.requestAnimationFrame = window.requestAnimationFrame = (fn) => {
+    const id = nextId++;
+    queued.push({ id, fn });
+    return id;
+  };
+  globalThis.cancelAnimationFrame = window.cancelAnimationFrame = (id) => {
+    const idx = queued.findIndex((q) => q.id === id);
+    if (idx >= 0) queued.splice(idx, 1);
+  };
+
+  try {
+    function Harness() {
+      const [state, setState] = React.useState("closed");
+      const [tick, setTick] = React.useState(0);
+      return h(
+        "div",
+        null,
+        h("button", { type: "button", id: "to-open", onClick: () => setState("open") }, "Open"),
+        h("button", { type: "button", id: "to-off", onClick: () => setState("off") }, "Off"),
+        h("button", { type: "button", id: "to-closed", onClick: () => setState("closed") }, "Close"),
+        h("button", { type: "button", id: "rerender", onClick: () => setTick((t) => t + 1) }, `R:${tick}`),
+        h(
+          FoldBox,
+          {
+            lidState: state,
+            onLidStateChange: setState,
+            lid: h("span", null, "Outside"),
+            lidInside: h("span", null, "Inside"),
+          },
+          h("p", null, `Contents ${tick}`),
+        ),
+      );
+    }
+
+    const box = await render(h(Harness));
+    const lid = box.querySelector('[data-slot="box-lid"]');
+    const outside = lid.querySelector('[data-side="outside"]');
+    const inside = lid.querySelector('[data-side="inside"]');
+
+    // Closed at rest: no transform: none left on resting faces.
+    assert.equal(lid.getAttribute("data-lid-rest"), "closed");
+    assert.equal(lid.style.transform, "");
+    assert.equal(outside.style.transform, "");
+    assert.equal(inside.style.transform, "");
+
+    // Toggle closed -> open, BEFORE next rAF: must stay visually closed!
+    await click(box.querySelector("#to-open"));
+    assert.equal(lid.getAttribute("data-lid-rest"), "closed", "lid rest must not jump to open before first rAF");
+    assert.equal(outside.style.visibility, "", "outside face must stay visible before first rAF");
+    assert.equal(inside.style.visibility, "hidden", "inside face must stay hidden before first rAF");
+
+    // Step several frames into mid-hinge.
+    let now = performance.now();
+    for (let i = 0; i < 6; i++) {
+      now += 16;
+      const batch = queued.splice(0);
+      for (const item of batch) item.fn(now);
+    }
+    const midTransform = lid.style.transform;
+    const midRest = lid.getAttribute("data-lid-rest");
+    const midZ = lid.style.zIndex;
+    assert.ok(midTransform.includes("rotateX("), `expected hinge rotateX mid-fold, got ${midTransform}`);
+
+    // Parent re-render mid-fold changes nothing on screen.
+    await click(box.querySelector("#rerender"));
+    assert.equal(lid.style.transform, midTransform);
+    assert.equal(lid.getAttribute("data-lid-rest"), midRest);
+    assert.equal(lid.style.zIndex, midZ);
+
+    // Reverse mid-fold to closed, BEFORE next rAF: stays at live mid-fold pose.
+    await click(box.querySelector("#to-closed"));
+    assert.equal(lid.style.transform, midTransform);
+    assert.equal(lid.getAttribute("data-lid-rest"), midRest);
+    assert.equal(lid.style.zIndex, midZ);
+  } finally {
+    globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;
+    globalThis.cancelAnimationFrame = window.cancelAnimationFrame = origCancel;
+  }
+});
+
+test("FoldBox lid click does not open the box, Fragment trigger is rejected, and docs snippet has trigger", async () => {
+  const changes = [];
+  const box = await render(
+    h(
+      FoldBox,
+      {
+        defaultLidState: "closed",
+        onLidStateChange: (s) => changes.push(s),
+        lid: h("span", null, "Outside"),
+        lidInside: h("span", null, "Inside"),
+      },
+      h("p", null, "Tray"),
+    ),
+  );
+
+  const lid = box.querySelector('[data-slot="box-lid"]');
+  await click(lid);
+  assert.deepEqual(changes, [], "clicking lid must not change lidState");
+  assert.equal(lid.getAttribute("data-lid-rest"), "closed");
+
+  assert.throws(
+    () =>
+      renderToStaticMarkup(
+        h(
+          FoldBox,
+          {
+            trigger: h(React.Fragment, null, "Lid"),
+            lid: h("span", null, "Outside"),
+          },
+          h("p", null, "Tray"),
+        ),
+      ),
+    /Fragment/i,
+  );
+
+  const docs = readFileSync("docs/fold-foundation.md", "utf8");
+  const boxSection = docs.slice(docs.indexOf("### Box (`fold-box`)"));
+  assert.match(boxSection, /<FoldBox[\s\S]*?trigger=/, "FoldBox docs snippet must include trigger");
+});
+
+test("FoldBox real change to off settles cleanly, supports all four hinges, and does not call getBoundingClientRect per frame", async () => {
+  const hinges = [
+    { hinge: "top", rot: "rotateX(", slideAxis: "y", slideSign: -1 },
+    { hinge: "bottom", rot: "rotateX(", slideAxis: "y", slideSign: 1 },
+    { hinge: "left", rot: "rotateY(", slideAxis: "x", slideSign: -1 },
+    { hinge: "right", rot: "rotateY(", slideAxis: "x", slideSign: 1 },
+  ];
+
+  for (const cfg of hinges) {
+    await cleanup();
+    function Harness() {
+      const [state, setState] = React.useState("closed");
+      return h(
+        "div",
+        null,
+        h("button", { type: "button", id: "to-open", onClick: () => setState("open") }, "Open"),
+        h("button", { type: "button", id: "to-off", onClick: () => setState("off") }, "Off"),
+        h(
+          FoldBox,
+          {
+            lidState: state,
+            onLidStateChange: setState,
+            hinge: cfg.hinge,
+            depth: 24,
+            speed: 4,
+            lid: h("span", null, "Outside"),
+            lidInside: h("span", null, "Inside"),
+          },
+          h("button", { type: "button", id: "inner" }, "Inside"),
+        ),
+      );
+    }
+
+    const box = await render(h(Harness));
+    const body = box.querySelector('[data-slot="box-body"]');
+    const lid = box.querySelector('[data-slot="box-lid"]');
+    const outside = lid.querySelector('[data-side="outside"]');
+    const inside = lid.querySelector('[data-side="inside"]');
+    const content = box.querySelector('[data-slot="box-content"]');
+
+    // Spy on getBoundingClientRect after mount measurement.
+    let rectCalls = 0;
+    const origRect = body.getBoundingClientRect.bind(body);
+    body.getBoundingClientRect = () => {
+      rectCalls += 1;
+      return origRect();
+    };
+
+    // Real transition closed -> off.
+    await click(box.querySelector("#to-off"));
+    let sawSlide = false;
+    for (let i = 0; i < 16; i++) {
+      await wait(16);
+      const tf = lid.style.transform;
+      const m = /translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*([-\d.]+)px\)/.exec(tf);
+      if (m) {
+        const tx = Number.parseFloat(m[1]);
+        const ty = Number.parseFloat(m[2]);
+        const v = cfg.slideAxis === "x" ? tx : ty;
+        if (Math.sign(v) === cfg.slideSign && Math.abs(v) > 2) sawSlide = true;
+      }
+    }
+    assert.ok(sawSlide, `hinge=${cfg.hinge}: expected translate3d travel along ${cfg.slideAxis} (${cfg.slideSign})`);
+    await wait(300);
+
+    // Cleaned-up resting state after settling at "off".
+    assert.equal(lid.getAttribute("data-lid-rest"), "off");
+    assert.equal(lid.style.transform, "");
+    assert.equal(lid.style.willChange, "");
+    assert.equal(outside.style.transform, "");
+    assert.equal(outside.style.visibility, "");
+    assert.ok(!outside.hasAttribute("inert"));
+    assert.equal(inside.style.visibility, "hidden");
+    assert.ok(inside.hasAttribute("inert"));
+    assert.ok(!content.hasAttribute("inert"));
+    assert.equal(content.getAttribute("aria-hidden"), null);
+
+    // Must not call getBoundingClientRect on every animation frame.
+    assert.ok(rectCalls <= 1, `hinge=${cfg.hinge}: getBoundingClientRect called ${rectCalls} times during animation`);
+
+    // Also verify hinge rotation axis for "open" on this hinge.
+    await click(box.querySelector("#to-open"));
+    let sawRotate = false;
+    for (let i = 0; i < 16; i++) {
+      await wait(16);
+      if (lid.style.transform.includes(cfg.rot)) sawRotate = true;
+    }
+    assert.ok(sawRotate, `hinge=${cfg.hinge}: expected ${cfg.rot} when opening`);
+  }
+});
+
+test("FoldBox interrupted reduced-motion fade starts from live progress and never shows an empty frame", async () => {
+  setReducedMotion(true);
+  const queued = [];
+  const origRaf = globalThis.requestAnimationFrame;
+  const origCancel = globalThis.cancelAnimationFrame;
+  let nextId = 1;
+  globalThis.requestAnimationFrame = window.requestAnimationFrame = (fn) => {
+    const id = nextId++;
+    queued.push({ id, fn });
+    return id;
+  };
+  globalThis.cancelAnimationFrame = window.cancelAnimationFrame = (id) => {
+    const idx = queued.findIndex((q) => q.id === id);
+    if (idx >= 0) queued.splice(idx, 1);
+  };
+
+  try {
+    function Harness() {
+      const [state, setState] = React.useState("closed");
+      return h(
+        "div",
+        null,
+        h("button", { type: "button", id: "to-open", onClick: () => setState("open") }, "Open"),
+        h("button", { type: "button", id: "to-closed", onClick: () => setState("closed") }, "Close"),
+        h(
+          FoldBox,
+          {
+            lidState: state,
+            onLidStateChange: setState,
+            lid: h("span", null, "Outside"),
+            lidInside: h("span", null, "Inside"),
+          },
+          h("p", null, "Tray"),
+        ),
+      );
+    }
+
+    const box = await render(h(Harness));
+    const root = box.querySelector('[data-fold-component="box"]');
+    const lid = box.querySelector('[data-slot="box-lid"]');
+    const outside = lid.querySelector('[data-side="outside"]');
+    const inside = lid.querySelector('[data-side="inside"]');
+
+    // Start reduced-motion fade closed (0) -> open (-1).
+    await click(box.querySelector("#to-open"));
+    let now = performance.now();
+    let minCombined = Infinity;
+    for (let i = 0; i < 3; i++) {
+      now += 16;
+      const batch = queued.splice(0);
+      for (const item of batch) item.fn(now);
+      const lidOp = lid.style.opacity === "" ? 1 : Number.parseFloat(lid.style.opacity);
+      const outOp = outside.style.visibility === "hidden" ? 0 : Number.parseFloat(outside.style.opacity || "1") * lidOp;
+      const inOp = inside.style.visibility === "hidden" ? 0 : Number.parseFloat(inside.style.opacity || "1") * lidOp;
+      minCombined = Math.min(minCombined, outOp + inOp);
+    }
+    assert.ok(
+      minCombined >= 0.9,
+      `reduced-motion cross-fade must never show an empty frame; min combined opacity was ${minCombined}`,
+    );
+
+    const midP = Number.parseFloat(root.dataset.foldProgress);
+    assert.ok(midP < -0.15 && midP > -0.85, `expected mid-fade progress in (-0.85, -0.15), got ${midP}`);
+
+    // Interrupt mid-fade back to closed (0): must start from live progress without snapping.
+    await click(box.querySelector("#to-closed"));
+    now += 16;
+    const batch = queued.splice(0);
+    for (const item of batch) item.fn(now);
+    const afterInterrupt = Number.parseFloat(root.dataset.foldProgress);
+    assert.ok(
+      Math.abs(afterInterrupt - midP) < 0.25 && afterInterrupt > midP,
+      `interrupted reduced-motion fade must reverse smoothly from ${midP}, got ${afterInterrupt}`,
+    );
+  } finally {
+    globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;
+    globalThis.cancelAnimationFrame = window.cancelAnimationFrame = origCancel;
+  }
+});
+
+test("FoldBox uses shade() from paper.ts instead of Math.sin", () => {
+  const src = readFileSync("registry/fold-ui/fold-box/fold-box.tsx", "utf8");
+  assert.ok(!src.includes("Math.sin"), "fold-box.tsx must use shade() from paper.ts, not Math.sin");
+  assert.match(src, /\bshade\(/, "fold-box.tsx must call shade()");
 });
