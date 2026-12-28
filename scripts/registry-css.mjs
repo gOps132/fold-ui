@@ -22,6 +22,9 @@ const SHARED_LIB_FILES = new Set([
   "registry/fold-ui/lib/fold-ui/paper.ts",
 ]);
 
+// Multi-component bundle items that intentionally expose every shipped shared export.
+const SHARED_EXPORT_BUNDLES = new Set(["fold-foundation", "fold-ui"]);
+
 const defaultReadSource = (relPath) =>
   readFileSync(new URL(`../${relPath}`, import.meta.url), "utf8");
 
@@ -154,12 +157,12 @@ function isCssPropWrite(node) {
   return false;
 }
 
-/** True if `localName` is ever used in `sf` in a way that could reach `mode="turn"`. */
-function mayUseTurnMode(sf, localName) {
+/** True if `localName` is ever used in `sf` in a way that could reach `mode="${targetMode}"`. */
+function mayUseCreaseMode(sf, localName, targetMode) {
   let sawJsx = false;
-  let mayTurn = false;
+  let mayMatch = false;
   const visit = (node) => {
-    if (mayTurn) return;
+    if (mayMatch) return;
     if (
       ts.isImportDeclaration(node) ||
       ts.isTypeNode(node) ||
@@ -175,12 +178,12 @@ function mayUseTurnMode(sf, localName) {
       sawJsx = true;
       for (const attr of node.attributes.properties) {
         if (ts.isJsxSpreadAttribute(attr)) {
-          mayTurn = true;
+          mayMatch = true;
           return;
         }
         if (ts.isJsxAttribute(attr) && ts.isIdentifier(attr.name) && attr.name.text === "mode") {
-          if (!attr.initializer || !ts.isStringLiteral(attr.initializer) || attr.initializer.text === "turn") {
-            mayTurn = true;
+          if (!attr.initializer || !ts.isStringLiteral(attr.initializer) || attr.initializer.text === targetMode) {
+            mayMatch = true;
             return;
           }
         }
@@ -199,14 +202,14 @@ function mayUseTurnMode(sf, localName) {
         (ts.isJsxAttribute(p) && p.name === node) ||
         (ts.isExportSpecifier(p) && Boolean(p.propertyName) && p.name === node);
       if (!isNonRef) {
-        mayTurn = true;
+        mayMatch = true;
         return;
       }
     }
     ts.forEachChild(node, visit);
   };
   visit(sf);
-  return !sawJsx || mayTurn;
+  return !sawJsx || mayMatch;
 }
 
 function createSharedAnalyzer(readSource) {
@@ -313,7 +316,7 @@ function createSharedAnalyzer(readSource) {
     return [...names];
   }
 
-  function analyzeExport(relPath, exportName, { itemName, excludeTurn = false } = {}) {
+  function analyzeExport(relPath, exportName, { itemName, excludeTurn = false, excludeCorner = false } = {}) {
     const classes = new Set();
     const props = new Set();
     const visited = new Set();
@@ -372,6 +375,10 @@ function createSharedAnalyzer(readSource) {
       }
 
       if (excludeTurn && ts.isIfStatement(node) && /\.mode\s*===\s*["']turn["']/.test(node.expression.getText())) {
+        if (node.elseStatement) walk(modPath, node.elseStatement, locals);
+        return;
+      }
+      if (excludeCorner && ts.isIfStatement(node) && /\.mode\s*===\s*["']corner["']/.test(node.expression.getText())) {
         if (node.elseStatement) walk(modPath, node.elseStatement, locals);
         return;
       }
@@ -514,29 +521,116 @@ function collectFromRules(block, propsOut, animsOut) {
   }
 }
 
+function resolveItemTs(fromFile, spec, fileSet) {
+  let base;
+  if (spec.startsWith("@/registry/")) base = spec.slice(2);
+  else if (spec.startsWith("@/lib/fold-ui/")) base = `registry/fold-ui/lib/fold-ui/${spec.slice("@/lib/fold-ui/".length)}`;
+  else if (spec.startsWith("@/lib/")) base = spec.slice(2);
+  else if (spec.startsWith(".")) base = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), spec));
+  else return undefined;
+  for (const cand of [base, `${base}.ts`, `${base}.tsx`]) {
+    if (fileSet.has(cand)) return cand;
+  }
+  return undefined;
+}
+
+function isDirectivePrologue(stmt) {
+  return ts.isExpressionStatement(stmt) && ts.isStringLiteral(stmt.expression);
+}
+
+/**
+ * True when an item exposes its shipped shared library files directly as a library or
+ * multi-component bundle, rather than pulling them transitively for a single entry component.
+ * Independent of `item.files` order; handles barrel files and non-UI entry types such as
+ * `registry:block` and `registry:hook`.
+ */
+function shipsAllSharedExports(item, tsFiles, readSource) {
+  const hasShared = tsFiles.some(({ path: p }) => SHARED_LIB_FILES.has(p));
+  if (!hasShared) return false;
+  if (item.type === "registry:lib" || SHARED_EXPORT_BUNDLES.has(item.name)) return true;
+
+  // Every non-shared, non-library file (ui, component, block, hook, page, etc.) is a candidate entry.
+  const entryFiles = tsFiles.filter(
+    ({ path: p, type }) => !SHARED_LIB_FILES.has(p) && p !== "lib/utils.ts" && type !== "registry:lib",
+  );
+  if (entryFiles.length === 0) return true;
+
+  const fileSet = new Set(tsFiles.map(({ path: p }) => p));
+  const entrySet = new Set(entryFiles.map(({ path: p }) => p));
+  const edges = new Map();
+  const barrelFiles = new Set();
+
+  for (const { path: filePath } of tsFiles) {
+    if (SHARED_LIB_FILES.has(filePath) || filePath === "lib/utils.ts") continue;
+    const sf = parseSourceFile(filePath, readSource(filePath));
+    const deps = new Set();
+    const reexportedEntries = new Set();
+    let onlyReexports = sf.statements.length > 0;
+
+    for (const stmt of sf.statements) {
+      if (isDirectivePrologue(stmt)) continue;
+      if (
+        (ts.isImportDeclaration(stmt) || ts.isExportDeclaration(stmt)) &&
+        stmt.moduleSpecifier &&
+        ts.isStringLiteral(stmt.moduleSpecifier)
+      ) {
+        const next = resolveItemTs(filePath, stmt.moduleSpecifier.text, fileSet);
+        if (next) {
+          deps.add(next);
+          if (ts.isExportDeclaration(stmt) && !stmt.isTypeOnly && entrySet.has(next)) {
+            reexportedEntries.add(next);
+          }
+        }
+        if (ts.isImportDeclaration(stmt)) onlyReexports = false;
+      } else {
+        onlyReexports = false;
+      }
+    }
+
+    edges.set(filePath, deps);
+    if (entrySet.has(filePath) && onlyReexports && reexportedEntries.size > 0) {
+      barrelFiles.add(filePath);
+      if (reexportedEntries.size >= 2) return true;
+    }
+  }
+
+  const nonBarrelEntries = entryFiles.filter(({ path: p }) => !barrelFiles.has(p));
+  if (nonBarrelEntries.length <= 1) return false;
+
+  const canReachAll = (start) => {
+    const reached = new Set();
+    const stack = [start];
+    while (stack.length) {
+      const cur = stack.pop();
+      if (reached.has(cur)) continue;
+      reached.add(cur);
+      for (const next of edges.get(cur) ?? []) {
+        if (!reached.has(next)) stack.push(next);
+      }
+    }
+    return nonBarrelEntries.every(({ path: p }) => reached.has(p));
+  };
+
+  return !nonBarrelEntries.some(({ path: p }) => canReachAll(p));
+}
+
 /** Classes and `--fold-*` properties actually used by an item's shipped source files. */
 export function usageFor(item, readSource = defaultReadSource, analyzer = createSharedAnalyzer(readSource)) {
   const classes = new Set();
   const props = new Set();
   const tsFiles = item.files.filter(({ path: filePath }) => /\.tsx?$/.test(filePath));
+  const scanAllShared = shipsAllSharedExports(item, tsFiles, readSource);
 
-  if (item.name === "fold-primitives") {
-    // fold-primitives exports every building block in its shipped library files.
+  if (scanAllShared) {
+    // Library and bundle items expose every building block in their shipped shared library files.
     for (const { path: filePath } of tsFiles) {
-      if (SHARED_LIB_FILES.has(filePath)) {
-        for (const expName of analyzer.allExportNames(filePath)) {
-          const used = analyzer.analyzeExport(filePath, expName, { itemName: item.name });
-          for (const c of used.classes) classes.add(c);
-          for (const p of used.props) props.add(p);
-        }
-      } else {
-        const code = readSource(filePath);
-        for (const c of code.match(/(?<![\w./-])fold-[a-z0-9-]+/g) ?? []) classes.add(c);
-        for (const p of varRefs(code)) props.add(p);
-        for (const p of propReads(code)) props.add(p);
+      if (!SHARED_LIB_FILES.has(filePath)) continue;
+      for (const expName of analyzer.allExportNames(filePath)) {
+        const used = analyzer.analyzeExport(filePath, expName, { itemName: item.name });
+        for (const c of used.classes) classes.add(c);
+        for (const p of used.props) props.add(p);
       }
     }
-    return { classes, props };
   }
 
   for (const { path: filePath } of tsFiles) {
@@ -567,8 +661,9 @@ export function usageFor(item, readSource = defaultReadSource, analyzer = create
             for (const el of clause.namedBindings.elements) {
               if (el.isTypeOnly) continue;
               const orig = el.propertyName?.text ?? el.name.text;
-              const excludeTurn = orig === "Crease" && !mayUseTurnMode(sf, el.name.text);
-              const used = analyzer.analyzeExport(targetPath, orig, { itemName: item.name, excludeTurn });
+              const excludeTurn = orig === "Crease" && !mayUseCreaseMode(sf, el.name.text, "turn");
+              const excludeCorner = orig === "Crease" && !mayUseCreaseMode(sf, el.name.text, "corner");
+              const used = analyzer.analyzeExport(targetPath, orig, { itemName: item.name, excludeTurn, excludeCorner });
               for (const c of used.classes) classes.add(c);
               for (const p of used.props) props.add(p);
             }

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { afterEach, test } from "node:test";
+import { React, cleanup, render, wait } from "./helpers/dom.mjs";
 import {
   clampSpeed,
   computeDragProgress,
@@ -9,7 +10,11 @@ import {
   decideDragCommit,
   resolveDragLock,
   scaleSpring,
+  useFoldMotion,
 } from "../registry/fold-ui/lib/fold-ui/fold-motion.ts";
+import { Crease } from "../registry/fold-ui/lib/fold-ui/fold-primitives.tsx";
+
+afterEach(cleanup);
 
 test("clampSpeed bounds speed multiplier and defaults safely", () => {
   assert.equal(clampSpeed(undefined), 1);
@@ -152,4 +157,82 @@ test("createOverlayStack tracks LIFO topmost dialog for Escape handling", () => 
 
   stack.remove("dialog-a");
   assert.equal(stack.size(), 0);
+});
+
+test("controlled Crease with progress={0.5} never fires onSettle", async () => {
+  const settled = [];
+  await render(
+    React.createElement(
+      Crease,
+      {
+        mode: "corner",
+        corner: "top-right",
+        progress: 0.5,
+        onSettle: (p) => settled.push(p),
+      },
+      React.createElement("div", null, "Body"),
+    ),
+  );
+  await wait(80);
+  assert.deepEqual(settled, [], "seek(0.5) on controlled Crease must not fire onSettle");
+});
+
+test("useFoldMotion with range fires onSettle once on spring arrival and never from seek()", async () => {
+  const settled = [];
+  let handle = null;
+  function Probe() {
+    handle = useFoldMotion({
+      initial: -1,
+      range: [-1, 1],
+      speed: 4,
+      onFrame: () => {},
+      onSettle: (p) => settled.push(p),
+    });
+    return React.createElement("div");
+  }
+
+  await render(React.createElement(Probe));
+  assert.ok(handle);
+
+  // seek() to endpoints or midpoint must never fire onSettle for range callers.
+  handle.seek(-1);
+  handle.seek(0);
+  handle.seek(1);
+  handle.seek(-1);
+  assert.deepEqual(settled, [], "seek() must never fire onSettle when range is set");
+
+  // Animating -1 -> 1 passes through 0 without firing onSettle, and fires once at 1.
+  handle.to(1);
+  await wait(350);
+  assert.deepEqual(settled, [1], "to(1) should fire onSettle once on arrival at 1");
+
+  // Animating 1 -> 0 fires once at 0.
+  handle.to(0);
+  await wait(350);
+  assert.deepEqual(settled, [1, 0], "to(0) should fire onSettle once on arrival at 0");
+});
+
+test("useFoldMotion without range keeps b44c2c2 settle behavior (0 and 1 only)", async () => {
+  const settled = [];
+  let handle = null;
+  function Probe() {
+    handle = useFoldMotion({
+      initial: 0.5,
+      speed: 4,
+      onFrame: () => {},
+      onSettle: (p) => settled.push(p),
+    });
+    return React.createElement("div");
+  }
+
+  await render(React.createElement(Probe));
+  handle.seek(0.5);
+  assert.deepEqual(settled, [], "seek(0.5) must not fire onSettle");
+
+  handle.seek(0);
+  assert.deepEqual(settled, [0], "non-range caller keeps b44c2c2 seek(0) settle behavior");
+
+  handle.to(1);
+  await wait(350);
+  assert.deepEqual(settled, [0, 1], "non-range caller fires onSettle at 1");
 });

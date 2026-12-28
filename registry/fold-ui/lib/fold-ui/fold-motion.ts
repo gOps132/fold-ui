@@ -36,8 +36,10 @@ export type FoldDragOptions = {
 };
 
 export type FoldMotionOptions = {
-  /** Initial progress in [0, 1]. */
+  /** Initial progress (defaults to 0). */
   initial?: number;
+  /** Allowed progress bounds `[min, max]` for `to()`. Defaults to `[0, 1]`. */
+  range?: readonly [number, number];
   /** Spring feel for state-driven transitions. */
   spring?: Partial<SpringConfig>;
   /** Speed multiplier (0.25 to 4). Higher is faster; falls back to CSS `--fold-speed`. */
@@ -46,7 +48,10 @@ export type FoldMotionOptions = {
   elementRef?: React.RefObject<Element | null>;
   /** Called every animation frame with live progress (may rubber-band outside [0, 1]). */
   onFrame: (progress: number, reduced: boolean) => void;
-  /** Called when the spring settles at 0 or 1. */
+  /**
+   * Called when the spring settles at 0 or 1, or once when it reaches its
+   * `to()` target for callers that pass `range` (never from `seek()`).
+   */
   onSettle?: (progress: number) => void;
 };
 
@@ -63,6 +68,101 @@ const FLICK_THRESHOLD = 0.75;
 const HYSTERESIS_PX = 6;
 const MIN_SPEED = 0.25;
 const MAX_SPEED = 4;
+
+/** Assign a node to a callback or object React ref. */
+export function assignRef<T>(ref: React.Ref<T> | undefined, node: T | null): void {
+  if (typeof ref === "function") ref(node);
+  else if (ref && typeof ref === "object") {
+    (ref as React.MutableRefObject<T | null>).current = node;
+  }
+}
+
+/** Toggle `inert` and `aria-hidden` together on a DOM element. */
+export function setElementInert(el: HTMLElement | null, inert: boolean): void {
+  if (!el) return;
+  if (inert) {
+    el.setAttribute("inert", "");
+    el.setAttribute("aria-hidden", "true");
+  } else {
+    el.removeAttribute("inert");
+    el.removeAttribute("aria-hidden");
+  }
+}
+
+export type FoldTriggerOptions = {
+  trigger: React.ReactNode;
+  triggerRef: React.MutableRefObject<HTMLElement | null>;
+  slot: string;
+  className: string;
+  expanded: boolean;
+  controlsId: string;
+  onToggle: () => void;
+  dataAttributes?: Record<string, string>;
+};
+
+/**
+ * Render an optional keyboard trigger control for a folding container,
+ * wiring `aria-expanded`, `aria-controls`, ref capture, and click toggling.
+ * Rejects `React.Fragment` because fragments cannot accept refs or ARIA props.
+ */
+export function renderFoldTrigger({
+  trigger,
+  triggerRef,
+  slot,
+  className,
+  expanded,
+  controlsId,
+  onToggle,
+  dataAttributes,
+}: FoldTriggerOptions): React.ReactNode {
+  if (trigger === undefined || trigger === null) return null;
+  if (React.isValidElement(trigger) && trigger.type === React.Fragment) {
+    throw new Error(
+      "Fold trigger cannot be a React.Fragment. Pass a button element, component, or label node instead.",
+    );
+  }
+  if (
+    React.isValidElement<Record<string, unknown>>(trigger) &&
+    (trigger.type === "button" || typeof trigger.type !== "string")
+  ) {
+    const childProps = trigger.props;
+    const childRef = childProps.ref as React.Ref<HTMLElement> | undefined;
+    const childOnClick = childProps.onClick as
+      | ((e: React.MouseEvent<HTMLElement>) => void)
+      | undefined;
+    return React.cloneElement(trigger, {
+      ...childProps,
+      ...dataAttributes,
+      ref: (node: HTMLElement | null) => {
+        triggerRef.current = node;
+        assignRef(childRef, node);
+      },
+      "data-slot": slot,
+      "aria-expanded": expanded,
+      "aria-controls": controlsId,
+      onClick: (event: React.MouseEvent<HTMLElement>) => {
+        childOnClick?.(event);
+        if (!event.defaultPrevented) onToggle();
+      },
+    });
+  }
+  return React.createElement(
+    "button",
+    {
+      ref: (node: HTMLElement | null) => {
+        triggerRef.current = node;
+      },
+      type: "button",
+      "data-slot": slot,
+      ...dataAttributes,
+      "aria-expanded": expanded,
+      "aria-controls": controlsId,
+      className,
+      onClick: onToggle,
+    },
+    trigger,
+  );
+}
 
 /** Clamp a fold speed multiplier to a safe range `[0.25, 4]`. */
 export function clampSpeed(speed?: number): number {
@@ -364,6 +464,7 @@ export function useReducedMotion(): boolean {
  */
 export function useFoldMotion({
   initial = 0,
+  range,
   spring,
   speed,
   elementRef,
@@ -375,6 +476,10 @@ export function useFoldMotion({
   const springConfigRef = React.useRef<SpringConfig>({ ...settle, ...spring });
   const speedRef = React.useRef<number | undefined>(speed);
   const elementRefRef = React.useRef<React.RefObject<Element | null> | undefined>(elementRef);
+  const hasRangeRef = React.useRef<boolean>(range !== undefined);
+  const rangeRef = React.useRef<readonly [number, number]>(range ?? [0, 1]);
+  const targetRef = React.useRef<number | null>(null);
+  const animatingRef = React.useRef<boolean>(false);
 
   React.useLayoutEffect(() => {
     onFrameRef.current = onFrame;
@@ -382,6 +487,8 @@ export function useFoldMotion({
     springConfigRef.current = { ...settle, ...spring };
     speedRef.current = speed;
     elementRefRef.current = elementRef;
+    hasRangeRef.current = range !== undefined;
+    rangeRef.current = range ?? [0, 1];
   });
 
   const springRef = React.useRef<SpringValue | null>(null);
@@ -398,7 +505,12 @@ export function useFoldMotion({
         (val) => {
           const reduced = prefersReducedMotion();
           onFrameRef.current(val, reduced);
-          if (val === 0 || val === 1) {
+          if (hasRangeRef.current) {
+            if (animatingRef.current && val === targetRef.current) {
+              animatingRef.current = false;
+              onSettleRef.current?.(val);
+            }
+          } else if (val === 0 || val === 1) {
             onSettleRef.current?.(val);
           }
         },
@@ -410,13 +522,18 @@ export function useFoldMotion({
 
   React.useEffect(() => {
     return () => {
+      animatingRef.current = false;
       springRef.current?.stop();
     };
   }, []);
 
   const to = React.useCallback(
     (target: number, override?: Partial<SpringConfig> & { velocity?: number }) => {
-      const clamped = clamp01(target);
+      const clamped = hasRangeRef.current
+        ? Math.min(rangeRef.current[1], Math.max(rangeRef.current[0], target))
+        : clamp01(target);
+      targetRef.current = clamped;
+      animatingRef.current = true;
       const s = ensureSpring();
       if (prefersReducedMotion()) {
         s.to(clamped, { damping: 1, response: FADE_MS / 1000, velocity: 0 });
@@ -436,6 +553,8 @@ export function useFoldMotion({
 
   const seek = React.useCallback(
     (value: number) => {
+      animatingRef.current = false;
+      targetRef.current = null;
       const s = ensureSpring();
       s.set(value);
     },
@@ -447,6 +566,8 @@ export function useFoldMotion({
   }, [initial]);
 
   const stop = React.useCallback(() => {
+    animatingRef.current = false;
+    targetRef.current = null;
     springRef.current?.stop();
   }, []);
 

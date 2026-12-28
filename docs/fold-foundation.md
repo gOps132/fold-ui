@@ -4,7 +4,7 @@
 
 Most web component libraries treat the interface as nested boxes that appear, slide, or fade. Fold Foundation starts from a different physical contract: **content lives on two-sided sheets of paper connected by creases**. Surfaces unfold into view, turn over to expose their reverse side, or pleat shut while conserving physical length.
 
-Plain building blocks and all seventy components use pure CSS 3D transforms and **never import the origami solver or canvas engine**. Only `origami-figure` depends on `origami-sdk`.
+Plain building blocks and all seventy-two components use pure CSS 3D transforms and **never import the origami solver or canvas engine**. Only `origami-figure` depends on `origami-sdk`.
 
 ---
 
@@ -15,8 +15,8 @@ Plain building blocks and all seventy components use pure CSS 3D transforms and 
 | Shared spring, drag, scroll & scroll-lock driver | `registry/fold-ui/lib/fold-ui/fold-motion.ts` | `fold-primitives` | No (uses only self-contained `origami/scroll.ts`) |
 | Portable paper tokens & `@layer components` CSS | `registry/fold-ui/lib/fold-ui/fold-foundation.css` | Single CSS source; `scripts/registry-css.mjs` writes only each item's used tokens, rules, media queries and keyframes into `registry.json` | No |
 | Core building blocks (`Sheet`, `Crease`, `Face`) | `registry/fold-ui/lib/fold-ui/fold-primitives.tsx` | `fold-primitives` | No |
-| Seventy plain components (one file per component) | `registry/fold-ui/fold-*/fold-*.tsx` | `fold-button`, `fold-nav`, `fold-card`, `fold-dialog`, `fold-accordion`, `fold-tabs`, `fold-menu`, `fold-field`, `fold-section` and the rest | No |
-| Complete plain bundle (primitives + all 70 components) | All plain items above | `fold-foundation` | No |
+| Seventy-two plain components (one file per component) | `registry/fold-ui/fold-*/fold-*.tsx` | `fold-button`, `fold-nav`, `fold-card`, `fold-dialog`, `fold-accordion`, `fold-tabs`, `fold-menu`, `fold-field`, `fold-section` and the rest | No |
+| Complete plain bundle (primitives + all 72 components) | All plain items above | `fold-foundation` | No |
 | Uncut-sheet canvas figure | `registry/fold-ui/origami-figure/origami-figure.tsx` | `origami-figure` | Yes (`origami-sdk`) |
 
 Install the full plain bundle or any individual item with the shadcn CLI:
@@ -25,7 +25,7 @@ Install the full plain bundle or any individual item with the shadcn CLI:
 # Everything, including the drawer, the scroll folds and the origami components
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json
 
-# All plain building blocks and seventy components (zero origami solver files)
+# All plain building blocks and seventy-two components (zero origami solver files)
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-foundation.json
 
 # Individual plain items
@@ -43,9 +43,10 @@ npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-figure.json
 Everything in Fold Foundation composes from four plain building blocks (plus `OrigamiFigure` as an optional fifth):
 
 1. **`<Sheet>`** (`fold-primitives.tsx`): Paper material context. Declares two-sided paper CSS custom properties (`back`, `light`, `grain`, `speed`, `perspective`, `creaseColor`) inherited by every fold beneath it, plus a `tone` (`surface | cream | stage | ink | indigo | accent | vermilion | cypress | celadon | ochre`) and `padded`. The front colour comes from the tone; there is no `face` prop. Everything defaults to the host site's light and dark theme.
-2. **`<Crease mode="hinge" | "turn">`** (`fold-primitives.tsx`): The geometric joint.
+2. **`<Crease mode="hinge" | "turn" | "corner">`** (`fold-primitives.tsx`): The geometric joint.
    - `mode="hinge"` folds a single panel along `top | bottom | left | right` using perspective foreshortening (`angleForLength` from `paper.ts`) so surrounding layout moves with the folded edge without 2D `scale()` distortion, and adds angle-driven crease shading (`shade`).
    - `mode="turn"` rotates a two-sided leaf from `0 deg` to `180 deg` around `x` or `y`, swapping active faces at `90 deg` with mid-turn shadow sheen.
+   - `mode="corner"` turns one or more equal-leg right triangles 0 to 180 degrees about their 45 degree diagonals onto the sheet (`--fold-back` on the reverse), clipping the sheet corner while folded so the empty triangle shows what sits behind without duplicating `children`.
 3. **`<Face side="front" | "back">`** (`fold-primitives.tsx`): One side of a turning `<Crease>`. Holds live interactive HTML and toggles `inert` and `aria-hidden` as it passes `90 deg`.
 4. **`useFoldMotion`** (`fold-motion.ts`): One interruptible spring-and-gesture driver shared across every fold. Writes directly to DOM refs at 60 fps (zero React re-renders per frame) and accepts discrete targets (`to`), 1:1 pointer dragging with 6 px directional hysteresis and momentum projection (`bindDrag`), or scroll position (`bindScroll`). Also exports `useReducedMotion`, `useBodyScrollLock`, `useOverlayTop`, and `readCssSpeed`.
 5. **`<OrigamiFigure>`** (`origami-figure/origami-figure.tsx`): Optional canvas bridge to `createOrigami`, inheriting `<Sheet>` colours, lighting, and grain, and rendering an inline SVG fallback until the background solver finishes.
@@ -75,6 +76,8 @@ Each component maps an interface state to a physical paper state and lives in it
 | `FoldCalendar` | `fold-calendar` | Date grid + folding month | Months lift like pages on a wall calendar | `value`, `defaultValue`, `onValueChange`, `min`, `max`, `today`, `locale`, `weekStartsOn`. Arrows, Page Up/Down, Home, End. |
 | `FoldToast` | `fold-toast` | Polite live region + slip | A slip folds up from the edge and offers undo | `open`, `defaultOpen`, `onOpenChange`, `onUndo`, `undoLabel`, `duration`. The timer pauses on hover and focus. |
 | `FoldProgress` | `fold-progress` | `role="progressbar"` strip | A pleated strip draws flat as the value grows | `label`, `value`, `max`, `parts`, `showValue` |
+| `FoldWrap` | `fold-wrap` | `Sheet` + 4 sequenced flaps | Four flaps turn in order from flat outside to closed over the base, with an optional centre seal | `open`, `defaultOpen`, `onOpenChange`, `trigger`, `order`, `reach`, `seal`, `tone`, `grain`, `speed`, `className` |
+| `FoldBox` | `fold-box` | Shallow tray + two-sided lid | Lid hinges 180 deg open to show its inside, or lifts over the walls on `translateZ` and rests beside the box | `lidState`, `defaultLidState`, `onLidStateChange`, `lid`, `lidInside`, `hinge`, `depth`, `trigger`, `tone`, `grain`, `speed`, `className` |
 
 ---
 
@@ -3230,3 +3233,145 @@ export default function Demo() {
 | `disabled` | `boolean` | Disables collapsible triggers inside the trace or entry. |
 | `speed` | `number` | Hinge fold speed multiplier, 0.25 to 4. |
 | `className` | `string` | Classes on the element. |
+
+### Corner crease (`Crease mode="corner"`)
+
+Turns one or more equal-leg right triangles 0 to 180 degrees about their 45 degree diagonal onto the sheet, tip pointing inward. The vacated corner shows whatever sits behind the sheet, while `children` remain live HTML on the body and are never duplicated into the turning corner. When four 50% corners lie flat over a square sheet, the fully covered body is hidden and marked `inert` and `aria-hidden` until the first frame of opening; a partly covered body stays reachable. Included in `fold-primitives`.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-primitives.json
+```
+
+```tsx
+"use client";
+
+import * as React from "react";
+import { Crease, Sheet } from "@/lib/fold-ui/fold-primitives";
+
+export default function Demo() {
+  const [open, setOpen] = React.useState(true);
+  return (
+    <div className="grid justify-items-center gap-3">
+      <button type="button" onClick={() => setOpen((v) => !v)}>
+        {open ? "Fold corners" : "Open cloth"}
+      </button>
+      <Crease
+        mode="corner"
+        corner={["top-left", "top-right", "bottom-left", "bottom-right"]}
+        size="50%"
+        open={open}
+        className="h-40 w-40"
+      >
+        <Sheet tone="surface" className="grid h-full w-full place-items-center text-sm">
+          Cloth square
+        </Sheet>
+      </Crease>
+    </div>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `mode` | `"corner"` | Selects corner crease geometry on `<Crease>`. |
+| `corner` | `"top-left" \| "top-right" \| "bottom-left" \| "bottom-right"` or array | Which corners fold inward. |
+| `size` | `string \| number` | Equal leg length (CSS length or percentage of the shorter side, default `"25%"`, clamped to half the shorter side). |
+| `open` | `boolean` | `true` lies flat, `false` folds the corners over. |
+| `progress` | `number` | Optional direct progress override (`0` folded, `1` flat open). |
+| `spring` | `Partial<SpringConfig>` | Optional spring override. |
+| `speed` | `number` | Fold speed multiplier, 0.25 to 4. |
+| `creaseOpacity` | `number` | Peak crease shade opacity during the turn. |
+| `onSettle` | `(progress: number) => void` | Called when the spring settles at rest. |
+| `className` | `string` | Classes on the corner crease container. |
+
+### Wrap (`fold-wrap`)
+
+A base with four two-sided flaps that turn in order from flat outside (`--fold-back`) to closed over the base, driven by one continuous progress so flaps never cross. An optional seal settles at the centre after the last flap closes and leaves before the first lifts.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-wrap.json
+```
+
+```tsx
+"use client";
+
+import * as React from "react";
+import { FoldWrap } from "@/components/ui/fold-wrap";
+
+export default function Demo() {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <FoldWrap
+      open={open}
+      onOpenChange={setOpen}
+      trigger={<button type="button">{open ? "Wrap up" : "Unwrap"}</button>}
+      seal={<span>Seal</span>}
+    >
+      <div className="p-4">
+        <p>Kozo sheet, 30 gsm.</p>
+      </div>
+    </FoldWrap>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `open, defaultOpen, onOpenChange` | `boolean, boolean, (open: boolean) => void` | Controlled or uncontrolled unwrapped state. |
+| `trigger` | `ReactNode` | Keyboard control receiving `aria-expanded`, `aria-controls`, and focus on close. |
+| `order` | `readonly ("left" \| "right" \| "bottom" \| "top")[]` | Closing sequence; opening reverses it. Defaults to `["left", "right", "bottom", "top"]`. |
+| `reach` | `number` | Fraction of the base each flap covers, 0.25 to 1. Defaults to `0.6`. |
+| `seal` | `ReactNode` | Optional centre mark shown only while all four flaps lie closed. |
+| `tone` | `SheetTone` | Paper colour tone for the base and outer flap faces. |
+| `grain` | `number` | Paper fibre grain opacity, 0 to 1. |
+| `speed` | `number` | Fold speed multiplier, 0.25 to 4. |
+| `className` | `string` | Classes on the root wrapper. |
+
+### Box (`fold-box`)
+
+A shallow paper box with a two-sided lid (`lid` outside, `lidInside` inside) driven by one continuous progress from `"open"` (`-1`) through `"closed"` (`0`) to `"off"` (`1`). Opening turns the lid 180 degrees on its hinge; taking it off lifts it above the box walls with `translateZ`, moves it aside, and sets it down separated by a gap with its outside still facing up.
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-box.json
+```
+
+```tsx
+"use client";
+
+import * as React from "react";
+import { FoldBox, type FoldBoxLidState } from "@/components/ui/fold-box";
+
+export default function Demo() {
+  const [lidState, setLidState] = React.useState<FoldBoxLidState>("closed");
+  return (
+    <FoldBox
+      lidState={lidState}
+      onLidStateChange={setLidState}
+      hinge="top"
+      depth={24}
+      trigger={
+        <button type="button">
+          {lidState === "closed" ? "Open lid" : "Close lid"}
+        </button>
+      }
+      lid={<div className="p-4">Sample box</div>}
+      lidInside={<div className="p-4">Keep flat and dry</div>}
+    >
+      <div className="p-4">Kozo, gampi and mitsumata sheets.</div>
+    </FoldBox>
+  );
+}
+```
+
+| Prop | Type | What it does |
+| :--- | :--- | :--- |
+| `lidState, defaultLidState, onLidStateChange` | `"closed" \| "open" \| "off"` | Controlled or uncontrolled lid resting state. |
+| `lid` | `ReactNode` | Outside face of the lid. |
+| `lidInside` | `ReactNode` | Inside face of the lid, shown when `lidState="open"`. |
+| `hinge` | `"top" \| "bottom" \| "left" \| "right"` | Hinge edge and resting side for the lid. Defaults to `"top"`. |
+| `depth` | `number` | Wall depth in pixels cleared before sideways lift-off travel. Defaults to `24`. |
+| `trigger` | `ReactNode` | Keyboard control receiving `aria-expanded`, `aria-controls`, and focus on close. |
+| `tone` | `SheetTone` | Paper colour tone for the box floor and lid outside. |
+| `grain` | `number` | Paper fibre grain opacity, 0 to 1. |
+| `speed` | `number` | Fold speed multiplier, 0.25 to 4. |
+| `className` | `string` | Classes on the root wrapper. |
