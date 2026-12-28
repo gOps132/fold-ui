@@ -154,12 +154,12 @@ function isCssPropWrite(node) {
   return false;
 }
 
-/** True if `localName` is ever used in `sf` in a way that could reach `mode="turn"`. */
-function mayUseTurnMode(sf, localName) {
+/** True if `localName` is ever used in `sf` in a way that could reach `mode="${targetMode}"`. */
+function mayUseCreaseMode(sf, localName, targetMode) {
   let sawJsx = false;
-  let mayTurn = false;
+  let mayMatch = false;
   const visit = (node) => {
-    if (mayTurn) return;
+    if (mayMatch) return;
     if (
       ts.isImportDeclaration(node) ||
       ts.isTypeNode(node) ||
@@ -175,12 +175,12 @@ function mayUseTurnMode(sf, localName) {
       sawJsx = true;
       for (const attr of node.attributes.properties) {
         if (ts.isJsxSpreadAttribute(attr)) {
-          mayTurn = true;
+          mayMatch = true;
           return;
         }
         if (ts.isJsxAttribute(attr) && ts.isIdentifier(attr.name) && attr.name.text === "mode") {
-          if (!attr.initializer || !ts.isStringLiteral(attr.initializer) || attr.initializer.text === "turn") {
-            mayTurn = true;
+          if (!attr.initializer || !ts.isStringLiteral(attr.initializer) || attr.initializer.text === targetMode) {
+            mayMatch = true;
             return;
           }
         }
@@ -199,14 +199,14 @@ function mayUseTurnMode(sf, localName) {
         (ts.isJsxAttribute(p) && p.name === node) ||
         (ts.isExportSpecifier(p) && Boolean(p.propertyName) && p.name === node);
       if (!isNonRef) {
-        mayTurn = true;
+        mayMatch = true;
         return;
       }
     }
     ts.forEachChild(node, visit);
   };
   visit(sf);
-  return !sawJsx || mayTurn;
+  return !sawJsx || mayMatch;
 }
 
 function createSharedAnalyzer(readSource) {
@@ -313,7 +313,7 @@ function createSharedAnalyzer(readSource) {
     return [...names];
   }
 
-  function analyzeExport(relPath, exportName, { itemName, excludeTurn = false } = {}) {
+  function analyzeExport(relPath, exportName, { itemName, excludeTurn = false, excludeCorner = false } = {}) {
     const classes = new Set();
     const props = new Set();
     const visited = new Set();
@@ -372,6 +372,10 @@ function createSharedAnalyzer(readSource) {
       }
 
       if (excludeTurn && ts.isIfStatement(node) && /\.mode\s*===\s*["']turn["']/.test(node.expression.getText())) {
+        if (node.elseStatement) walk(modPath, node.elseStatement, locals);
+        return;
+      }
+      if (excludeCorner && ts.isIfStatement(node) && /\.mode\s*===\s*["']corner["']/.test(node.expression.getText())) {
         if (node.elseStatement) walk(modPath, node.elseStatement, locals);
         return;
       }
@@ -567,8 +571,9 @@ export function usageFor(item, readSource = defaultReadSource, analyzer = create
             for (const el of clause.namedBindings.elements) {
               if (el.isTypeOnly) continue;
               const orig = el.propertyName?.text ?? el.name.text;
-              const excludeTurn = orig === "Crease" && !mayUseTurnMode(sf, el.name.text);
-              const used = analyzer.analyzeExport(targetPath, orig, { itemName: item.name, excludeTurn });
+              const excludeTurn = orig === "Crease" && !mayUseCreaseMode(sf, el.name.text, "turn");
+              const excludeCorner = orig === "Crease" && !mayUseCreaseMode(sf, el.name.text, "corner");
+              const used = analyzer.analyzeExport(targetPath, orig, { itemName: item.name, excludeTurn, excludeCorner });
               for (const c of used.classes) classes.add(c);
               for (const p of used.props) props.add(p);
             }

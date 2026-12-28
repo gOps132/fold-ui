@@ -1272,7 +1272,7 @@ export const FEATURES = [
       const { page, errors } = await h.open("/", { width: 1440, height: 900 });
       // One tablist per group. Closed groups hide their tabs, so read the ids from the DOM rather than by role.
       const ids = await page.locator('.d-item[role="tab"]').evaluateAll((all) => all.map((tab) => tab.id.slice(2)));
-      h.check("the index lists 71 components, none twice", ids.length === 71 && new Set(ids).size === 71, `${ids.length}`);
+      h.check("the index lists 73 components, none twice", ids.length === 73 && new Set(ids).size === 73, `${ids.length}`);
       const onStage = (id) => h.waitFor(() => page.locator(`#stage[aria-labelledby="t-${id}"] .d-face > *`).count(), { timeout: 8000 });
       await page.locator(`#t-${ids[0]}`).focus();
       let shown = 0;

@@ -93,5 +93,21 @@ export const surfacesGroup: ShowcaseGroup = {
       fold: { kind: "slats", axis: "x", count: 4, order: "first", zigzag: true },
       load: () => import("../demos/sonner"),
     },
+    {
+      id: "fold-wrap",
+      name: "Wrap",
+      aliases: ["parcel", "furoshiki", "envelope", "corner", "flaps"],
+      line: "Four flaps turn over in order and meet under a seal, with a four-corner cloth below.",
+      fold: { kind: "envelope" },
+      load: () => import("../demos/wrap"),
+    },
+    {
+      id: "fold-box",
+      name: "Box",
+      aliases: ["tray", "lid", "case", "container", "bento"],
+      line: "A shallow box whose lid hinges open to show its lining, or lifts off beside it.",
+      fold: { kind: "book", from: "top" },
+      load: () => import("../demos/box"),
+    },
   ],
 };

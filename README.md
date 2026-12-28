@@ -68,7 +68,7 @@
 
 ### Install everything
 
-Installs all 70 Fold components, the drawer, both scroll folds, the origami engine, and the SDK:
+Installs all 72 Fold components, the drawer, both scroll folds, the origami engine, and the SDK:
 
 ```bash
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/fold-ui.json
@@ -145,7 +145,7 @@ Every item in [`registry.json`](registry.json) is copied directly into your proj
 | Item | What it does | Docs |
 | :--- | :--- | :--- |
 | `fold-ui` | Full bundle: every UI component, scroll fold, origami component, and the SDK. | [Docs](docs/fold-foundation.md#1-architecture-and-source-layout) |
-| `fold-foundation` | Plain CSS 3D bundle: primitives plus all 70 plain components, zero origami solver files. | [Docs](docs/fold-foundation.md#1-architecture-and-source-layout) |
+| `fold-foundation` | Plain CSS 3D bundle: primitives plus all 72 plain components, zero origami solver files. | [Docs](docs/fold-foundation.md#1-architecture-and-source-layout) |
 | `fold-primitives` | Core building blocks (`Sheet`, `Crease`, `Face`, `useFoldMotion`) and portable CSS tokens. | [Docs](docs/fold-foundation.md#2-the-primitives) |
 | `origami-sdk` | Framework-free `createOrigami` API and `<fold-origami>` custom element. | [Docs](docs/origami-sdk.md) |
 
@@ -208,6 +208,8 @@ Every item in [`registry.json`](registry.json) is copied directly into your proj
 | `fold-hover-card` | A rich preview card that hinges open from its trigger edge on hover, focus, or tap. | [Docs](docs/fold-foundation.md#hover-card-fold-hover-card) |
 | `fold-alert` | A flat paper notice with a thick left rule, title, description and optional action. | [Docs](docs/fold-foundation.md#alert-fold-alert) |
 | `fold-sonner` | Stack of paper notification slips driven by an imperative toast() call, built on FoldToast with hinged action flaps and countdown ticks. | [Docs](docs/fold-foundation.md#sonner-fold-sonner) |
+| `fold-wrap` | Four-flap paper wrap where one continuous spring turns each flap in sequence with an optional centre seal. | [Docs](docs/fold-foundation.md#wrap-fold-wrap) |
+| `fold-box` | Shallow paper box with a two-sided lid that hinges open 180 degrees or lifts off and rests beside the box. | [Docs](docs/fold-foundation.md#box-fold-box) |
 
 ### Content
 

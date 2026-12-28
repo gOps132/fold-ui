@@ -36,8 +36,10 @@ export type FoldDragOptions = {
 };
 
 export type FoldMotionOptions = {
-  /** Initial progress in [0, 1]. */
+  /** Initial progress (defaults to 0). */
   initial?: number;
+  /** Allowed progress bounds `[min, max]` for `to()`. Defaults to `[0, 1]`. */
+  range?: readonly [number, number];
   /** Spring feel for state-driven transitions. */
   spring?: Partial<SpringConfig>;
   /** Speed multiplier (0.25 to 4). Higher is faster; falls back to CSS `--fold-speed`. */
@@ -364,6 +366,7 @@ export function useReducedMotion(): boolean {
  */
 export function useFoldMotion({
   initial = 0,
+  range,
   spring,
   speed,
   elementRef,
@@ -375,6 +378,8 @@ export function useFoldMotion({
   const springConfigRef = React.useRef<SpringConfig>({ ...settle, ...spring });
   const speedRef = React.useRef<number | undefined>(speed);
   const elementRefRef = React.useRef<React.RefObject<Element | null> | undefined>(elementRef);
+  const rangeRef = React.useRef<readonly [number, number]>(range ?? [0, 1]);
+  const targetRef = React.useRef<number>(initial);
 
   React.useLayoutEffect(() => {
     onFrameRef.current = onFrame;
@@ -382,6 +387,7 @@ export function useFoldMotion({
     springConfigRef.current = { ...settle, ...spring };
     speedRef.current = speed;
     elementRefRef.current = elementRef;
+    rangeRef.current = range ?? [0, 1];
   });
 
   const springRef = React.useRef<SpringValue | null>(null);
@@ -398,7 +404,8 @@ export function useFoldMotion({
         (val) => {
           const reduced = prefersReducedMotion();
           onFrameRef.current(val, reduced);
-          if (val === 0 || val === 1) {
+          const [min, max] = rangeRef.current;
+          if (val === targetRef.current || val === min || val === max) {
             onSettleRef.current?.(val);
           }
         },
@@ -416,7 +423,9 @@ export function useFoldMotion({
 
   const to = React.useCallback(
     (target: number, override?: Partial<SpringConfig> & { velocity?: number }) => {
-      const clamped = clamp01(target);
+      const [min, max] = rangeRef.current;
+      const clamped = Math.min(max, Math.max(min, target));
+      targetRef.current = clamped;
       const s = ensureSpring();
       if (prefersReducedMotion()) {
         s.to(clamped, { damping: 1, response: FADE_MS / 1000, velocity: 0 });
