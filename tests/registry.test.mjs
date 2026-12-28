@@ -310,6 +310,18 @@ test("no item carries a rule, keyframe or token that its registryDependencies al
   assert.equal(baseOut.cssVars, undefined, "drops unused cssVars");
   assert.equal(childOut.css, undefined, "child drops every rule and token provided by base-sep");
   assert.equal(childOut.cssVars, undefined, "child drops cssVars provided by base-sep");
+  assert.deepEqual(
+    synced(structuredClone(out), syntheticCss),
+    out,
+    "synced() is idempotent on base-sep / child-sep",
+  );
+});
+
+test("synced() is idempotent on the full registry", async () => {
+  const { synced } = await import("../scripts/registry-css.mjs");
+  const once = synced(JSON.parse(readFileSync("registry.json", "utf8")));
+  const twice = synced(structuredClone(once));
+  assert.deepEqual(twice, once);
 });
 
 test("items exclude unused shared-primitive rules, unused tokens and unreachable files", () => {
@@ -413,7 +425,18 @@ test("shared export CSS matches literal expectations across shared library modul
   // themePaper -> --fold-face and --fold-back without pulling paper.crease
   assert.ok(byName("origami-text").cssVars?.light?.["fold-face"]);
   assert.ok(byName("origami-text").cssVars?.light?.["fold-back"]);
-  assert.equal(root("origami-text")["--fold-crease"], undefined);
+  assert.equal(byName("origami-text").css, undefined);
+  assert.equal(byName("origami-text").cssVars?.dark, undefined);
+  assert.equal(byName("origami-text").cssVars?.light?.["fold-crease"], undefined);
+
+  // scroll-fold-stack and viewport-unfold -> light-only fold-crease, no css, no dark cssVars
+  for (const name of ["scroll-fold-stack", "viewport-unfold"]) {
+    assert.equal(byName(name).css, undefined, `${name} should gain no css`);
+    assert.equal(byName(name).cssVars?.dark, undefined, `${name} should gain no dark cssVars`);
+    assert.equal(byName(name).cssVars?.light?.["fold-face"], undefined, `${name} should drop unused fold-face`);
+    assert.equal(byName(name).cssVars?.light?.["fold-back"], undefined, `${name} should drop unused fold-back`);
+    assert.equal(byName(name).cssVars?.light?.["fold-crease"], "17 19 20", `${name} should keep light fold-crease`);
+  }
 });
 
 test("shared export derivation tracks source changes in memory without editing repo files", async () => {
@@ -475,6 +498,51 @@ test("shared export derivation tracks source changes in memory without editing r
     withOverrides({ [mechanicsPath]: withNewExport, [consumerPath]: consumerCode }),
   ).items[0];
   assert.ok(ribbonOut.css["@layer components"][".fold-badge"]);
+
+  // 4. Crease passed as a value alongside a plain <Crease> still ships turn styles
+  const creaseValuePath = "registry/fold-ui/test-crease-value/test-crease-value.tsx";
+  const creaseValueCode = [
+    'import { Crease } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";',
+    "export const Forwarded = Crease;",
+    "export function PlainAndValue() { return <Crease open><div /></Crease>; }",
+  ].join("\n");
+  const creaseValueOut = synced(
+    {
+      items: [
+        {
+          name: "test-crease-value",
+          css: {},
+          files: [{ path: creaseValuePath, type: "registry:component" }],
+        },
+      ],
+    },
+    cssSource,
+    withOverrides({ [creaseValuePath]: creaseValueCode }),
+  ).items[0];
+  assert.ok(creaseValueOut.css["@layer components"][".fold-turn-stage"]);
+  assert.ok(creaseValueOut.css["@layer components"][".fold-turn-leaf"]);
+
+  // 5. Nested <Crease mode="turn"> inside an attribute of a plain <Crease> still ships turn styles
+  const creaseAttrPath = "registry/fold-ui/test-crease-attr/test-crease-attr.tsx";
+  const creaseAttrCode = [
+    'import { Crease } from "@/registry/fold-ui/lib/fold-ui/fold-primitives";',
+    'export function NestedInAttr() { return <Crease open data-inner={<Crease mode="turn" />}><div /></Crease>; }',
+  ].join("\n");
+  const creaseAttrOut = synced(
+    {
+      items: [
+        {
+          name: "test-crease-attr",
+          css: {},
+          files: [{ path: creaseAttrPath, type: "registry:component" }],
+        },
+      ],
+    },
+    cssSource,
+    withOverrides({ [creaseAttrPath]: creaseAttrCode }),
+  ).items[0];
+  assert.ok(creaseAttrOut.css["@layer components"][".fold-turn-stage"]);
+  assert.ok(creaseAttrOut.css["@layer components"][".fold-turn-leaf"]);
 });
 
 test("unresolved shared exports fail loudly while CSS-free exports succeed", async () => {

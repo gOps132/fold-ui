@@ -26,8 +26,6 @@
   ],
   "cssVars": {
     "light": {
-      "fold-face": "#111314",
-      "fold-back": "#a62c37",
       "fold-crease": "17 19 20"
     }
   },

@@ -84,7 +84,7 @@ Installing any plain item writes only the tokens, component rules, media queries
 
 ### Why styles go into the main stylesheet
 
-We tested shipping component CSS as a separate file and sharing common rules through `registryDependencies` (`shadcn@4.23.1`, `@shadcn/registry@0.2.2`, Next.js 16.5.0, Vite 6, Tailwind CSS 4.3.5). Keeping pruned per-item CSS in the app's main stylesheet is the simplest option that works everywhere:
+We tested shipping component CSS as a separate file and sharing common rules through `registryDependencies` (`shadcn@4.23.1`, `@shadcn/registry@0.2.2`, Next.js 16.5.0, Vite 6, Tailwind CSS 4.3.5 in the fresh test apps; this repo uses 4.3.3). Keeping pruned per-item CSS in the app's main stylesheet is the simplest option that works everywhere:
 
 - **Separate `.css` file imported by the component (`import "./fold-sheet.css"`)**:
   - **Next.js Pages Router (Turbopack and webpack)**: build fails with `Global CSS cannot be imported from files other than your Custom <App>`.
@@ -98,7 +98,7 @@ We tested shipping component CSS as a separate file and sharing common rules thr
   - Absolute URL `"https://fold-ui.cedrake.dev/r/fold-primitives.json"` is skipped by `@shadcn/registry`'s namespace rewriter, so local-server installs bypass the local server and fetch production instead.
   - Depending on `fold-primitives` also installs every primitive rule (`.fold-sheet`, `.fold-turn-*`, `.fold-flap`, `.fold-leaf`, `.fold-pleats`) into small components like `fold-button` that use only one piece.
 
-Writing each item's exact CSS into the main stylesheet via `css` and `cssVars` preserves Tailwind 4 layer order (after `@import "tailwindcss";`), keeps every selector and override unchanged, works across Next.js App Router, Next.js Pages Router and Vite, and works for plain URL, `@fold-ui` namespace and local-server installs. `scripts/registry-css.mjs` also strips any rule, keyframe or token already provided by an item's declared `registryDependencies`.
+Writing each item's exact CSS into the main stylesheet via `css` and `cssVars` preserves Tailwind 4 layer order (after `@import "tailwindcss";`), keeps every selector and override unchanged, works across Next.js App Router, Next.js Pages Router and Vite, and works for plain URL, `@fold-ui` namespace and local-server installs. No current item declares `registryDependencies`, so shared rules are repeated in each item that uses them and merged by `shadcn add`; if an item does declare `registryDependencies`, `scripts/registry-css.mjs` strips any rule, keyframe or token the dependency already provides.
 
 Override appearance globally, per section, or per `<Sheet>` using props or CSS custom properties:
 

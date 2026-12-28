@@ -160,6 +160,17 @@ function mayUseTurnMode(sf, localName) {
   let mayTurn = false;
   const visit = (node) => {
     if (mayTurn) return;
+    if (
+      ts.isImportDeclaration(node) ||
+      ts.isTypeNode(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      ts.isTypeParameterDeclaration(node)
+    ) {
+      return;
+    }
+    if (ts.isExportDeclaration(node) && node.isTypeOnly) return;
+    if (ts.isExportSpecifier(node) && node.isTypeOnly) return;
     if (ts.isJsxOpeningLikeElement(node) && ts.isIdentifier(node.tagName) && node.tagName.text === localName) {
       sawJsx = true;
       for (const attr of node.attributes.properties) {
@@ -174,7 +185,23 @@ function mayUseTurnMode(sf, localName) {
           }
         }
       }
+      visit(node.attributes);
       return;
+    }
+    if (ts.isJsxClosingElement(node) && ts.isIdentifier(node.tagName) && node.tagName.text === localName) {
+      return;
+    }
+    if (ts.isIdentifier(node) && node.text === localName) {
+      const p = node.parent;
+      const isNonRef =
+        (ts.isPropertyAccessExpression(p) && p.name === node) ||
+        (ts.isPropertyAssignment(p) && p.name === node) ||
+        (ts.isJsxAttribute(p) && p.name === node) ||
+        (ts.isExportSpecifier(p) && Boolean(p.propertyName) && p.name === node);
+      if (!isNonRef) {
+        mayTurn = true;
+        return;
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -627,11 +654,6 @@ export function synced(
   const fullByName = new Map();
 
   for (const item of registry.items) {
-    if (!item.css) {
-      fullByName.set(item.name, { css: undefined, cssVars: item.cssVars });
-      continue;
-    }
-
     const { classes, props } = usageFor(item, readSource, analyzer);
     const anims = new Set();
     const keptBlocks = [];
@@ -672,7 +694,9 @@ export function synced(
     // Separate hex paper tokens (installed via cssVars) from theme-aware tokens (installed via css).
     const isCustomPalette = Boolean(
       item.cssVars?.light &&
-        Object.entries(item.cssVars.light).some(([k, v]) => sheetRoot[`--${k}`] !== v),
+        Object.entries(item.cssVars.light).some(
+          ([k, v]) => sheetRoot[`--${k}`] !== v || !HEX_VARS.has(`--${k}`),
+        ),
     );
     const nextCssVars = {};
     const varsInRoot = new Set();
@@ -686,6 +710,11 @@ export function synced(
         }
       }
       if (Object.keys(light).length) nextCssVars.light = light;
+      const dark = {};
+      for (const [k, v] of Object.entries(item.cssVars.dark ?? {})) {
+        if (props.has(`--${k}`)) dark[k] = v;
+      }
+      if (Object.keys(dark).length) nextCssVars.dark = dark;
     } else {
       const light = {};
       const dark = {};
@@ -706,9 +735,15 @@ export function synced(
     for (const [prop, val] of Object.entries(sheetRoot)) {
       if (props.has(prop) && !HEX_VARS.has(prop) && !varsInRoot.has(prop)) rootOut[prop] = val;
     }
+    const hasCssContent = Boolean(keptBlocks.length || keptKeyframes.length || Object.keys(rootOut).length);
     const darkOut = {};
     for (const [prop, val] of Object.entries(sheetDark)) {
-      if (props.has(prop) && !HEX_VARS.has(prop)) {
+      if (
+        props.has(prop) &&
+        !HEX_VARS.has(prop) &&
+        !(nextCssVars.dark && prop.slice(2) in nextCssVars.dark) &&
+        (!varsInRoot.has(prop) || hasCssContent)
+      ) {
         darkOut[prop] = val;
       }
     }
