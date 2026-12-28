@@ -3262,7 +3262,7 @@ export default function Demo() {
         open={open}
         className="h-40 w-40"
       >
-        <Sheet tone="surface" className="grid h-full w-full place-items-center border border-[var(--fold-rule-strong)] text-sm">
+        <Sheet tone="surface" className="grid h-full w-full place-items-center text-sm">
           Cloth square
         </Sheet>
       </Crease>

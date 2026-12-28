@@ -48,7 +48,10 @@ export type FoldMotionOptions = {
   elementRef?: React.RefObject<Element | null>;
   /** Called every animation frame with live progress (may rubber-band outside [0, 1]). */
   onFrame: (progress: number, reduced: boolean) => void;
-  /** Called when the spring settles at 0 or 1. */
+  /**
+   * Called when the spring settles at 0 or 1, or once when it reaches its
+   * `to()` target for callers that pass `range` (never from `seek()`).
+   */
   onSettle?: (progress: number) => void;
 };
 
