@@ -326,6 +326,67 @@ test("FoldBox does not paint destination state before next rAF on toggle, parent
     assert.equal(lid.style.transform, midTransform);
     assert.equal(lid.getAttribute("data-lid-rest"), midRest);
     assert.equal(lid.style.zIndex, midZ);
+
+    // Exhaustive pre-rAF checks for all remaining transition directions:
+    // open -> closed, closed -> off, off -> closed, open -> off, off -> open, and mid-flight reversal toward off.
+    const transitions = [
+      { from: "open", to: "closed", expectRest: "open", outVis: "hidden", inVis: "" },
+      { from: "closed", to: "off", expectRest: "closed", outVis: "", inVis: "hidden" },
+      { from: "off", to: "closed", expectRest: "off", outVis: "", inVis: "hidden" },
+      { from: "open", to: "off", expectRest: "open", outVis: "hidden", inVis: "" },
+      { from: "off", to: "open", expectRest: "off", outVis: "", inVis: "hidden" },
+    ];
+    for (const tr of transitions) {
+      await cleanup();
+      queued.splice(0);
+      function DirHarness() {
+        const [state, setState] = React.useState(tr.from);
+        return h(
+          "div",
+          null,
+          h("button", { type: "button", id: "go", onClick: () => setState(tr.to) }, tr.to),
+          h(
+            FoldBox,
+            {
+              lidState: state,
+              onLidStateChange: setState,
+              lid: h("span", null, "Outside"),
+              lidInside: h("span", null, "Inside"),
+            },
+            h("p", null, "Contents"),
+          ),
+        );
+      }
+      const b = await render(h(DirHarness));
+      const l = b.querySelector('[data-slot="box-lid"]');
+      const o = l.querySelector('[data-side="outside"]');
+      const ins = l.querySelector('[data-side="inside"]');
+      assert.equal(l.getAttribute("data-lid-rest"), tr.expectRest);
+      await click(b.querySelector("#go"));
+      assert.equal(l.getAttribute("data-lid-rest"), tr.expectRest, `${tr.from} -> ${tr.to}: must not jump before first rAF`);
+      assert.equal(o.style.visibility, tr.outVis, `${tr.from} -> ${tr.to}: outside visibility jumped before first rAF`);
+      assert.equal(ins.style.visibility, tr.inVis, `${tr.from} -> ${tr.to}: inside visibility jumped before first rAF`);
+    }
+
+    // Mid-flight reversal on the way to "off": closed -> off, step into translate3d, reverse -> closed before rAF.
+    await cleanup();
+    queued.splice(0);
+    const offBox = await render(h(Harness));
+    const offLid = offBox.querySelector('[data-slot="box-lid"]');
+    await click(offBox.querySelector("#to-off"));
+    for (let i = 0; i < 6; i++) {
+      now += 16;
+      const batch = queued.splice(0);
+      for (const item of batch) item.fn(now);
+    }
+    const offMidTf = offLid.style.transform;
+    const offMidRest = offLid.getAttribute("data-lid-rest");
+    const offMidZ = offLid.style.zIndex;
+    assert.ok(offMidTf.includes("translate3d("), `expected translate3d on way to off, got ${offMidTf}`);
+    await click(offBox.querySelector("#to-closed"));
+    assert.equal(offLid.style.transform, offMidTf, "reversal on way to off must not jump before next rAF");
+    assert.equal(offLid.getAttribute("data-lid-rest"), offMidRest);
+    assert.equal(offLid.style.zIndex, offMidZ);
   } finally {
     globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;
     globalThis.cancelAnimationFrame = window.cancelAnimationFrame = origCancel;
@@ -486,12 +547,15 @@ test("FoldBox interrupted reduced-motion fade starts from live progress and neve
         "div",
         null,
         h("button", { type: "button", id: "to-open", onClick: () => setState("open") }, "Open"),
+        h("button", { type: "button", id: "to-off", onClick: () => setState("off") }, "Off"),
         h("button", { type: "button", id: "to-closed", onClick: () => setState("closed") }, "Close"),
         h(
           FoldBox,
           {
             lidState: state,
             onLidStateChange: setState,
+            tone: "tinted",
+            grain: 0.4,
             lid: h("span", null, "Outside"),
             lidInside: h("span", null, "Inside"),
           },
@@ -503,8 +567,20 @@ test("FoldBox interrupted reduced-motion fade starts from live progress and neve
     const box = await render(h(Harness));
     const root = box.querySelector('[data-fold-component="box"]');
     const lid = box.querySelector('[data-slot="box-lid"]');
+    const ghost = box.querySelector(".fold-box-reduced-ghost");
     const outside = lid.querySelector('[data-side="outside"]');
     const inside = lid.querySelector('[data-side="inside"]');
+
+    // Ghost surface must match outside lid face: same Sheet tone and grain setting.
+    const outsideSheet = outside.querySelector(".fold-sheet");
+    const ghostSheet = ghost.querySelector(".fold-sheet");
+    assert.ok(ghostSheet, ".fold-box-reduced-ghost must render a Sheet matching the outside lid face");
+    assert.equal(ghostSheet.getAttribute("data-tone"), outsideSheet.getAttribute("data-tone"), "ghost Sheet tone must match outside lid");
+    assert.equal(
+      ghostSheet.style.getPropertyValue("--fold-grain"),
+      outsideSheet.style.getPropertyValue("--fold-grain"),
+      "ghost Sheet grain must match outside lid",
+    );
 
     // Start reduced-motion fade closed (0) -> open (-1).
     await click(box.querySelector("#to-open"));
@@ -514,6 +590,12 @@ test("FoldBox interrupted reduced-motion fade starts from live progress and neve
       now += 16;
       const batch = queued.splice(0);
       for (const item of batch) item.fn(now);
+      assert.equal(lid.getAttribute("data-reduced-fade"), "open-closed", "lid must set data-reduced-fade during open-closed cross-fade");
+      assert.equal(
+        lid.getAttribute("data-lid-rest"),
+        null,
+        "lid must remove data-lid-rest while data-reduced-fade is set",
+      );
       const lidOp = lid.style.opacity === "" ? 1 : Number.parseFloat(lid.style.opacity);
       const outOp = outside.style.visibility === "hidden" ? 0 : Number.parseFloat(outside.style.opacity || "1") * lidOp;
       const inOp = inside.style.visibility === "hidden" ? 0 : Number.parseFloat(inside.style.opacity || "1") * lidOp;
@@ -525,17 +607,65 @@ test("FoldBox interrupted reduced-motion fade starts from live progress and neve
     );
 
     const midP = Number.parseFloat(root.dataset.foldProgress);
+    const midOutOp = Number.parseFloat(outside.style.opacity);
+    const midInOp = Number.parseFloat(inside.style.opacity);
     assert.ok(midP < -0.15 && midP > -0.85, `expected mid-fade progress in (-0.85, -0.15), got ${midP}`);
 
-    // Interrupt mid-fade back to closed (0): must start from live progress without snapping.
+    // Interrupt mid-fade back to closed (0): must continue from live opacity without snapping.
     await click(box.querySelector("#to-closed"));
     now += 16;
-    const batch = queued.splice(0);
+    let batch = queued.splice(0);
     for (const item of batch) item.fn(now);
     const afterInterrupt = Number.parseFloat(root.dataset.foldProgress);
+    const afterOutOp = Number.parseFloat(outside.style.opacity);
+    const afterInOp = Number.parseFloat(inside.style.opacity);
     assert.ok(
       Math.abs(afterInterrupt - midP) < 0.25 && afterInterrupt > midP,
       `interrupted reduced-motion fade must reverse smoothly from ${midP}, got ${afterInterrupt}`,
+    );
+    assert.ok(
+      Math.abs(afterOutOp - midOutOp) < 0.25 && afterOutOp > midOutOp,
+      `outside opacity must continue from ${midOutOp}, got ${afterOutOp}`,
+    );
+    assert.ok(
+      Math.abs(afterInOp - midInOp) < 0.25 && afterInOp < midInOp,
+      `inside opacity must continue from ${midInOp}, got ${afterInOp}`,
+    );
+
+    // Settle back at closed: data-reduced-fade clears and data-lid-rest returns.
+    for (let i = 0; i < 30; i++) {
+      now += 16;
+      batch = queued.splice(0);
+      for (const item of batch) item.fn(now);
+    }
+    assert.equal(lid.getAttribute("data-reduced-fade"), null, "data-reduced-fade must clear on settle");
+    assert.equal(lid.getAttribute("data-lid-rest"), "closed", "data-lid-rest must return on settle");
+
+    // Also test interrupted reduced-motion fade closed <-> off continues from live lid/ghost opacity.
+    await click(box.querySelector("#to-off"));
+    for (let i = 0; i < 3; i++) {
+      now += 16;
+      batch = queued.splice(0);
+      for (const item of batch) item.fn(now);
+    }
+    const midLidOp = Number.parseFloat(lid.style.opacity);
+    const midGhostOp = Number.parseFloat(ghost.style.opacity);
+    assert.ok(midLidOp + midGhostOp >= 0.9, "closed <-> off cross-fade must keep combined opacity >= 0.9");
+    await click(box.querySelector("#to-closed"));
+    now += 16;
+    batch = queued.splice(0);
+    for (const item of batch) item.fn(now);
+    const nextLidOp = Number.parseFloat(lid.style.opacity);
+    const nextGhostOp = Number.parseFloat(ghost.style.opacity);
+    assert.ok(Math.abs(nextLidOp - midLidOp) < 0.25 && nextLidOp < midLidOp, "lid opacity must continue smoothly on interrupt");
+    assert.ok(Math.abs(nextGhostOp - midGhostOp) < 0.25 && nextGhostOp > midGhostOp, "ghost opacity must continue smoothly on interrupt");
+
+    // CSS rule for reduced-fade lid container must not be outranked by [data-hinge][data-lid-rest] rules.
+    const css = readFileSync("registry/fold-ui/lib/fold-ui/fold-foundation.css", "utf8");
+    assert.match(
+      css,
+      /\.fold-box-lid\[data-hinge\]\[data-reduced-fade="open-closed"\]/,
+      "reduced-fade lid container rule must match at (0,3,0) specificity",
     );
   } finally {
     globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;

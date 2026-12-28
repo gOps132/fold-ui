@@ -298,8 +298,8 @@ export const FoldWrap = React.forwardRef<HTMLDivElement, FoldWrapProps>(function
             setElementInert(outside, false);
           } else {
             // Single ~180 ms cross-fade between open and closed resting footprints: combined opacity is always 1.
+            flap.removeAttribute("data-flap-rest");
             flap.dataset.reducedFade = "true";
-            flap.dataset.flapRest = closedSide ? "closed" : "open";
             flap.style.zIndex = String(3 + i);
             inside.style.visibility = "";
             outside.style.visibility = "";

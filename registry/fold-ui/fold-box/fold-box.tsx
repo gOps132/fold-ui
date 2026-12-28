@@ -424,8 +424,8 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
           if (covered) handFocusToTriggerIfInside();
           setElementInert(content, covered);
 
+          lidEl.removeAttribute("data-lid-rest");
           lidEl.dataset.reducedFade = "open-closed";
-          lidEl.dataset.lidRest = showingInside ? "open" : "closed";
           lidEl.style.opacity = "";
           lidEl.style.zIndex = "4";
           outsideEl.style.visibility = "";
@@ -681,7 +681,9 @@ export const FoldBox = React.forwardRef<HTMLDivElement, FoldBoxProps>(function F
             aria-hidden="true"
             className="fold-box-reduced-ghost"
             style={initialStyles.ghost}
-          />
+          >
+            <Sheet tone={tone} grain={grain} className="h-full w-full" />
+          </div>
 
           <div
             ref={lidRef}

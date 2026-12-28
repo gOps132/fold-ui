@@ -344,6 +344,38 @@ test("FoldWrap does not paint destination state before next rAF on toggle, paren
       snapshot,
       "mid-fold reversal must not jump before next rAF",
     );
+
+    // Also test open -> closed from flat open rest, BEFORE next rAF: stays visually open.
+    await cleanup();
+    function OpenHarness() {
+      const [open, setOpen] = React.useState(true);
+      return h(
+        FoldWrap,
+        {
+          open,
+          onOpenChange: setOpen,
+          trigger: h("button", { type: "button", id: "toggle-open" }, open ? "Close" : "Open"),
+          seal: h("span", null, "SEAL"),
+        },
+        h("p", null, "Parcel"),
+      );
+    }
+    const openBox = await render(h(OpenHarness));
+    const openFlaps = [...openBox.querySelectorAll("[data-fold-flap]")];
+    const openSeal = openBox.querySelector('[data-slot="wrap-seal"]');
+    const openInside = openBox.querySelector('[data-fold-flap="top"] [data-side="inside"]');
+    const openOutside = openBox.querySelector('[data-fold-flap="top"] [data-side="outside"]');
+
+    for (const flap of openFlaps) {
+      assert.equal(flap.getAttribute("data-flap-rest"), "open");
+    }
+    await click(openBox.querySelector("#toggle-open"));
+    for (const flap of openFlaps) {
+      assert.equal(flap.getAttribute("data-flap-rest"), "open", "open -> closed must not jump to closed rest before first rAF");
+    }
+    assert.equal(openInside.style.visibility, "", "inside face must stay visible before first rAF on open -> closed");
+    assert.equal(openOutside.style.visibility, "hidden", "outside face must stay hidden before first rAF on open -> closed");
+    assert.equal(openSeal.style.visibility, "hidden", "seal must stay hidden before first rAF on open -> closed");
   } finally {
     globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;
     globalThis.cancelAnimationFrame = window.cancelAnimationFrame = origCancel;
@@ -429,6 +461,7 @@ test("FoldWrap reduced motion cross-fades without empty frame and handles mid-fa
       ),
     );
     const root = box.querySelector('[data-fold-component="wrap"]');
+    const flaps = [...box.querySelectorAll("[data-fold-flap]")];
     const leftInside = box.querySelector('[data-fold-flap="left"] [data-side="inside"]');
     const leftOutside = box.querySelector('[data-fold-flap="left"] [data-side="outside"]');
 
@@ -443,6 +476,14 @@ test("FoldWrap reduced motion cross-fades without empty frame and handles mid-fa
       const inOp = Number.parseFloat(leftInside.style.opacity || "0");
       const outOp = Number.parseFloat(leftOutside.style.opacity || "0");
       minCombinedOpacity = Math.min(minCombinedOpacity, inOp + outOp);
+      for (const flap of flaps) {
+        assert.equal(flap.getAttribute("data-reduced-fade"), "true", "flap must set data-reduced-fade during cross-fade");
+        assert.equal(
+          flap.getAttribute("data-flap-rest"),
+          null,
+          "flap must remove data-flap-rest while data-reduced-fade is set",
+        );
+      }
     }
     assert.ok(
       minCombinedOpacity >= 0.9,
@@ -450,17 +491,48 @@ test("FoldWrap reduced motion cross-fades without empty frame and handles mid-fa
     );
 
     const midP = Number.parseFloat(root.dataset.foldProgress);
+    const midInOp = Number.parseFloat(leftInside.style.opacity);
+    const midOutOp = Number.parseFloat(leftOutside.style.opacity);
     assert.ok(midP > 0.15 && midP < 0.85, `expected mid-fade progress, got ${midP}`);
 
-    // Interrupt mid-fade back toward closed (1): must continue from live progress without jumping.
+    // Interrupt mid-fade back toward closed (1): must continue from live opacity without jumping.
     await click(box.querySelector("#t"));
     now += 16;
-    const batch = queued.splice(0);
+    let batch = queued.splice(0);
     for (const item of batch) item.fn(now);
     const afterInterrupt = Number.parseFloat(root.dataset.foldProgress);
+    const afterInOp = Number.parseFloat(leftInside.style.opacity);
+    const afterOutOp = Number.parseFloat(leftOutside.style.opacity);
     assert.ok(
       Math.abs(afterInterrupt - midP) < 0.25 && afterInterrupt > midP,
       `interrupted fade must reverse smoothly from ${midP}, got ${afterInterrupt}`,
+    );
+    assert.ok(
+      Math.abs(afterOutOp - midOutOp) < 0.25 && afterOutOp > midOutOp,
+      `outside opacity must continue from ${midOutOp}, got ${afterOutOp}`,
+    );
+    assert.ok(
+      Math.abs(afterInOp - midInOp) < 0.25 && afterInOp < midInOp,
+      `inside opacity must continue from ${midInOp}, got ${afterInOp}`,
+    );
+
+    // Advance until settled at closed: data-reduced-fade must clear and data-flap-rest must return.
+    for (let i = 0; i < 30; i++) {
+      now += 16;
+      batch = queued.splice(0);
+      for (const item of batch) item.fn(now);
+    }
+    for (const flap of flaps) {
+      assert.equal(flap.getAttribute("data-reduced-fade"), null, "data-reduced-fade must clear on settle");
+      assert.equal(flap.getAttribute("data-flap-rest"), "closed", "data-flap-rest must return on settle");
+    }
+
+    // CSS rule for reduced-fade container must not be outranked by [data-fold-flap][data-flap-rest] rules.
+    const css = readFileSync("registry/fold-ui/lib/fold-ui/fold-foundation.css", "utf8");
+    assert.match(
+      css,
+      /\.fold-wrap-flap\[data-fold-flap\]\[data-reduced-fade="true"\]/,
+      "reduced-fade flap container rule must match at (0,3,0) specificity",
     );
   } finally {
     globalThis.requestAnimationFrame = window.requestAnimationFrame = origRaf;
