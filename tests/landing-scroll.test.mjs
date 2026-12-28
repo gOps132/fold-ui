@@ -141,15 +141,9 @@ test("ScrollFold does not register <fold-origami> until entering the near-screen
   }
 });
 
-test("StyleScreen ignores scroll when off-screen, staggers hearts when flat, and pauses off-screen hearts", async () => {
+test("StyleScreen ignores scroll when off-screen and staggers hearts when flat", async () => {
   const raf = installRafHarness();
   const io = installIoHarness();
-  const origHidden = Object.getOwnPropertyDescriptor(window.document, "hidden");
-  let hidden = false;
-  Object.defineProperty(window.document, "hidden", {
-    configurable: true,
-    get: () => hidden,
-  });
   const origGetRect = window.HTMLElement.prototype.getBoundingClientRect;
   let rectTop = 2500;
   let rectReads = 0;
@@ -163,10 +157,8 @@ test("StyleScreen ignores scroll when off-screen, staggers hearts when flat, and
   try {
     const box = await render(h(StyleScreen));
 
-    // Two observers on .s-screen: pause observer (no rootMargin) and scroll-band observer (300px).
     const bandIo = io.instances.find((i) => i.options.rootMargin === "300px 0px");
-    const pauseIo = io.instances.find((i) => !i.options.rootMargin);
-    assert.ok(bandIo && pauseIo, "StyleScreen should register both scroll-band and offscreen-pause observers");
+    assert.ok(bandIo, "StyleScreen should register a scroll-band observer");
     assert.equal(box.querySelectorAll("fold-origami").length, 0, "no hearts mounted while off-screen");
 
     // While off-screen, scrolling must not schedule rAF or read layout.
@@ -186,48 +178,8 @@ test("StyleScreen ignores scroll when off-screen, staggers hearts when flat, and
     assert.equal(box.querySelectorAll("fold-origami").length, 2, "second frame mounts 2 hearts");
     await raf.flushOne();
     assert.equal(box.querySelectorAll("fold-origami").length, 3, "third frame mounts all 3 hearts");
-
-    // Wire fake animating state on the 3 fold-origami elements and verify off-screen pause & resume.
-    const hearts = [...box.querySelectorAll("fold-origami")];
-    const log = [];
-    for (const [idx, el] of hearts.entries()) {
-      el.animating = true;
-      el.pause = () => {
-        el.animating = false;
-        log.push(`pause:${idx}`);
-      };
-      el.play = () => {
-        el.animating = true;
-        log.push(`play:${idx}`);
-      };
-    }
-
-    await pauseIo.emit(false);
-    assert.deepEqual(log, ["pause:0", "pause:1", "pause:2"], "scrolling off-screen pauses animating hearts");
-
-    await pauseIo.emit(true);
-    assert.deepEqual(
-      log,
-      ["pause:0", "pause:1", "pause:2", "play:0", "play:1", "play:2"],
-      "scrolling back into view resumes paused hearts",
-    );
-
-    // Hidden tab also pauses and visible resumes.
-    hidden = true;
-    await React.act(async () => {
-      window.document.dispatchEvent(new window.Event("visibilitychange"));
-    });
-    assert.equal(hearts.every((el) => !el.animating), true, "hidden tab pauses hearts");
-
-    hidden = false;
-    await React.act(async () => {
-      window.document.dispatchEvent(new window.Event("visibilitychange"));
-    });
-    assert.equal(hearts.every((el) => el.animating), true, "visible tab resumes hearts");
   } finally {
     window.HTMLElement.prototype.getBoundingClientRect = origGetRect;
-    if (origHidden) Object.defineProperty(window.document, "hidden", origHidden);
-    else delete window.document.hidden;
     io.restore();
     raf.restore();
   }

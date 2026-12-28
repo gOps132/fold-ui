@@ -56,7 +56,7 @@ afterEach(async () => {
   window.localStorage.clear();
 });
 
-test("playground Words and Shapes pause while tab is hidden and resume when visible", async () => {
+test("playground Words pause while tab is hidden; Shapes leave the frame clock to the browser", async () => {
   const board = addItem(addItem(emptyBoard(), "text", { x: 0, y: 0 }), "shape", { x: 300, y: 0 });
   const [textItem, shapeItem] = board.items;
   const handles = new Map();
@@ -87,11 +87,11 @@ test("playground Words and Shapes pause while tab is hidden and resume when visi
 
   await act(async () => setHidden(true));
   assert.equal(textHandle.at().animating, false, "text piece pauses when tab is hidden");
-  assert.equal(shapeHandle.at().animating, false, "shape piece pauses when tab is hidden");
+  assert.equal(shapeHandle.at().animating, true, "shape piece keeps its own heading");
 
   await act(async () => setHidden(false));
   assert.equal(textHandle.at().animating, true, "text piece resumes when tab becomes visible");
-  assert.equal(shapeHandle.at().animating, true, "shape piece resumes when tab becomes visible");
+  assert.equal(shapeHandle.at().animating, true, "shape piece is still on its way");
 });
 
 test("playground Canvas keeps sibling canvases intact during drag and opens Settings immediately", async () => {

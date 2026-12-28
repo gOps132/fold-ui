@@ -253,7 +253,6 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
   React.useEffect(() => {
     if (!active) return;
     const el = ref.current!;
-    let pausedByVisibility: boolean | undefined;
     const emitView = (view: { tilt: number; turn: number }) => {
       onViewRef.current?.(view);
       onItemViewRef.current?.(item.id, view);
@@ -280,33 +279,10 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
     fold.current = made;
     appliedKey.current = latestKey.current;
     const head = (folded: boolean) => {
-      pausedByVisibility = undefined;
       goal.current = folded;
-      if (typeof document !== "undefined" && document.hidden) {
-        pausedByVisibility = folded;
-        made.pause();
-        return;
-      }
       if (folded) made.play();
       else made.reverse();
     };
-    const onVisibility = () => {
-      if (document.hidden) {
-        if (made.animating) {
-          pausedByVisibility = goal.current ?? Math.round(made.progress) < made.maxProgress;
-          made.pause();
-        }
-      } else if (pausedByVisibility !== undefined) {
-        const folded = pausedByVisibility;
-        pausedByVisibility = undefined;
-        goal.current = folded;
-        if (folded) made.play();
-        else made.reverse();
-      }
-    };
-    if (typeof document !== "undefined") {
-      document.addEventListener("visibilitychange", onVisibility);
-    }
     // Paper left mid-fold goes on to where it was going.
     if (goal.current !== undefined) head(goal.current);
     else if (rest.current === undefined && fresh) head(true);
@@ -314,14 +290,12 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
       get progress() { return made.progress; },
       get animating() { return made.animating; },
       seek: (progress) => {
-        pausedByVisibility = undefined;
         goal.current = undefined;
         made.seek(progress);
       },
       setProgress: (progress) => made.seek(progress),
       play: () => head(true),
       pause: () => {
-        pausedByVisibility = undefined;
         goal.current = undefined;
         made.pause();
       },
@@ -333,7 +307,6 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
       report: () => made.report,
       player: () => player,
       seek: (progress) => {
-        pausedByVisibility = undefined;
         goal.current = undefined;
         const max = made.maxProgress || 1;
         made.seek(Math.min(max, Math.max(0, progress)));
@@ -344,7 +317,6 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
         head(true);
       },
       pause: () => {
-        pausedByVisibility = undefined;
         goal.current = undefined;
         made.pause();
       },
@@ -355,14 +327,12 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
       },
       fold: () => head(true),
       flatten: () => head(false),
-      toggle: () => head((made.animating || pausedByVisibility !== undefined) && goal.current !== undefined ? !goal.current : Math.round(made.progress) < made.maxProgress),
+      toggle: () => head(made.animating && goal.current !== undefined ? !goal.current : Math.round(made.progress) < made.maxProgress),
       stepTo: (step) => {
-        pausedByVisibility = undefined;
         goal.current = undefined;
         made.stepTo(step);
       },
       jump: (folded) => {
-        pausedByVisibility = undefined;
         goal.current = undefined;
         made.seek(folded ? made.maxProgress : 0);
       },
@@ -390,12 +360,9 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
       },
     });
     return () => {
-      if (typeof document !== "undefined") {
-        document.removeEventListener("visibilitychange", onVisibility);
-      }
       rest.current = made.progress;
       // Arrived: nothing left to head for.
-      if (made.ready && !made.animating && pausedByVisibility === undefined) goal.current = undefined;
+      if (made.ready && !made.animating) goal.current = undefined;
       made.destroy();
       fold.current = null;
       appliedKey.current = null;
