@@ -106,7 +106,7 @@ function Words({ item, paper, fresh, active, register }: Props) {
     mounted = true;
     observer.observe(el);
     // A new heading, or none, is news before the next frame draws.
-    const tell = () => watchers.current.forEach((fn) => fn(at.current, 1));
+    const tell = () => watchers.current.forEach((fn) => fn(Math.min(1, Math.max(0, engine.progress)), 1));
     const go = (target: number) => {
       pausedByVisibility = undefined;
       goal.current = target;
@@ -219,8 +219,9 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
   const ref = React.useRef<HTMLCanvasElement>(null);
   const fold = React.useRef<OrigamiController | null>(null);
   const rest = React.useRef<number | undefined>(undefined);
-  // The end a fold under way is heading for, true when folded: the SDK does not tell.
-  const goal = React.useRef<boolean | undefined>(undefined);
+  // Where a fold under way is going, a stop or "last" for the end wherever that is: the SDK does not tell.
+  const goal = React.useRef<number | "last" | undefined>(undefined);
+  const press = React.useRef<{ id: number; x: number; y: number; t: number; moved: number } | undefined>(undefined);
   const onViewRef = React.useRef(onViewChange);
   const onItemViewRef = React.useRef(onItemViewChange);
   const mark = React.useRef<FoldMark | undefined>(undefined);
@@ -258,17 +259,39 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
     onItemViewRef.current = onItemViewChange;
   }, [options, key, endCount, onViewChange, onItemViewChange]);
 
+  /** Tells the watchers how far the paper is, and so whether it counts as folded. */
+  const emit = React.useCallback((progress: number) => {
+    const max = fold.current?.maxProgress || ends.current || 1;
+    const clamped = Math.min(max, Math.max(0, progress));
+    watchers.current.forEach((fn) => fn(clamped, max));
+  }, []);
+  /** Every progress report: a heading is forgotten once the paper has come to rest. */
+  const progressed = React.useCallback((progress: number) => {
+    emit(progress);
+    // The SDK can report a frame just before it sets the paper moving, so look again once it is done.
+    queueMicrotask(() => {
+      const made = fold.current;
+      if (goal.current === undefined || !made?.ready || made.animating) return;
+      goal.current = undefined;
+      emit(made.progress);
+    });
+  }, [emit]);
+  const head = React.useCallback((to: number | "last") => {
+    const made = fold.current;
+    if (!made) return;
+    goal.current = to;
+    if (to === "last") made.play();
+    else made.stepTo(to);
+    // A new heading is news before the next frame draws.
+    progressed(made.progress);
+  }, [progressed]);
+
   React.useEffect(() => {
     if (!active) return;
     const el = ref.current!;
     const emitView = (view: { tilt: number; turn: number }) => {
       onViewRef.current?.(view);
       onItemViewRef.current?.(item.id, view);
-    };
-    const notify = (progress: number) => {
-      const max = fold.current?.maxProgress || ends.current || 1;
-      const clamped = Math.min(max, Math.max(0, progress));
-      watchers.current.forEach((fn) => fn(clamped, max));
     };
     const notifyReport = (report?: ChainReport) => {
       const current = fold.current;
@@ -281,22 +304,19 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
       mark: mark.current,
       start: rest.current ?? (fresh ? 0 : ends.current),
       onBaseViewChange: emitView,
-      onProgress: notify,
+      onProgress: progressed,
       onReport: (report) => notifyReport(report),
     });
     fold.current = made;
     appliedKey.current = latestKey.current;
-    // A new heading, or none, is news before the next frame draws.
-    const tell = () => notify(made.progress);
-    const head = (folded: boolean) => {
-      goal.current = folded;
-      if (folded) made.play();
-      else made.reverse();
-      tell();
+    const folded = () => {
+      const max = made.maxProgress || 1;
+      const to = goal.current;
+      return to === undefined ? made.progress >= max - 0.001 : to === "last" || to >= max;
     };
     // Paper left mid-fold goes on to where it was going.
     if (goal.current !== undefined) head(goal.current);
-    else if (rest.current === undefined && fresh) head(true);
+    else if (rest.current === undefined && fresh) head("last");
     const player: Player = {
       get progress() { return made.progress; },
       get animating() { return made.animating; },
@@ -304,12 +324,15 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
         goal.current = undefined;
         made.seek(progress);
       },
-      setProgress: (progress) => made.seek(progress),
-      play: () => head(true),
+      setProgress: (progress) => {
+        goal.current = undefined;
+        made.seek(progress);
+      },
+      play: () => head("last"),
       pause: () => {
         goal.current = undefined;
         made.pause();
-        tell();
+        progressed(made.progress);
       },
     };
     register(item.id, {
@@ -326,27 +349,26 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
       play: () => {
         const max = made.maxProgress || 1;
         if (made.progress >= max - 0.005) made.seek(0);
-        head(true);
+        head("last");
       },
       pause: () => {
         goal.current = undefined;
         made.pause();
-        tell();
+        progressed(made.progress);
       },
       replay: () => {
         rest.current = 0;
         made.seek(0);
-        head(true);
+        head("last");
       },
-      fold: () => head(true),
-      flatten: () => head(false),
-      toggle: () => head(made.animating && goal.current !== undefined ? !goal.current : Math.round(made.progress) < made.maxProgress),
-      stepTo: (step) => {
-        goal.current = step >= (made.maxProgress || 1) ? true : undefined;
-        made.stepTo(step);
-        tell();
+      fold: () => head("last"),
+      flatten: () => head(0),
+      toggle: () => {
+        const back = goal.current !== undefined ? folded() : Math.round(made.progress) >= made.maxProgress;
+        head(back ? 0 : "last");
       },
-      folded: () => goal.current ?? made.progress >= (made.maxProgress || 1) - 0.001,
+      stepTo: (step) => head(step >= (made.maxProgress || 1) ? "last" : step),
+      folded,
       jump: (folded) => {
         goal.current = undefined;
         made.seek(folded ? made.maxProgress : 0);
@@ -383,9 +405,12 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
       appliedKey.current = null;
       register(item.id, null);
     };
-  }, [item.id, fresh, register, active]);
+  }, [item.id, fresh, register, active, head, progressed]);
 
+  const appliedEnds = React.useRef(endCount);
   React.useEffect(() => {
+    const moved = appliedEnds.current !== endCount;
+    appliedEnds.current = endCount;
     if (!active || !fold.current || appliedKey.current === key) return;
     appliedKey.current = key;
     fold.current.update({
@@ -395,11 +420,7 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
         onViewRef.current?.(view);
         onItemViewRef.current?.(item.id, view);
       },
-      onProgress: (progress) => {
-        const max = fold.current?.maxProgress || ends.current || 1;
-        const clamped = Math.min(max, Math.max(0, progress));
-        watchers.current.forEach((fn) => fn(clamped, max));
-      },
+      onProgress: progressed,
       onReport: (report) => {
         const current = fold.current;
         reportWatchers.current.forEach((fn) => fn(current ? current.ready : true, report));
@@ -407,7 +428,40 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
     });
     const current = fold.current;
     reportWatchers.current.forEach((fn) => fn(current.ready, current.report));
-  }, [key, active, item.id]);
+    // The SDK keeps the old stop number as its target, so an end that moved is asked for again.
+    if (moved && goal.current === "last") head("last");
+    else progressed(current.progress);
+  }, [key, endCount, active, item.id, head, progressed]);
+
+  // In orbit the SDK takes a tap, Enter or Space itself and steps on: keep the heading in step with it.
+  // React's capture handlers run before the SDK's own listeners on the canvas.
+  const advanced = () => {
+    const made = fold.current;
+    if (!made) return;
+    const max = made.maxProgress || 1;
+    const from = goal.current === "last" ? max : (goal.current ?? made.progress);
+    const next = (Math.round(from) + 1) % (max + 1);
+    goal.current = next === max ? "last" : next;
+    emit(made.progress);
+  };
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!orbiting || press.current || (e.pointerType === "mouse" && e.button !== 0)) return;
+    press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: 0 };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const p = press.current;
+    if (p?.id === e.pointerId) p.moved = Math.max(p.moved, Math.hypot(e.clientX - p.x, e.clientY - p.y));
+  };
+  const onPointerEnd = (e: React.PointerEvent) => {
+    const p = press.current;
+    if (p?.id !== e.pointerId) return;
+    press.current = undefined;
+    // The same measure of a tap as the SDK's: barely moved and soon let go.
+    if (e.type === "pointerup" && p.moved < 6 && e.timeStamp - p.t < 300) advanced();
+  };
+  const onKeyDownCapture = (e: React.KeyboardEvent) => {
+    if (orbiting && (e.key === "Enter" || e.key === " ") && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) advanced();
+  };
 
   // Home in the playground also drops the angle set with the sliders, back to straight above.
   const onKeyDown = (e: React.KeyboardEvent<HTMLCanvasElement>) => {
@@ -417,7 +471,19 @@ function Shapes({ item, paper, fresh, active, selected = false, onViewChange, on
     onItemViewRef.current?.(item.id, { tilt: 0, turn: 0 });
   };
 
-  return <canvas ref={ref} aria-hidden={!orbiting || undefined} onKeyDown={onKeyDown} />;
+  return (
+    <canvas
+      ref={ref}
+      aria-hidden={!orbiting || undefined}
+      onKeyDown={onKeyDown}
+      onKeyDownCapture={onKeyDownCapture}
+      onPointerDownCapture={onPointerDown}
+      onPointerMoveCapture={onPointerMove}
+      onPointerUpCapture={onPointerEnd}
+      onPointerCancelCapture={onPointerEnd}
+      onLostPointerCapture={onPointerEnd}
+    />
+  );
 }
 
 export const Paper = React.memo(function Paper(props: Props) {

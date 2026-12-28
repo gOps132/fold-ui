@@ -193,6 +193,7 @@ function createMock2dContext(canvas) {
 }
 
 function installCanvasAndEnv() {
+  let width = 360;
   const { gl, stats } = createMockWebGL2();
   const origGetContext = window.HTMLCanvasElement.prototype.getContext;
   const origClientWidth = Object.getOwnPropertyDescriptor(window.HTMLElement.prototype, "clientWidth");
@@ -220,7 +221,7 @@ function installCanvasAndEnv() {
   Object.defineProperty(window.HTMLElement.prototype, "clientWidth", {
     configurable: true,
     get() {
-      return this.tagName === "CANVAS" ? 360 : 360;
+      return width;
     },
   });
   Object.defineProperty(window.HTMLElement.prototype, "clientHeight", {
@@ -250,6 +251,9 @@ function installCanvasAndEnv() {
 
   return {
     stats,
+    setWidth: (value) => {
+      width = value;
+    },
     setHidden: async (value) => {
       hidden = value;
       await React.act(async () => {
@@ -365,7 +369,7 @@ async function withPleats(run, { before } = {}) {
     globalThis.scrollY = 0;
     before?.();
     const box = await render(h(Fixture));
-    await run({ box, raf, hero: box.querySelector(".d-pleats"), label: box.querySelector(".d-label") });
+    await run({ box, raf, env, hero: box.querySelector(".d-pleats"), label: box.querySelector(".d-label") });
   } finally {
     await cleanup();
     env.restore();
@@ -419,6 +423,18 @@ test("after the context is lost nothing draws or hides the still until the paper
     await React.act(async () => { canvas.dispatchEvent(new window.Event("webglcontextrestored")); });
     await raf.step(1);
     assert.equal(hero.hasAttribute("data-painted"), true);
+  }));
+
+test("paper restored while the canvas has no width draws nothing over the still", () =>
+  withPleats(async ({ box, raf, env, hero }) => {
+    const canvas = box.querySelector("canvas");
+    await raf.step(1);
+    canvas.dispatchEvent(new window.Event("webglcontextlost", { cancelable: true }));
+    env.setWidth(0);
+    await React.act(async () => { canvas.dispatchEvent(new window.Event("webglcontextrestored")); });
+    await scrollTo(100);
+    await raf.step(3);
+    assert.equal(hero.hasAttribute("data-painted"), false);
   }));
 
 test("a shader that fails to build leaves the still in place instead of breaking the page", () => {

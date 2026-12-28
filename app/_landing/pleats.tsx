@@ -284,7 +284,7 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
 
     const ink = (p: Print) => picture(p.text, p.ground, p.paper, p.back, FIBRE, ...size, area);
     const flushReprint = () => {
-      if (!pendingReprint || !gl || lost || held || document.hidden) return;
+      if (!pendingReprint || !gl || lost || !W || held || document.hidden) return;
       pendingReprint = false;
       gl.print(ink(rights[++turn % rights.length]), 1);
       fresh.x = 0;
@@ -520,7 +520,7 @@ export function Pleats({ left, rights }: { left: Print; rights: Print[] }) {
     };
     const wake = () => {
       if (document.hidden) { suspended = true; return; }
-      if (!frame && gl && N && !lost) { last = 0; frame = requestAnimationFrame(draw); }
+      if (!frame && gl && N && W && !lost) { last = 0; frame = requestAnimationFrame(draw); }
     };
 
     const where = (e: { clientX: number; clientY: number }) => {
