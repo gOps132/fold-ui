@@ -3,11 +3,20 @@
   "name": "fold-typography",
   "title": "Fold Typography",
   "description": "Static paper type: headings, paragraph, lead, large, small, muted, blockquote, list and inline code.",
+  "dependencies": [
+    "clsx",
+    "tailwind-merge"
+  ],
   "files": [
     {
       "path": "registry/fold-ui/fold-typography/fold-typography.tsx",
       "content": "import * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\n/* Static paper type. No state and no motion, so these work in server components. */\n\n/** Page title. */\nexport function FoldH1({ className, ...props }: React.ComponentPropsWithRef<\"h1\">) {\n  return <h1 data-fold-component=\"typography\" className={cn(\"fold-type-h1\", className)} {...props} />;\n}\n\n/** Section heading over a ruled crease. */\nexport function FoldH2({ className, ...props }: React.ComponentPropsWithRef<\"h2\">) {\n  return <h2 data-fold-component=\"typography\" className={cn(\"fold-type-h2\", className)} {...props} />;\n}\n\n/** Sub heading. */\nexport function FoldH3({ className, ...props }: React.ComponentPropsWithRef<\"h3\">) {\n  return <h3 data-fold-component=\"typography\" className={cn(\"fold-type-h3\", className)} {...props} />;\n}\n\n/** Minor heading. */\nexport function FoldH4({ className, ...props }: React.ComponentPropsWithRef<\"h4\">) {\n  return <h4 data-fold-component=\"typography\" className={cn(\"fold-type-h4\", className)} {...props} />;\n}\n\n/** Body paragraph. */\nexport function FoldP({ className, ...props }: React.ComponentPropsWithRef<\"p\">) {\n  return <p data-fold-component=\"typography\" className={cn(\"fold-type-p\", className)} {...props} />;\n}\n\n/** Opening paragraph under a title. */\nexport function FoldLead({ className, ...props }: React.ComponentPropsWithRef<\"p\">) {\n  return <p data-fold-component=\"typography\" className={cn(\"fold-type-lead\", className)} {...props} />;\n}\n\n/** A short line that carries weight. */\nexport function FoldLarge({ className, ...props }: React.ComponentPropsWithRef<\"div\">) {\n  return <div data-fold-component=\"typography\" className={cn(\"fold-type-large\", className)} {...props} />;\n}\n\n/** Fine print and field notes. */\nexport function FoldSmall({ className, ...props }: React.ComponentPropsWithRef<\"small\">) {\n  return <small data-fold-component=\"typography\" className={cn(\"fold-type-small\", className)} {...props} />;\n}\n\n/** Secondary text. */\nexport function FoldMuted({ className, ...props }: React.ComponentPropsWithRef<\"p\">) {\n  return <p data-fold-component=\"typography\" className={cn(\"fold-type-muted\", className)} {...props} />;\n}\n\n/** Quotation with an accent edge. */\nexport function FoldBlockquote({ className, ...props }: React.ComponentPropsWithRef<\"blockquote\">) {\n  return <blockquote data-fold-component=\"typography\" className={cn(\"fold-type-blockquote\", className)} {...props} />;\n}\n\n/** Unordered list with square marks. */\nexport function FoldList({ className, ...props }: React.ComponentPropsWithRef<\"ul\">) {\n  return <ul data-fold-component=\"typography\" className={cn(\"fold-type-list\", className)} {...props} />;\n}\n\n/** Code inside a sentence. */\nexport function FoldInlineCode({ className, ...props }: React.ComponentPropsWithRef<\"code\">) {\n  return <code data-fold-component=\"typography\" className={cn(\"fold-type-code\", className)} {...props} />;\n}\n",
       "type": "registry:ui"
+    },
+    {
+      "path": "lib/utils.ts",
+      "content": "import { clsx, type ClassValue } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\nexport function cn(...inputs: ClassValue[]) {\n  return twMerge(clsx(inputs));\n}\n",
+      "type": "registry:lib"
     }
   ],
   "cssVars": {

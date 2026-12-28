@@ -155,6 +155,7 @@ export function FoldMenu({
         e.key === "ArrowUp"
           ? enabledIndices[enabledIndices.length - 1]
           : enabledIndices[0];
+      if (targetIndex === undefined) return;
       if (!open) {
         pendingFocusIndexRef.current = targetIndex;
         setOpen(true);
@@ -170,17 +171,19 @@ export function FoldMenu({
     if (e.key === "ArrowDown") {
       e.preventDefault();
       const next = enabledIndices[(pos + 1) % enabledIndices.length];
-      itemRefs.current[next]?.focus();
+      if (next !== undefined) itemRefs.current[next]?.focus();
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       const prev = enabledIndices[(pos - 1 + enabledIndices.length) % enabledIndices.length];
-      itemRefs.current[prev]?.focus();
+      if (prev !== undefined) itemRefs.current[prev]?.focus();
     } else if (e.key === "Home") {
       e.preventDefault();
-      itemRefs.current[enabledIndices[0]]?.focus();
+      const first = enabledIndices[0];
+      if (first !== undefined) itemRefs.current[first]?.focus();
     } else if (e.key === "End") {
       e.preventDefault();
-      itemRefs.current[enabledIndices[enabledIndices.length - 1]]?.focus();
+      const last = enabledIndices[enabledIndices.length - 1];
+      if (last !== undefined) itemRefs.current[last]?.focus();
     } else if (e.key === "Tab") {
       setOpen(false);
     }

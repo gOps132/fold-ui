@@ -3,11 +3,20 @@
   "name": "fold-input",
   "title": "Fold Input",
   "description": "A plain paper text input without a label wrapper, with square corners and a 44 px minimum height.",
+  "dependencies": [
+    "clsx",
+    "tailwind-merge"
+  ],
   "files": [
     {
       "path": "registry/fold-ui/fold-input/fold-input.tsx",
       "content": "\"use client\";\n\nimport * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldInputProps = React.ComponentPropsWithRef<\"input\">;\n\n/**\n * Plain paper-styled text input without a label wrapper.\n * Use FoldField when you need a label, hint, and folding error slip.\n */\nexport function FoldInput({\n  className,\n  type = \"text\",\n  ref,\n  ...props\n}: FoldInputProps) {\n  return (\n    <input\n      ref={ref}\n      type={type}\n      data-slot=\"input\"\n      data-fold-component=\"input\"\n      className={cn(\"fold-input\", className)}\n      {...props}\n    />\n  );\n}\n",
       "type": "registry:ui"
+    },
+    {
+      "path": "lib/utils.ts",
+      "content": "import { clsx, type ClassValue } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\nexport function cn(...inputs: ClassValue[]) {\n  return twMerge(clsx(inputs));\n}\n",
+      "type": "registry:lib"
     }
   ],
   "cssVars": {

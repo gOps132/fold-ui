@@ -47,7 +47,8 @@ function nextEnabledIndex(items: FoldComboboxOption[], from: number, delta: 1 | 
   if (!items.length) return -1;
   for (let step = 1; step <= items.length; step++) {
     const idx = (from + delta * step + items.length) % items.length;
-    if (!items[idx].disabled) return idx;
+    const item = items[idx];
+    if (item && !item.disabled) return idx;
   }
   return -1;
 }
@@ -58,7 +59,8 @@ function firstEnabledIndex(items: FoldComboboxOption[]): number {
 
 function lastEnabledIndex(items: FoldComboboxOption[]): number {
   for (let i = items.length - 1; i >= 0; i--) {
-    if (!items[i].disabled) return i;
+    const item = items[i];
+    if (item && !item.disabled) return i;
   }
   return -1;
 }
@@ -244,7 +246,8 @@ export function FoldCombobox({
         setActiveValue(initial);
       } else {
         const next = nextEnabledIndex(filtered, activeIndex < 0 ? -1 : activeIndex, 1);
-        if (next >= 0) setActiveValue(filtered[next].value);
+        const nextOpt = next >= 0 ? filtered[next] : undefined;
+        if (nextOpt) setActiveValue(nextOpt.value);
       }
       return;
     }
@@ -253,29 +256,33 @@ export function FoldCombobox({
       if (!open) {
         setOpen(true);
         const lastIdx = lastEnabledIndex(filtered);
-        setActiveValue(lastIdx >= 0 ? filtered[lastIdx].value : null);
+        setActiveValue(lastIdx >= 0 ? (filtered[lastIdx]?.value ?? null) : null);
       } else {
         const prev = nextEnabledIndex(filtered, activeIndex < 0 ? 0 : activeIndex, -1);
-        if (prev >= 0) setActiveValue(filtered[prev].value);
+        const prevOpt = prev >= 0 ? filtered[prev] : undefined;
+        if (prevOpt) setActiveValue(prevOpt.value);
       }
       return;
     }
     if (e.key === "Home" && open) {
       e.preventDefault();
       const first = firstEnabledIndex(filtered);
-      if (first >= 0) setActiveValue(filtered[first].value);
+      const firstOpt = first >= 0 ? filtered[first] : undefined;
+      if (firstOpt) setActiveValue(firstOpt.value);
       return;
     }
     if (e.key === "End" && open) {
       e.preventDefault();
       const last = lastEnabledIndex(filtered);
-      if (last >= 0) setActiveValue(filtered[last].value);
+      const lastOpt = last >= 0 ? filtered[last] : undefined;
+      if (lastOpt) setActiveValue(lastOpt.value);
       return;
     }
     if (e.key === "Enter" && open) {
       e.preventDefault();
-      if (activeIndex >= 0 && !filtered[activeIndex].disabled) {
-        commit(filtered[activeIndex].value);
+      const activeOpt = activeIndex >= 0 ? filtered[activeIndex] : undefined;
+      if (activeOpt && !activeOpt.disabled) {
+        commit(activeOpt.value);
       }
       return;
     }

@@ -123,8 +123,11 @@ export function computeDragVelocity(
   staleMs = 65,
 ): number {
   if (samples.length < 2) return 0;
-  const [t0, p0] = samples[0];
-  const [t1, p1] = samples[samples.length - 1];
+  const first = samples[0];
+  const last = samples[samples.length - 1];
+  if (!first || !last) return 0;
+  const [t0, p0] = first;
+  const [t1, p1] = last;
   if (endTime - t1 > staleMs || t1 - t0 < 1) return 0;
   return ((p1 - p0) / (t1 - t0)) * 1000;
 }
@@ -527,7 +530,7 @@ export function useFoldMotion({
           prefersReducedMotion(),
         );
         active.samples.push([e.timeStamp, shown]);
-        while (active.samples.length > 2 && e.timeStamp - active.samples[0][0] > 100) {
+        while (active.samples.length > 2 && active.samples[0] && e.timeStamp - active.samples[0][0] > 100) {
           active.samples.shift();
         }
         seek(shown);

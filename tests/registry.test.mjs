@@ -10,20 +10,22 @@ const imports = (file) =>
 
 /** The file in this repo that an import names, or nothing for a package. */
 function local(from, name) {
-  const base = name.startsWith("@/lib/fold-ui/")
-    ? join(LIB, name.slice("@/lib/fold-ui/".length))
-    : name.startsWith(".")
-      ? normalize(join(dirname(from), name))
-      : name.startsWith("@/registry/")
-        ? name.slice(2)
-        : undefined;
+  const base = name === "@/lib/utils"
+    ? "lib/utils"
+    : name.startsWith("@/lib/fold-ui/")
+      ? join(LIB, name.slice("@/lib/fold-ui/".length))
+      : name.startsWith(".")
+        ? normalize(join(dirname(from), name))
+        : name.startsWith("@/registry/")
+          ? name.slice(2)
+          : undefined;
   return base && [base, `${base}.ts`, `${base}.tsx`].find((f) => /\.tsx?$/.test(f) && existsSync(f));
 }
 
 for (const item of items) {
   test(`${item.name} ships every file and package it imports`, () => {
     const listed = new Set(item.files.map(({ path }) => path));
-    const packages = new Set([...(item.dependencies ?? []), "react", "@/lib/utils"]);
+    const packages = new Set([...(item.dependencies ?? []), "react"]);
     const reached = new Set();
     const visit = (file) => {
       if (reached.has(file)) return;
@@ -50,6 +52,24 @@ test("the SDK is installed together with its guide", () => {
     readFileSync(guide.path, "utf8"),
     "run pnpm registry:build",
   );
+});
+
+test("every registry item importing cn declares lib/utils.ts and its packages", () => {
+  const importsCn = (file) =>
+    /^(?:import|export)\b[^;\n]*\bcn\b[^;\n]*\bfrom\s+"@\/lib\/utils";/m.test(readFileSync(file, "utf8"));
+  const missing = [];
+  for (const item of items) {
+    const tsFiles = item.files.filter(({ path }) => /\.tsx?$/.test(path));
+    if (!tsFiles.some(({ path }) => importsCn(path))) continue;
+    const hasUtilsFile = item.files.some(
+      ({ path, type }) => path === "lib/utils.ts" && type === "registry:lib",
+    );
+    const deps = new Set(item.dependencies ?? []);
+    if (!hasUtilsFile || !deps.has("clsx") || !deps.has("tailwind-merge")) {
+      missing.push(item.name);
+    }
+  }
+  assert.deepEqual(missing, []);
 });
 
 for (const item of items.filter((i) => i.css?.["@layer components"]?.[".fold-sheet"])) {

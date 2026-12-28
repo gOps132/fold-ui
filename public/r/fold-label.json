@@ -3,11 +3,20 @@
   "name": "fold-label",
   "title": "Fold Label",
   "description": "A static paper label for form controls with square alignment and an optional required mark.",
+  "dependencies": [
+    "clsx",
+    "tailwind-merge"
+  ],
   "files": [
     {
       "path": "registry/fold-ui/fold-label/fold-label.tsx",
       "content": "\"use client\";\n\nimport * as React from \"react\";\n\nimport { cn } from \"@/lib/utils\";\n\nexport interface FoldLabelProps extends React.ComponentPropsWithRef<\"label\"> {\n  /** Marks the field as required with a visual indicator. */\n  required?: boolean;\n  /** Visually dims the label to match a disabled control. */\n  disabled?: boolean;\n}\n\n/**\n * Paper-styled native form label. Static — carries the crisp ink typography\n * and square alignment of fold-ui with no animation.\n */\nexport function FoldLabel({\n  className,\n  children,\n  required,\n  disabled,\n  ref,\n  ...props\n}: FoldLabelProps) {\n  return (\n    <label\n      ref={ref}\n      data-slot=\"label\"\n      data-fold-component=\"label\"\n      data-required={required ? \"true\" : undefined}\n      data-disabled={disabled ? \"true\" : undefined}\n      className={cn(\"fold-label\", className)}\n      {...props}\n    >\n      {children}\n      {required ? (\n        <span className=\"fold-label-required\" aria-hidden=\"true\">\n          *\n        </span>\n      ) : null}\n    </label>\n  );\n}\n",
       "type": "registry:ui"
+    },
+    {
+      "path": "lib/utils.ts",
+      "content": "import { clsx, type ClassValue } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\nexport function cn(...inputs: ClassValue[]) {\n  return twMerge(clsx(inputs));\n}\n",
+      "type": "registry:lib"
     }
   ],
   "cssVars": {

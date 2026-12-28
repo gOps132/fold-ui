@@ -115,9 +115,10 @@ export function FoldTabs({
     else if (e.key === "ArrowLeft") next = (idx - 1 + items.length) % items.length;
     else if (e.key === "Home") next = 0;
     else if (e.key === "End") next = items.length - 1;
-    if (next >= 0) {
+    const nextItem = next >= 0 ? items[next] : undefined;
+    if (nextItem) {
       e.preventDefault();
-      select(items[next].id);
+      select(nextItem.id);
       tabRefs.current[next]?.focus();
     }
   };

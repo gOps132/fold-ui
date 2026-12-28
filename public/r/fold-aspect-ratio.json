@@ -3,11 +3,20 @@
   "name": "fold-aspect-ratio",
   "title": "Fold Aspect Ratio",
   "description": "Cut-paper frame that holds media or artwork at a fixed width-to-height ratio.",
+  "dependencies": [
+    "clsx",
+    "tailwind-merge"
+  ],
   "files": [
     {
       "path": "registry/fold-ui/fold-aspect-ratio/fold-aspect-ratio.tsx",
       "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { cn } from \"@/lib/utils\";\n\nexport type FoldAspectRatioProps = React.HTMLAttributes<HTMLDivElement> & {\n  /** Width-to-height ratio (for example `16 / 9`, `4 / 3`, or `1`). Defaults to `16 / 9`. */\n  ratio?: number;\n  /** Draws a crisp square-cornered paper frame around the content. Defaults to `true`. */\n  framed?: boolean;\n  /** Mutes the frame visually. */\n  disabled?: boolean;\n};\n\n/**\n * Static cut-paper frame that holds media or artwork at a fixed width-to-height ratio.\n */\nexport const FoldAspectRatio = React.forwardRef<HTMLDivElement, FoldAspectRatioProps>(\n  function FoldAspectRatio(\n    {\n      ratio = 16 / 9,\n      framed = true,\n      disabled = false,\n      style,\n      className,\n      children,\n      ...rest\n    },\n    ref,\n  ) {\n    const safeRatio = Number.isFinite(ratio) && ratio > 0 ? ratio : 16 / 9;\n\n    return (\n      <div\n        ref={ref}\n        data-fold-component=\"aspect-ratio\"\n        data-framed={framed ? \"true\" : \"false\"}\n        data-disabled={disabled ? \"true\" : undefined}\n        aria-disabled={disabled ? \"true\" : undefined}\n        className={cn(\"fold-aspect\", className)}\n        style={\n          {\n            \"--fold-aspect-ratio\": String(safeRatio),\n            ...style,\n          } as React.CSSProperties\n        }\n        {...rest}\n      >\n        <div className=\"fold-aspect-inner\">{children}</div>\n      </div>\n    );\n  },\n);\n",
       "type": "registry:ui"
+    },
+    {
+      "path": "lib/utils.ts",
+      "content": "import { clsx, type ClassValue } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\nexport function cn(...inputs: ClassValue[]) {\n  return twMerge(clsx(inputs));\n}\n",
+      "type": "registry:lib"
     }
   ],
   "cssVars": {

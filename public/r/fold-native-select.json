@@ -4,13 +4,20 @@
   "title": "Fold Native Select",
   "description": "A real HTML select element styled as a square paper strip with a creased chevron seam.",
   "dependencies": [
-    "lucide-react"
+    "lucide-react",
+    "clsx",
+    "tailwind-merge"
   ],
   "files": [
     {
       "path": "registry/fold-ui/fold-native-select/fold-native-select.tsx",
       "content": "\"use client\";\n\nimport * as React from \"react\";\nimport { ChevronDown } from \"lucide-react\";\n\nimport { cn } from \"@/lib/utils\";\n\nexport interface FoldNativeSelectProps\n  extends Omit<React.ComponentPropsWithRef<\"select\">, \"size\"> {\n  /** Control density. Both sizes preserve a 44 px minimum touch height. */\n  size?: \"default\" | \"sm\";\n  /** Optional className on the outer positioning wrapper. */\n  wrapperClassName?: string;\n}\n\nexport type FoldNativeSelectOptionProps = React.ComponentPropsWithRef<\"option\">;\nexport type FoldNativeSelectOptGroupProps = React.ComponentPropsWithRef<\"optgroup\">;\n\n/**\n * Real HTML <select> styled as a square paper strip with a creased chevron seam.\n */\nexport function FoldNativeSelect({\n  className,\n  wrapperClassName,\n  size = \"default\",\n  disabled,\n  ref,\n  ...props\n}: FoldNativeSelectProps) {\n  return (\n    <div\n      data-slot=\"native-select-wrapper\"\n      data-fold-component=\"native-select\"\n      data-size={size}\n      data-disabled={disabled ? \"true\" : undefined}\n      className={cn(\"fold-native-select\", wrapperClassName)}\n    >\n      <select\n        ref={ref}\n        data-slot=\"native-select\"\n        data-size={size}\n        disabled={disabled}\n        className={cn(\"fold-native-select-control\", className)}\n        {...props}\n      />\n      <span className=\"fold-native-select-icon\" aria-hidden=\"true\">\n        <ChevronDown className=\"size-4\" strokeWidth={1.75} />\n      </span>\n    </div>\n  );\n}\n\nexport function FoldNativeSelectOption({\n  ref,\n  ...props\n}: FoldNativeSelectOptionProps) {\n  return <option ref={ref} data-slot=\"native-select-option\" {...props} />;\n}\n\nexport function FoldNativeSelectOptGroup({\n  ref,\n  ...props\n}: FoldNativeSelectOptGroupProps) {\n  return <optgroup ref={ref} data-slot=\"native-select-optgroup\" {...props} />;\n}\n",
       "type": "registry:ui"
+    },
+    {
+      "path": "lib/utils.ts",
+      "content": "import { clsx, type ClassValue } from \"clsx\";\nimport { twMerge } from \"tailwind-merge\";\n\nexport function cn(...inputs: ClassValue[]) {\n  return twMerge(clsx(inputs));\n}\n",
+      "type": "registry:lib"
     }
   ],
   "cssVars": {

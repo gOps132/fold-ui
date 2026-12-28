@@ -217,6 +217,7 @@ function FoldLineLayer({
         {/* Faceted folded-paper triangles below each segment — flat palette fills, no gradients. */}
         {points.slice(0, -1).map((pt, idx) => {
           const next = points[idx + 1];
+          if (!next) return null;
           const midX = (pt.x + next.x) / 2;
           const midY = (pt.y + next.y) / 2;
           return (

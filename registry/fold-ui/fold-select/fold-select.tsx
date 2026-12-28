@@ -99,12 +99,14 @@ export function FoldSelect({
     const text = (now - typed.current.at < 500 ? typed.current.text : "") + char.toLowerCase();
     typed.current = { text, at: now };
     // The same letter again steps through the options that start with it.
-    const repeat = [...text].every((c) => c === text[0]);
-    const needle = repeat ? text[0] : text;
+    const firstChar = text[0] ?? "";
+    const repeat = [...text].every((c) => c === firstChar);
+    const needle = repeat ? firstChar : text;
     const start = repeat ? from + 1 : Math.max(0, from);
     for (let n = 0; n < options.length; n++) {
       const i = (start + n) % options.length;
-      if (options[i].label.toLowerCase().startsWith(needle)) return i;
+      const opt = options[i];
+      if (opt && opt.label.toLowerCase().startsWith(needle)) return i;
     }
     return -1;
   };
@@ -187,6 +189,7 @@ export function FoldSelect({
 
   const option = (i: number) => {
     const o = options[i];
+    if (!o) return null;
     return (
       <div
         key={o.value}

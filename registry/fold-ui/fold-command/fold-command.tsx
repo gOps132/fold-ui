@@ -208,22 +208,25 @@ export function FoldCommand({
   );
 
   const activeValue = React.useMemo(() => {
-    if (!enabledItems.length) return null;
+    const first = enabledItems[0];
+    if (!first) return null;
     if (rawActive && enabledItems.some((item) => item.value === rawActive)) {
       return rawActive;
     }
-    return enabledItems[0].value;
+    return first.value;
   }, [enabledItems, rawActive]);
 
   const moveActive = React.useCallback(
     (dir: "next" | "prev" | "first" | "last") => {
-      if (!enabledItems.length) return;
+      const first = enabledItems[0];
+      const last = enabledItems[enabledItems.length - 1];
+      if (!first || !last) return;
       if (dir === "first") {
-        setActiveValue(enabledItems[0].value);
+        setActiveValue(first.value);
         return;
       }
       if (dir === "last") {
-        setActiveValue(enabledItems[enabledItems.length - 1].value);
+        setActiveValue(last.value);
         return;
       }
       const idx = enabledItems.findIndex((item) => item.value === activeValue);
@@ -234,7 +237,8 @@ export function FoldCommand({
       } else {
         nextIdx = Math.max(0, Math.min(enabledItems.length - 1, nextIdx));
       }
-      setActiveValue(enabledItems[nextIdx].value);
+      const target = enabledItems[nextIdx];
+      if (target) setActiveValue(target.value);
     },
     [enabledItems, activeValue, loop, setActiveValue],
   );
