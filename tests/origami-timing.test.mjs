@@ -155,6 +155,24 @@ test("a table keeps every panel above it with changed timings", () => {
   }
 });
 
+const BARS = svgTarget(
+  '<svg viewBox="0 0 60 60"><rect x="3" y="3" width="14" height="50"/><rect x="23" y="3" width="14" height="50"/><rect x="43" y="3" width="14" height="50"/></svg>',
+);
+
+test("separate parts fold one by one, and their joining paper is pressed after the last fold", () => {
+  const list = from(BARS).folds(1);
+  const lastTurn = Math.max(...list.map((f) => f.to));
+  assert.ok(lastTurn < 0.98, `the last fold ends at ${lastTurn}`);
+  const each = 0.9 / list.length;
+  const folds = Object.fromEntries(list.map((f, i) => [f.id, { start: i * each, length: each }]));
+  for (const surface of ["none", "table"]) {
+    const compiled = from({ ...BARS, folds }, { surface });
+    assert.ok(Math.max(...compiled.folds(1).map((f) => f.to)) <= lastTurn + 1e-6);
+    for (const at of [0.55, 0.65, 0.75, 0.85, 0.92, 0.95, 0.975, 0.99, 1])
+      assert.equal(crossings(compiled.evaluate(at).panels), 0, `crosses at ${at}, surface ${surface}`);
+  }
+});
+
 test("a marked fold only adds its creases to the panels that carry them", () => {
   const compiled = from(E);
   const { id } = compiled.folds(1).at(-1);

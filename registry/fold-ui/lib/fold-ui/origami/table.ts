@@ -214,8 +214,8 @@ export function holdOnTable(
         return {
           ...panel,
           pose: [apply(hold, r), apply(hold, d), normal, [x + dx, y + dy, z - now[2].low]],
-          // Seen from its other side, a pile is the other way up.
-          layer: n[2] < 0 === normal[2] < 0 ? panel.layer : -panel.layer,
+          // Seen from its other side, a pile is the other way up. When `stack` moves with the pose, layer stays put.
+          layer: panel.stack ? panel.layer : n[2] < 0 === normal[2] < 0 ? panel.layer : -panel.layer,
         };
       }),
     };

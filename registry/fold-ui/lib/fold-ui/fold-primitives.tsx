@@ -11,6 +11,7 @@ import {
 } from "./paper";
 import {
   clampSpeed,
+  setElementInert,
   useFoldMotion,
   useReducedMotion,
   type FoldAxis,
@@ -212,7 +213,220 @@ export type CreaseTurnProps = {
   children?: React.ReactNode;
 };
 
-export type CreaseProps = CreaseHingeProps | CreaseTurnProps;
+export type CornerPosition =
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right";
+
+const CORNER_AXIS: Record<CornerPosition, readonly [number, number, number]> = {
+  "top-left": [-1, 1, 0],
+  "top-right": [-1, -1, 0],
+  "bottom-left": [1, 1, 0],
+  "bottom-right": [1, -1, 0],
+};
+
+function cornerRotateTransform(corner: CornerPosition, angleDeg: number): string {
+  const [ax, ay, az] = CORNER_AXIS[corner];
+  return `rotate3d(${ax}, ${ay}, ${az}, ${angleDeg.toFixed(2)}deg)`;
+}
+
+/** Deduplicate and normalize `corner` prop to an ordered array of corner positions. */
+export function normalizeCorners(
+  corner: CornerPosition | readonly CornerPosition[] = "top-right",
+): CornerPosition[] {
+  const raw = Array.isArray(corner) ? corner : [corner];
+  const seen = new Set<CornerPosition>();
+  const out: CornerPosition[] = [];
+  for (const c of raw) {
+    if (c in CORNER_AXIS && !seen.has(c)) {
+      seen.add(c);
+      out.push(c);
+    }
+  }
+  return out.length ? out : ["top-right"];
+}
+
+/**
+ * Resolve a corner fold leg length (CSS length or percentage) to pixels on a
+ * `width × height` sheet. Percentages resolve against `min(width, height)` so
+ * both legs are equal (45-degree crease) even on a non-square sheet, negative
+ * sizes clamp to `0`, `em` resolves against the element's own font size while
+ * `rem` resolves against the root font size, and any value is clamped to
+ * `min(width, height) / 2` so two corners never meet past the middle.
+ */
+export function resolveCornerLeg(
+  size: string | number | undefined,
+  width: number,
+  height: number,
+  rootFontSize = 16,
+  elementFontSize = rootFontSize,
+): number {
+  const shortSide = Math.max(0, Math.min(width, height));
+  const maxLeg = shortSide / 2;
+  if (maxLeg <= 0) return 0;
+
+  if (size === undefined) {
+    return Math.min(maxLeg, shortSide * 0.25);
+  }
+  if (typeof size === "number") {
+    return Number.isFinite(size) ? Math.min(maxLeg, Math.max(0, size)) : 0;
+  }
+
+  const trimmed = size.trim();
+  const pctMatch = /^(-?\d*\.?\d+)%$/.exec(trimmed);
+  if (pctMatch) {
+    const pct = Number.parseFloat(pctMatch[1] ?? "25");
+    return Math.min(maxLeg, Math.max(0, shortSide * (pct / 100)));
+  }
+
+  const pxMatch = /^(-?\d*\.?\d+)px$/i.exec(trimmed);
+  if (pxMatch) {
+    return Math.min(maxLeg, Math.max(0, Number.parseFloat(pxMatch[1] ?? "0")));
+  }
+
+  const remMatch = /^(-?\d*\.?\d+)rem$/i.exec(trimmed);
+  if (remMatch) {
+    return Math.min(maxLeg, Math.max(0, Number.parseFloat(remMatch[1] ?? "0") * rootFontSize));
+  }
+
+  const emMatch = /^(-?\d*\.?\d+)em$/i.exec(trimmed);
+  if (emMatch) {
+    return Math.min(maxLeg, Math.max(0, Number.parseFloat(emMatch[1] ?? "0") * elementFontSize));
+  }
+
+  const plain = Number.parseFloat(trimmed);
+  if (Number.isFinite(plain)) {
+    return Math.min(maxLeg, Math.max(0, plain));
+  }
+  return Math.min(maxLeg, shortSide * 0.25);
+}
+
+/** Build the sheet-body `clip-path: polygon(...)` with the given corners cut away. */
+export function cornerBodyClipPath(
+  corners: readonly CornerPosition[],
+  legExpr: string,
+): string {
+  const has = new Set(corners);
+  const pts: string[] = [];
+  if (has.has("top-left")) {
+    pts.push(`0px ${legExpr}`, `${legExpr} 0px`);
+  } else {
+    pts.push("0px 0px");
+  }
+  if (has.has("top-right")) {
+    pts.push(`calc(100% - ${legExpr}) 0px`, `100% ${legExpr}`);
+  } else {
+    pts.push("100% 0px");
+  }
+  if (has.has("bottom-right")) {
+    pts.push(`100% calc(100% - ${legExpr})`, `calc(100% - ${legExpr}) 100%`);
+  } else {
+    pts.push("100% 100%");
+  }
+  if (has.has("bottom-left")) {
+    pts.push(`${legExpr} 100%`, `0px calc(100% - ${legExpr})`);
+  } else {
+    pts.push("0px 100%");
+  }
+  return `polygon(${pts.join(", ")})`;
+}
+
+const CORNER_FLAT_EPS = 3e-3;
+
+const CORNER_DIAGONAL: Record<
+  CornerPosition,
+  { x1: number; y1: number; x2: number; y2: number; aspect: string }
+> = {
+  "top-left": { x1: 0, y1: 100, x2: 100, y2: 0, aspect: "xMinYMin meet" },
+  "top-right": { x1: 0, y1: 0, x2: 100, y2: 100, aspect: "xMaxYMin meet" },
+  "bottom-left": { x1: 0, y1: 0, x2: 100, y2: 100, aspect: "xMinYMax meet" },
+  "bottom-right": { x1: 0, y1: 100, x2: 100, y2: 0, aspect: "xMaxYMax meet" },
+};
+
+function parseCornerPercent(size: string | number | undefined): number | null {
+  if (size === undefined) return 25;
+  if (typeof size !== "string") return null;
+  const match = /^(-?\d*\.?\d+)%$/.exec(size.trim());
+  if (!match) return null;
+  return Math.min(50, Math.max(0, Number.parseFloat(match[1] ?? "25")));
+}
+
+function initialCornerLeafSizeCss(size: string | number | undefined): string {
+  const pct = parseCornerPercent(size);
+  if (pct !== null) return `${pct}cqmin`;
+  if (typeof size === "number") {
+    const px = Number.isFinite(size) ? Math.max(0, size) : 0;
+    return px === 0 ? "0px" : `min(${px}px, 50cqmin)`;
+  }
+  if (typeof size !== "string") return "25cqmin";
+  const trimmed = size.trim();
+  if (/^-\d*\.?\d+/.test(trimmed)) return "0px";
+  return `min(${trimmed}, 50cqmin)`;
+}
+
+function initialCornerSsrLengthCss(size: string | number | undefined): string | null {
+  if (parseCornerPercent(size) !== null) return null;
+  if (typeof size === "number") {
+    const px = Number.isFinite(size) ? Math.max(0, size) : 0;
+    return px === 0 ? "0px" : `min(${px}px, 50%)`;
+  }
+  if (typeof size !== "string") return null;
+  const trimmed = size.trim();
+  if (/^-\d*\.?\d+/.test(trimmed)) return "0px";
+  return `min(${trimmed}, 50%)`;
+}
+
+function ssrPercentageMaskStyle(
+  corners: readonly CornerPosition[],
+  pct: number,
+): React.CSSProperties | undefined {
+  if (pct <= 0) return undefined;
+  const urls = corners.map((c) => {
+    const aspect = CORNER_DIAGONAL[c].aspect;
+    let points: string;
+    if (c === "top-left") points = `0,0 ${pct},0 0,${pct}`;
+    else if (c === "top-right") points = `${100 - pct},0 100,0 100,${pct}`;
+    else if (c === "bottom-left") points = `0,${100 - pct} 0,100 ${pct},100`;
+    else points = `100,${100 - pct} 100,100 ${100 - pct},100`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="${aspect}"><polygon points="${points}" fill="#fff"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  });
+  const layers = `${urls.join(", ")}, linear-gradient(#fff, #fff)`;
+  return {
+    maskImage: layers,
+    WebkitMaskImage: layers,
+    maskSize: "100% 100%",
+    WebkitMaskSize: "100% 100%",
+    maskRepeat: "no-repeat",
+    WebkitMaskRepeat: "no-repeat",
+    maskComposite: "exclude",
+    WebkitMaskComposite: "xor",
+  };
+}
+
+export type CreaseCornerProps = Omit<React.HTMLAttributes<HTMLDivElement>, "children"> & {
+  mode: "corner";
+  /** Which corner or corners fold over. Defaults to `"top-right"`. */
+  corner?: CornerPosition | readonly CornerPosition[];
+  /** Length of both triangle legs (CSS length or percentage). Default `"25%"`, clamped so corners never meet past the middle. */
+  size?: string | number;
+  /** `true` lies flat (0deg), `false` folds the corner over (180deg). */
+  open: boolean;
+  /** Optional continuous progress override in `[0, 1]` (`1` flat, `0` folded). */
+  progress?: number;
+  perspective?: number;
+  spring?: Partial<SpringConfig>;
+  /** Override spring speed multiplier (`0.25` to `4`). */
+  speed?: number;
+  creaseOpacity?: number;
+  /** Called when the corner spring settles at 0 (folded) or 1 (flat). */
+  onSettle?: (progress: number) => void;
+  className?: string;
+  children?: React.ReactNode;
+};
+
+export type CreaseProps = CreaseHingeProps | CreaseTurnProps | CreaseCornerProps;
 
 /**
  * Primitive 2: `<Crease>`.
@@ -222,10 +436,15 @@ export type CreaseProps = CreaseHingeProps | CreaseTurnProps;
  * - `mode="turn"`: A reversible two-sided leaf carrying `<Face side="front">`
  *   and `<Face side="back">`, supporting 1:1 pointer drag, momentum flick,
  *   crease lighting across 0deg->90deg->180deg, and automatic `inert` handoff at 90deg.
+ * - `mode="corner"`: A 45-degree diagonal corner fold (one or more corners)
+ *   that turns plain two-sided paper over onto the sheet without duplicating children.
  */
 export function Crease(props: CreaseProps) {
   if (props.mode === "turn") {
     return <TurnCrease {...props} />;
+  }
+  if (props.mode === "corner") {
+    return <CornerCrease {...props} />;
   }
   return <HingeCrease {...props} />;
 }
@@ -560,6 +779,480 @@ function TurnCrease({
         </div>
       </div>
     </TurnContext.Provider>
+  );
+}
+
+function hasAllFourCorners(corners: readonly CornerPosition[]): boolean {
+  return (
+    corners.includes("top-left") &&
+    corners.includes("top-right") &&
+    corners.includes("bottom-left") &&
+    corners.includes("bottom-right")
+  );
+}
+
+function CornerCrease({
+  mode: _mode,
+  corner = "top-right",
+  size = "25%",
+  open,
+  progress,
+  perspective,
+  spring,
+  speed,
+  creaseOpacity = 0.36,
+  onSettle,
+  className,
+  style,
+  children,
+  ...rest
+}: CreaseCornerProps) {
+  void _mode;
+  const sheet = useSheet();
+  const persp = perspective ?? sheet.perspective;
+  const resolvedSpeed = speed ?? (sheet.speed !== 1 ? sheet.speed : undefined);
+  const cornersKey = normalizeCorners(corner).join(",");
+  const corners = React.useMemo(
+    () => cornersKey.split(",") as CornerPosition[],
+    [cornersKey],
+  );
+  const clipExpr = React.useMemo(
+    () => cornerBodyClipPath(corners, "var(--fold-corner-size, var(--fold-corner-ssr-size, 0px))"),
+    [corners],
+  );
+  const ssrPct = React.useMemo(() => parseCornerPercent(size), [size]);
+  const initialLeafSize = React.useMemo(() => initialCornerLeafSizeCss(size), [size]);
+  const initialSsrLength = React.useMemo(() => initialCornerSsrLengthCss(size), [size]);
+
+  // Freeze the mount snapshot so React never paints the destination state for
+  // one frame on toggle or parent re-render; paint() owns every dynamic style
+  // and rest attribute after mount.
+  const [mountSnapshot] = React.useState(() => {
+    const p = clamp01(progress ?? (open ? 1 : 0));
+    const isFlatOpen = p >= 1 - CORNER_FLAT_EPS;
+    const isFlatClosed = p <= CORNER_FLAT_EPS;
+    const fullyCovered =
+      isFlatClosed && hasAllFourCorners(corners) && ssrPct !== null && ssrPct >= 50;
+    let initialBodyStyle: React.CSSProperties | undefined;
+    if (!isFlatOpen) {
+      const base =
+        ssrPct !== null ? ssrPercentageMaskStyle(corners, ssrPct) : { clipPath: clipExpr };
+      initialBodyStyle = fullyCovered ? { ...base, visibility: "hidden" } : base;
+    }
+    return {
+      progress: p,
+      isClosedState: progress !== undefined ? progress <= 0.5 : !open,
+      isFlatOpen,
+      isFlatClosed,
+      fullyCovered,
+      initialBodyStyle,
+      angle: (1 - p) * 180,
+      showingBack: p < 0.5,
+    };
+  });
+
+  // Pick up `<Sheet tone="..." grain={...}>` when wrapped as direct child so SSR
+  // and theme switches keep the plain-paper corner front matched to the sheet.
+  const childSheetProps = React.useMemo(() => {
+    if (React.isValidElement(children)) {
+      const props = children.props as { tone?: unknown; grain?: unknown };
+      return {
+        tone: typeof props.tone === "string" ? props.tone : undefined,
+        grain: typeof props.grain === "number" ? clamp01(props.grain) : undefined,
+      };
+    }
+    return { tone: undefined, grain: undefined };
+  }, [children]);
+  const childTone = childSheetProps.tone;
+  const resolvedGrain = childSheetProps.grain ?? (sheet.grain !== 1 ? sheet.grain : undefined);
+
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement>(null);
+  const leafRefs = React.useRef<Partial<Record<CornerPosition, HTMLDivElement | null>>>({});
+  const frontRefs = React.useRef<Partial<Record<CornerPosition, HTMLDivElement | null>>>({});
+  const backRefs = React.useRef<Partial<Record<CornerPosition, HTMLDivElement | null>>>({});
+  const frontShadeRefs = React.useRef<Partial<Record<CornerPosition, HTMLDivElement | null>>>({});
+  const backShadeRefs = React.useRef<Partial<Record<CornerPosition, HTMLDivElement | null>>>({});
+  const probeRef = React.useRef<HTMLSpanElement>(null);
+  const layoutRef = React.useRef({ w: 0, h: 0, legPx: 0, measured: false });
+
+  const paint = React.useCallback(
+    (p: number, isReduced: boolean) => {
+      const root = rootRef.current;
+      const body = bodyRef.current;
+      if (!root || !body) return;
+
+      const clamped = clamp01(p);
+      const isFlatOpen = clamped >= 1 - CORNER_FLAT_EPS;
+      const isFlatClosed = clamped <= CORNER_FLAT_EPS;
+      const isResting = isFlatOpen || isFlatClosed;
+      const angle = (1 - clamped) * 180;
+      const showingBack = clamped < 0.5;
+      const { w, h, legPx, measured } = layoutRef.current;
+      const cornerSet = new Set(corners);
+      const meetsX = measured && w > 0 && legPx * 2 >= w;
+      const meetsY = measured && h > 0 && legPx * 2 >= h;
+      const fullyCovered =
+        isFlatClosed &&
+        hasAllFourCorners(corners) &&
+        (measured ? meetsX && meetsY : ssrPct !== null && ssrPct >= 50);
+
+      if (measured || isFlatOpen) {
+        body.style.maskImage = "";
+        body.style.webkitMaskImage = "";
+        body.style.maskComposite = "";
+        body.style.webkitMaskComposite = "";
+        body.style.maskSize = "";
+        body.style.webkitMaskSize = "";
+        body.style.maskRepeat = "";
+        body.style.webkitMaskRepeat = "";
+      }
+
+      body.style.clipPath = isFlatOpen ? "" : clipExpr;
+      body.style.visibility = fullyCovered ? "hidden" : "";
+      setElementInert(body, fullyCovered);
+      root.dataset.state = clamped <= 0.5 ? "closed" : "open";
+      root.dataset.foldAngle = isReduced ? "0" : angle.toFixed(1);
+
+      for (const c of corners) {
+        const leaf = leafRefs.current[c];
+        const front = frontRefs.current[c];
+        const back = backRefs.current[c];
+        const frontShadeEl = frontShadeRefs.current[c];
+        const backShadeEl = backShadeRefs.current[c];
+        if (!leaf || !front || !back) continue;
+
+        const shareRight =
+          meetsX &&
+          ((c === "top-left" && cornerSet.has("top-right")) ||
+            (c === "bottom-left" && cornerSet.has("bottom-right")));
+        const shareBottom =
+          meetsY &&
+          ((c === "top-left" && cornerSet.has("bottom-left")) ||
+            (c === "top-right" && cornerSet.has("bottom-right")));
+        if (shareRight) leaf.setAttribute("data-seam-right", "shared");
+        else leaf.removeAttribute("data-seam-right");
+        if (shareBottom) leaf.setAttribute("data-seam-bottom", "shared");
+        else leaf.removeAttribute("data-seam-bottom");
+        if (isFlatClosed) leaf.setAttribute("data-corner-rest", "closed");
+        else leaf.removeAttribute("data-corner-rest");
+
+        if (showingBack) {
+          front.setAttribute("inert", "");
+          back.removeAttribute("inert");
+        } else {
+          front.removeAttribute("inert");
+          back.setAttribute("inert", "");
+        }
+        front.dataset.active = showingBack ? "false" : "true";
+        back.dataset.active = showingBack ? "true" : "false";
+
+        if (isReduced) {
+          leaf.style.transform = "";
+          leaf.style.willChange = "";
+          leaf.style.visibility = isFlatOpen ? "hidden" : "";
+          front.style.transform = "";
+          back.style.transform = "";
+          front.style.visibility = isFlatClosed ? "hidden" : "";
+          back.style.visibility = isFlatOpen ? "hidden" : "";
+          front.style.opacity = isResting ? "" : String(clamped);
+          back.style.opacity = isResting ? "" : String(1 - clamped);
+          if (frontShadeEl) frontShadeEl.style.opacity = "0";
+          if (backShadeEl) backShadeEl.style.opacity = "0";
+          continue;
+        }
+
+        leaf.style.visibility = isFlatOpen ? "hidden" : "";
+        if (isFlatOpen) {
+          leaf.style.transform = "";
+          leaf.style.willChange = "";
+          front.style.visibility = "";
+          front.style.transform = "";
+          front.style.opacity = "";
+          back.style.visibility = "hidden";
+          back.style.transform = "";
+          back.style.opacity = "";
+        } else if (isFlatClosed) {
+          leaf.style.transform = "";
+          leaf.style.willChange = "";
+          front.style.visibility = "hidden";
+          front.style.transform = "";
+          front.style.opacity = "";
+          back.style.visibility = "";
+          back.style.transform = "";
+          back.style.opacity = "";
+        } else {
+          leaf.style.transform = cornerRotateTransform(c, angle);
+          leaf.style.willChange = "transform";
+          front.style.visibility = "";
+          front.style.transform = "";
+          front.style.opacity = "";
+          back.style.visibility = "";
+          back.style.transform = cornerRotateTransform(c, 180);
+          back.style.opacity = "";
+        }
+
+        if (frontShadeEl) {
+          frontShadeEl.style.opacity =
+            isResting || creaseOpacity <= 0 ? "0" : (shade(angle) * creaseOpacity).toFixed(3);
+        }
+        if (backShadeEl) {
+          backShadeEl.style.opacity =
+            isResting || creaseOpacity <= 0
+              ? "0"
+              : (shade(180 - angle) * creaseOpacity).toFixed(3);
+        }
+      }
+    },
+    [clipExpr, corners, creaseOpacity, ssrPct],
+  );
+
+  const motion = useFoldMotion({
+    initial: mountSnapshot.progress,
+    spring,
+    speed: resolvedSpeed,
+    elementRef: rootRef,
+    onFrame: paint,
+    onSettle,
+  });
+
+  // Measure sheet dimensions so percentage sizes produce equal integer legs on
+  // non-square sheets, em resolves against element font-size while rem uses
+  // root font-size, and any CSS length is clamped to half the shorter side.
+  React.useLayoutEffect(() => {
+    const root = rootRef.current;
+    const body = bodyRef.current;
+    if (!root || !body) return;
+
+    const measure = () => {
+      const w = root.offsetWidth;
+      const h = root.offsetHeight;
+      if (w > 0 && h > 0) {
+        const rootFont =
+          typeof getComputedStyle === "function"
+            ? Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+            : 16;
+        const elemFont =
+          typeof getComputedStyle === "function"
+            ? Number.parseFloat(getComputedStyle(root).fontSize) || rootFont
+            : rootFont;
+        let leg: number;
+        const sizeStr = typeof size === "string" ? size.trim() : "";
+        if (
+          typeof size === "string" &&
+          !/^-?\d*\.?\d+(%|px|r?em)?$/i.test(sizeStr) &&
+          probeRef.current
+        ) {
+          const measuredPx = Number.parseFloat(getComputedStyle(probeRef.current).width) || 0;
+          leg = Math.min(Math.min(w, h) / 2, Math.max(0, measuredPx));
+        } else {
+          leg = resolveCornerLeg(size, w, h, rootFont, elemFont);
+        }
+        const legPx = leg > 0 ? Math.ceil(leg) : 0;
+        layoutRef.current = { w, h, legPx, measured: true };
+        root.style.setProperty("--fold-corner-size", `${legPx}px`);
+      }
+
+      if (!childTone && typeof getComputedStyle === "function") {
+        const first = body.firstElementChild;
+        if (first) {
+          const bg = getComputedStyle(first).backgroundColor;
+          if (bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)") {
+            root.style.setProperty("--fold-corner-front", bg);
+          }
+        }
+      }
+
+      paint(
+        motion.get(),
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+      );
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(root);
+    return () => ro.disconnect();
+  }, [childTone, motion, paint, size]);
+
+  React.useEffect(() => {
+    if (progress !== undefined) {
+      motion.seek(clamp01(progress));
+    } else {
+      motion.to(open ? 1 : 0);
+    }
+  }, [open, progress, motion]);
+
+  const needsProbe =
+    typeof size === "string" && !/^-?\d*\.?\d+(%|px|r?em)?$/i.test(size.trim());
+
+  const initialStageStyle = React.useMemo<React.CSSProperties>(
+    () => ({
+      perspective: `${persp}px`,
+      perspectiveOrigin: "50% 50%",
+      ...({ "--fold-corner-leaf-size": initialLeafSize } as React.CSSProperties),
+    }),
+    [persp, initialLeafSize],
+  );
+
+  const initialShadeStyle = React.useMemo<React.CSSProperties>(
+    () => ({
+      opacity: 0,
+      backgroundColor: `rgb(${sheet.creaseColor})`,
+    }),
+    [sheet.creaseColor],
+  );
+
+  const initialLeafStyles = React.useMemo(() => {
+    const out: Partial<Record<CornerPosition, React.CSSProperties>> = {};
+    for (const c of corners) {
+      out[c] = {
+        visibility: mountSnapshot.isFlatOpen ? "hidden" : undefined,
+        transform:
+          mountSnapshot.isFlatOpen || mountSnapshot.isFlatClosed
+            ? undefined
+            : cornerRotateTransform(c, mountSnapshot.angle),
+        willChange: mountSnapshot.isFlatOpen || mountSnapshot.isFlatClosed ? undefined : "transform",
+      };
+    }
+    return out;
+  }, [corners, mountSnapshot]);
+
+  const initialFrontStyle = React.useMemo<React.CSSProperties | undefined>(
+    () => (mountSnapshot.isFlatClosed ? { visibility: "hidden" } : undefined),
+    [mountSnapshot.isFlatClosed],
+  );
+
+  const initialBackStyles = React.useMemo(() => {
+    const out: Partial<Record<CornerPosition, React.CSSProperties | undefined>> = {};
+    for (const c of corners) {
+      out[c] = mountSnapshot.isFlatOpen
+        ? { visibility: "hidden" }
+        : mountSnapshot.isFlatClosed
+          ? undefined
+          : { transform: cornerRotateTransform(c, 180) };
+    }
+    return out;
+  }, [corners, mountSnapshot]);
+
+  const rootStyle = React.useMemo<React.CSSProperties>(
+    () => ({
+      ...(resolvedGrain !== undefined
+        ? ({ "--fold-grain": resolvedGrain } as React.CSSProperties)
+        : null),
+      ...(initialSsrLength !== null
+        ? ({ "--fold-corner-ssr-size": initialSsrLength } as React.CSSProperties)
+        : null),
+      ...style,
+    }),
+    [resolvedGrain, initialSsrLength, style],
+  );
+
+  return (
+    <div
+      ref={rootRef}
+      data-fold-primitive="crease"
+      data-fold-mode="corner"
+      data-state={mountSnapshot.isClosedState ? "closed" : "open"}
+      data-corner-tone={childTone}
+      className={cn("fold-corner", className)}
+      style={rootStyle}
+      {...rest}
+    >
+      {needsProbe && (
+        <span
+          ref={probeRef}
+          aria-hidden="true"
+          className="pointer-events-none invisible absolute left-0 top-0 h-0"
+          style={{ width: size }}
+        />
+      )}
+      <div
+        ref={bodyRef}
+        className="fold-corner-body"
+        aria-hidden={mountSnapshot.fullyCovered || undefined}
+        inert={mountSnapshot.fullyCovered || undefined}
+        style={mountSnapshot.initialBodyStyle}
+      >
+        {children}
+      </div>
+      <div className="fold-corner-stage" style={initialStageStyle}>
+        {corners.map((c) => {
+          const diag = CORNER_DIAGONAL[c];
+          return (
+            <div
+              key={c}
+              ref={(el) => {
+                leafRefs.current[c] = el;
+              }}
+              data-fold-corner={c}
+              data-corner-rest={mountSnapshot.isFlatClosed ? "closed" : undefined}
+              className="fold-corner-leaf"
+              style={initialLeafStyles[c]}
+            >
+              <div
+                ref={(el) => {
+                  frontRefs.current[c] = el;
+                }}
+                data-side="front"
+                data-active={mountSnapshot.showingBack ? "false" : "true"}
+                aria-hidden="true"
+                inert={mountSnapshot.showingBack || undefined}
+                className="fold-corner-face fold-corner-front"
+                style={initialFrontStyle}
+              >
+                {creaseOpacity > 0 && (
+                  <div
+                    ref={(el) => {
+                      frontShadeRefs.current[c] = el;
+                    }}
+                    aria-hidden="true"
+                    className="fold-corner-shade"
+                    style={initialShadeStyle}
+                  />
+                )}
+              </div>
+              <div
+                ref={(el) => {
+                  backRefs.current[c] = el;
+                }}
+                data-side="back"
+                data-active={mountSnapshot.showingBack ? "true" : "false"}
+                aria-hidden="true"
+                inert={!mountSnapshot.showingBack || undefined}
+                className="fold-corner-face fold-corner-back"
+                style={initialBackStyles[c]}
+              >
+                {creaseOpacity > 0 && (
+                  <div
+                    ref={(el) => {
+                      backShadeRefs.current[c] = el;
+                    }}
+                    aria-hidden="true"
+                    className="fold-corner-shade"
+                    style={initialShadeStyle}
+                  />
+                )}
+                <svg
+                  aria-hidden="true"
+                  className="fold-corner-crease"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                >
+                  <line
+                    x1={diag.x1}
+                    y1={diag.y1}
+                    x2={diag.x2}
+                    y2={diag.y2}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

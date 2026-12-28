@@ -264,6 +264,8 @@ export type ShownFace = {
   layer: number;
   /** The side of the face that shows: 1 for its own upper side, -1 for the lower. Unset: both. */
   outward?: 1 | -1;
+  /** Which side of `pose[2]` layers increase along: 1 along it, -1 opposite. Unset: world +z. */
+  stack?: 1 | -1;
   /** One of a run of equal pleats, listed in order along the sheet. */
   pleat?: boolean;
 };

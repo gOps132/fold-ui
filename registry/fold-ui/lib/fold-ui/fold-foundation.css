@@ -1122,6 +1122,245 @@
     transform: rotateX(180deg);
   }
 
+  /* Corner crease: 45-degree diagonal right-triangle fold in two-sided paper. */
+  .fold-corner {
+    position: relative;
+    border-radius: 0;
+  }
+
+  .fold-corner[data-corner-tone="surface"],
+  .fold-corner[data-corner-tone="cream"] {
+    --fold-corner-front: var(--fold-surface);
+  }
+
+  .fold-corner[data-corner-tone="stage"] {
+    --fold-corner-front: var(--fold-stage);
+  }
+
+  .fold-corner[data-corner-tone="ink"],
+  .fold-corner[data-corner-tone="indigo"] {
+    --fold-corner-front: var(--fold-block-ink);
+  }
+
+  .fold-corner[data-corner-tone="accent"],
+  .fold-corner[data-corner-tone="vermilion"] {
+    --fold-corner-front: var(--fold-accent);
+  }
+
+  .fold-corner[data-corner-tone="cypress"] {
+    --fold-corner-front: var(--fold-block-2);
+  }
+
+  .fold-corner[data-corner-tone="celadon"] {
+    --fold-corner-front: var(--fold-back);
+  }
+
+  .fold-corner[data-corner-tone="ochre"] {
+    --fold-corner-front: var(--fold-block-3);
+  }
+
+  .fold-corner-body {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+  }
+
+  .fold-corner-stage {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    container-type: size;
+  }
+
+  .fold-corner-leaf {
+    position: absolute;
+    z-index: 2;
+    width: var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin));
+    height: var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin));
+    transform-origin: 50% 50%;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-left"] {
+    top: 0;
+    left: 0;
+    z-index: 2;
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-right"] {
+    top: 0;
+    right: 0;
+    z-index: 3;
+  }
+
+  .fold-corner-leaf[data-fold-corner="bottom-left"] {
+    bottom: 0;
+    left: 0;
+    z-index: 4;
+  }
+
+  .fold-corner-leaf[data-fold-corner="bottom-right"] {
+    bottom: 0;
+    right: 0;
+    z-index: 5;
+  }
+
+  .fold-corner-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 0;
+    transform-origin: 50% 50%;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    pointer-events: none;
+  }
+
+  .fold-corner-face::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: var(--fold-kozo), var(--fold-washi);
+    opacity: var(--fold-grain, 1);
+  }
+
+  .fold-corner-front {
+    background-color: var(--fold-corner-front, var(--sheet-bg, var(--fold-surface)));
+  }
+
+  .fold-corner-back {
+    background-color: var(--fold-back);
+  }
+
+  .fold-corner-back::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    box-sizing: border-box;
+    pointer-events: none;
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-left"] > .fold-corner-front {
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-left"] > .fold-corner-back {
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-left"] > .fold-corner-back::after {
+    border-right: 1px solid var(--fold-rule);
+    border-bottom: 1px solid var(--fold-rule);
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-left"][data-seam-right="shared"] > .fold-corner-back::after {
+    border-right: 0;
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-left"][data-seam-bottom="shared"] > .fold-corner-back::after {
+    border-bottom: 0;
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-left"][data-corner-rest="closed"][data-seam-right="shared"] > .fold-corner-back {
+    right: -1px;
+    clip-path: polygon(calc(100% - 1px) 0, 100% 1px, 100% 100%, 0 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-left"][data-corner-rest="closed"][data-seam-bottom="shared"] > .fold-corner-back {
+    bottom: -1px;
+    clip-path: polygon(100% 0, 100% 100%, 1px 100%, 0 calc(100% - 1px));
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-left"][data-corner-rest="closed"][data-seam-right="shared"][data-seam-bottom="shared"] > .fold-corner-back {
+    right: -1px;
+    bottom: -1px;
+    clip-path: polygon(calc(100% - 1px) 0, 100% 1px, 100% 100%, 1px 100%, 0 calc(100% - 1px));
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-right"] > .fold-corner-front {
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-right"] > .fold-corner-back {
+    clip-path: polygon(0 0, 0 100%, 100% 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-right"] > .fold-corner-back::after {
+    border-left: 1px solid var(--fold-rule);
+    border-bottom: 1px solid var(--fold-rule);
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-right"][data-seam-bottom="shared"] > .fold-corner-back::after {
+    border-bottom: 0;
+  }
+
+  .fold-corner-leaf[data-fold-corner="top-right"][data-corner-rest="closed"][data-seam-bottom="shared"] > .fold-corner-back {
+    bottom: -1px;
+    clip-path: polygon(0 0, 100% calc(100% - 1px), calc(100% - 1px) 100%, 0 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="bottom-left"] > .fold-corner-front {
+    clip-path: polygon(0 0, 0 100%, 100% 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="bottom-left"] > .fold-corner-back {
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="bottom-left"] > .fold-corner-back::after {
+    border-top: 1px solid var(--fold-rule);
+    border-right: 1px solid var(--fold-rule);
+  }
+
+  .fold-corner-leaf[data-fold-corner="bottom-left"][data-seam-right="shared"] > .fold-corner-back::after {
+    border-right: 0;
+  }
+
+  .fold-corner-leaf[data-fold-corner="bottom-left"][data-corner-rest="closed"][data-seam-right="shared"] > .fold-corner-back {
+    right: -1px;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1px), calc(100% - 1px) 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="bottom-right"] > .fold-corner-front {
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="bottom-right"] > .fold-corner-back {
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+
+  .fold-corner-leaf[data-fold-corner="bottom-right"] > .fold-corner-back::after {
+    border-top: 1px solid var(--fold-rule);
+    border-left: 1px solid var(--fold-rule);
+  }
+
+  .fold-corner-shade {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .fold-corner-crease {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin));
+    height: var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin));
+    overflow: visible;
+    pointer-events: none;
+  }
+
+  .fold-corner-crease line {
+    stroke: var(--fold-rule);
+    stroke-width: 2px;
+  }
+
   /* Scroll containment for overlays & menus. */
   .fold-overlay-scroll {
     overscroll-behavior: contain;
@@ -1375,11 +1614,41 @@
   .fold-sheet::before {
     display: none;
   }
+
+  .fold-corner-face::before {
+    display: none;
+  }
+
+  .fold-corner-leaf > .fold-corner-back::after {
+    border-color: var(--fold-rule-strong);
+  }
+
+  .fold-corner-crease line {
+    stroke: var(--fold-rule-strong);
+    stroke-width: 2.5px;
+  }
 }
 
 @media (forced-colors: active) {
   .fold-btn::after {
     display: none;
+  }
+
+  .fold-corner-front {
+    background-color: Canvas;
+  }
+
+  .fold-corner-back {
+    background-color: ButtonFace;
+  }
+
+  .fold-corner-leaf > .fold-corner-back::after {
+    border-color: CanvasText;
+  }
+
+  .fold-corner-crease line {
+    stroke: CanvasText;
+    stroke-width: 3px;
   }
 }
 
@@ -7727,3 +7996,660 @@
   }
 }
 /* === /batch: chat === */
+
+/* === batch: wrap-box === */
+@layer components {
+  /* Four-flap wrap: layout reserves open-flap room at all times; one vanishing point at base centre. */
+  .fold-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .fold-wrap-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .fold-wrap-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background-color: var(--fold-surface);
+    color: var(--fold-ink);
+    font-size: 0.875rem;
+    font-weight: 560;
+    cursor: pointer;
+  }
+
+  .fold-wrap-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  .fold-wrap-cover-trigger {
+    position: absolute;
+    inset: 0;
+    z-index: 15;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .fold-wrap-cover-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  .fold-wrap-stage {
+    display: grid;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .fold-wrap-base {
+    grid-column: 2;
+    grid-row: 2;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .fold-wrap-base[data-state="closed"] {
+    cursor: pointer;
+  }
+
+  .fold-wrap-sheet {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    border: 1px solid var(--sheet-rule, var(--fold-rule));
+    border-radius: 0;
+  }
+
+  .fold-wrap-content {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+  }
+
+  .fold-wrap-flap {
+    position: absolute;
+    transform-style: preserve-3d;
+    pointer-events: none;
+  }
+
+  .fold-wrap-flap[data-fold-flap="left"] {
+    top: 0;
+    bottom: 0;
+    width: calc(var(--fold-wrap-reach, 0.6) * 100%);
+    transform-origin: 100% 50%;
+  }
+
+  .fold-wrap-flap[data-fold-flap="left"][data-flap-rest="open"] {
+    right: 100%;
+    left: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="left"][data-flap-rest="closed"] {
+    left: 0;
+    right: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="right"] {
+    top: 0;
+    bottom: 0;
+    width: calc(var(--fold-wrap-reach, 0.6) * 100%);
+    transform-origin: 0% 50%;
+  }
+
+  .fold-wrap-flap[data-fold-flap="right"][data-flap-rest="open"] {
+    left: 100%;
+    right: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="right"][data-flap-rest="closed"] {
+    right: 0;
+    left: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="top"] {
+    left: 0;
+    right: 0;
+    height: calc(var(--fold-wrap-reach, 0.6) * 100%);
+    transform-origin: 50% 100%;
+  }
+
+  .fold-wrap-flap[data-fold-flap="top"][data-flap-rest="open"] {
+    bottom: 100%;
+    top: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="top"][data-flap-rest="closed"] {
+    top: 0;
+    bottom: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="bottom"] {
+    left: 0;
+    right: 0;
+    height: calc(var(--fold-wrap-reach, 0.6) * 100%);
+    transform-origin: 50% 0%;
+  }
+
+  .fold-wrap-flap[data-fold-flap="bottom"][data-flap-rest="open"] {
+    top: 100%;
+    bottom: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="bottom"][data-flap-rest="closed"] {
+    bottom: 0;
+    top: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap][data-reduced-fade="true"] {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="left"][data-reduced-fade="true"] > .fold-wrap-inside {
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    left: auto;
+    width: calc(var(--fold-wrap-reach, 0.6) * 100%);
+    height: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="left"][data-reduced-fade="true"] > .fold-wrap-outside {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: auto;
+    width: calc(var(--fold-wrap-reach, 0.6) * 100%);
+    height: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="right"][data-reduced-fade="true"] > .fold-wrap-inside {
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    right: auto;
+    width: calc(var(--fold-wrap-reach, 0.6) * 100%);
+    height: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="right"][data-reduced-fade="true"] > .fold-wrap-outside {
+    top: 0;
+    bottom: 0;
+    right: 0;
+    left: auto;
+    width: calc(var(--fold-wrap-reach, 0.6) * 100%);
+    height: auto;
+  }
+
+  .fold-wrap-flap[data-fold-flap="top"][data-reduced-fade="true"] > .fold-wrap-inside {
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    top: auto;
+    width: auto;
+    height: calc(var(--fold-wrap-reach, 0.6) * 100%);
+  }
+
+  .fold-wrap-flap[data-fold-flap="top"][data-reduced-fade="true"] > .fold-wrap-outside {
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: auto;
+    width: auto;
+    height: calc(var(--fold-wrap-reach, 0.6) * 100%);
+  }
+
+  .fold-wrap-flap[data-fold-flap="bottom"][data-reduced-fade="true"] > .fold-wrap-inside {
+    left: 0;
+    right: 0;
+    top: 100%;
+    bottom: auto;
+    width: auto;
+    height: calc(var(--fold-wrap-reach, 0.6) * 100%);
+  }
+
+  .fold-wrap-flap[data-fold-flap="bottom"][data-reduced-fade="true"] > .fold-wrap-outside {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: auto;
+    height: calc(var(--fold-wrap-reach, 0.6) * 100%);
+  }
+
+  .fold-wrap-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 0;
+    border: 1px solid var(--sheet-rule, var(--fold-rule));
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .fold-wrap-inside {
+    background-color: var(--fold-back);
+    color: var(--fold-on-back);
+  }
+
+  .fold-wrap-outside {
+    position: absolute;
+    inset: 0;
+  }
+
+  .fold-wrap-shade {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .fold-wrap-seal {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 12;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+  }
+
+  /* Shallow paper box with two-sided hinged and lift-off lid. */
+  .fold-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .fold-box-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .fold-box-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background-color: var(--fold-surface);
+    color: var(--fold-ink);
+    font-size: 0.875rem;
+    font-weight: 560;
+    cursor: pointer;
+  }
+
+  .fold-box-trigger:focus-visible {
+    outline: 2px solid var(--fold-accent);
+    outline-offset: 2px;
+  }
+
+  .fold-box-stage {
+    display: grid;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .fold-box-stage[data-hinge="top"],
+  .fold-box-stage[data-hinge="bottom"] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr var(--fold-box-gap, 16px) 1fr;
+  }
+
+  .fold-box-stage[data-hinge="left"],
+  .fold-box-stage[data-hinge="right"] {
+    grid-template-columns: minmax(0, 1fr) var(--fold-box-gap, 16px) minmax(0, 1fr);
+    grid-template-rows: 1fr;
+  }
+
+  .fold-box-body {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .fold-box-stage[data-hinge="top"] > .fold-box-body {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .fold-box-stage[data-hinge="bottom"] > .fold-box-body {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .fold-box-stage[data-hinge="left"] > .fold-box-body {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .fold-box-stage[data-hinge="right"] > .fold-box-body {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .fold-box-tray {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    padding: clamp(6px, calc(var(--fold-box-depth, 24px) * 0.45), 18px);
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+    background-color: var(--fold-stage);
+    box-sizing: border-box;
+  }
+
+  .fold-box-wall {
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .fold-box-wall-top {
+    top: 0;
+    left: 0;
+    right: 0;
+    height: clamp(6px, calc(var(--fold-box-depth, 24px) * 0.45), 18px);
+    background-color: rgb(var(--fold-shade) / 0.14);
+    border-bottom: 1px solid var(--fold-rule);
+  }
+
+  .fold-box-wall-bottom {
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: clamp(6px, calc(var(--fold-box-depth, 24px) * 0.45), 18px);
+    background-color: rgb(var(--fold-lit) / 0.25);
+    border-top: 1px solid var(--fold-rule);
+  }
+
+  .fold-box-wall-left {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: clamp(6px, calc(var(--fold-box-depth, 24px) * 0.45), 18px);
+    background-color: rgb(var(--fold-shade) / 0.08);
+    border-right: 1px solid var(--fold-rule);
+  }
+
+  .fold-box-wall-right {
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: clamp(6px, calc(var(--fold-box-depth, 24px) * 0.45), 18px);
+    background-color: rgb(var(--fold-shade) / 0.08);
+    border-left: 1px solid var(--fold-rule);
+  }
+
+  .fold-box-floor {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    border: 1px solid var(--sheet-rule, var(--fold-rule));
+    border-radius: 0;
+  }
+
+  .fold-box-content {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+  }
+
+  .fold-box-reduced-ghost {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    border: 1px solid var(--fold-rule-strong);
+    border-radius: 0;
+  }
+
+  .fold-box-lid {
+    position: absolute;
+    transform-style: preserve-3d;
+  }
+
+  .fold-box-lid[data-lid-rest="closed"] {
+    inset: 0;
+  }
+
+  .fold-box-lid[data-hinge="top"] {
+    transform-origin: 50% 0%;
+  }
+
+  .fold-box-lid[data-hinge="top"][data-lid-rest="open"] {
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 100%;
+  }
+
+  .fold-box-lid[data-hinge="top"][data-lid-rest="off"] {
+    left: 0;
+    right: 0;
+    bottom: calc(100% + var(--fold-box-gap, 16px));
+    height: 100%;
+  }
+
+  .fold-box-lid[data-hinge="bottom"] {
+    transform-origin: 50% 100%;
+  }
+
+  .fold-box-lid[data-hinge="bottom"][data-lid-rest="open"] {
+    left: 0;
+    right: 0;
+    top: 100%;
+    height: 100%;
+  }
+
+  .fold-box-lid[data-hinge="bottom"][data-lid-rest="off"] {
+    left: 0;
+    right: 0;
+    top: calc(100% + var(--fold-box-gap, 16px));
+    height: 100%;
+  }
+
+  .fold-box-lid[data-hinge="left"] {
+    transform-origin: 0% 50%;
+  }
+
+  .fold-box-lid[data-hinge="left"][data-lid-rest="open"] {
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    width: 100%;
+  }
+
+  .fold-box-lid[data-hinge="left"][data-lid-rest="off"] {
+    top: 0;
+    bottom: 0;
+    right: calc(100% + var(--fold-box-gap, 16px));
+    width: 100%;
+  }
+
+  .fold-box-lid[data-hinge="right"] {
+    transform-origin: 100% 50%;
+  }
+
+  .fold-box-lid[data-hinge="right"][data-lid-rest="open"] {
+    top: 0;
+    bottom: 0;
+    left: 100%;
+    width: 100%;
+  }
+
+  .fold-box-lid[data-hinge="right"][data-lid-rest="off"] {
+    top: 0;
+    bottom: 0;
+    left: calc(100% + var(--fold-box-gap, 16px));
+    width: 100%;
+  }
+
+  .fold-box-lid[data-hinge][data-reduced-fade="open-closed"] {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    height: auto;
+  }
+
+  .fold-box-lid[data-hinge="top"][data-reduced-fade="open-closed"] > .fold-box-lid-inside {
+    top: auto;
+    bottom: 100%;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 100%;
+  }
+
+  .fold-box-lid[data-hinge="bottom"][data-reduced-fade="open-closed"] > .fold-box-lid-inside {
+    bottom: auto;
+    top: 100%;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 100%;
+  }
+
+  .fold-box-lid[data-hinge="left"][data-reduced-fade="open-closed"] > .fold-box-lid-inside {
+    left: auto;
+    right: 100%;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    height: auto;
+  }
+
+  .fold-box-lid[data-hinge="right"][data-reduced-fade="open-closed"] > .fold-box-lid-inside {
+    right: auto;
+    left: 100%;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    height: auto;
+  }
+
+  .fold-box-lid-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 0;
+    border: 1px solid var(--fold-rule-strong);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+
+  .fold-box-lid-outside {
+    position: absolute;
+    inset: 0;
+  }
+
+  .fold-box-lid-inside {
+    background-color: var(--fold-back);
+    color: var(--fold-on-back);
+  }
+
+  .fold-box-lid-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+  }
+
+  .fold-box-shade {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .fold-wrap-sheet,
+  .fold-wrap-face {
+    border-color: var(--fold-rule-strong);
+  }
+
+  .fold-box-tray,
+  .fold-box-floor,
+  .fold-box-lid-face,
+  .fold-box-reduced-ghost {
+    border-color: var(--fold-rule-strong);
+  }
+}
+
+@media (forced-colors: active) {
+  .fold-wrap-sheet,
+  .fold-wrap-face {
+    border-color: CanvasText;
+  }
+
+  .fold-wrap-inside {
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+
+  .fold-wrap-outside {
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  .fold-box-tray,
+  .fold-box-floor,
+  .fold-box-lid-face,
+  .fold-box-reduced-ghost {
+    border-color: CanvasText;
+  }
+
+  .fold-box-lid-inside {
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+
+  .fold-box-lid-outside,
+  .fold-box-floor,
+  .fold-box-reduced-ghost {
+    background-color: Canvas;
+    color: CanvasText;
+  }
+}
+/* === /batch: wrap-box === */
