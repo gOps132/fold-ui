@@ -1,8 +1,9 @@
 /** The first plate is also the stable storage key. Each palette draws five or six
  * colours from two Wada plates; roles are ordered for the swatch strip. */
-import wada from "./wada/combinations.json" with { type: "json" };
+import colours from "dictionary-of-colour-combinations/colors.json" with { type: "json" };
 
-type Combination = keyof typeof wada.combinations;
+type Combination = "72" | "117" | "150" | "169" | "176" | "177" | "178" | "211" | "212" | "219" | "221" | "307" | "317" | "330";
+type BookColour = (typeof colours)[number];
 
 export type Theme = {
   id: Combination;
@@ -66,8 +67,9 @@ export const DEFAULT_THEME = THEMES[0].id;
 export const THEME_IDS = THEMES.map((theme) => theme.id);
 export const STORAGE_KEY = "fold-ui:theme";
 
-function book(theme: Theme, name: string) {
-  const colour = [...wada.combinations[theme.id], ...wada.combinations[theme.companion]].find((c) => c.name === name);
+function book(theme: Theme, name: string): BookColour {
+  const onPlate = (plate: Combination) => colours.find((c) => c.name === name && c.combinations.includes(Number(plate)));
+  const colour = onPlate(theme.id) ?? onPlate(theme.companion);
   if (!colour) throw new Error(`Palette ${theme.name} has no "${name}"`);
   return colour;
 }
@@ -279,8 +281,8 @@ export function themeCss() {
  * change lib/themes.ts and run \`pnpm themes\`.
  *
  * Palettes inspired by Sanzo Wada, "A Dictionary of Color Combinations",
- * Vol. 1. Book values come from lib/wada/combinations.json
- * (MIT, Matt DesLauriers).
+ * Vol. 1. Book values come from the dictionary-of-colour-combinations
+ * package, colors.json (MIT, Matt DesLauriers).
 ${list}
  *
  * <html data-theme="ID"> picks the palette for the whole page.

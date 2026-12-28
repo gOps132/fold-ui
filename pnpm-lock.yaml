@@ -175,6 +175,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      dictionary-of-colour-combinations:
+        specifier: 1.0.2
+        version: 1.0.2
       earcut:
         specifier: ^3.2.5
         version: 3.2.5
@@ -1445,6 +1448,9 @@ packages:
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
+
+  dictionary-of-colour-combinations@1.0.2:
+    resolution: {integrity: sha512-7IiYWH/oZvfxuXP9pyf+H6WgRRvgavKZ4NsKdHTzmSQJUCITqQj3aNEQFFlBvPc5tnIgAIczGaMvJxZce6Vp4w==}
 
   diff@8.0.4:
     resolution: {integrity: sha512-DPi0FmjiSU5EvQV0++GFDOJ9ASQUVFh5kD+OzOnYdi7n3Wpm9hWWGfB/O2blfHcMVTL5WkQXSnRiK9makhrcnw==}
@@ -4169,6 +4175,8 @@ snapshots:
       object-keys: 1.1.1
 
   detect-libc@2.1.2: {}
+
+  dictionary-of-colour-combinations@1.0.2: {}
 
   diff@8.0.4: {}
 
