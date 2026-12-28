@@ -17105,7 +17105,7 @@
             "bottom": "0",
             "top": "auto"
           },
-          ".fold-wrap-flap[data-reduced-fade=\"true\"]": {
+          ".fold-wrap-flap[data-fold-flap][data-reduced-fade=\"true\"]": {
             "top": "0",
             "right": "0",
             "bottom": "0",
@@ -17118,34 +17118,39 @@
             "bottom": "0",
             "right": "100%",
             "left": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"left\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
             "top": "0",
             "bottom": "0",
             "left": "0",
             "right": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
             "top": "0",
             "bottom": "0",
             "left": "100%",
             "right": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
             "top": "0",
             "bottom": "0",
             "right": "0",
             "left": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
             "left": "0",
             "right": "0",
             "bottom": "100%",
             "top": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
@@ -17153,6 +17158,7 @@
             "right": "0",
             "top": "0",
             "bottom": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
@@ -17160,6 +17166,7 @@
             "right": "0",
             "top": "100%",
             "bottom": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
@@ -17167,6 +17174,7 @@
             "right": "0",
             "bottom": "0",
             "top": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-face": {
@@ -17560,8 +17568,7 @@
             "z-index": "3",
             "pointer-events": "none",
             "border": "1px solid var(--fold-rule-strong)",
-            "border-radius": "0",
-            "background-color": "var(--fold-surface)"
+            "border-radius": "0"
           },
           ".fold-box-lid": {
             "position": "absolute",
@@ -17630,7 +17637,7 @@
             "left": "calc(100% + var(--fold-box-gap, 16px))",
             "width": "100%"
           },
-          ".fold-box-lid[data-reduced-fade=\"open-closed\"]": {
+          ".fold-box-lid[data-hinge][data-reduced-fade=\"open-closed\"]": {
             "top": "0",
             "right": "0",
             "bottom": "0",
@@ -17643,6 +17650,7 @@
             "bottom": "100%",
             "left": "0",
             "right": "0",
+            "width": "auto",
             "height": "100%"
           },
           ".fold-box-lid[data-hinge=\"bottom\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
@@ -17650,6 +17658,7 @@
             "top": "100%",
             "left": "0",
             "right": "0",
+            "width": "auto",
             "height": "100%"
           },
           ".fold-box-lid[data-hinge=\"left\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
@@ -17657,14 +17666,16 @@
             "right": "100%",
             "top": "0",
             "bottom": "0",
-            "width": "100%"
+            "width": "100%",
+            "height": "auto"
           },
           ".fold-box-lid[data-hinge=\"right\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
             "right": "auto",
             "left": "100%",
             "top": "0",
             "bottom": "0",
-            "width": "100%"
+            "width": "100%",
+            "height": "auto"
           },
           ".fold-box-lid-face": {
             "position": "absolute",
@@ -24790,7 +24801,7 @@
             "bottom": "0",
             "top": "auto"
           },
-          ".fold-wrap-flap[data-reduced-fade=\"true\"]": {
+          ".fold-wrap-flap[data-fold-flap][data-reduced-fade=\"true\"]": {
             "top": "0",
             "right": "0",
             "bottom": "0",
@@ -24803,34 +24814,39 @@
             "bottom": "0",
             "right": "100%",
             "left": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"left\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
             "top": "0",
             "bottom": "0",
             "left": "0",
             "right": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
             "top": "0",
             "bottom": "0",
             "left": "100%",
             "right": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
             "top": "0",
             "bottom": "0",
             "right": "0",
             "left": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
             "left": "0",
             "right": "0",
             "bottom": "100%",
             "top": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
@@ -24838,6 +24854,7 @@
             "right": "0",
             "top": "0",
             "bottom": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
@@ -24845,6 +24862,7 @@
             "right": "0",
             "top": "100%",
             "bottom": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
@@ -24852,6 +24870,7 @@
             "right": "0",
             "bottom": "0",
             "top": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-face": {
@@ -25023,8 +25042,7 @@
             "z-index": "3",
             "pointer-events": "none",
             "border": "1px solid var(--fold-rule-strong)",
-            "border-radius": "0",
-            "background-color": "var(--fold-surface)"
+            "border-radius": "0"
           },
           ".fold-box-lid": {
             "position": "absolute",
@@ -25093,7 +25111,7 @@
             "left": "calc(100% + var(--fold-box-gap, 16px))",
             "width": "100%"
           },
-          ".fold-box-lid[data-reduced-fade=\"open-closed\"]": {
+          ".fold-box-lid[data-hinge][data-reduced-fade=\"open-closed\"]": {
             "top": "0",
             "right": "0",
             "bottom": "0",
@@ -25106,6 +25124,7 @@
             "bottom": "100%",
             "left": "0",
             "right": "0",
+            "width": "auto",
             "height": "100%"
           },
           ".fold-box-lid[data-hinge=\"bottom\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
@@ -25113,6 +25132,7 @@
             "top": "100%",
             "left": "0",
             "right": "0",
+            "width": "auto",
             "height": "100%"
           },
           ".fold-box-lid[data-hinge=\"left\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
@@ -25120,14 +25140,16 @@
             "right": "100%",
             "top": "0",
             "bottom": "0",
-            "width": "100%"
+            "width": "100%",
+            "height": "auto"
           },
           ".fold-box-lid[data-hinge=\"right\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
             "right": "auto",
             "left": "100%",
             "top": "0",
             "bottom": "0",
-            "width": "100%"
+            "width": "100%",
+            "height": "auto"
           },
           ".fold-box-lid-face": {
             "position": "absolute",
@@ -32545,7 +32567,7 @@
             "bottom": "0",
             "top": "auto"
           },
-          ".fold-wrap-flap[data-reduced-fade=\"true\"]": {
+          ".fold-wrap-flap[data-fold-flap][data-reduced-fade=\"true\"]": {
             "top": "0",
             "right": "0",
             "bottom": "0",
@@ -32558,34 +32580,39 @@
             "bottom": "0",
             "right": "100%",
             "left": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"left\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
             "top": "0",
             "bottom": "0",
             "left": "0",
             "right": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
             "top": "0",
             "bottom": "0",
             "left": "100%",
             "right": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
             "top": "0",
             "bottom": "0",
             "right": "0",
             "left": "auto",
-            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)",
+            "height": "auto"
           },
           ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
             "left": "0",
             "right": "0",
             "bottom": "100%",
             "top": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
@@ -32593,6 +32620,7 @@
             "right": "0",
             "top": "0",
             "bottom": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
@@ -32600,6 +32628,7 @@
             "right": "0",
             "top": "100%",
             "bottom": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
@@ -32607,6 +32636,7 @@
             "right": "0",
             "bottom": "0",
             "top": "auto",
+            "width": "auto",
             "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-face": {
@@ -32778,8 +32808,7 @@
             "z-index": "3",
             "pointer-events": "none",
             "border": "1px solid var(--fold-rule-strong)",
-            "border-radius": "0",
-            "background-color": "var(--fold-surface)"
+            "border-radius": "0"
           },
           ".fold-box-lid": {
             "position": "absolute",
@@ -32848,7 +32877,7 @@
             "left": "calc(100% + var(--fold-box-gap, 16px))",
             "width": "100%"
           },
-          ".fold-box-lid[data-reduced-fade=\"open-closed\"]": {
+          ".fold-box-lid[data-hinge][data-reduced-fade=\"open-closed\"]": {
             "top": "0",
             "right": "0",
             "bottom": "0",
@@ -32861,6 +32890,7 @@
             "bottom": "100%",
             "left": "0",
             "right": "0",
+            "width": "auto",
             "height": "100%"
           },
           ".fold-box-lid[data-hinge=\"bottom\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
@@ -32868,6 +32898,7 @@
             "top": "100%",
             "left": "0",
             "right": "0",
+            "width": "auto",
             "height": "100%"
           },
           ".fold-box-lid[data-hinge=\"left\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
@@ -32875,14 +32906,16 @@
             "right": "100%",
             "top": "0",
             "bottom": "0",
-            "width": "100%"
+            "width": "100%",
+            "height": "auto"
           },
           ".fold-box-lid[data-hinge=\"right\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
             "right": "auto",
             "left": "100%",
             "top": "0",
             "bottom": "0",
-            "width": "100%"
+            "width": "100%",
+            "height": "auto"
           },
           ".fold-box-lid-face": {
             "position": "absolute",
