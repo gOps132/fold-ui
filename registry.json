@@ -1117,30 +1117,40 @@
             "height": "100%",
             "min-width": "0"
           },
+          ".fold-corner-stage": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "container-type": "size"
+          },
           ".fold-corner-leaf": {
             "position": "absolute",
             "z-index": "2",
-            "width": "var(--fold-corner-size, 25%)",
-            "height": "var(--fold-corner-size, 25%)",
+            "width": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
+            "height": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
             "transform-origin": "50% 50%",
             "transform-style": "preserve-3d",
             "pointer-events": "none"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"]": {
             "top": "0",
-            "left": "0"
+            "left": "0",
+            "z-index": "2"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"]": {
             "top": "0",
-            "right": "0"
+            "right": "0",
+            "z-index": "3"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"]": {
             "bottom": "0",
-            "left": "0"
+            "left": "0",
+            "z-index": "4"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"]": {
             "bottom": "0",
-            "right": "0"
+            "right": "0",
+            "z-index": "5"
           },
           ".fold-corner-face": {
             "position": "absolute",
@@ -1150,6 +1160,15 @@
             "backface-visibility": "hidden",
             "-webkit-backface-visibility": "hidden",
             "pointer-events": "none"
+          },
+          ".fold-corner-face::before": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "0",
+            "pointer-events": "none",
+            "background-image": "var(--fold-kozo), var(--fold-washi)",
+            "opacity": "var(--fold-grain, 1)"
           },
           ".fold-corner-front": {
             "background-color": "var(--fold-corner-front, var(--sheet-bg, var(--fold-surface)))"
@@ -1161,52 +1180,80 @@
             "content": "\"\"",
             "position": "absolute",
             "inset": "0",
+            "z-index": "3",
+            "box-sizing": "border-box",
             "pointer-events": "none"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 100% 0, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"] > .fold-corner-back": {
-            "clip-path": "polygon(100% 0, 100% 100%, 0 100%)",
-            "box-shadow": "inset -1px -1px 0 var(--fold-rule)"
+            "clip-path": "polygon(100% 0, 100% 100%, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-right": "1px solid var(--fold-rule)",
+            "border-bottom": "1px solid var(--fold-rule)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-seam-right=\"shared\"] > .fold-corner-back::after": {
+            "border-right": "0"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
+            "border-bottom": "0"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 100% 0, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back": {
-            "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "box-shadow": "inset 1px -1px 0 var(--fold-rule)"
+            "clip-path": "polygon(0 0, 0 100%, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-left": "1px solid var(--fold-rule)",
+            "border-bottom": "1px solid var(--fold-rule)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-right\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
+            "border-bottom": "0"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back": {
-            "clip-path": "polygon(0 0, 100% 0, 100% 100%)",
-            "box-shadow": "inset -1px 1px 0 var(--fold-rule)"
+            "clip-path": "polygon(0 0, 100% 0, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-top": "1px solid var(--fold-rule)",
+            "border-right": "1px solid var(--fold-rule)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"bottom-left\"][data-seam-right=\"shared\"] > .fold-corner-back::after": {
+            "border-right": "0"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-front": {
             "clip-path": "polygon(100% 0, 100% 100%, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-back": {
-            "clip-path": "polygon(0 0, 100% 0, 0 100%)",
-            "box-shadow": "inset 1px 1px 0 var(--fold-rule)"
+            "clip-path": "polygon(0 0, 100% 0, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-top": "1px solid var(--fold-rule)",
+            "border-left": "1px solid var(--fold-rule)"
           },
           ".fold-corner-shade": {
             "position": "absolute",
             "inset": "0",
+            "z-index": "1",
             "pointer-events": "none"
+          },
+          ".fold-corner-crease": {
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "2",
+            "width": "100%",
+            "height": "100%",
+            "overflow": "visible",
+            "pointer-events": "none"
+          },
+          ".fold-corner-crease line": {
+            "stroke": "var(--fold-rule)",
+            "stroke-width": "2px"
           }
         },
         "@media (prefers-contrast: more), (forced-colors: active)": {
@@ -1218,17 +1265,15 @@
           ".fold-sheet::before": {
             "display": "none"
           },
-          ".fold-corner-back": {
-            "outline": "none"
-          },
-          ".fold-corner-leaf > .fold-corner-back": {
-            "box-shadow": "inset 0 0 0 1px var(--fold-rule-strong)"
+          ".fold-corner-face::before": {
+            "display": "none"
           },
           ".fold-corner-leaf > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 1px), var(--fold-rule-strong) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+            "border-color": "var(--fold-rule-strong)"
           },
-          ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back::after, .fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 1px), var(--fold-rule-strong) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+          ".fold-corner-crease line": {
+            "stroke": "var(--fold-rule-strong)",
+            "stroke-width": "2.5px"
           }
         },
         "@media (forced-colors: active)": {
@@ -1238,14 +1283,12 @@
           ".fold-corner-back": {
             "background-color": "ButtonFace"
           },
-          ".fold-corner-leaf > .fold-corner-back": {
-            "box-shadow": "inset 0 0 0 1px CanvasText"
-          },
           ".fold-corner-leaf > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 1px), CanvasText calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+            "border-color": "CanvasText"
           },
-          ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back::after, .fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 1px), CanvasText calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+          ".fold-corner-crease line": {
+            "stroke": "CanvasText",
+            "stroke-width": "3px"
           }
         }
       }
@@ -16933,6 +16976,20 @@
             "outline": "2px solid var(--fold-accent)",
             "outline-offset": "2px"
           },
+          ".fold-wrap-cover-trigger": {
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "15",
+            "padding": "0",
+            "border": "0",
+            "border-radius": "0",
+            "background": "transparent",
+            "cursor": "pointer"
+          },
+          ".fold-wrap-cover-trigger:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "2px"
+          },
           ".fold-wrap-stage": {
             "display": "grid",
             "width": "100%",
@@ -17025,6 +17082,70 @@
           ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-flap-rest=\"closed\"]": {
             "bottom": "0",
             "top": "auto"
+          },
+          ".fold-wrap-flap[data-reduced-fade=\"true\"]": {
+            "top": "0",
+            "right": "0",
+            "bottom": "0",
+            "left": "0",
+            "width": "auto",
+            "height": "auto"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"left\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "top": "0",
+            "bottom": "0",
+            "right": "100%",
+            "left": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"left\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "top": "0",
+            "bottom": "0",
+            "left": "0",
+            "right": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "top": "0",
+            "bottom": "0",
+            "left": "100%",
+            "right": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "top": "0",
+            "bottom": "0",
+            "right": "0",
+            "left": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "left": "0",
+            "right": "0",
+            "bottom": "100%",
+            "top": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "left": "0",
+            "right": "0",
+            "top": "0",
+            "bottom": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "left": "0",
+            "right": "0",
+            "top": "100%",
+            "bottom": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "left": "0",
+            "right": "0",
+            "bottom": "0",
+            "top": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-face": {
             "position": "absolute",
@@ -17411,13 +17532,21 @@
             "height": "100%",
             "min-width": "0"
           },
+          ".fold-box-reduced-ghost": {
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "3",
+            "pointer-events": "none",
+            "border": "1px solid var(--fold-rule-strong)",
+            "border-radius": "0",
+            "background-color": "var(--fold-surface)"
+          },
           ".fold-box-lid": {
             "position": "absolute",
             "transform-style": "preserve-3d"
           },
           ".fold-box-lid[data-lid-rest=\"closed\"]": {
-            "inset": "0",
-            "cursor": "pointer"
+            "inset": "0"
           },
           ".fold-box-lid[data-hinge=\"top\"]": {
             "transform-origin": "50% 0%"
@@ -17479,6 +17608,42 @@
             "left": "calc(100% + var(--fold-box-gap, 16px))",
             "width": "100%"
           },
+          ".fold-box-lid[data-reduced-fade=\"open-closed\"]": {
+            "top": "0",
+            "right": "0",
+            "bottom": "0",
+            "left": "0",
+            "width": "auto",
+            "height": "auto"
+          },
+          ".fold-box-lid[data-hinge=\"top\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "top": "auto",
+            "bottom": "100%",
+            "left": "0",
+            "right": "0",
+            "height": "100%"
+          },
+          ".fold-box-lid[data-hinge=\"bottom\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "bottom": "auto",
+            "top": "100%",
+            "left": "0",
+            "right": "0",
+            "height": "100%"
+          },
+          ".fold-box-lid[data-hinge=\"left\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "left": "auto",
+            "right": "100%",
+            "top": "0",
+            "bottom": "0",
+            "width": "100%"
+          },
+          ".fold-box-lid[data-hinge=\"right\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "right": "auto",
+            "left": "100%",
+            "top": "0",
+            "bottom": "0",
+            "width": "100%"
+          },
           ".fold-box-lid-face": {
             "position": "absolute",
             "inset": "0",
@@ -17516,19 +17681,19 @@
           ".fold-sheet::before": {
             "display": "none"
           },
-          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face": {
+          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face, .fold-box-reduced-ghost": {
             "border-color": "var(--fold-rule-strong)"
           }
         },
         "@media (forced-colors: active)": {
-          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face": {
+          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face, .fold-box-reduced-ghost": {
             "border-color": "CanvasText"
           },
           ".fold-box-lid-inside": {
             "background-color": "ButtonFace",
             "color": "ButtonText"
           },
-          ".fold-box-lid-outside, .fold-box-floor": {
+          ".fold-box-lid-outside, .fold-box-floor, .fold-box-reduced-ghost": {
             "background-color": "Canvas",
             "color": "CanvasText"
           }
@@ -19027,30 +19192,40 @@
             "height": "100%",
             "min-width": "0"
           },
+          ".fold-corner-stage": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "container-type": "size"
+          },
           ".fold-corner-leaf": {
             "position": "absolute",
             "z-index": "2",
-            "width": "var(--fold-corner-size, 25%)",
-            "height": "var(--fold-corner-size, 25%)",
+            "width": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
+            "height": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
             "transform-origin": "50% 50%",
             "transform-style": "preserve-3d",
             "pointer-events": "none"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"]": {
             "top": "0",
-            "left": "0"
+            "left": "0",
+            "z-index": "2"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"]": {
             "top": "0",
-            "right": "0"
+            "right": "0",
+            "z-index": "3"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"]": {
             "bottom": "0",
-            "left": "0"
+            "left": "0",
+            "z-index": "4"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"]": {
             "bottom": "0",
-            "right": "0"
+            "right": "0",
+            "z-index": "5"
           },
           ".fold-corner-face": {
             "position": "absolute",
@@ -19060,6 +19235,15 @@
             "backface-visibility": "hidden",
             "-webkit-backface-visibility": "hidden",
             "pointer-events": "none"
+          },
+          ".fold-corner-face::before": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "0",
+            "pointer-events": "none",
+            "background-image": "var(--fold-kozo), var(--fold-washi)",
+            "opacity": "var(--fold-grain, 1)"
           },
           ".fold-corner-front": {
             "background-color": "var(--fold-corner-front, var(--sheet-bg, var(--fold-surface)))"
@@ -19071,52 +19255,80 @@
             "content": "\"\"",
             "position": "absolute",
             "inset": "0",
+            "z-index": "3",
+            "box-sizing": "border-box",
             "pointer-events": "none"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 100% 0, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"] > .fold-corner-back": {
-            "clip-path": "polygon(100% 0, 100% 100%, 0 100%)",
-            "box-shadow": "inset -1px -1px 0 var(--fold-rule)"
+            "clip-path": "polygon(100% 0, 100% 100%, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-right": "1px solid var(--fold-rule)",
+            "border-bottom": "1px solid var(--fold-rule)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-seam-right=\"shared\"] > .fold-corner-back::after": {
+            "border-right": "0"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
+            "border-bottom": "0"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 100% 0, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back": {
-            "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "box-shadow": "inset 1px -1px 0 var(--fold-rule)"
+            "clip-path": "polygon(0 0, 0 100%, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-left": "1px solid var(--fold-rule)",
+            "border-bottom": "1px solid var(--fold-rule)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-right\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
+            "border-bottom": "0"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back": {
-            "clip-path": "polygon(0 0, 100% 0, 100% 100%)",
-            "box-shadow": "inset -1px 1px 0 var(--fold-rule)"
+            "clip-path": "polygon(0 0, 100% 0, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-top": "1px solid var(--fold-rule)",
+            "border-right": "1px solid var(--fold-rule)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"bottom-left\"][data-seam-right=\"shared\"] > .fold-corner-back::after": {
+            "border-right": "0"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-front": {
             "clip-path": "polygon(100% 0, 100% 100%, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-back": {
-            "clip-path": "polygon(0 0, 100% 0, 0 100%)",
-            "box-shadow": "inset 1px 1px 0 var(--fold-rule)"
+            "clip-path": "polygon(0 0, 100% 0, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-top": "1px solid var(--fold-rule)",
+            "border-left": "1px solid var(--fold-rule)"
           },
           ".fold-corner-shade": {
             "position": "absolute",
             "inset": "0",
+            "z-index": "1",
             "pointer-events": "none"
+          },
+          ".fold-corner-crease": {
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "2",
+            "width": "100%",
+            "height": "100%",
+            "overflow": "visible",
+            "pointer-events": "none"
+          },
+          ".fold-corner-crease line": {
+            "stroke": "var(--fold-rule)",
+            "stroke-width": "2px"
           },
           ".fold-overlay-scroll": {
             "overscroll-behavior": "contain"
@@ -24427,6 +24639,20 @@
             "outline": "2px solid var(--fold-accent)",
             "outline-offset": "2px"
           },
+          ".fold-wrap-cover-trigger": {
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "15",
+            "padding": "0",
+            "border": "0",
+            "border-radius": "0",
+            "background": "transparent",
+            "cursor": "pointer"
+          },
+          ".fold-wrap-cover-trigger:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "2px"
+          },
           ".fold-wrap-stage": {
             "display": "grid",
             "width": "100%",
@@ -24519,6 +24745,70 @@
           ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-flap-rest=\"closed\"]": {
             "bottom": "0",
             "top": "auto"
+          },
+          ".fold-wrap-flap[data-reduced-fade=\"true\"]": {
+            "top": "0",
+            "right": "0",
+            "bottom": "0",
+            "left": "0",
+            "width": "auto",
+            "height": "auto"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"left\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "top": "0",
+            "bottom": "0",
+            "right": "100%",
+            "left": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"left\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "top": "0",
+            "bottom": "0",
+            "left": "0",
+            "right": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "top": "0",
+            "bottom": "0",
+            "left": "100%",
+            "right": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "top": "0",
+            "bottom": "0",
+            "right": "0",
+            "left": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "left": "0",
+            "right": "0",
+            "bottom": "100%",
+            "top": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "left": "0",
+            "right": "0",
+            "top": "0",
+            "bottom": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "left": "0",
+            "right": "0",
+            "top": "100%",
+            "bottom": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "left": "0",
+            "right": "0",
+            "bottom": "0",
+            "top": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-face": {
             "position": "absolute",
@@ -24683,13 +24973,21 @@
             "height": "100%",
             "min-width": "0"
           },
+          ".fold-box-reduced-ghost": {
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "3",
+            "pointer-events": "none",
+            "border": "1px solid var(--fold-rule-strong)",
+            "border-radius": "0",
+            "background-color": "var(--fold-surface)"
+          },
           ".fold-box-lid": {
             "position": "absolute",
             "transform-style": "preserve-3d"
           },
           ".fold-box-lid[data-lid-rest=\"closed\"]": {
-            "inset": "0",
-            "cursor": "pointer"
+            "inset": "0"
           },
           ".fold-box-lid[data-hinge=\"top\"]": {
             "transform-origin": "50% 0%"
@@ -24749,6 +25047,42 @@
             "top": "0",
             "bottom": "0",
             "left": "calc(100% + var(--fold-box-gap, 16px))",
+            "width": "100%"
+          },
+          ".fold-box-lid[data-reduced-fade=\"open-closed\"]": {
+            "top": "0",
+            "right": "0",
+            "bottom": "0",
+            "left": "0",
+            "width": "auto",
+            "height": "auto"
+          },
+          ".fold-box-lid[data-hinge=\"top\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "top": "auto",
+            "bottom": "100%",
+            "left": "0",
+            "right": "0",
+            "height": "100%"
+          },
+          ".fold-box-lid[data-hinge=\"bottom\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "bottom": "auto",
+            "top": "100%",
+            "left": "0",
+            "right": "0",
+            "height": "100%"
+          },
+          ".fold-box-lid[data-hinge=\"left\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "left": "auto",
+            "right": "100%",
+            "top": "0",
+            "bottom": "0",
+            "width": "100%"
+          },
+          ".fold-box-lid[data-hinge=\"right\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "right": "auto",
+            "left": "100%",
+            "top": "0",
+            "bottom": "0",
             "width": "100%"
           },
           ".fold-box-lid-face": {
@@ -25011,22 +25345,20 @@
           ".fold-sheet::before": {
             "display": "none"
           },
-          ".fold-corner-back": {
-            "outline": "none"
-          },
-          ".fold-corner-leaf > .fold-corner-back": {
-            "box-shadow": "inset 0 0 0 1px var(--fold-rule-strong)"
+          ".fold-corner-face::before": {
+            "display": "none"
           },
           ".fold-corner-leaf > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 1px), var(--fold-rule-strong) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+            "border-color": "var(--fold-rule-strong)"
           },
-          ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back::after, .fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 1px), var(--fold-rule-strong) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+          ".fold-corner-crease line": {
+            "stroke": "var(--fold-rule-strong)",
+            "stroke-width": "2.5px"
           },
           ".fold-wrap-sheet, .fold-wrap-face": {
             "border-color": "var(--fold-rule-strong)"
           },
-          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face": {
+          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face, .fold-box-reduced-ghost": {
             "border-color": "var(--fold-rule-strong)"
           }
         },
@@ -25040,14 +25372,12 @@
           ".fold-corner-back": {
             "background-color": "ButtonFace"
           },
-          ".fold-corner-leaf > .fold-corner-back": {
-            "box-shadow": "inset 0 0 0 1px CanvasText"
-          },
           ".fold-corner-leaf > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 1px), CanvasText calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+            "border-color": "CanvasText"
           },
-          ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back::after, .fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 1px), CanvasText calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+          ".fold-corner-crease line": {
+            "stroke": "CanvasText",
+            "stroke-width": "3px"
           },
           ".fold-wrap-sheet, .fold-wrap-face": {
             "border-color": "CanvasText"
@@ -25060,14 +25390,14 @@
             "background-color": "Canvas",
             "color": "CanvasText"
           },
-          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face": {
+          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face, .fold-box-reduced-ghost": {
             "border-color": "CanvasText"
           },
           ".fold-box-lid-inside": {
             "background-color": "ButtonFace",
             "color": "ButtonText"
           },
-          ".fold-box-lid-outside, .fold-box-floor": {
+          ".fold-box-lid-outside, .fold-box-floor, .fold-box-reduced-ghost": {
             "background-color": "Canvas",
             "color": "CanvasText"
           }
@@ -26595,30 +26925,40 @@
             "height": "100%",
             "min-width": "0"
           },
+          ".fold-corner-stage": {
+            "position": "absolute",
+            "inset": "0",
+            "pointer-events": "none",
+            "container-type": "size"
+          },
           ".fold-corner-leaf": {
             "position": "absolute",
             "z-index": "2",
-            "width": "var(--fold-corner-size, 25%)",
-            "height": "var(--fold-corner-size, 25%)",
+            "width": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
+            "height": "var(--fold-corner-size, var(--fold-corner-leaf-size, 25cqmin))",
             "transform-origin": "50% 50%",
             "transform-style": "preserve-3d",
             "pointer-events": "none"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"]": {
             "top": "0",
-            "left": "0"
+            "left": "0",
+            "z-index": "2"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"]": {
             "top": "0",
-            "right": "0"
+            "right": "0",
+            "z-index": "3"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"]": {
             "bottom": "0",
-            "left": "0"
+            "left": "0",
+            "z-index": "4"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"]": {
             "bottom": "0",
-            "right": "0"
+            "right": "0",
+            "z-index": "5"
           },
           ".fold-corner-face": {
             "position": "absolute",
@@ -26628,6 +26968,15 @@
             "backface-visibility": "hidden",
             "-webkit-backface-visibility": "hidden",
             "pointer-events": "none"
+          },
+          ".fold-corner-face::before": {
+            "content": "\"\"",
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "0",
+            "pointer-events": "none",
+            "background-image": "var(--fold-kozo), var(--fold-washi)",
+            "opacity": "var(--fold-grain, 1)"
           },
           ".fold-corner-front": {
             "background-color": "var(--fold-corner-front, var(--sheet-bg, var(--fold-surface)))"
@@ -26639,52 +26988,80 @@
             "content": "\"\"",
             "position": "absolute",
             "inset": "0",
+            "z-index": "3",
+            "box-sizing": "border-box",
             "pointer-events": "none"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 100% 0, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"] > .fold-corner-back": {
-            "clip-path": "polygon(100% 0, 100% 100%, 0 100%)",
-            "box-shadow": "inset -1px -1px 0 var(--fold-rule)"
+            "clip-path": "polygon(100% 0, 100% 100%, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-right": "1px solid var(--fold-rule)",
+            "border-bottom": "1px solid var(--fold-rule)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-seam-right=\"shared\"] > .fold-corner-back::after": {
+            "border-right": "0"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-left\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
+            "border-bottom": "0"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 100% 0, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back": {
-            "clip-path": "polygon(0 0, 0 100%, 100% 100%)",
-            "box-shadow": "inset 1px -1px 0 var(--fold-rule)"
+            "clip-path": "polygon(0 0, 0 100%, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-left": "1px solid var(--fold-rule)",
+            "border-bottom": "1px solid var(--fold-rule)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"top-right\"][data-seam-bottom=\"shared\"] > .fold-corner-back::after": {
+            "border-bottom": "0"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-front": {
             "clip-path": "polygon(0 0, 0 100%, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back": {
-            "clip-path": "polygon(0 0, 100% 0, 100% 100%)",
-            "box-shadow": "inset -1px 1px 0 var(--fold-rule)"
+            "clip-path": "polygon(0 0, 100% 0, 100% 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-top": "1px solid var(--fold-rule)",
+            "border-right": "1px solid var(--fold-rule)"
+          },
+          ".fold-corner-leaf[data-fold-corner=\"bottom-left\"][data-seam-right=\"shared\"] > .fold-corner-back::after": {
+            "border-right": "0"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-front": {
             "clip-path": "polygon(100% 0, 100% 100%, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-back": {
-            "clip-path": "polygon(0 0, 100% 0, 0 100%)",
-            "box-shadow": "inset 1px 1px 0 var(--fold-rule)"
+            "clip-path": "polygon(0 0, 100% 0, 0 100%)"
           },
           ".fold-corner-leaf[data-fold-corner=\"bottom-right\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 0.75px), var(--fold-rule) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px))"
+            "border-top": "1px solid var(--fold-rule)",
+            "border-left": "1px solid var(--fold-rule)"
           },
           ".fold-corner-shade": {
             "position": "absolute",
             "inset": "0",
+            "z-index": "1",
             "pointer-events": "none"
+          },
+          ".fold-corner-crease": {
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "2",
+            "width": "100%",
+            "height": "100%",
+            "overflow": "visible",
+            "pointer-events": "none"
+          },
+          ".fold-corner-crease line": {
+            "stroke": "var(--fold-rule)",
+            "stroke-width": "2px"
           },
           ".fold-overlay-scroll": {
             "overscroll-behavior": "contain"
@@ -31995,6 +32372,20 @@
             "outline": "2px solid var(--fold-accent)",
             "outline-offset": "2px"
           },
+          ".fold-wrap-cover-trigger": {
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "15",
+            "padding": "0",
+            "border": "0",
+            "border-radius": "0",
+            "background": "transparent",
+            "cursor": "pointer"
+          },
+          ".fold-wrap-cover-trigger:focus-visible": {
+            "outline": "2px solid var(--fold-accent)",
+            "outline-offset": "2px"
+          },
           ".fold-wrap-stage": {
             "display": "grid",
             "width": "100%",
@@ -32087,6 +32478,70 @@
           ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-flap-rest=\"closed\"]": {
             "bottom": "0",
             "top": "auto"
+          },
+          ".fold-wrap-flap[data-reduced-fade=\"true\"]": {
+            "top": "0",
+            "right": "0",
+            "bottom": "0",
+            "left": "0",
+            "width": "auto",
+            "height": "auto"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"left\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "top": "0",
+            "bottom": "0",
+            "right": "100%",
+            "left": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"left\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "top": "0",
+            "bottom": "0",
+            "left": "0",
+            "right": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "top": "0",
+            "bottom": "0",
+            "left": "100%",
+            "right": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"right\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "top": "0",
+            "bottom": "0",
+            "right": "0",
+            "left": "auto",
+            "width": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "left": "0",
+            "right": "0",
+            "bottom": "100%",
+            "top": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"top\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "left": "0",
+            "right": "0",
+            "top": "0",
+            "bottom": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-inside": {
+            "left": "0",
+            "right": "0",
+            "top": "100%",
+            "bottom": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
+          },
+          ".fold-wrap-flap[data-fold-flap=\"bottom\"][data-reduced-fade=\"true\"] > .fold-wrap-outside": {
+            "left": "0",
+            "right": "0",
+            "bottom": "0",
+            "top": "auto",
+            "height": "calc(var(--fold-wrap-reach, 0.6) * 100%)"
           },
           ".fold-wrap-face": {
             "position": "absolute",
@@ -32251,13 +32706,21 @@
             "height": "100%",
             "min-width": "0"
           },
+          ".fold-box-reduced-ghost": {
+            "position": "absolute",
+            "inset": "0",
+            "z-index": "3",
+            "pointer-events": "none",
+            "border": "1px solid var(--fold-rule-strong)",
+            "border-radius": "0",
+            "background-color": "var(--fold-surface)"
+          },
           ".fold-box-lid": {
             "position": "absolute",
             "transform-style": "preserve-3d"
           },
           ".fold-box-lid[data-lid-rest=\"closed\"]": {
-            "inset": "0",
-            "cursor": "pointer"
+            "inset": "0"
           },
           ".fold-box-lid[data-hinge=\"top\"]": {
             "transform-origin": "50% 0%"
@@ -32317,6 +32780,42 @@
             "top": "0",
             "bottom": "0",
             "left": "calc(100% + var(--fold-box-gap, 16px))",
+            "width": "100%"
+          },
+          ".fold-box-lid[data-reduced-fade=\"open-closed\"]": {
+            "top": "0",
+            "right": "0",
+            "bottom": "0",
+            "left": "0",
+            "width": "auto",
+            "height": "auto"
+          },
+          ".fold-box-lid[data-hinge=\"top\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "top": "auto",
+            "bottom": "100%",
+            "left": "0",
+            "right": "0",
+            "height": "100%"
+          },
+          ".fold-box-lid[data-hinge=\"bottom\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "bottom": "auto",
+            "top": "100%",
+            "left": "0",
+            "right": "0",
+            "height": "100%"
+          },
+          ".fold-box-lid[data-hinge=\"left\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "left": "auto",
+            "right": "100%",
+            "top": "0",
+            "bottom": "0",
+            "width": "100%"
+          },
+          ".fold-box-lid[data-hinge=\"right\"][data-reduced-fade=\"open-closed\"] > .fold-box-lid-inside": {
+            "right": "auto",
+            "left": "100%",
+            "top": "0",
+            "bottom": "0",
             "width": "100%"
           },
           ".fold-box-lid-face": {
@@ -32579,22 +33078,20 @@
           ".fold-sheet::before": {
             "display": "none"
           },
-          ".fold-corner-back": {
-            "outline": "none"
-          },
-          ".fold-corner-leaf > .fold-corner-back": {
-            "box-shadow": "inset 0 0 0 1px var(--fold-rule-strong)"
+          ".fold-corner-face::before": {
+            "display": "none"
           },
           ".fold-corner-leaf > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 1px), var(--fold-rule-strong) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+            "border-color": "var(--fold-rule-strong)"
           },
-          ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back::after, .fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 1px), var(--fold-rule-strong) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+          ".fold-corner-crease line": {
+            "stroke": "var(--fold-rule-strong)",
+            "stroke-width": "2.5px"
           },
           ".fold-wrap-sheet, .fold-wrap-face": {
             "border-color": "var(--fold-rule-strong)"
           },
-          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face": {
+          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face, .fold-box-reduced-ghost": {
             "border-color": "var(--fold-rule-strong)"
           }
         },
@@ -32608,14 +33105,12 @@
           ".fold-corner-back": {
             "background-color": "ButtonFace"
           },
-          ".fold-corner-leaf > .fold-corner-back": {
-            "box-shadow": "inset 0 0 0 1px CanvasText"
-          },
           ".fold-corner-leaf > .fold-corner-back::after": {
-            "background-image": "linear-gradient(135deg, transparent calc(50% - 1px), CanvasText calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+            "border-color": "CanvasText"
           },
-          ".fold-corner-leaf[data-fold-corner=\"top-right\"] > .fold-corner-back::after, .fold-corner-leaf[data-fold-corner=\"bottom-left\"] > .fold-corner-back::after": {
-            "background-image": "linear-gradient(45deg, transparent calc(50% - 1px), CanvasText calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px))"
+          ".fold-corner-crease line": {
+            "stroke": "CanvasText",
+            "stroke-width": "3px"
           },
           ".fold-wrap-sheet, .fold-wrap-face": {
             "border-color": "CanvasText"
@@ -32628,14 +33123,14 @@
             "background-color": "Canvas",
             "color": "CanvasText"
           },
-          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face": {
+          ".fold-box-tray, .fold-box-floor, .fold-box-lid-face, .fold-box-reduced-ghost": {
             "border-color": "CanvasText"
           },
           ".fold-box-lid-inside": {
             "background-color": "ButtonFace",
             "color": "ButtonText"
           },
-          ".fold-box-lid-outside, .fold-box-floor": {
+          ".fold-box-lid-outside, .fold-box-floor, .fold-box-reduced-ghost": {
             "background-color": "Canvas",
             "color": "CanvasText"
           }
