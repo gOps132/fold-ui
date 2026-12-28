@@ -48,12 +48,10 @@
   ],
   "cssVars": {
     "light": {
-      "fold-face": "#a62c37",
       "fold-back": "#a5c8d1",
       "fold-on-back": "#111314"
     },
     "dark": {
-      "fold-face": "#d85a47",
       "fold-back": "#86aba2",
       "fold-on-back": "#111618"
     }
@@ -61,7 +59,6 @@
   "css": {
     ":root": {
       "--fold-surface": "var(--sheet, var(--card, #f8f0df))",
-      "--fold-nav": "var(--nav, var(--fold-surface))",
       "--fold-stage": "var(--stage, var(--muted, #f2e3c5))",
       "--fold-ink": "var(--ink, var(--foreground, #111314))",
       "--fold-ink-muted": "var(--ink-2, var(--muted-foreground, #474135))",
@@ -79,19 +76,16 @@
       "--fold-lit": "var(--lit, 255 252 244)",
       "--fold-shade": "var(--shade, 22 32 42)",
       "--fold-grain": "1",
-      "--fold-speed": "1",
-      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
-      "--fold-seam": "var(--seam, 6px)",
-      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
-      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))",
       "--fold-sheet-dip": "rgb(var(--fold-shade) / 0.065)",
       "--fold-sheet-ridge": "rgb(var(--fold-lit) / 0.34)",
       "--fold-sheet-glint": "rgb(var(--fold-lit) / 0.08)",
-      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.3)"
+      "--fold-sheet-edge": "rgb(var(--fold-lit) / 0.3)",
+      "--fold-pad": "var(--pad, clamp(1.25rem, 2.8vw, 2.25rem))",
+      "--fold-washi": "var(--washi, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8 .25' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .42 0 0 0 0 .34 0 0 0 -1.05 .58'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='.24'/%3E%3C/svg%3E\"))",
+      "--fold-kozo": "var(--kozo, url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='300' fill='none' stroke-width='.55' stroke-linecap='round' opacity='.11'%3E%3Cpath d='M42 74q52 -16 96 -11' stroke='black'/%3E%3Cpath d='M210 48q44 12 88 30' stroke='white'/%3E%3Cpath d='M280 185q-48 18 -92 22' stroke='black'/%3E%3Cpath d='M95 245q40 -14 82 -26' stroke='white'/%3E%3C/svg%3E\"))"
     },
     ".dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]": {
       "--fold-surface": "#1b2026",
-      "--fold-nav": "#171c22",
       "--fold-stage": "#242b33",
       "--fold-ink": "#efe7d8",
       "--fold-ink-muted": "#b7afa0",
@@ -134,7 +128,7 @@
         "min-width": "0",
         "border-radius": "0",
         "background-color": "var(--sheet-bg)",
-        "background-image": "linear-gradient( var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem) )",
+        "background-image": "linear-gradient(var(--sheet-crease-angle), transparent calc(var(--sheet-crease-at) - 5.5rem), var(--sheet-dip) calc(var(--sheet-crease-at) - 0.5px), var(--sheet-ridge) calc(var(--sheet-crease-at) - 0.5px) calc(var(--sheet-crease-at) + 0.5px), var(--sheet-glint) calc(var(--sheet-crease-at) + 0.5px), transparent calc(var(--sheet-crease-at) + 7rem))",
         "color": "var(--sheet-fg)",
         "box-shadow": "inset 1px 1px 0 var(--fold-sheet-edge, rgb(var(--fold-lit) / 0.3)), inset -1px -1px 0 rgb(var(--fold-shade) / 0.14)"
       },
@@ -209,96 +203,6 @@
         "--ink-2": "color-mix(in srgb, var(--fold-on-block-3) 80%, transparent)",
         "--rule": "color-mix(in srgb, var(--fold-on-block-3) 28%, transparent)"
       },
-      ".fold-flap": {
-        "position": "absolute",
-        "inset": "0",
-        "width": "100%",
-        "height": "100%",
-        "overflow": "visible",
-        "visibility": "hidden",
-        "pointer-events": "none"
-      },
-      ".fold-flap polygon": {
-        "fill": "rgb(var(--fold-shade) / 0.18)"
-      },
-      ".fold-flap polygon + polygon": {
-        "fill": "var(--fold-flap, var(--fold-back))",
-        "stroke": "rgb(var(--fold-shade) / 0.55)",
-        "stroke-width": "1",
-        "stroke-linejoin": "round"
-      },
-      ".fold-flap polygon + polygon + polygon": {
-        "fill": "rgb(var(--fold-shade) / 0.06)",
-        "stroke": "none"
-      },
-      ".fold-leaf": {
-        "position": "absolute",
-        "left": "0",
-        "right": "0",
-        "top": "100%",
-        "height": "var(--fold-leaf, 4.5rem)",
-        "transform-origin": "top",
-        "transform-style": "preserve-3d"
-      },
-      ".fold-leaf[data-dir=\"up\"]": {
-        "top": "auto",
-        "bottom": "100%",
-        "transform-origin": "bottom"
-      },
-      ".fold-leaf[data-dir=\"right\"]": {
-        "transform-origin": "left"
-      },
-      ".fold-leaf[data-dir=\"left\"]": {
-        "transform-origin": "right"
-      },
-      ".fold-leaf-face, .fold-leaf-back": {
-        "position": "absolute",
-        "inset": "0",
-        "backface-visibility": "hidden",
-        "border": "1px solid var(--fold-ink)"
-      },
-      ".fold-leaf-face": {
-        "background": "var(--fold-surface)",
-        "color": "var(--fold-ink)"
-      },
-      ".fold-leaf-back": {
-        "background": "var(--fold-back)",
-        "transform": "rotateX(180deg)"
-      },
-      ".fold-leaf[data-dir=\"right\"] > .fold-leaf-back, .fold-leaf[data-dir=\"left\"] > .fold-leaf-back": {
-        "transform": "rotateY(180deg)"
-      },
-      ".fold-leaf[data-dir=\"down\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
-        "border-top-width": "0"
-      },
-      ".fold-leaf[data-dir=\"up\"] > :is(.fold-leaf-face, .fold-leaf-back)": {
-        "border-bottom-width": "0"
-      },
-      ".fold-leaf-face::after, .fold-leaf-back::after, .fold-pleat-panel::after": {
-        "content": "\"\"",
-        "position": "absolute",
-        "inset": "0",
-        "background": "rgb(var(--fold-shade))",
-        "opacity": "var(--dim, 0)",
-        "pointer-events": "none"
-      },
-      ".fold-pleats": {
-        "position": "relative",
-        "perspective": "1100px"
-      },
-      ".fold-pleat-panel": {
-        "position": "absolute",
-        "inset-inline": "0",
-        "top": "0",
-        "height": "var(--fold-panel, 4rem)",
-        "display": "flex",
-        "align-items": "center",
-        "gap": "1.5rem",
-        "padding-inline": "1.5rem",
-        "transform-origin": "top",
-        "background": "var(--fold-surface)",
-        "border-inline": "1px solid var(--fold-ink)"
-      },
       ".fold-dialog": {
         "visibility": "hidden"
       },
@@ -361,32 +265,6 @@
         "background": "var(--fold-back)",
         "border": "1px solid var(--fold-ink)",
         "backface-visibility": "hidden",
-        "transform": "rotateX(180deg)"
-      },
-      ".fold-turn-stage": {
-        "position": "relative",
-        "display": "grid",
-        "perspective": "1100px"
-      },
-      ".fold-turn-leaf": {
-        "position": "relative",
-        "display": "grid",
-        "width": "100%",
-        "transform-style": "preserve-3d"
-      },
-      ".fold-face": {
-        "grid-area": "1 / 1",
-        "position": "relative",
-        "display": "grid",
-        "min-width": "0",
-        "width": "100%",
-        "backface-visibility": "hidden",
-        "-webkit-backface-visibility": "hidden"
-      },
-      ".fold-face[data-axis=\"y\"][data-side=\"back\"]": {
-        "transform": "rotateY(180deg)"
-      },
-      ".fold-face[data-axis=\"x\"][data-side=\"back\"]": {
         "transform": "rotateX(180deg)"
       },
       ".fold-overlay-scroll": {
