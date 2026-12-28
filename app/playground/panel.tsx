@@ -181,7 +181,9 @@ function Scrub({ item, handle }: { item: Item; handle: () => Handle | undefined 
   const [activeStop, setActiveStop] = React.useState(() => Math.round(handle()?.at().progress ?? maxDefault));
   const lastStop = React.useRef(activeStop);
   const handleRef = React.useRef(handle);
-  handleRef.current = handle;
+  React.useLayoutEffect(() => {
+    handleRef.current = handle;
+  }, [handle]);
 
   const formatOut = (progress: number, max: number) =>
     max > 1 ? `${progress.toFixed(2)} / ${max}` : `${Math.round(progress * 100)}%`;
@@ -1183,7 +1185,9 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
         return <Range key={key} label={label} min={min} max={max} step={step} value={value as number} onChange={(v) => restyle(key, v)} />;
       });
   const handleRef = React.useRef(handle);
-  handleRef.current = handle;
+  React.useLayoutEffect(() => {
+    handleRef.current = handle;
+  }, [handle]);
   const [chosen, setChosen] = React.useState<string>();
   const [meta, setMeta] = React.useState<{ ready: boolean; report: ChainReport | undefined }>(() => ({
     ready: handle()?.ready() ?? plain,
@@ -1207,6 +1211,33 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
       stopWatch?.();
     };
   }, [item.id, item.kind, item.method]);
+
+  const subscribeFold = React.useCallback(
+    (wake: () => void) => {
+      let stopWatch: (() => void) | undefined;
+      let stopReport: (() => void) | undefined;
+      let frame = 0;
+      const attach = () => {
+        frame = 0;
+        const current = handleRef.current();
+        if (current) {
+          stopWatch = current.watch(() => wake());
+          stopReport = current.watchReport(() => wake());
+        } else {
+          frame = requestAnimationFrame(attach);
+        }
+      };
+      attach();
+      return () => {
+        if (frame) cancelAnimationFrame(frame);
+        stopWatch?.();
+        stopReport?.();
+      };
+    },
+    // Re-attach when the item swaps between text/shape/sequence or changes identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [item.id, item.kind, item.method, item.chain.length],
+  );
 
   const applyPresetChoice = (preset: (typeof PRESETS)[number]["scene"]) => {
     handle()?.replay();
@@ -1242,7 +1273,7 @@ export function FoldSettings({ active = true, item, printed, handle, recorder, o
         <div className="flex flex-wrap gap-2">
           <Act data-line="" onClick={() => handle()?.play()}>Play</Act>
           <Act data-line="" onClick={() => handle()?.toggle()}>
-            <FoldWord read={() => handle()?.at()} />
+            <FoldWord read={() => handle()?.at()} subscribe={subscribeFold} />
           </Act>
           <Act data-line="" onClick={onDuplicate}>Duplicate</Act>
           <Act data-line="" onClick={onDelete}>Delete</Act>

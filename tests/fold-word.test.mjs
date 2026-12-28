@@ -185,3 +185,63 @@ test("FoldWord polls while animating, stops off-screen or hidden, and wakes on c
     raf.restore();
   }
 });
+
+test("FoldWord wakes on foldstep, foldreport, and subscribe notifications without idle polling", async () => {
+  const raf = installRafHarness();
+  const io = installIoHarness();
+  try {
+    let state = { progress: 0, max: 1, animating: false };
+    const listeners = new Set();
+    let unsubscribed = false;
+    const subscribe = (wake) => {
+      listeners.add(wake);
+      return () => {
+        listeners.delete(wake);
+        unsubscribed = true;
+      };
+    };
+
+    const box = await render(h(FoldWord, { read: () => state, subscribe }));
+    const visibleWord = () =>
+      [...box.querySelectorAll("span > span")].find((el) => !el.classList.contains("invisible"))?.textContent;
+
+    assert.equal(visibleWord(), "Fold");
+    assert.equal(raf.pending(), 0, "idle on mount schedules zero rAFs");
+
+    // Autoplay completes and dispatches bubbling foldstep -> button updates to Unfold and goes back to sleep.
+    state = { progress: 1, max: 1, animating: false };
+    await React.act(async () => {
+      window.document.dispatchEvent(new window.CustomEvent("foldstep", { bubbles: true }));
+    });
+    assert.equal(raf.pending(), 1, "foldstep wakes FoldWord");
+    await raf.flushOne();
+    assert.equal(visibleWord(), "Unfold");
+    assert.equal(raf.pending(), 0, "resting after foldstep schedules zero rAFs");
+
+    // Programmatic unfold (e.g. Unfold all) notifies via subscribe -> updates to Fold without a user click on the button.
+    state = { progress: 0, max: 1, animating: false };
+    await React.act(async () => {
+      listeners.forEach((fn) => fn());
+    });
+    assert.equal(raf.pending(), 1, "subscribe notification wakes FoldWord");
+    await raf.flushOne();
+    assert.equal(visibleWord(), "Fold");
+    assert.equal(raf.pending(), 0, "resting after subscribe notification schedules zero rAFs");
+
+    // Async compile completion dispatches foldreport -> wakes once and sleeps when idle.
+    state = { progress: 1, max: 1, animating: false };
+    await React.act(async () => {
+      window.document.dispatchEvent(new window.CustomEvent("foldreport", { bubbles: true }));
+    });
+    assert.equal(raf.pending(), 1, "foldreport wakes FoldWord");
+    await raf.flushOne();
+    assert.equal(visibleWord(), "Unfold");
+    assert.equal(raf.pending(), 0, "resting after foldreport schedules zero rAFs");
+
+    cleanup();
+    assert.equal(unsubscribed, true, "unmounting FoldWord unsubscribes cleanly");
+  } finally {
+    io.restore();
+    raf.restore();
+  }
+});

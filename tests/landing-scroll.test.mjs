@@ -232,3 +232,34 @@ test("StyleScreen ignores scroll when off-screen, staggers hearts when flat, and
     raf.restore();
   }
 });
+
+test("StyleScreen resize handler safely ignores detached panel refs", async () => {
+  const raf = installRafHarness();
+  const io = installIoHarness();
+  const origRo = globalThis.ResizeObserver;
+  const origWinRo = window.ResizeObserver;
+  let roCb = null;
+  class FakeRO {
+    constructor(cb) {
+      roCb = cb;
+    }
+    observe() {}
+    disconnect() {}
+  }
+  globalThis.ResizeObserver = FakeRO;
+  window.ResizeObserver = FakeRO;
+  try {
+    await render(h(StyleScreen));
+    // Simulate React detaching panel refs during unmount/Activity hide before a queued ResizeObserver callback fires.
+    cleanup();
+    assert.doesNotThrow(() => {
+      roCb?.();
+      window.dispatchEvent(new window.Event("resize"));
+    });
+  } finally {
+    globalThis.ResizeObserver = origRo;
+    window.ResizeObserver = origWinRo;
+    io.restore();
+    raf.restore();
+  }
+});

@@ -4,11 +4,20 @@ import * as React from "react";
 import { offersUnfold, type Fold } from "@/lib/fold-word";
 
 /** The one thing a fold button will do next. Both words hold the space, so the button keeps its width. */
-export function FoldWord({ read, signal }: { read: () => Fold | undefined; signal?: unknown }) {
+export function FoldWord({
+  read,
+  signal,
+  subscribe,
+}: {
+  read: () => Fold | undefined;
+  signal?: unknown;
+  subscribe?: (wake: () => void) => () => void;
+}) {
   const [unfolds, setUnfolds] = React.useState(false);
   const hostRef = React.useRef<HTMLSpanElement>(null);
   const now = React.useEffectEvent(read);
   const wakeRef = React.useRef<(() => void) | null>(null);
+  const scheduleRef = React.useRef<(() => void) | null>(null);
 
   React.useEffect(() => {
     let frame = 0;
@@ -39,6 +48,7 @@ export function FoldWord({ read, signal }: { read: () => Fold | undefined; signa
       if (!inView || !visible || frame) return;
       frame = requestAnimationFrame(look);
     };
+    scheduleRef.current = wake;
     wakeRef.current = () => {
       if (!inView || !visible) return;
       stop();
@@ -70,10 +80,13 @@ export function FoldWord({ read, signal }: { read: () => Fold | undefined; signa
     document.addEventListener("keydown", wake, { passive: true });
     document.addEventListener("input", wake, { passive: true });
     document.addEventListener("change", wake, { passive: true });
+    document.addEventListener("foldstep", wake, { passive: true });
+    document.addEventListener("foldreport", wake, { passive: true });
 
     look();
 
     return () => {
+      scheduleRef.current = null;
       wakeRef.current = null;
       stop();
       observer?.disconnect();
@@ -83,12 +96,19 @@ export function FoldWord({ read, signal }: { read: () => Fold | undefined; signa
       document.removeEventListener("keydown", wake);
       document.removeEventListener("input", wake);
       document.removeEventListener("change", wake);
+      document.removeEventListener("foldstep", wake);
+      document.removeEventListener("foldreport", wake);
     };
   }, []);
 
   React.useEffect(() => {
     wakeRef.current?.();
   }, [signal]);
+
+  React.useEffect(() => {
+    if (!subscribe) return;
+    return subscribe(() => scheduleRef.current?.());
+  }, [subscribe]);
 
   return (
     <span ref={hostRef} className="inline-grid justify-items-center *:[grid-area:1/1]">

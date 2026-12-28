@@ -220,16 +220,19 @@ export function StyleScreen() {
     let listening = false;
 
     const measure = () => {
+      const node = box.current;
+      if (!node || panels.current.length === 0 || panels.current.some((n) => !n)) return false;
       tall = mq.matches;
-      boxHeight = el.offsetHeight;
+      boxHeight = node.offsetHeight;
       sizes = panels.current.map((n) => (tall ? n!.offsetHeight : n!.offsetWidth));
+      return true;
     };
 
     const draw = () => {
       raf = 0;
       const node = box.current;
-      if (!node) return;
-      if (!sizes.length) measure();
+      if (!node || panels.current.length === 0 || panels.current.some((n) => !n)) return;
+      if (!sizes.length && !measure()) return;
       const r = node.getBoundingClientRect();
       const H = innerHeight;
       const height = boxHeight || r.height;
@@ -244,7 +247,7 @@ export function StyleScreen() {
     };
     const ask = () => { raf ||= requestAnimationFrame(draw); };
     const onLayout = () => {
-      measure();
+      if (!measure()) return;
       lastTall = null;
       ask();
     };
