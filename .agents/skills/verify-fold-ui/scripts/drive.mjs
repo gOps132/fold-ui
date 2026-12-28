@@ -140,7 +140,7 @@ const report = [
   `- Base URL: \`${args.base}\``,
   `- Generated: ${summary.generatedAt}`,
   `- Checks: ${summary.passed}/${summary.total} passed`,
-  `- Palettes counted from lib/themes.ts: ${palettes}`,
+  `- Palettes counted from registry/fold-ui/lib/fold-ui/wada-palettes.ts: ${palettes}`,
   ``,
   `| Result | Feature | Check | Detail |`,
   `| --- | --- | --- | --- |`,

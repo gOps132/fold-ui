@@ -37702,7 +37702,7 @@
       "type": "registry:lib",
       "title": "Sanzo Wada Palettes",
       "description": "Optional colour palettes from Sanzo Wada's A Dictionary of Color Combinations (Vol. 1). Ships typed palette data, attribution, and opt-in light and dark CSS variables for --fold-face, --fold-back, --fold-on-back, and --fold-crease.",
-      "docs": "Opt in with data-fold-palette=\"219\" on <html> or any container. See docs/wada-palettes.md.",
+      "docs": "Opt in with data-fold-palette=\"219\" on <html> or any container. See https://github.com/gOps132/fold-ui/blob/main/docs/wada-palettes.md.",
       "files": [
         {
           "path": "registry/fold-ui/lib/fold-ui/wada-palettes.ts",
@@ -37716,7 +37716,7 @@
           "--fold-on-back": "#111314",
           "--fold-crease": "17 19 20"
         },
-        ":is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"221\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"221\"], [data-fold-palette=\"221\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])": {
+        ":root:is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"221\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"221\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"221\"], [data-fold-palette=\"221\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]):not([data-fold-palette])": {
           "--fold-face": "#d85a47",
           "--fold-back": "#86aba2",
           "--fold-on-back": "#111618",
@@ -37728,7 +37728,7 @@
           "--fold-on-back": "#3d0109",
           "--fold-crease": "61 1 9"
         },
-        ":is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"117\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"117\"], [data-fold-palette=\"117\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])": {
+        ":root:is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"117\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"117\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"117\"], [data-fold-palette=\"117\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]):not([data-fold-palette])": {
           "--fold-face": "#e94e59",
           "--fold-back": "#68b3b6",
           "--fold-on-back": "#14080a",
@@ -37740,7 +37740,7 @@
           "--fold-on-back": "#3d0105",
           "--fold-crease": "61 1 5"
         },
-        ":is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"177\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"177\"], [data-fold-palette=\"177\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])": {
+        ":root:is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"177\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"177\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"177\"], [data-fold-palette=\"177\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]):not([data-fold-palette])": {
           "--fold-face": "#c66560",
           "--fold-back": "#a39fc7",
           "--fold-on-back": "#170a0b",
@@ -37752,7 +37752,7 @@
           "--fold-on-back": "#01231e",
           "--fold-crease": "1 35 30"
         },
-        ":is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"219\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"219\"], [data-fold-palette=\"219\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])": {
+        ":root:is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"219\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"219\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"219\"], [data-fold-palette=\"219\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]):not([data-fold-palette])": {
           "--fold-face": "#f25f34",
           "--fold-back": "#d0a790",
           "--fold-on-back": "#091916",
@@ -37764,7 +37764,7 @@
           "--fold-on-back": "#3d010b",
           "--fold-crease": "61 1 11"
         },
-        ":is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"212\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"212\"], [data-fold-palette=\"212\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])": {
+        ":root:is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"212\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"212\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"212\"], [data-fold-palette=\"212\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]):not([data-fold-palette])": {
           "--fold-face": "#db5762",
           "--fold-back": "#c1b88e",
           "--fold-on-back": "#1a090d",
@@ -37776,7 +37776,7 @@
           "--fold-on-back": "#e7f6f6",
           "--fold-crease": "5 18 48"
         },
-        ":is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"211\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"211\"], [data-fold-palette=\"211\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])": {
+        ":root:is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"211\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"211\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"211\"], [data-fold-palette=\"211\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]):not([data-fold-palette])": {
           "--fold-face": "#f68c50",
           "--fold-back": "#2a416f",
           "--fold-on-back": "#e7f6f6",
@@ -37788,7 +37788,7 @@
           "--fold-on-back": "#36012e",
           "--fold-crease": "54 1 46"
         },
-        ":is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"307\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"307\"], [data-fold-palette=\"307\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])": {
+        ":root:is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"307\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"])[data-fold-palette=\"307\"], :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]) [data-fold-palette=\"307\"], [data-fold-palette=\"307\"] :is(.dark, [data-theme=\"dark\"], [data-color-mode=\"dark\"]):not([data-fold-palette])": {
           "--fold-face": "#bd7fbf",
           "--fold-back": "#c5bc3c",
           "--fold-on-back": "#1c0819",

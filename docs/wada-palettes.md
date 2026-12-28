@@ -52,7 +52,11 @@ Because palettes use `data-fold-palette` instead of `data-theme`, you can pair a
 <html lang="en" data-theme="dark" data-fold-palette="219">
 ```
 
-Nested dark sections inside a palette container and palette containers inside a `.dark` root both work.
+Nested dark sections inside a palette container and palette containers inside a `.dark` root both work. A dark section that sets its own `data-fold-palette` overrides an outer palette.
+
+If a dark element with no `data-fold-palette` of its own sits inside two nested palette containers, CSS cannot tell which ancestor palette is closer without `@scope`. Set `data-fold-palette` directly on that dark element so it picks the inner palette.
+
+CSS-styled components update right away when `data-fold-palette` changes at runtime. Canvas-drawn origami (`<OrigamiText>`, `<OrigamiSvg>`, and `<origami-paper>`) does not repaint when `data-fold-palette` changes on an ancestor at runtime; pass colour props or remount the canvas when switching palettes live.
 
 ### Use the typed data in React
 
@@ -79,7 +83,7 @@ export function PalettePicker() {
   }
 
   return (
-    <div role="radiogroup" aria-label="Paper palette">
+    <div role="group" aria-label="Paper palette">
       {WADA_PALETTES.map((palette) => (
         <button
           key={palette.id}
@@ -145,8 +149,8 @@ Add your override after the installed rules in your stylesheet:
   --fold-face: #004f46;
 }
 
-/* Override the dark reverse face for one palette */
-.dark[data-fold-palette="219"] {
+/* Override the dark reverse face for one palette on <html> */
+:root.dark[data-fold-palette="219"] {
   --fold-back: #9bc09a;
 }
 ```
@@ -175,7 +179,7 @@ Pass a CSS custom property on any wrapper or component:
 | `DEFAULT_WADA_PALETTE` | Default palette ID (`"221"`, Lacquer). |
 | `WADA_PALETTE_ATTR` | HTML attribute name (`"data-fold-palette"`). |
 | `WADA_COMBINATIONS` | Raw vendored plate colours (name, hex, CMYK) for the fourteen paired plates. |
-| `WADA_ATTRIBUTION` | Structured source, book, transcriber, license, and copyright metadata. |
+| `WADA_ATTRIBUTION` | Structured source, book, transcriber, license, copyright, and full `licenseText` notice. |
 | `getWadaPalette(id)` | Returns the palette definition for a given `WadaPaletteId`. |
 | `wadaPaletteColours(id)` | Returns the unique Wada book colours used in that palette's paired plates. |
 | `wadaPaletteVars(id, mode?)` | Returns `{ "--fold-face", "--fold-back", "--fold-on-back", "--fold-crease" }` for `"light"` or `"dark"`. |
@@ -183,4 +187,4 @@ Pass a CSS custom property on any wrapper or component:
 
 ## Attribution
 
-Colour names, CMYK values, and hex values come from Sanzo Wada's *A Dictionary of Color Combinations*, Vol. 1 (Seigensha), via Matt DesLauriers' [`dictionary-of-colour-combinations`](https://github.com/mattdesl/dictionary-of-colour-combinations) (MIT) and Dain M. Blodorn Kim's [`sanzo-wada`](https://github.com/dblodorn/sanzo-wada) transcription. The full MIT license notice is shipped inside `lib/fold-ui/wada-palettes.ts`.
+Colour names, CMYK values, and hex values come from Sanzo Wada's *A Dictionary of Color Combinations*, Vol. 1 (Seigensha), via Matt DesLauriers' [`dictionary-of-colour-combinations`](https://github.com/mattdesl/dictionary-of-colour-combinations) (MIT) and Dain M. Blodorn Kim's [`sanzo-wada`](https://github.com/dblodorn/sanzo-wada) transcription. The full MIT license notice is exported as `WADA_ATTRIBUTION.licenseText` inside `lib/fold-ui/wada-palettes.ts`.

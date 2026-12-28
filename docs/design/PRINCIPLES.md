@@ -54,7 +54,7 @@ Elsewhere the site uses one Wada-inspired palette at a time. Every colour comes 
 - **Roles.** Use exact book colours for the three blocks and two fold faces. Use `--stitch` for woven accents. Reserve full-strength prints for unlettered swatches; only use contrast-checked shades behind text.
 - **Legibility.** Body ink reaches 7:1 on paper and navigation. Secondary text and text on colour blocks must pass 4.5:1. Adjust lightness when needed. Test both the base fill and the printed thread.
 
-`lib/themes.ts` lists each palette and its sources. Run `pnpm themes` to generate `app/theme.css` and print contrast ratios. `tests/themes.test.mjs` checks the colours against the source plates and the generated stylesheet.
+`registry/fold-ui/lib/fold-ui/wada-palettes.ts` lists each palette and its sources, and `lib/themes.ts` derives the site tokens from it. Run `pnpm themes` to generate `app/theme.css` and print contrast ratios. `tests/themes.test.mjs` checks the colours against the source plates and the generated stylesheet.
 
 ## 9. Motion
 

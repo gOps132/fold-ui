@@ -19,6 +19,23 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const RGB_TRIPLET = /^\d{1,3} \d{1,3} \d{1,3}$/;
 const ALLOWED_VARS = new Set(["--fold-face", "--fold-back", "--fold-on-back", "--fold-crease"]);
 
+function splitTopLevelCommas(selector) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < selector.length; i++) {
+    const ch = selector[i];
+    if (ch === "(") depth++;
+    else if (ch === ")") depth--;
+    else if (ch === "," && depth === 0) {
+      parts.push(selector.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  parts.push(selector.slice(start).trim());
+  return parts;
+}
+
 const registry = JSON.parse(readFileSync(new URL("../registry.json", import.meta.url), "utf8"));
 const item = registry.items.find((entry) => entry.name === "wada-palettes");
 
@@ -36,19 +53,11 @@ test("wada-palettes registry item ships data, CSS and attribution without site i
   const imports = [...source.matchAll(/^(?:import|export)\b[^;\n]*\bfrom\s+["']([^"']+)["']/gm)].map((m) => m[1]);
   assert.deepEqual(imports, [], "wada-palettes.ts must not import from app/, site lib/, or external packages");
 
-  // Attribution from THIRD_PARTY_NOTICES must ship inside the installed module itself.
-  for (const required of [
-    "dictionary-of-colour-combinations",
-    "Sanzo Wada",
-    "A Dictionary of Color Combinations",
-    "Dain M. Blodorn Kim",
-    "Copyright (c) 2020 Matt DesLauriers",
-    "Permission is hereby granted, free of charge",
-  ]) {
-    assert.ok(source.includes(required), `wada-palettes.ts missing attribution text: ${required}`);
-  }
-  assert.equal(WADA_ATTRIBUTION.license, "MIT");
-  assert.ok(WADA_ATTRIBUTION.copyright.includes("Matt DesLauriers"));
+  // Post-install docs link must point to a reachable URL, not an uninstalled local repo path.
+  assert.ok(
+    typeof item.docs === "string" && item.docs.includes("https://github.com/gOps132/fold-ui/blob/main/docs/wada-palettes.md"),
+    "wada-palettes post-install docs must link the GitHub URL",
+  );
 
   // Built manifest must exist and ship the exact same source and CSS.
   const builtUrl = new URL("../public/r/wada-palettes.json", import.meta.url);
@@ -57,6 +66,43 @@ test("wada-palettes registry item ships data, CSS and attribution without site i
   assert.equal(built.name, "wada-palettes");
   assert.equal(built.files.find((f) => f.path === dataPath)?.content, source);
   assert.deepEqual(built.css, item.css);
+});
+
+test("blocker 1: MIT license notice ships in WADA_ATTRIBUTION.licenseText (not comments only)", () => {
+  const dataPath = "registry/fold-ui/lib/fold-ui/wada-palettes.ts";
+  const source = readFileSync(new URL(`../${dataPath}`, import.meta.url), "utf8");
+  const thirdPartyNotices = readFileSync(new URL("../THIRD_PARTY_NOTICES", import.meta.url), "utf8");
+  const wadaNoticeStart = thirdPartyNotices.indexOf("dictionary-of-colour-combinations");
+  assert.ok(wadaNoticeStart >= 0, "THIRD_PARTY_NOTICES must include dictionary-of-colour-combinations");
+  const wadaSection = thirdPartyNotices.slice(wadaNoticeStart);
+  const mitStart = wadaSection.indexOf("The MIT License (MIT)");
+  assert.ok(mitStart >= 0, "THIRD_PARTY_NOTICES must include MIT license block for wada-palettes");
+  const expectedLicenseText = wadaSection.slice(mitStart).trim();
+
+  assert.equal(WADA_ATTRIBUTION.license, "MIT");
+  assert.ok(WADA_ATTRIBUTION.copyright.includes("Matt DesLauriers"));
+  assert.equal(
+    WADA_ATTRIBUTION.licenseText,
+    expectedLicenseText,
+    "WADA_ATTRIBUTION.licenseText must match the MIT notice in THIRD_PARTY_NOTICES word for word",
+  );
+
+  // Stripping comments must still leave the full MIT permission notice and warranty disclaimer in code.
+  const withoutComments = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  for (const required of [
+    "dictionary-of-colour-combinations",
+    "Sanzo Wada",
+    "A Dictionary of Color Combinations",
+    "Dain M. Blodorn Kim",
+    "Copyright (c) 2020 Matt DesLauriers",
+    "Permission is hereby granted, free of charge",
+    'THE SOFTWARE IS PROVIDED "AS IS"',
+  ]) {
+    assert.ok(
+      withoutComments.includes(required),
+      `wada-palettes.ts missing runtime (non-comment) attribution text: ${required}`,
+    );
+  }
 });
 
 test("no existing registry item depends on wada-palettes and installing it is opt-in", () => {
@@ -117,6 +163,10 @@ test("every palette defines face, back, onBack and crease for light and dark", (
   // Registry CSS matches the generated rules and supports .dark, [data-theme="dark"], [data-color-mode="dark"].
   assert.deepEqual(item.css, wadaPaletteCssRules());
   const selectors = Object.keys(item.css);
+  const darkHost = ':is(.dark, [data-theme="dark"], [data-color-mode="dark"])';
+  for (const selector of selectors) {
+    assert.equal(selector.includes("@scope"), false, `Must not use @scope: ${selector}`);
+  }
   for (const palette of WADA_PALETTES) {
     const attr = `[${WADA_PALETTE_ATTR}="${palette.id}"]`;
     const matching = selectors.filter((selector) => selector.includes(attr));
@@ -124,9 +174,48 @@ test("every palette defines face, back, onBack and crease for light and dark", (
     const [lightSelector, darkSelector] = matching;
     assert.deepEqual(item.css[lightSelector], wadaPaletteVars(palette.id, "light"));
     assert.deepEqual(item.css[darkSelector], wadaPaletteVars(palette.id, "dark"));
-    for (const darkHook of [".dark", '[data-theme="dark"]', '[data-color-mode="dark"]']) {
-      assert.ok(darkSelector.includes(darkHook), `${palette.id} dark selector missing ${darkHook}`);
-    }
+
+    const darkBranches = splitTopLevelCommas(darkSelector);
+    assert.ok(darkBranches.includes(`${darkHost}${attr}`), `${palette.id} dark selector missing ${darkHost}${attr}`);
+    assert.ok(darkBranches.includes(`${darkHost} ${attr}`), `${palette.id} dark selector missing ${darkHost} ${attr}`);
+  }
+});
+
+test("blocker 2: dark root selector outranks :root[data-fold-palette] light overrides", () => {
+  const darkHost = ':is(.dark, [data-theme="dark"], [data-color-mode="dark"])';
+  const rules = wadaPaletteCssRules();
+  const selectors = Object.keys(rules);
+  for (const palette of WADA_PALETTES) {
+    const attr = `[${WADA_PALETTE_ATTR}="${palette.id}"]`;
+    const [, darkSelector] = selectors.filter((selector) => selector.includes(attr));
+    const darkBranches = splitTopLevelCommas(darkSelector);
+    assert.ok(
+      darkBranches.includes(`:root${darkHost}${attr}`),
+      `${palette.id} dark selector must include :root${darkHost}${attr} to outrank :root${attr}`,
+    );
+  }
+});
+
+test("blocker 3: descendant dark selector excludes elements setting their own palette (without @scope)", () => {
+  const darkHost = ':is(.dark, [data-theme="dark"], [data-color-mode="dark"])';
+  const rules = wadaPaletteCssRules();
+  const selectors = Object.keys(rules);
+  for (const selector of selectors) {
+    assert.equal(selector.includes("@scope"), false, `Must not use @scope: ${selector}`);
+  }
+  for (const palette of WADA_PALETTES) {
+    const attr = `[${WADA_PALETTE_ATTR}="${palette.id}"]`;
+    const [, darkSelector] = selectors.filter((selector) => selector.includes(attr));
+    const darkBranches = splitTopLevelCommas(darkSelector);
+    assert.ok(
+      darkBranches.includes(`${attr} ${darkHost}:not([${WADA_PALETTE_ATTR}])`),
+      `${palette.id} dark selector must exclude elements with their own ${WADA_PALETTE_ATTR}`,
+    );
+    assert.equal(
+      darkBranches.includes(`${attr} ${darkHost}`),
+      false,
+      `${palette.id} dark selector must not match dark descendants that declare their own palette`,
+    );
   }
 });
 
