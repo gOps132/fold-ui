@@ -1,5 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26">
   <title>fold-ui</title>
-  <path d="M2 2h16v9L11 18H2z" fill="#111314"/>
-  <path d="M18 11l-7 7v-7z" fill="#a62c37"/>
+  <path fill="#97b7c1" d="M0 0h5.2l5.2 13H5.2zM10.4 0h5.2l5.2 13h-5.2z"/>
+  <path fill="#a5c8d1" d="M5.2 13h5.2L5.2 26H0zM15.6 13h5.2l-5.2 13h-5.2z"/>
+  <path fill="#a12c37" d="M5.2 0h5.2l5.2 13h-5.2zM15.6 0h5.2L26 13h-5.2z"/>
+  <path fill="#902a35" d="M10.4 13h5.2l-5.2 13H5.2zM20.8 13H26l-5.2 13h-5.2z"/>
 </svg>

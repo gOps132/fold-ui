@@ -5,6 +5,7 @@ import test from "node:test";
 
 const ROOT = new URL("..", import.meta.url);
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+const catalogue = readFileSync(new URL("../docs/components.md", import.meta.url), "utf8");
 const registry = JSON.parse(readFileSync(new URL("../registry.json", import.meta.url), "utf8"));
 
 function headingSlug(text) {
@@ -31,15 +32,15 @@ function collectAnchors(md) {
   return anchors;
 }
 
-test("README lists every installable item in registry.json", () => {
+test("the component catalogue lists every installable item in registry.json", () => {
   const missing = registry.items
     .map((item) => item.name)
-    .filter((name) => !readme.includes(`\`${name}\``));
+    .filter((name) => !catalogue.includes(`\`${name}\``));
 
   assert.deepEqual(
     missing,
     [],
-    `README.md is missing registry.json item(s): ${missing.join(", ")}`,
+    `docs/components.md is missing registry.json item(s): ${missing.join(", ")}`,
   );
 });
 
@@ -47,12 +48,13 @@ test("README uses plain copy without em dashes", () => {
   assert.equal(readme.includes("\u2014"), false, "README.md must not contain em dashes");
 });
 
-test("README local links, images, and heading anchors resolve", () => {
+for (const file of ["README.md", "docs/components.md", "docs/credits.md"]) test(`${file} local links, images, and heading anchors resolve`, () => {
+  const doc = readFileSync(new URL(file, ROOT), "utf8");
   const targets = new Set();
-  for (const match of readme.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+  for (const match of doc.matchAll(/!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
     targets.add(match[1]);
   }
-  for (const match of readme.matchAll(/(?:src|href)="([^"]+)"/g)) {
+  for (const match of doc.matchAll(/(?:src|href)="([^"]+)"/g)) {
     targets.add(match[1]);
   }
 
@@ -68,15 +70,15 @@ test("README local links, images, and heading anchors resolve", () => {
     if (/^(https?:|mailto:)/i.test(target)) continue;
     const [rawPath, hash] = target.split("#");
     const resolved = rawPath
-      ? path.resolve(ROOT.pathname, rawPath)
-      : path.resolve(ROOT.pathname, "README.md");
+      ? path.resolve(ROOT.pathname, path.dirname(file), rawPath)
+      : path.resolve(ROOT.pathname, file);
 
     assert.ok(existsSync(resolved), `Local target does not exist: ${target}`);
     if (hash) {
       const anchors = anchorsFor(resolved);
       assert.ok(
         anchors.has(hash),
-        `Heading anchor #${hash} not found in ${rawPath || "README.md"} (target: ${target})`,
+        `Heading anchor #${hash} not found in ${rawPath || file} (target: ${target})`,
       );
     }
   }

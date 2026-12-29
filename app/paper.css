@@ -39,7 +39,10 @@ html:root[data-landing] {
 .d-head-bar { position: sticky; top: 0; z-index: 6; background: var(--paper); }
 .d-brand { position: relative; display: inline-block; }
 .d-brand i { position: absolute; left: 0; top: 50%; width: 1.625rem; height: 1.625rem; margin-top: -0.6875rem; }
-.d-crease-mark { display: inline-block; width: 1.25rem; height: 1.25rem; margin-inline-end: 0.5rem; vertical-align: -0.2em; background: linear-gradient(90deg, var(--fold-face) 25%, color-mix(in srgb, var(--fold-face) 76%, black) 0 50%, var(--fold-face) 0 75%, color-mix(in srgb, var(--fold-face) 76%, black) 0); clip-path: polygon(10% 0, 35% 6%, 60% 0, 90% 6%, 100% 50%, 90% 100%, 60% 94%, 35% 100%, 10% 94%, 20% 50%); }
+.d-crease-mark { display: inline-block; width: 1.625rem; height: 1.625rem; margin-inline-end: 0.5rem; vertical-align: -0.4em; color: var(--fold-face); fill: var(--fold-back); }
+.d-crease-mark [data-tone="back-shade"] { fill: color-mix(in srgb, var(--fold-back) 90%, rgb(var(--shade))); }
+.d-crease-mark [data-tone="face"] { fill: color-mix(in srgb, currentColor 97%, rgb(var(--shade))); }
+.d-crease-mark [data-tone="face-shade"] { fill: color-mix(in srgb, currentColor 85%, rgb(var(--shade))); }
 .d-brand span { display: inline-block; }
 .d-link[aria-current="page"] { color: var(--accent); }
 @media (max-width: 51.99rem) {
