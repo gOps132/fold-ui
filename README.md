@@ -13,6 +13,7 @@
   <a href="https://github.com/gOps132/fold-ui/network/members"><img src="https://img.shields.io/github/forks/gOps132/fold-ui?style=for-the-badge" alt="Forks"></a>
   <a href="https://github.com/gOps132/fold-ui/stargazers"><img src="https://img.shields.io/github/stars/gOps132/fold-ui?style=for-the-badge" alt="Stars"></a>
   <a href="https://github.com/gOps132/fold-ui/issues"><img src="https://img.shields.io/github/issues/gOps132/fold-ui?style=for-the-badge" alt="Open issues"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/gOps132/fold-ui?style=for-the-badge" alt="MIT license"></a>
 </p>
 
 <p>
@@ -102,4 +103,4 @@ Coding agents can start from [llms.txt](https://fold-ui.cedrake.dev/llms.txt). [
 
 Strip-folded letters are ported from Erik Demaine's [font-strip](https://github.com/edemaine/font-strip) (MIT). All other sources are listed in [credits](docs/credits.md) and [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
 
-MIT license.
+[MIT license](LICENSE).
