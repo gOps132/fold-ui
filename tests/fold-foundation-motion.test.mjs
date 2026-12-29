@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { React, cleanup, render, wait } from "./helpers/dom.mjs";
+import { React, cleanup, pointer, render, wait, window } from "./helpers/dom.mjs";
 import {
   clampSpeed,
   computeDragProgress,
@@ -235,4 +235,72 @@ test("useFoldMotion without range keeps b44c2c2 settle behavior (0 and 1 only)",
   handle.to(1);
   await wait(350);
   assert.deepEqual(settled, [0, 1], "non-range caller fires onSettle at 1");
+});
+
+/** Press on `el` and drag it along x by `dx` pixels, without letting go. */
+async function hold(el, dx) {
+  await pointer(el, "pointerdown", { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  await pointer(window, "pointermove", { pointerId: 1, clientX: dx, clientY: 0 });
+}
+/** Let go after a pause, so the release is judged by position and not as a flick. */
+async function letGo(type = "pointerup") {
+  await wait(90);
+  await pointer(window, type, { pointerId: 1 });
+}
+
+/** A bare element bound to the driver with a 100px span. */
+async function driver(initial = 0) {
+  const seen = { commits: [], taps: 0 };
+  let handle;
+  let el;
+  function Probe() {
+    handle = useFoldMotion({ initial, speed: 4, onFrame: () => {} });
+    const ref = React.useRef(null);
+    React.useEffect(() => {
+      el = ref.current;
+      return handle.bindDrag(ref.current, {
+        span: 100,
+        onCommit: (target) => seen.commits.push(target),
+        onTap: () => seen.taps++,
+      });
+    }, []);
+    return React.createElement("div", { ref });
+  }
+  await render(React.createElement(Probe));
+  return { seen, el, handle };
+}
+
+for (const [side, dx] of [[0, 90], [1, -90]]) {
+  test(`a cancelled drag springs back to ${side} without committing`, async () => {
+    const { seen, el, handle } = await driver(side);
+    await hold(el, dx);
+    assert.ok(Math.abs(handle.get() - side) > 0.8, "the drag moved past the midpoint");
+    await letGo("pointercancel");
+    await wait(350);
+    assert.equal(handle.get(), side);
+    assert.deepEqual(seen, { commits: [], taps: 0 });
+  });
+}
+
+test("a cancelled drag returns to the side the fold was already heading to", async () => {
+  const { seen, el, handle } = await driver(0);
+  handle.to(1);
+  await hold(el, -90);
+  await letGo("pointercancel");
+  await wait(350);
+  assert.equal(handle.get(), 1);
+  assert.deepEqual(seen.commits, []);
+});
+
+test("a cancelled press is not a tap, and a normal release still commits", async () => {
+  const { seen, el, handle } = await driver(0);
+  await pointer(el, "pointerdown", { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  await pointer(window, "pointercancel", { pointerId: 1 });
+  assert.deepEqual(seen, { commits: [], taps: 0 });
+
+  await hold(el, 90);
+  await letGo();
+  await wait(350);
+  assert.equal(handle.get(), 1);
+  assert.deepEqual(seen.commits, [1]);
 });
