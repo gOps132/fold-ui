@@ -1,0 +1,8 @@
+# Sources and credits
+
+- **Strip-folding letters**: Latin letter and digit encodings and strip-folding logic are ported from Erik Demaine's [`font-strip`](https://github.com/edemaine/font-strip) ([strip-folding font](https://erikdemaine.org/fonts/strip/), MIT). See [`THIRD_PARTY_NOTICES`](../THIRD_PARTY_NOTICES).
+- **Colour combinations**: site palettes are built from Sanzo Wada's *A Dictionary of Color Combinations*, Vol. 1 (Seigensha), using Matt DesLauriers' [`dictionary-of-colour-combinations`](https://github.com/mattdesl/dictionary-of-colour-combinations) (MIT) and Dain M. Blodorn Kim's [`sanzo-wada`](https://github.com/dblodorn/sanzo-wada) transcription. See [`THIRD_PARTY_NOTICES`](../THIRD_PARTY_NOTICES).
+- **Polygon geometry**: [`clipper2-ts`](https://github.com/countertype/clipper2-ts) (BSL-1.0) for polygon clipping, boolean operations, and offsetting; [`earcut`](https://github.com/mapbox/earcut) (ISC) for polygon triangulation.
+- **Registry and icons**: registry schema and CLI from [shadcn/ui](https://ui.shadcn.com); site and demo icons from [Lucide](https://lucide.dev) (`lucide-react`, ISC).
+- **Typefaces**: [Shippori Mincho](https://fonts.google.com/specimen/Shippori+Mincho), [Zen Kaku Gothic New](https://fonts.google.com/specimen/Zen+Kaku+Gothic+New), and [M PLUS 1 Code](https://fonts.google.com/specimen/M+PLUS+1+Code).
+- **Folding and interaction references**: Erik D. Demaine and Joseph O'Rourke, [*Geometric Folding Algorithms*](https://gfalop.org/) (2007); Apple, [*Designing Fluid Interfaces*](https://developer.apple.com/videos/play/wwdc2018/803/) (WWDC 2018); and [Shift Nudge](https://shiftnudge.com).

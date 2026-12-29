@@ -14,7 +14,13 @@ export function SiteHeader({ page }: { page: SiteHeaderPage }) {
           </a>
         ) : (
           <Link href="/" prefetch={false} className="d-brand d-m">
-            <span className="d-crease-mark" aria-hidden="true" />
+            {/* The mark the front page docks here, in the theme's own two faces. */}
+            <svg className="d-crease-mark" viewBox="0 0 26 26" aria-hidden="true">
+              <path d="M5.2 13h5.2L5.2 26H0zM15.6 13h5.2l-5.2 13h-5.2z" />
+              <path data-tone="back-shade" d="M0 0h5.2l5.2 13H5.2zM10.4 0h5.2l5.2 13h-5.2z" />
+              <path data-tone="face" d="M5.2 0h5.2l5.2 13h-5.2zM15.6 0h5.2L26 13h-5.2z" />
+              <path data-tone="face-shade" d="M10.4 13h5.2l-5.2 13H5.2zM20.8 13H26l-5.2 13h-5.2z" />
+            </svg>
             <span>fold-ui</span>
           </Link>
         )}
