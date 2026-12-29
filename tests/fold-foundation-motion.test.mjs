@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { React, cleanup, pointer, render, wait, window } from "./helpers/dom.mjs";
+import { React, cleanup, flush, pointer, render, wait, window } from "./helpers/dom.mjs";
 import {
   clampSpeed,
   computeDragProgress,
@@ -303,4 +303,96 @@ test("a cancelled press is not a tap, and a normal release still commits", async
   await wait(350);
   assert.equal(handle.get(), 1);
   assert.deepEqual(seen.commits, [1]);
+});
+
+// The two draggable creases: how to drag each one past its midpoint, and where it is.
+const creases = {
+  hinge: {
+    props: { mode: "hinge", edge: "left", open: false },
+    callback: "onOpenChange",
+    // Rests closed; a left hinge opens by dragging right.
+    at: (box) => box.querySelector("[data-fold-mode]").style.width,
+    rest: "0px",
+  },
+  turn: {
+    props: { mode: "turn", flipped: false },
+    callback: "onFlippedChange",
+    at: (box) => box.querySelector(".fold-turn-leaf").style.transform,
+    rest: "",
+  },
+};
+
+/** A crease whose callback is a new inline function on every render. */
+async function crease(kind) {
+  const { props, callback, at, rest } = creases[kind];
+  const calls = [];
+  let update;
+  function Harness() {
+    const [extra, setExtra] = React.useState({ generation: 0, draggable: true, mounted: true });
+    update = (patch) => flush(() => setExtra((e) => ({ ...e, ...patch })));
+    const { generation, mounted, ...rest } = extra;
+    if (!mounted) return null;
+    return React.createElement(
+      Crease,
+      { speed: 4, ...props, ...rest, [callback]: (value) => calls.push([generation, value]) },
+      React.createElement("div", { "data-test-width": "100" }, "Body"),
+    );
+  }
+  const box = await render(React.createElement(Harness));
+  const el = box.querySelector("[data-fold-mode]");
+  return { el, calls, rest, where: () => at(box), update: (patch) => update(patch) };
+}
+
+for (const kind of ["hinge", "turn"]) {
+  test(`${kind}: a re-render during a drag keeps it going and the release calls the latest callback`, async () => {
+    const c = await crease(kind);
+    await hold(c.el, 40);
+    await c.update({ generation: 1 });
+    await pointer(window, "pointermove", { pointerId: 1, clientX: 90, clientY: 0 });
+    await letGo();
+    assert.deepEqual(c.calls, [[1, true]]);
+  });
+
+  test(`${kind}: turning draggable off while held settles the fold without committing`, async () => {
+    const c = await crease(kind);
+    await hold(c.el, 90);
+    assert.notEqual(c.where(), c.rest);
+    await c.update({ draggable: false });
+    await wait(350);
+    assert.equal(c.where(), c.rest);
+    await letGo();
+    assert.deepEqual(c.calls, []);
+  });
+
+  test(`${kind}: unmounting while held leaves no animation or listener running`, async () => {
+    const listening = new Set();
+    const { addEventListener, removeEventListener } = window;
+    const raf = globalThis.requestAnimationFrame;
+    let frames = 0;
+    window.addEventListener = (type, fn, o) => { listening.add(fn); addEventListener.call(window, type, fn, o); };
+    window.removeEventListener = (type, fn, o) => { listening.delete(fn); removeEventListener.call(window, type, fn, o); };
+    try {
+      const c = await crease(kind);
+      await hold(c.el, 90);
+      globalThis.requestAnimationFrame = (fn) => { frames++; return raf(fn); };
+      await c.update({ mounted: false });
+      await letGo();
+      assert.equal(frames, 0, "no frame was requested after unmount");
+      assert.equal(listening.size, 0);
+      assert.deepEqual(c.calls, []);
+    } finally {
+      Object.assign(window, { addEventListener, removeEventListener });
+      globalThis.requestAnimationFrame = raf;
+    }
+  });
+}
+
+test("hinge: changing edge while held settles the fold without committing", async () => {
+  const c = await crease("hinge");
+  await hold(c.el, 90);
+  await c.update({ edge: "right" });
+  await wait(350);
+  assert.equal(c.where(), "0px");
+  await letGo();
+  assert.deepEqual(c.calls, []);
 });

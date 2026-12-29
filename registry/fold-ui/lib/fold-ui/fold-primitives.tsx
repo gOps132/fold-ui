@@ -527,6 +527,12 @@ function HingeCrease({
     onSettle,
   });
 
+  // Read through a ref so a new inline callback does not rebind a held drag.
+  const onOpenChangeRef = React.useRef(onOpenChange);
+  React.useLayoutEffect(() => {
+    onOpenChangeRef.current = onOpenChange;
+  });
+
   // Keep layout measurement fresh when content resizes while open or mid-fold.
   React.useLayoutEffect(() => {
     const content = contentRef.current;
@@ -566,9 +572,9 @@ function HingeCrease({
       axis,
       inverted,
       span: () => Math.max(80, fullSizeRef.current || 180),
-      onCommit: (target) => onOpenChange?.(target === 1),
+      onCommit: (target) => onOpenChangeRef.current?.(target === 1),
     });
-  }, [draggable, edge, horizontal, motion, onOpenChange]);
+  }, [draggable, edge, horizontal, motion]);
 
   const hidden = progress !== undefined ? progress <= 0.01 : !open;
 
@@ -699,6 +705,12 @@ function TurnCrease({
     motion.to(flipped ? 1 : 0);
   }, [flipped, motion]);
 
+  // Read through a ref so a new inline callback does not rebind a held drag.
+  const onFlippedChangeRef = React.useRef(onFlippedChange);
+  React.useLayoutEffect(() => {
+    onFlippedChangeRef.current = onFlippedChange;
+  });
+
   React.useEffect(() => {
     if (!draggable || !stageRef.current) return;
     // Rotating around Y is a horizontal page turn (drag X); around X is vertical (drag Y).
@@ -712,10 +724,10 @@ function TurnCrease({
             260,
         ) * 0.72,
       onCommit: (target) => {
-        onFlippedChange?.(target === 1);
+        onFlippedChangeRef.current?.(target === 1);
       },
     });
-  }, [axis, draggable, motion, onFlippedChange]);
+  }, [axis, draggable, motion]);
 
   // After the faces swap, keep keyboard users in the card: move focus to the
   // newly active face (its `data-fold-turn-focus` control, else first focusable).

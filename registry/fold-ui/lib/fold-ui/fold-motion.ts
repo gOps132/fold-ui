@@ -522,8 +522,11 @@ export function useFoldMotion({
     return springRef.current;
   }, [initial, resolveSpeed]);
 
+  const unmountedRef = React.useRef(false);
   React.useEffect(() => {
+    unmountedRef.current = false;
     return () => {
+      unmountedRef.current = true;
       animatingRef.current = false;
       springRef.current?.stop();
     };
@@ -709,6 +712,8 @@ export function useFoldMotion({
       window.addEventListener("pointercancel", onPointerCancel);
 
       return () => {
+        // Unbound while held: no release is coming, so settle here (never after unmount).
+        if (active?.locked === "drag" && !unmountedRef.current) to(restRef.current);
         active = undefined;
         el.removeEventListener("pointerdown", onPointerDown);
         window.removeEventListener("pointermove", onPointerMove);
