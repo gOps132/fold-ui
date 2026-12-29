@@ -119,7 +119,7 @@ function PaletteDrawer({ className, inline }: SwitchProps) {
       event.preventDefault();
       all[(i + all.length) % all.length]?.focus();
     };
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && open) {
       event.preventDefault();
       close(true);
     } else if (event.key === "ArrowDown") go(at + 1);

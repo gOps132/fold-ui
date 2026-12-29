@@ -90,6 +90,7 @@ for (const width of [375, 1280]) {
   const slider = settings.getByLabel("Progress");
   const preview = page.locator(".c-fold[data-selected]");
   // Size the piece up from the 240x240 starter box so rasterized silhouette IoU has full pixel resolution.
+  await openGroup(page, "Paper");
   await settings.getByRole("slider", { name: "Width", exact: true }).fill("480");
   await settings.getByRole("slider", { name: "Height", exact: true }).fill("480");
   await settled(page, 200);

@@ -6,6 +6,15 @@
 
 .d-hero { position: relative; height: calc(100svh - 5.5rem); min-height: 34rem; }
 .d-pleats { position: absolute; inset: 0; width: 100%; cursor: pointer; touch-action: pan-y; }
+/* Until the live sheet is drawn, and if it never is: the same paper, folded, in plain CSS. */
+.d-pleats:not([data-painted]) {
+  border: 0;
+  background-color: var(--fold-back);
+  /* Flat panels with hard edges: the face of each pleat, then the side turned from the light. */
+  background-image: var(--washi), repeating-linear-gradient(100deg,
+    var(--fold-back) 0 3.5rem,
+    color-mix(in srgb, var(--fold-back) 82%, rgb(var(--shade))) 3.5rem 7rem);
+}
 .d-pleats canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; z-index: 4; pointer-events: none; }
 /* The headline is a paper label stuck on the sheet, like the title slip on a bound book. */
 .d-label { position: absolute; z-index: 5; bottom: clamp(1.25rem, 5vh, 3rem); left: max(var(--gutter), 50% - 36rem); max-width: min(33rem, 100% - 2 * var(--gutter)); display: grid; gap: 0.875rem; padding: clamp(1.25rem, 2.4vw, 2rem); background: var(--sheet); box-shadow: 6px 6px 0 rgb(var(--shade) / 0.16); }
@@ -31,6 +40,8 @@
 :root .fold-sheet { background-image: var(--washi); }
 .d-scene { position: relative; }
 .d-face { position: relative; display: grid; min-height: 34rem; align-content: center; justify-items: center; padding: clamp(1.25rem, 4vw, 3.5rem); color: var(--ink); border: 1px solid var(--rule); background-color: var(--sheet); background-image: var(--washi); }
+/* A phone shows the top of a card first, so the card is only as tall as its demos need. */
+@media (max-width: 51.99rem) { .d-face { min-height: 22rem; } }
 .d-face[data-side="back"] { background-color: var(--tint); background-image: var(--washi); border-color: rgb(var(--shade) / 0.22); }
 .d-note { display: grid; gap: 1rem; margin-top: 1.5rem; min-height: 7.5rem; align-content: start; }
 

@@ -14,6 +14,7 @@ export function SiteHeader({ page }: { page: SiteHeaderPage }) {
           </a>
         ) : (
           <Link href="/" prefetch={false} className="d-brand d-m">
+            <span className="d-crease-mark" aria-hidden="true" />
             <span>fold-ui</span>
           </Link>
         )}

@@ -14,6 +14,7 @@ The front page at `/`: hero, header nav, sections, the paper settings list, the 
 - The agent letter stays sealed until pressed, then opens as a modal. Copy puts the prompt on the clipboard and the letter returns sealed; Esc puts it back too.
 - `/sdk#calendar` lands on `/#calendar`.
 - At 375px, no horizontal overflow.
+- At 320px and 375px, scrolled: the name and nav share one line, the docked mark sits beside the name, the headline stays painted, no horizontal overflow.
 - No console errors or page errors.
 - Screenshots: `landing-page-hero.png`, `-docked.png`, `-settings-open.png`, `-or.png`, `-letter-sealed.png`, `-letter-open.png`, `-mobile.png`.
 

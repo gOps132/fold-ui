@@ -111,6 +111,7 @@ for (const width of [375, 1280]) {
     ["Square sheet", "square"],
     ["Letter strip", "strip"],
   ]) {
+    await openGroup(page, "Start");
     await settings.getByRole("button", { name: startLabel, exact: true }).click();
     await settled(page, 250);
 
