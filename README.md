@@ -1,10 +1,35 @@
+<div align="center">
+
 <img src="public/brand/banner.png" alt="A light blue pleated sheet of paper with the word fold folded across it in crimson and white strips" width="100%">
 
-# fold-ui
+<h1>fold-ui</h1>
 
-fold-ui is a set of React components that behave like two-sided paper, and an engine that folds text and SVG from one uncut sheet. Surfaces unfold into view, turn over to show their other side, or pleat shut.
+<p>
+  fold-ui is a set of React components that behave like two-sided paper, and an engine that folds text and SVG from one uncut sheet. Surfaces unfold into view, turn over to show their other side, or pleat shut.
+</p>
 
-[Site](https://fold-ui.cedrake.dev) · [Playground](https://fold-ui.cedrake.dev/playground) · [Docs](docs/components.md)
+<p>
+  <a href="https://github.com/gOps132/fold-ui/graphs/contributors"><img src="https://img.shields.io/github/contributors/gOps132/fold-ui?style=for-the-badge" alt="Contributors"></a>
+  <a href="https://github.com/gOps132/fold-ui/network/members"><img src="https://img.shields.io/github/forks/gOps132/fold-ui?style=for-the-badge" alt="Forks"></a>
+  <a href="https://github.com/gOps132/fold-ui/stargazers"><img src="https://img.shields.io/github/stars/gOps132/fold-ui?style=for-the-badge" alt="Stars"></a>
+  <a href="https://github.com/gOps132/fold-ui/issues"><img src="https://img.shields.io/github/issues/gOps132/fold-ui?style=for-the-badge" alt="Open issues"></a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 16">
+  <img src="https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19">
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 5">
+  <img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
+  <img src="https://img.shields.io/badge/shadcn%2Fui-000000?style=for-the-badge&logo=shadcnui&logoColor=white" alt="shadcn/ui">
+</p>
+
+<p>
+  <a href="https://fold-ui.cedrake.dev">Site</a> ·
+  <a href="https://fold-ui.cedrake.dev/playground">Playground</a> ·
+  <a href="docs/components.md">Docs</a>
+</p>
+
+</div>
 
 ## Install
 
