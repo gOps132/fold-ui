@@ -8,7 +8,7 @@
  */
 import { FillRule, areaD, intersectD, type PathD, type PathsD } from "clipper2-ts";
 import type { Point } from "./geometry";
-import { EM } from "./layout";
+import { EM } from "./units";
 import type { PaintLayer } from "./mesh";
 
 /** A font to draw with, as in CSS. `family` takes a list or a `var(--name)`. */

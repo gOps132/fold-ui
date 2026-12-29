@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { compileChain } from "../registry/fold-ui/lib/fold-ui/origami/chain.ts";
+import { saveFold } from "../registry/fold-ui/lib/fold-ui/origami/save.ts";
+import { chainOfSaved } from "../registry/fold-ui/lib/fold-ui/origami/saved.ts";
+import { createSavedOrigami } from "../registry/fold-ui/lib/fold-ui/origami/saved-origami.ts";
+import { targetsOf } from "../registry/fold-ui/lib/fold-ui/origami/sdk.ts";
+import { svgTarget } from "../registry/fold-ui/lib/fold-ui/origami/morph.ts";
+import { fakeCanvas, fakeClock } from "./fixtures/page.mjs";
+import { HEART, LOGO, RING, STAR, WIDE } from "./fixtures/saved-drawings.mjs";
+
+globalThis.devicePixelRatio ??= 1;
+
+/** What a file holds. */
+const stored = (value) => JSON.parse(JSON.stringify(value));
+
+const CASES = [
+  ["the site logo", LOGO],
+  ["the site logo in its own colours", LOGO, { preserveColors: true }],
+  ["a star", STAR],
+  ["a heart", HEART],
+  ["a ring", RING],
+  ["a chain of two drawings", [STAR, HEART]],
+  ["a drawing from a strip", WIDE, { startShape: "strip" }],
+  ["a retimed drawing", [{ ...svgTarget(STAR), folds: { 0: { start: 0.05, length: 0.3 } } }]],
+];
+
+for (const [name, targets, options = {}] of CASES) {
+  test(`${name} plays from a saved fold as the full engine folds it`, () => {
+    const fold = stored(saveFold(targets, options));
+    for (const surface of ["none", "table"]) {
+      const full = compileChain(targetsOf({ targets, ...options }), { ...options, surface });
+      const saved = chainOfSaved(fold, { surface });
+      assert.equal(saved.maxProgress, full.maxProgress);
+      assert.deepEqual(stored(saved.report), stored(full.report));
+      assert.deepEqual(stored(saved.bounds), stored(full.bounds));
+      assert.deepEqual(stored(saved.moments), stored(full.moments));
+      assert.deepEqual(stored(saved.folds(saved.maxProgress)), stored(full.folds(full.maxProgress)));
+      for (let i = 0; i < 7; i++) {
+        const at = (i / 6) * full.maxProgress;
+        for (const shownOnly of [false, true])
+          assert.deepEqual(
+            stored(saved.evaluate(at, undefined, shownOnly)),
+            stored(full.evaluate(at, undefined, shownOnly)),
+            `${surface}, progress ${at}, shownOnly ${shownOnly}`,
+          );
+      }
+    }
+  });
+}
+
+test("a saved fold says how many paper faces it has", () => {
+  const fold = saveFold(STAR);
+  const { panels } = compileChain(targetsOf({ targets: STAR })).evaluate(1);
+  assert.equal(fold.format, 1);
+  assert.ok(fold.faces > 1 && fold.faces <= panels.length, `${fold.faces} of ${panels.length}`);
+});
+
+test("text, emoji and cut mode are refused", () => {
+  assert.throws(() => saveFold("Hello"), /text and emoji/i);
+  assert.throws(() => saveFold([STAR, "🦊"]), /text and emoji/i);
+  assert.throws(() => saveFold(STAR, { morphMode: "cut" }), /cut/i);
+});
+
+const made = (options = {}) => {
+  const page = fakeCanvas();
+  const time = fakeClock();
+  const fold = createSavedOrigami(page.canvas, {
+    fold: stored(saveFold([STAR, HEART])),
+    clock: time.clock,
+    reducedMotion: () => false,
+    ...options,
+  });
+  return { ...page, ...time, fold };
+};
+
+test("a saved fold is ready at once and plays, reverses, seeks and steps", () => {
+  const steps = [];
+  const { fold, run, calls } = made({ onStep: (n) => steps.push(n) });
+  assert.equal(fold.ready, true);
+  assert.equal(fold.maxProgress, 1);
+  assert.ok(fold.report.steps.length === 1);
+  assert.ok(calls.length > 0, "drawn at once");
+  fold.play();
+  run(400);
+  assert.equal(fold.progress, 1);
+  fold.reverse();
+  run(400);
+  assert.equal(fold.progress, 0);
+  fold.stepTo(1);
+  run(400);
+  assert.equal(fold.progress, 1);
+  fold.seek(0.4);
+  assert.equal(fold.progress, 0.4);
+  assert.equal(fold.animating, false);
+  assert.deepEqual(steps, [0, 1, 0, 1, 0]);
+});
+
+test("update changes playback options and the fold, and destroy gives the canvas back", () => {
+  const { fold, calls, listening } = made({ label: "Star" });
+  calls.length = 0;
+  fold.update({ scene: { paper: "#123456" }, surface: "table" });
+  assert.ok(calls.includes("#123456") || calls.length > 0);
+  fold.update({ fold: stored(saveFold(STAR)), progress: 0.5 });
+  assert.equal(fold.progress, 0.5);
+  assert.equal(fold.ready, true);
+  fold.destroy();
+  assert.equal(listening(), 0);
+});
+
+test("another format version is one clear error that says to save again", () => {
+  const fold = { ...stored(saveFold(STAR)), format: 99 };
+  const page = fakeCanvas();
+  assert.throws(() => createSavedOrigami(page.canvas, { fold }), /format 99.*folds:save|format 99.*save-folds/s);
+  assert.equal(page.calls.length, 0);
+  assert.equal(page.listening(), 0);
+});

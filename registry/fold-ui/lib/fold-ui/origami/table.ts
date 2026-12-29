@@ -6,7 +6,7 @@
  */
 import { answer } from "./answers";
 import { map, type Pose } from "./geometry";
-import type { EvaluatedFrame } from "./morph";
+import type { EvaluatedFrame } from "./program";
 
 /** What the paper is folded on: nothing, or a flat table it lies on and never passes through. */
 export type Surface = "none" | "table";

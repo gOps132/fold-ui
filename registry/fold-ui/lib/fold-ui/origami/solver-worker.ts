@@ -5,7 +5,8 @@
  */
 import { answersOf, type Answer } from "./answers";
 import { Slow, helpedKey, hurried, sweepOf, type Tried } from "./band";
-import { compileChain, type ChainOptions } from "./chain";
+import { compileChain } from "./chain";
+import type { ChainOptions } from "./chain-play";
 import type { Point } from "./geometry";
 import { drawingKey, type Drawing, type FontSpec } from "./glyph";
 import { adoptStandardShapes, type OrigamiTarget, type StandardShapeDef } from "./morph";

@@ -3,8 +3,6 @@ import { type Fade, type Scene } from "./engine";
 import { map, type Pose, type Joint, type Point } from "./geometry";
 import { cssFont, drawText, fontReady, type FontSpec } from "./glyph";
 import {
-  EM,
-  GAP,
   RASTER,
   advance,
   area,
@@ -15,6 +13,7 @@ import {
   traceMask,
   type Layout,
 } from "./layout";
+import { EM, GAP } from "./units";
 import { buildMesh, NORM_SIZE, resolveLayers, type PaintLayer } from "./mesh";
 import { rowStrips } from "./rows";
 import { createMaterial, faceLight, turnedToViewer, type Affine, type Material } from "./material";

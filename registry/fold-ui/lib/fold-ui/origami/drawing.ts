@@ -3,7 +3,7 @@
  * a single sheet has to cover. Pure geometry, no DOM.
  */
 import type { Point } from "./geometry";
-import { EM } from "./layout";
+import { EM } from "./units";
 import { buildMesh, resolveLayers, type PolygonRegion } from "./mesh";
 import { rowStrips } from "./rows";
 import { analyze } from "./skeleton";

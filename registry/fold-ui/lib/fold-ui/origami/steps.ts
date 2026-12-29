@@ -2,9 +2,9 @@
  * Style for each step of a fold. A step names a moment of the fold and the style there, like a CSS
  * keyframe: each setting blends between the steps that set it, and the base style holds both ends.
  */
-import { PLEAT_SHARE } from "./band";
+import { PLEAT_SHARE } from "./band-sheet";
+import { parseColor } from "./color";
 import { schema, type Scene } from "./engine";
-import { parseColor } from "./svg";
 import { MAX_TILT, viewOf, type View } from "./view";
 
 /** The whole sheet lying flat, the sheet pleated into a strip, or a finished figure. */

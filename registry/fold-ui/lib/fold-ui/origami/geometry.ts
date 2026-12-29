@@ -72,3 +72,13 @@ export function hinge(
     (index % 2 ? 1 : -1);
   return rotateAboutEdge(p, joint, theta);
 }
+
+export const ringSignedArea = (ring: Point[]): number => {
+  let sum = 0;
+  for (let i = 0, n = ring.length; i < n; i++) {
+    const [x1, y1] = ring[i];
+    const [x2, y2] = ring[(i + 1) % n];
+    sum += x1 * y2 - x2 * y1;
+  }
+  return sum / 2;
+};

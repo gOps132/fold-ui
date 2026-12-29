@@ -4,7 +4,8 @@
  * background threads, `chainNow` always answers.
  */
 import { ask, learn } from "./answers";
-import { compileChain, type ChainOptions, type CompiledChain } from "./chain";
+import { compileChain } from "./chain";
+import type { ChainOptions, CompiledChain } from "./chain-play";
 import { drawText as drawOnPage, drawingKey, type Drawing } from "./glyph";
 import { flatSheets, lanesOf, wordBoxes } from "./letters";
 import { listStandardShapes, resolveTarget, type OrigamiTarget } from "./morph";

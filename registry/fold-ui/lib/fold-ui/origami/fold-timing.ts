@@ -1,5 +1,5 @@
-import { BandSheet, PLEAT_SHARE } from "./band";
-import type { FoldProgram } from "./morph";
+import { BandSheet, PLEAT_SHARE } from "./band-sheet";
+import type { FoldProgram } from "./program";
 import type { Joint, Point } from "./geometry";
 
 /** When one fold happens, as shares of the whole fold: 0 is the flat sheet, 1 the finished figure. */

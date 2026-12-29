@@ -18,20 +18,9 @@ import {
   type Pose,
 } from "./geometry";
 import { analyze } from "./skeleton";
-import {
-  CAP,
-  UNIT,
-  stripFromRoute,
-  type Print,
-  type Strip,
-  type StripGlyph,
-} from "./strip";
-
-/** Cap height in layout units; one strip is a fifth of it, as in the designed font. */
-export const EM = 100;
-export const STRIP = (EM / CAP) * UNIT;
-/** Space between strips at progress 0, and between glyphs. */
-export const GAP = 12;
+import { stripFromRoute, type Print, type Strip, type StripGlyph } from "./strip";
+import { GAP, STRIP, EM } from "./units";
+export { GAP, STRIP, EM } from "./units";
 /** How glyphs without a designed route are rasterized before skeletonizing. */
 export const RASTER = {
   size: 160,
