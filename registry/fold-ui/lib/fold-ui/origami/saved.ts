@@ -17,7 +17,7 @@ import {
   type SheetFacts,
   type StandardShapeId,
 } from "./program";
-import type { Surface } from "./table";
+import { LEAN_COUNT, PATH_LENGTH, type Surface } from "./table";
 
 /** Changes whenever the saved data means something else. */
 export const SAVED_FOLD_FORMAT = 1;
@@ -77,17 +77,52 @@ function reviveSheet(saved: SavedSheet): CreaseSheet {
   return describeSheet(poly, sheet, saved);
 }
 
-/** The same answer for every saved fold this player cannot read. */
-export function checkFormat(fold: SavedFold): void {
-  if (fold?.format === SAVED_FOLD_FORMAT) return;
-  throw new Error(
-    `This saved fold has format ${fold?.format}, and this player reads format ${SAVED_FOLD_FORMAT}. ` +
-      "Run the save command again (pnpm folds:save, or node scripts/save-folds.mjs).",
-  );
+const AGAIN = "Run the save command again (pnpm folds:save, or node scripts/save-folds.mjs).";
+
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object";
+const isList = (value: unknown, length: number) => Array.isArray(value) && value.length === length;
+const isBox = (value: unknown) => isList(value, 4) && (value as unknown[]).every(Number.isFinite);
+const isPhase = (phase: unknown) =>
+  isObject(phase) && isObject(phase.sheet) && ["rebuild", "flat", "plain", "band"].some((kind) => kind in (phase.sheet as object));
+const isProgram = (program: unknown) =>
+  isObject(program) &&
+  isBox(program.bounds) &&
+  Array.isArray(program.warnings) &&
+  Array.isArray(program.phases) &&
+  program.phases.length > 0 &&
+  program.phases.every(isPhase);
+const isPath = (path: unknown) =>
+  isList(path, PATH_LENGTH) &&
+  (path as unknown[]).every((i) => Number.isInteger(i) && (i as number) >= 0 && (i as number) < LEAN_COUNT);
+
+/** What is wrong with the shape of a file of this format, or undefined. It does not look at the paper. */
+function damage(fold: SavedFold): string | undefined {
+  if (!Number.isFinite(fold.faces)) return "faces";
+  if (typeof fold.start !== "string") return "start";
+  if (!Array.isArray(fold.polygon) || fold.polygon.length < 3) return "polygon";
+  if (!isBox(fold.bounds)) return "bounds";
+  const { programs } = fold;
+  if (!Array.isArray(programs) || !programs.length || !programs.every(isProgram)) return "programs";
+  for (const key of ["labels", "isStart", "timing", "leans"] as const) if (!isList(fold[key], programs.length)) return key;
+  if (!isList(fold.steps, programs.length - 1) || !fold.steps.every(isObject)) return "steps";
+  if (!fold.leans.every(isPath)) return "leans";
+}
+
+/**
+ * Throws the one error for a saved fold this player cannot read: another format, or a file that
+ * is not whole. Call it before touching the page.
+ */
+export function checkFold(fold: SavedFold): void {
+  if (fold?.format !== SAVED_FOLD_FORMAT)
+    throw new Error(
+      `This saved fold has format ${fold?.format}, and this player reads format ${SAVED_FOLD_FORMAT}. ${AGAIN}`,
+    );
+  const part = damage(fold);
+  if (part) throw new Error(`This saved fold is damaged: its \`${part}\` cannot be read. ${AGAIN}`);
 }
 
 export function chainOfSaved(fold: SavedFold, { surface }: { surface?: Surface } = {}): CompiledChain {
-  checkFormat(fold);
+  checkFold(fold);
   const programs = (fold.programs as SavedProgram[]).map((program): FoldProgram => ({
     ...program,
     phases: program.phases.map((phase) => ({ ...phase, sheet: reviveSheet(phase.sheet) })),

@@ -158,3 +158,31 @@ for (const [name, damage] of [
     ctrl.destroy();
   });
 }
+
+const DAMAGED = [
+  ["nothing but its format", () => ({ format: 1 })],
+  ["no leans", ({ leans: _, ...fold }) => fold],
+  ["a lean that is no direction", (fold) => ((fold.leans[1][7] = 1002), fold)],
+  ["a negative lean", (fold) => ((fold.leans[1][7] = -1), fold)],
+  ["a short lean path", (fold) => (fold.leans[1].pop(), fold)],
+  ["a leans list that is short", (fold) => (fold.leans.pop(), fold)],
+  ["a label too few", (fold) => (fold.labels.pop(), fold)],
+  ["a step too many", (fold) => (fold.steps.push(fold.steps[0]), fold)],
+  ["no programs", (fold) => ({ ...fold, programs: [], labels: [], isStart: [], timing: [], leans: [], steps: [] })],
+  ["a program without phases", (fold) => ((fold.programs[1].phases = []), fold)],
+  ["a phase without its paper", (fold) => (delete fold.programs[1].phases[0].sheet, fold)],
+  ["no bounds", ({ bounds: _, ...fold }) => fold],
+];
+
+for (const [what, damage] of DAMAGED) {
+  test(`a file with ${what} is one clear error that says to save again`, () => {
+    const fold = damage(stored(saveFold(STAR)));
+    const page = fakeCanvas();
+    assert.throws(
+      () => createSavedOrigami(page.canvas, { fold, surface: "table" }),
+      (error) => error.constructor === Error && /damaged/.test(error.message) && /folds:save.*save-folds/s.test(error.message),
+    );
+    assert.equal(page.calls.length, 0);
+    assert.equal(page.listening(), 0);
+  });
+}

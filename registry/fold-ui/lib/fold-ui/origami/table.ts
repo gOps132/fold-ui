@@ -56,7 +56,15 @@ const UP: Vector = [0, 0, 1];
 const DOWN: Vector = [0, 0, -1];
 
 let sphere: Vector[] | undefined;
-/** The leans to choose from, both flat ones included. A path through them is kept as their numbers. */
+/** How many leans a path holds, and how many there are to choose from. */
+export const PATH_LENGTH = MOMENTS + 1;
+export const LEAN_COUNT = LEANS + 2;
+
+/**
+ * The leans to choose from, both flat ones included. A path through them is kept as their numbers,
+ * in saved folds too: changing which leans there are, their order, or how many a path holds
+ * (`MOMENTS`) requires a new `SAVED_FOLD_FORMAT`.
+ */
 function directions() {
   if (sphere) return sphere;
   const golden = Math.PI * (3 - Math.sqrt(5));

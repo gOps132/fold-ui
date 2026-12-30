@@ -183,20 +183,32 @@ export function useStageController<Options extends PlaybackOptions>(
   create: (canvas: HTMLCanvasElement, options: Options) => OrigamiController<Options>,
   /** False leaves the canvas alone, and the fallback drawing in view. */
   enabled = true,
+  /** Takes over what creating or updating the controller throws. Without it, that is thrown on. */
+  onError?: (error: unknown) => void,
 ) {
   const canvasRef = React.useRef<HTMLCanvasElement>(null);
   const ctrlRef = React.useRef<OrigamiController<Options> | null>(null);
   const { setReady, startedAtRef } = stage;
+  const guarded = (act: () => void) => {
+    try {
+      act();
+    } catch (error) {
+      if (!onError) throw error;
+      setReady(false);
+      onError(error);
+    }
+  };
 
   React.useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !enabled) return;
     startedAtRef.current = performance.now();
-    const ctrl = create(canvas, options);
-    ctrlRef.current = ctrl;
-    if (ctrl.ready) setReady(true);
+    guarded(() => {
+      ctrlRef.current = create(canvas, options);
+      if (ctrlRef.current.ready) setReady(true);
+    });
     return () => {
-      ctrl.destroy();
+      ctrlRef.current?.destroy();
       ctrlRef.current = null;
       setReady(false);
     };
@@ -205,7 +217,9 @@ export function useStageController<Options extends PlaybackOptions>(
   }, [enabled]);
 
   React.useEffect(() => {
-    if (enabled) ctrlRef.current?.update(options);
+    if (enabled) guarded(() => ctrlRef.current?.update(options));
+    // A new `onError` or `guarded` alone is nothing to update.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options, enabled]);
 
   React.useImperativeHandle(

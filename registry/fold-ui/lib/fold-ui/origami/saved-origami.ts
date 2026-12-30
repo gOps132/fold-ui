@@ -3,7 +3,7 @@
  * same controller as `createOrigami`, without the solver.
  */
 import { controlOrigami, type OrigamiController, type PlaybackOptions } from "./controller";
-import { chainOfSaved, checkFormat, type SavedFold } from "./saved";
+import { chainOfSaved, checkFold, type SavedFold } from "./saved";
 
 export type { SavedFold } from "./saved";
 export type { OrigamiController } from "./controller";
@@ -18,7 +18,7 @@ export function createSavedOrigami(
   initial: SavedOrigamiOptions,
 ): OrigamiController<SavedOrigamiOptions> {
   // Said before anything touches the canvas, so that whatever was there stays.
-  checkFormat(initial.fold);
+  checkFold(initial.fold);
   return controlOrigami(canvas, initial, {
     compiled: ["fold", "surface"],
     now: (options) => chainOfSaved(options.fold, { surface: options.surface ?? "none" }),

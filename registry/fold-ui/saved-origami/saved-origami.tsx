@@ -8,7 +8,7 @@ import {
   type OrigamiStageHandle,
   type OrigamiStageProps,
 } from "@/registry/fold-ui/lib/fold-ui/origami-stage";
-import { checkFormat } from "@/registry/fold-ui/lib/fold-ui/origami/saved";
+import { checkFold } from "@/registry/fold-ui/lib/fold-ui/origami/saved";
 import {
   createSavedOrigami,
   type SavedFold,
@@ -26,7 +26,7 @@ export type SavedOrigamiProps = OrigamiStageProps & {
 
 const problemWith = (fold: SavedFold) => {
   try {
-    checkFormat(fold);
+    checkFold(fold);
   } catch (error) {
     return error;
   }
@@ -34,18 +34,32 @@ const problemWith = (fold: SavedFold) => {
 
 /**
  * `<SavedOrigami>`: plays a fold that was worked out ahead of time, with the props of
- * `<OrigamiFigure>` and without the solver. A fold this player cannot read is reported once and
- * leaves the fallback drawing in place.
+ * `<OrigamiFigure>` and without the solver. A fold this player cannot read or draw is reported
+ * once and leaves the fallback drawing in view.
  */
 export const SavedOrigami = React.forwardRef<SavedOrigamiHandle, SavedOrigamiProps>(
   function SavedOrigami({ fold, themed = false, ...props }, ref) {
     const stage = useStageOptions(props, themed);
-    const problem = React.useMemo(() => problemWith(fold), [fold]);
-    React.useEffect(() => {
-      if (problem) console.error(problem);
-    }, [problem]);
+    /** What the player threw for a fold that passed the check. */
+    const [failed, setFailed] = React.useState<{ fold: SavedFold; error: unknown }>();
+    const unreadable = React.useMemo(() => problemWith(fold), [fold]);
+    const problem = unreadable ?? (failed?.fold === fold ? failed.error : undefined);
+    const logged = React.useRef<unknown>(undefined);
     const options = React.useMemo<SavedOrigamiOptions>(() => ({ ...stage.options, fold }), [stage.options, fold]);
-    const canvasRef = useStageController(ref, options, stage, createSavedOrigami, !problem);
+    const canvasRef = useStageController(ref, options, stage, createSavedOrigami, !problem, (error) =>
+      setFailed({ fold, error }),
+    );
+    React.useEffect(() => {
+      if (!problem) return;
+      // The player is gone by now; what it drew would show through the fallback.
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext("2d");
+      ctx?.setTransform(1, 0, 0, 1, 0, 0);
+      ctx?.clearRect(0, 0, canvas!.width, canvas!.height);
+      if (logged.current === problem) return;
+      logged.current = problem;
+      console.error(problem);
+    }, [problem, canvasRef]);
 
     return (
       <OrigamiStage
