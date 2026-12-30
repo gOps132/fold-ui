@@ -74,6 +74,16 @@ test("text, emoji and cut mode are refused", () => {
   assert.throws(() => saveFold(STAR, { morphMode: "cut" }), /cut/i);
 });
 
+test("an empty list is refused: there is nothing to play", () => {
+  assert.throws(() => saveFold([]), /at least one/i);
+});
+
+test("a single drawing keeps its label, as the full engine resolves it", () => {
+  assert.deepEqual(saveFold([{ ...svgTarget(STAR), label: "MyStar" }]).labels, ["MyStar"]);
+  assert.deepEqual(saveFold([svgTarget(STAR)]).labels, ["Shape 1"]);
+  assert.deepEqual(saveFold([{ type: "standard", shape: "square" }]).labels, ["Square"]);
+});
+
 const made = (options = {}) => {
   const page = fakeCanvas();
   const time = fakeClock();

@@ -82,6 +82,10 @@ const unionBox = (
   Math.max(a[3], b[3]),
 ];
 
+/** What a chain calls its `i`th target. */
+export const labelOf = (t: OrigamiTarget, i: number) =>
+  t.label ?? (t.type === "text" ? t.text : t.type === "standard" ? getStandardShape(t.shape).label : `Shape ${i + 1}`);
+
 /** Everything fold mode has to solve. `foldChain` turns it into a chain. */
 export function solveFolds(targets: readonly OrigamiTarget[], options: ChainOptions = {}): SolvedFolds {
   const def = getStandardShape(options.startShape ?? "square");
@@ -97,7 +101,7 @@ export function solveFolds(targets: readonly OrigamiTarget[], options: ChainOpti
   const programs = targets.map(({ folds: _, ...t }) =>
     compileFromStandardStart(t, { ...options, startShape: def.id, morphMode: "fold" }),
   );
-  const resolvedLabels = targets.map((t, i) => t.label ?? (t.type === "text" ? t.text : t.type === "standard" ? getStandardShape(t.shape).label : `Shape ${i + 1}`));
+  const resolvedLabels = targets.map(labelOf);
 
   for (const prog of programs) {
     globalBounds = unionBox(globalBounds, prog.bounds);
