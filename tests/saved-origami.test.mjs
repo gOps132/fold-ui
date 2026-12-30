@@ -171,7 +171,7 @@ for (const [name, damage] of [
 
 const DAMAGED = [
   ["nothing but its format", () => ({ format: 1 })],
-  ["no leans", ({ leans: _, ...fold }) => fold],
+  ["no leans", (fold) => (delete fold.leans, fold)],
   ["a lean that is no direction", (fold) => ((fold.leans[1][7] = 1002), fold)],
   ["a negative lean", (fold) => ((fold.leans[1][7] = -1), fold)],
   ["a short lean path", (fold) => (fold.leans[1].pop(), fold)],
@@ -181,7 +181,7 @@ const DAMAGED = [
   ["no programs", (fold) => ({ ...fold, programs: [], labels: [], isStart: [], timing: [], leans: [], steps: [] })],
   ["a program without phases", (fold) => ((fold.programs[1].phases = []), fold)],
   ["a phase without its paper", (fold) => (delete fold.programs[1].phases[0].sheet, fold)],
-  ["no bounds", ({ bounds: _, ...fold }) => fold],
+  ["no bounds", (fold) => (delete fold.bounds, fold)],
 ];
 
 for (const [what, damage] of DAMAGED) {
