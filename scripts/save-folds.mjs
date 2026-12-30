@@ -20,8 +20,12 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
 const LIBRARIES = ["lib", "src/lib", "registry/fold-ui/lib"].map((dir) => join(ROOT, dir, "fold-ui/origami/save.ts"));
 
+let typeScriptLoads = false;
+
 /** Lets Node 22 load the solver's TypeScript, with imports that name no extension. */
 function loadTypeScript() {
+  if (typeScriptLoads) return;
+  typeScriptLoads = true;
   const found = (base) =>
     ["", ".ts", ".tsx", "/index.ts"].map((end) => base + end).find((file) => /\.tsx?$/.test(file) && existsSync(file));
   nodeModule.registerHooks({
@@ -49,7 +53,11 @@ async function solver() {
   return (await import(pathToFileURL(entry).href)).saveFold;
 }
 
-function sourceOf({ name, svg, text }, dir) {
+function sourceOf(entry, dir) {
+  if (typeof entry !== "object" || !entry) {
+    throw new Error(`Every entry must be an object like { "name", "svg" }, not ${JSON.stringify(entry)}.`);
+  }
+  const { name, svg, text } = entry;
   if (typeof name !== "string" || !/^[\w-][\w.-]*$/.test(name)) {
     throw new Error(`Every entry needs a "name" that can be a file name, not ${JSON.stringify(name)}.`);
   }

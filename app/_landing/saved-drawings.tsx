@@ -5,7 +5,6 @@
  * The page imports this module only once they come near the screen.
  */
 import * as React from "react";
-import type { SavedFold } from "@/registry/fold-ui/lib/fold-ui/origami/saved-origami";
 import { SavedOrigami, type SavedOrigamiProps } from "@/registry/fold-ui/saved-origami/saved-origami";
 import heart from "./folds/heart.fold.json" with { type: "json" };
 import star from "./folds/star.fold.json" with { type: "json" };
@@ -21,7 +20,7 @@ function Paper(props: Omit<SavedOrigamiProps, "themed" | "onProgress">) {
 }
 
 export function Heart({ label, style }: { label: string; style: React.CSSProperties }) {
-  return <Paper fold={heart as unknown as SavedFold} label={label} surface="none" autoplay style={style} />;
+  return <Paper fold={heart} label={label} surface="none" autoplay style={style} />;
 }
 
 const STAR_STEPS = [
@@ -30,5 +29,5 @@ const STAR_STEPS = [
 ] as const;
 
 export function ScrollStar() {
-  return <Paper fold={star as unknown as SavedFold} label="Star" scroll="[data-scroll-track]" steps={STAR_STEPS} />;
+  return <Paper fold={star} label="Star" scroll="[data-scroll-track]" steps={STAR_STEPS} />;
 }

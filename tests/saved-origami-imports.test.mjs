@@ -58,3 +58,10 @@ test("the saved-origami registry item installs no solver file and no solver pack
   assert.deepEqual(SOLVING.filter((file) => listed.includes(file)), []);
   assert.deepEqual(["clipper2-ts", "earcut"].filter((name) => item.dependencies.includes(name)), []);
 });
+
+test("the save-folds registry item installs nothing of the browser player", () => {
+  const item = JSON.parse(readFileSync("registry.json", "utf8")).items.find((i) => i.name === "save-folds");
+  const listed = item.files.map((file) => file.path);
+  const browser = ["sdk", "controller", "css-style", "orbit", "scroll", "solver", "solver-worker"];
+  assert.deepEqual(browser.filter((name) => listed.includes(`${ORIGAMI}/${name}.ts`)), []);
+});

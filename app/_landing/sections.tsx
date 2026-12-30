@@ -288,7 +288,7 @@ export function StyleScreen() {
               {i < mountedHearts && (drawings ? (
                 <drawings.Heart label={`Heart, ${name.toLowerCase()}`} style={style as React.CSSProperties} />
               ) : (
-                <svg viewBox="0 0 24 24" className="h-full w-full" fill="var(--fold-face)" style={style as React.CSSProperties}><path d={HEART_PATH} /></svg>
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-full w-full" fill="var(--fold-face)" style={style as React.CSSProperties}><path d={HEART_PATH} /></svg>
               ))}
             </div>
             <h3 className="d-m">{name}</h3>
@@ -323,7 +323,7 @@ export function ScrollFold() {
             {visits > 0 && (drawings ? (
               <drawings.ScrollStar />
             ) : (
-              <svg viewBox="0 0 100 100" className="h-full w-full" fill="var(--fold-face)"><path d={STAR_PATH} /></svg>
+              <svg aria-hidden="true" viewBox="0 0 100 100" className="h-full w-full" fill="var(--fold-face)"><path d={STAR_PATH} /></svg>
             ))}
           </div>
         </div>

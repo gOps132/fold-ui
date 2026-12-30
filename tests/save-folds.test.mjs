@@ -52,6 +52,8 @@ test("warns about a drawing with more than 10,000 paper faces", async (t) => {
 });
 
 for (const [what, entry, reason] of [
+  ["an entry that is a file name", "star.svg", /Every entry must be an object/],
+  ["an empty entry", null, /Every entry must be an object/],
   ["text", { name: "word", text: "Hello" }, /Text and emoji cannot be saved/],
   ["something that is not an SVG", { name: "word", svg: "Hello" }, /Text and emoji cannot be saved/],
   ["cut mode", { name: "cut", svg: STAR, options: { morphMode: "cut" } }, /Cut mode cannot be saved/],

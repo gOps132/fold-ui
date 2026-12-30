@@ -25,6 +25,8 @@ import {
   normalizeRegionsToBox,
   resolveTarget,
   standardTarget,
+  svgTarget,
+  textTarget,
   type OrigamiTarget,
 } from "./morph";
 import { manyColours, outlineOf, placed as movedTo, placement, printed } from "./print";
@@ -36,6 +38,7 @@ import {
   type CreaseSheet,
   type EvaluatedFrame,
   type SheetLook,
+  type StandardShapeId,
 } from "./program";
 import { type Print } from "./prints";
 import { compileLetters } from "./letters";
@@ -81,6 +84,25 @@ const unionBox = (
   Math.max(a[2], b[2]),
   Math.max(a[3], b[3]),
 ];
+
+/** A shape to fold: SVG markup, text, or a target with its own settings. */
+export type FoldInput = string | OrigamiTarget;
+
+const targetOf = (input: FoldInput): OrigamiTarget =>
+  typeof input !== "string" ? input : /^\s*</.test(input) ? svgTarget(input) : textTarget(input);
+
+/** The chain some targets describe: a single shape folds from the start sheet. */
+export function targetsOf({
+  targets,
+  startShape = "square",
+}: {
+  targets: FoldInput | readonly FoldInput[];
+  startShape?: StandardShapeId;
+}) {
+  return Array.isArray(targets)
+    ? (targets as readonly FoldInput[]).map(targetOf)
+    : [standardTarget(startShape), targetOf(targets as FoldInput)];
+}
 
 /** What a chain calls its `i`th target. */
 export const labelOf = (t: OrigamiTarget, i: number) =>

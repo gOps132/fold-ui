@@ -427,7 +427,7 @@ import star from "./folds/star.fold.json";
 
 It takes the props of `OrigamiFigure`, without `targets` and `startShape`, including `fallbackSvg`. With `themed`, the CSS `--fold-*` properties set the look, as they do for `<fold-origami>`.
 
-Without React, `createSavedOrigami(canvas, { fold: star })` from `lib/fold-ui/origami/saved-origami` returns the same controller as `createOrigami`, and takes the options that affect playback: `surface`, `preset`, `scene`, `steps`, `view`, `orbit`, `scroll`, `progress`, `start`, `mark`, `themed` and the callbacks.
+Without React, `createSavedOrigami(canvas, { fold: star })` from `lib/fold-ui/origami/saved-origami` returns the same controller as `createOrigami`, and takes the options that affect playback: `surface`, `preset`, `scene`, `steps`, `view`, `orbit`, `scroll`, `progress`, `start`, `mark`, `themed`, `autoplay`, `label` and the callbacks.
 
 Limits:
 

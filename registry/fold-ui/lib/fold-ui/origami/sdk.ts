@@ -2,19 +2,17 @@
  * Folds paper on any canvas, without a framework: `createOrigami(canvas, options)`. The React
  * components and `<fold-origami>` are thin layers on it.
  */
+import { targetsOf, type FoldInput } from "./chain";
 import type { ChainOptions } from "./chain-play";
 import { controlOrigami, type OrigamiController as Controller, type PlaybackOptions } from "./controller";
 import type { MorphMode } from "./engine";
 import { fontReady, loadFont } from "./glyph";
-import { standardTarget, svgTarget, textTarget, type OrigamiTarget } from "./morph";
 import type { StandardShapeId } from "./program";
 import { chainLater, chainNow, flatChain } from "./solver";
 import type { SvgOptions } from "./svg";
 
+export { targetsOf, type FoldInput } from "./chain";
 export { optimize, type OptimizeOptions } from "./solver";
-
-/** A shape to fold: SVG markup, text, or a target with its own settings. */
-export type FoldInput = string | OrigamiTarget;
 
 export type OrigamiOptions = {
   /** One shape folds from the start sheet. A list folds from each into the next, beginning at the first. */
@@ -34,16 +32,6 @@ export type OrigamiController = Controller<OrigamiOptions>;
 const COMPILED = [
   "targets", "startShape", "morphMode", "surface", "fidelity", "preserveColors",
 ] as const satisfies readonly (keyof OrigamiOptions)[];
-
-const targetOf = (input: FoldInput): OrigamiTarget =>
-  typeof input !== "string" ? input : /^\s*</.test(input) ? svgTarget(input) : textTarget(input);
-
-/** The chain some options describe: a single shape folds from the start sheet. */
-export function targetsOf({ targets, startShape = "square" }: Pick<OrigamiOptions, "targets" | "startShape">) {
-  return Array.isArray(targets)
-    ? (targets as readonly FoldInput[]).map(targetOf)
-    : [standardTarget(startShape), targetOf(targets as FoldInput)];
-}
 
 const chainOptions = (options: OrigamiOptions): ChainOptions => ({
   startShape: options.startShape ?? "square",
