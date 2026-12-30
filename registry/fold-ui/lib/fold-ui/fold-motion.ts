@@ -480,6 +480,10 @@ export function useFoldMotion({
   const rangeRef = React.useRef<readonly [number, number]>(range ?? [0, 1]);
   const targetRef = React.useRef<number | null>(null);
   const animatingRef = React.useRef<boolean>(false);
+  // Where the fold belongs when no finger is on it: what `to()` or `seek()` last asked for,
+  // or where `stop()` halted a `to()` animation.
+  const restRef = React.useRef<number>(initial);
+  const springRef = React.useRef<SpringValue | null>(null);
 
   React.useLayoutEffect(() => {
     onFrameRef.current = onFrame;
@@ -489,9 +493,9 @@ export function useFoldMotion({
     elementRefRef.current = elementRef;
     hasRangeRef.current = range !== undefined;
     rangeRef.current = range ?? [0, 1];
+    // Until the spring exists the fold shows `initial`, so that is where it rests.
+    if (!springRef.current) restRef.current = initial;
   });
-
-  const springRef = React.useRef<SpringValue | null>(null);
 
   const resolveSpeed = React.useCallback(() => {
     if (speedRef.current !== undefined) return clampSpeed(speedRef.current);
@@ -520,6 +524,15 @@ export function useFoldMotion({
     return springRef.current;
   }, [initial, resolveSpeed]);
 
+  // Set in the layout phase: callers may unbind from layout or ref cleanups, which run before effect cleanups.
+  const unmountedRef = React.useRef(false);
+  React.useLayoutEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+    };
+  }, []);
+
   React.useEffect(() => {
     return () => {
       animatingRef.current = false;
@@ -533,6 +546,7 @@ export function useFoldMotion({
         ? Math.min(rangeRef.current[1], Math.max(rangeRef.current[0], target))
         : clamp01(target);
       targetRef.current = clamped;
+      restRef.current = clamped;
       animatingRef.current = true;
       const s = ensureSpring();
       if (prefersReducedMotion()) {
@@ -551,7 +565,8 @@ export function useFoldMotion({
     [ensureSpring, resolveSpeed],
   );
 
-  const seek = React.useCallback(
+  // A drag moves the fold without changing where it belongs; `seek()` changes both.
+  const follow = React.useCallback(
     (value: number) => {
       animatingRef.current = false;
       targetRef.current = null;
@@ -561,14 +576,25 @@ export function useFoldMotion({
     [ensureSpring],
   );
 
+  const seek = React.useCallback(
+    (value: number) => {
+      restRef.current = value;
+      follow(value);
+    },
+    [follow],
+  );
+
   const get = React.useCallback(() => {
     return springRef.current ? springRef.current.get() : initial;
   }, [initial]);
 
   const stop = React.useCallback(() => {
+    const wasAnimating = animatingRef.current;
     animatingRef.current = false;
     targetRef.current = null;
     springRef.current?.stop();
+    // A held fold is wherever the finger is, which is not where it belongs.
+    if (wasAnimating) restRef.current = springRef.current?.get() ?? restRef.current;
   }, []);
 
   const bindDrag = React.useCallback(
@@ -654,7 +680,7 @@ export function useFoldMotion({
         while (active.samples.length > 2 && active.samples[0] && e.timeStamp - active.samples[0][0] > 100) {
           active.samples.shift();
         }
-        seek(shown);
+        follow(shown);
       };
 
       const finish = (e: PointerEvent, cancelled: boolean) => {
@@ -668,6 +694,12 @@ export function useFoldMotion({
           if (!cancelled && e.timeStamp - gesture.startTime < 300) {
             options.onTap?.();
           }
+          return;
+        }
+
+        // The browser took the pointer away, so the person never chose a side.
+        if (cancelled) {
+          to(restRef.current);
           return;
         }
 
@@ -690,6 +722,8 @@ export function useFoldMotion({
       window.addEventListener("pointercancel", onPointerCancel);
 
       return () => {
+        // Unbound while held: no release is coming, so settle here (never after unmount).
+        if (active?.locked === "drag" && !unmountedRef.current) to(restRef.current);
         active = undefined;
         el.removeEventListener("pointerdown", onPointerDown);
         window.removeEventListener("pointermove", onPointerMove);
@@ -697,7 +731,7 @@ export function useFoldMotion({
         window.removeEventListener("pointercancel", onPointerCancel);
       };
     },
-    [ensureSpring, get, seek, to],
+    [ensureSpring, follow, get, to],
   );
 
   const bindScroll = React.useCallback(

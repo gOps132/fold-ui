@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { React, cleanup, render, wait } from "./helpers/dom.mjs";
+import { React, cleanup, flush, pointer, render, wait, window } from "./helpers/dom.mjs";
 import {
   clampSpeed,
   computeDragProgress,
@@ -235,4 +235,331 @@ test("useFoldMotion without range keeps b44c2c2 settle behavior (0 and 1 only)",
   handle.to(1);
   await wait(350);
   assert.deepEqual(settled, [0, 1], "non-range caller fires onSettle at 1");
+});
+
+/** Press on `el` and drag it along x by `dx` pixels, without letting go. */
+async function hold(el, dx) {
+  await pointer(el, "pointerdown", { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  await pointer(window, "pointermove", { pointerId: 1, clientX: dx, clientY: 0 });
+}
+/** Let go after a pause, so the release is judged by position and not as a flick. */
+async function letGo(type = "pointerup") {
+  await wait(90);
+  await pointer(window, type, { pointerId: 1 });
+}
+
+/** A bare element bound to the driver with a 100px span. */
+async function driver(initial = 0) {
+  const seen = { commits: [], taps: 0 };
+  let handle;
+  let el;
+  let setInitial;
+  function Probe() {
+    const [start, setStart] = React.useState(initial);
+    setInitial = (value) => flush(() => setStart(value));
+    handle = useFoldMotion({ initial: start, speed: 4, onFrame: () => {} });
+    const ref = React.useRef(null);
+    const { bindDrag } = handle;
+    React.useEffect(() => {
+      el = ref.current;
+      return bindDrag(ref.current, {
+        span: 100,
+        onCommit: (target) => seen.commits.push(target),
+        onTap: () => seen.taps++,
+      });
+    }, [bindDrag]);
+    return React.createElement("div", { ref });
+  }
+  await render(React.createElement(Probe));
+  return { seen, el, handle, setInitial: (value) => setInitial(value), latest: () => handle };
+}
+
+for (const [side, dx] of [[0, 90], [1, -90]]) {
+  test(`a cancelled drag springs back to ${side} without committing`, async () => {
+    const { seen, el, handle } = await driver(side);
+    await hold(el, dx);
+    assert.ok(Math.abs(handle.get() - side) > 0.8, "the drag moved past the midpoint");
+    await letGo("pointercancel");
+    await wait(350);
+    assert.equal(handle.get(), side);
+    assert.deepEqual(seen, { commits: [], taps: 0 });
+  });
+}
+
+test("a cancelled drag returns to the side the fold was already heading to", async () => {
+  const { seen, el, handle } = await driver(0);
+  handle.to(1);
+  await hold(el, -90);
+  await letGo("pointercancel");
+  await wait(350);
+  assert.equal(handle.get(), 1);
+  assert.deepEqual(seen.commits, []);
+});
+
+test("a cancelled press is not a tap, and a normal release still commits", async () => {
+  const { seen, el, handle } = await driver(0);
+  await pointer(el, "pointerdown", { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  await pointer(window, "pointercancel", { pointerId: 1 });
+  assert.deepEqual(seen, { commits: [], taps: 0 });
+
+  await hold(el, 90);
+  await letGo();
+  await wait(350);
+  assert.equal(handle.get(), 1);
+  assert.deepEqual(seen.commits, [1]);
+});
+
+// The two draggable creases: how to drag each one past its midpoint, and where it is.
+const creases = {
+  hinge: {
+    props: { mode: "hinge", edge: "left", open: false },
+    callback: "onOpenChange",
+    // Rests closed; a left hinge opens by dragging right.
+    at: (box) => box.querySelector("[data-fold-mode]").style.width,
+    rest: "0px",
+  },
+  turn: {
+    props: { mode: "turn", flipped: false },
+    callback: "onFlippedChange",
+    at: (box) => box.querySelector(".fold-turn-leaf").style.transform,
+    rest: "",
+  },
+};
+
+/** A crease whose callback is a new inline function on every render. */
+async function crease(kind) {
+  const { props, callback, at, rest: resting } = creases[kind];
+  const calls = [];
+  let update;
+  function Harness() {
+    const [extra, setExtra] = React.useState({ generation: 0, draggable: true, mounted: true });
+    update = (patch) => flush(() => setExtra((e) => ({ ...e, ...patch })));
+    const { generation, mounted, ...rest } = extra;
+    if (!mounted) return null;
+    return React.createElement(
+      Crease,
+      { speed: 4, ...props, ...rest, [callback]: (value) => calls.push([generation, value]) },
+      React.createElement("div", { "data-test-width": "100" }, "Body"),
+    );
+  }
+  const box = await render(React.createElement(Harness));
+  const el = box.querySelector("[data-fold-mode]");
+  return { el, calls, rest: resting, where: () => at(box), update: (patch) => update(patch) };
+}
+
+for (const kind of ["hinge", "turn"]) {
+  test(`${kind}: a re-render during a drag keeps it going and the release calls the latest callback`, async () => {
+    const c = await crease(kind);
+    await hold(c.el, 40);
+    await c.update({ generation: 1 });
+    await pointer(window, "pointermove", { pointerId: 1, clientX: 90, clientY: 0 });
+    await letGo();
+    assert.deepEqual(c.calls, [[1, true]]);
+  });
+
+  test(`${kind}: turning draggable off while held settles the fold without committing`, async () => {
+    const c = await crease(kind);
+    await hold(c.el, 90);
+    assert.notEqual(c.where(), c.rest);
+    await c.update({ draggable: false });
+    await wait(350);
+    assert.equal(c.where(), c.rest);
+    await letGo();
+    assert.deepEqual(c.calls, []);
+  });
+
+  test(`${kind}: unmounting while held leaves no animation or listener running`, async () => {
+    const listening = new Set();
+    const { addEventListener, removeEventListener } = window;
+    const raf = globalThis.requestAnimationFrame;
+    let frames = 0;
+    window.addEventListener = (type, fn, o) => { listening.add(fn); addEventListener.call(window, type, fn, o); };
+    window.removeEventListener = (type, fn, o) => { listening.delete(fn); removeEventListener.call(window, type, fn, o); };
+    try {
+      const c = await crease(kind);
+      await hold(c.el, 90);
+      globalThis.requestAnimationFrame = (fn) => { frames++; return raf(fn); };
+      await c.update({ mounted: false });
+      await letGo();
+      assert.equal(frames, 0, "no frame was requested after unmount");
+      assert.equal(listening.size, 0);
+      assert.deepEqual(c.calls, []);
+    } finally {
+      Object.assign(window, { addEventListener, removeEventListener });
+      globalThis.requestAnimationFrame = raf;
+    }
+  });
+}
+
+test("hinge: changing edge while held settles the fold without committing", async () => {
+  const c = await crease("hinge");
+  await hold(c.el, 90);
+  await c.update({ edge: "right" });
+  await wait(350);
+  assert.equal(c.where(), "0px");
+  await letGo();
+  assert.deepEqual(c.calls, []);
+});
+
+for (const [where, dx] of [["mid-way", 40], ["past the end", 150]]) {
+  test(`stop() during a drag held ${where} keeps the resting side for a cancel`, async () => {
+    const { seen, el, handle } = await driver(0);
+    await hold(el, dx);
+    handle.stop();
+    await letGo("pointercancel");
+    await wait(350);
+    assert.equal(handle.get(), 0);
+    assert.deepEqual(seen, { commits: [], taps: 0 });
+  });
+}
+
+test("stop() during a to() animation makes that place the one a cancelled drag returns to", async () => {
+  const { seen, el, handle } = await driver(0);
+  handle.to(1);
+  await wait(30);
+  handle.stop();
+  const stopped = handle.get();
+  assert.ok(stopped > 0 && stopped < 1, `stopped part way, got ${stopped}`);
+  await hold(el, 40);
+  await letGo("pointercancel");
+  await wait(350);
+  assert.equal(handle.get(), stopped);
+  assert.deepEqual(seen.commits, []);
+});
+
+/** Run `fn` with a counter of the animation frames requested while it runs. */
+async function countFrames(fn) {
+  const raf = globalThis.requestAnimationFrame;
+  const count = { frames: 0 };
+  globalThis.requestAnimationFrame = (cb) => {
+    count.frames++;
+    return raf(cb);
+  };
+  try {
+    await fn();
+  } finally {
+    globalThis.requestAnimationFrame = raf;
+  }
+  return count.frames;
+}
+
+// Two callers whose unbind runs in React's layout phase, before any useEffect cleanup.
+const layoutBinders = {
+  useLayoutEffect(bindDrag, options) {
+    const ref = React.useRef(null);
+    React.useLayoutEffect(() => bindDrag(ref.current, options), [bindDrag, options]);
+    return ref;
+  },
+  useRefCallback(bindDrag, options) {
+    return React.useCallback((node) => bindDrag(node, options), [bindDrag, options]);
+  },
+};
+
+for (const [where, useBinder] of Object.entries(layoutBinders)) {
+  test(`unmounting while held, bound with ${where}, starts no animation`, async () => {
+    const commits = [];
+    let hide;
+    let el;
+    const options = { span: 100, onCommit: (target) => commits.push(target) };
+    function Probe() {
+      const { bindDrag } = useFoldMotion({ onFrame: () => {} });
+      const ref = useBinder(bindDrag, options);
+      return React.createElement("div", { ref, "data-probe": "" });
+    }
+    function Harness() {
+      const [shown, setShown] = React.useState(true);
+      hide = () => flush(() => setShown(false));
+      return shown ? React.createElement(Probe) : null;
+    }
+    el = (await render(React.createElement(Harness))).querySelector("[data-probe]");
+    await hold(el, 90);
+    const frames = await countFrames(async () => {
+      await hide();
+      await letGo();
+    });
+    assert.equal(frames, 0, "no frame was requested after unmount");
+    assert.deepEqual(commits, []);
+  });
+}
+
+test("a fold hidden by Suspense during a to() animation still ends at its target", async () => {
+  let handle;
+  let suspend;
+  let resume;
+  let hidden = false;
+  function Probe() {
+    handle = useFoldMotion({ onFrame: () => {} });
+    React.useLayoutEffect(() => {
+      hidden = false;
+      return () => {
+        hidden = true;
+      };
+    }, []);
+    return React.createElement("div");
+  }
+  function Sibling({ pending }) {
+    if (pending) React.use(pending);
+    return null;
+  }
+  function Harness() {
+    const [pending, setPending] = React.useState(null);
+    suspend = () =>
+      flush(() => setPending(new Promise((done) => (resume = () => flush(() => done())))));
+    return React.createElement(
+      React.Suspense,
+      { fallback: null },
+      React.createElement(Probe),
+      React.createElement(Sibling, { pending }),
+    );
+  }
+
+  await render(React.createElement(Harness));
+  handle.to(1);
+  await suspend();
+  assert.equal(hidden, true, "Suspense ran the layout cleanups");
+  assert.ok(handle.get() < 1, "hidden part way through the animation");
+  await resume();
+  await wait(1500);
+  assert.equal(hidden, false, "shown again");
+  assert.equal(handle.get(), 1);
+});
+
+test("a cancelled drag returns to an initial that changed before anything moved the fold", async () => {
+  const { el, setInitial, latest } = await driver(0);
+  await setInitial(1);
+  await hold(el, -90);
+  await letGo("pointercancel");
+  await wait(350);
+  assert.equal(latest().get(), 1);
+});
+
+test("a flick commits the way it was thrown, even short of the midpoint", async () => {
+  const { seen, el, handle } = await driver(0);
+  await pointer(el, "pointerdown", { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  await wait(10);
+  await pointer(window, "pointermove", { pointerId: 1, clientX: 30, clientY: 0 });
+  assert.ok(handle.get() < 0.5, "released short of the midpoint");
+  await pointer(window, "pointerup", { pointerId: 1 });
+  await wait(350);
+  assert.equal(handle.get(), 1);
+  assert.deepEqual(seen, { commits: [1], taps: 0 });
+});
+
+test("a short press without a drag is a tap", async () => {
+  const { seen, el, handle } = await driver(0);
+  await pointer(el, "pointerdown", { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  await pointer(window, "pointerup", { pointerId: 1 });
+  assert.deepEqual(seen, { commits: [], taps: 1 });
+  assert.equal(handle.get(), 0);
+});
+
+test("turn: changing axis while held settles the fold without committing", async () => {
+  const c = await crease("turn");
+  await hold(c.el, 90);
+  assert.notEqual(c.where(), "");
+  await c.update({ axis: "x" });
+  await wait(350);
+  assert.equal(c.where(), "");
+  await letGo();
+  assert.deepEqual(c.calls, []);
 });

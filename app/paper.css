@@ -3,7 +3,7 @@
 /* The landing page is printed in 221 whatever palette the playground saved.
    Marked via data-landing on <html> (set before paint by ThemeScript and cleared
    on route leave) so animated inline styles never trigger document-wide recalc. */
-:root[data-theme="221"],
+:root[data-theme="221"]:where(:not(.dark, [data-color-mode="dark"])),
 html:root[data-landing] {
   --paper: #eef0ef; --nav: #eef0ef; --sheet: #fbfbf9; --stage: #e2e6e5;
   --ink: #16202a; --ink-2: #4d5861; --rule: #c6cdcd; --rule-strong: #16202a;
