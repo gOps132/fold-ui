@@ -127,3 +127,34 @@ test("another format version is one clear error that says to save again", () => 
   assert.equal(page.calls.length, 0);
   assert.equal(page.listening(), 0);
 });
+
+for (const [name, damage] of [
+  ["one this player cannot read", (fold) => ({ ...fold, format: 99 })],
+  // Gets past the file checks and fails when the paper is first drawn.
+  ["one that fails as it is drawn", (fold) => {
+    for (const program of fold.programs.slice(1)) for (const phase of program.phases) phase.sheet = { flat: { panels: null } };
+    return fold;
+  }],
+]) {
+  test(`an update to ${name} throws every time and leaves the old fold playing`, () => {
+    const page = fakeCanvas();
+    const time = fakeClock();
+    const fold = stored(saveFold([STAR, HEART, STAR]));
+    const ctrl = createSavedOrigami(page.canvas, { fold, clock: time.clock, reducedMotion: () => false, start: 1 });
+    const bad = damage(stored(saveFold(STAR)));
+    const report = ctrl.report;
+
+    assert.throws(() => ctrl.update({ fold: bad }));
+    assert.throws(() => ctrl.update({ fold: bad }), "the same bad update passed the second time");
+    assert.equal(ctrl.maxProgress, 2);
+    assert.equal(ctrl.progress, 1);
+    assert.deepEqual(ctrl.report, report);
+    ctrl.play();
+    time.run(600);
+    assert.equal(ctrl.progress, 2);
+
+    ctrl.update({ fold: stored(saveFold(STAR)) });
+    assert.equal(ctrl.maxProgress, 1);
+    ctrl.destroy();
+  });
+}

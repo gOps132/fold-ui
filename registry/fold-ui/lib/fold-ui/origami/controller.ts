@@ -224,10 +224,15 @@ export function controlOrigami<Options extends PlaybackOptions>(
 
   /** Gets the shapes the options ask for, at once if it can be done without holding up the page. */
   function build() {
-    callOff();
-    callOff = () => {};
+    // Worked out first: if that fails, what was being worked out before carries on.
     const chain = source.now(options);
-    if (chain) return show(chain);
+    const pending = callOff;
+    callOff = () => {};
+    if (chain) {
+      show(chain);
+      return pending();
+    }
+    pending();
     ready = false;
     callOff = source.later!(options, (late) => {
       show(late);
@@ -236,8 +241,27 @@ export function controlOrigami<Options extends PlaybackOptions>(
     if (!engine || blank) show(source.standIn!(options), true);
   }
 
+  /** Puts `chain` on the canvas. If that fails, the one that was there stays. */
   function show(chain: CompiledChain, standIn = false) {
     const before = engine as OrigamiChainEngine | undefined;
+    const kept = { compiled, blank, ready, draw, viewAt, shown, step, wish };
+    const goal = before?.goal;
+    const speed = before?.velocity;
+    try {
+      swap(chain, before, standIn);
+    } catch (error) {
+      if (before) {
+        if (engine !== before) engine.pause();
+        engine = before;
+        ({ compiled, blank, ready, draw, viewAt, shown, step, wish } = kept);
+        if (goal !== before.progress) before.animateTo(goal!, { velocity: speed });
+        else paint();
+      }
+      throw error;
+    }
+  }
+
+  function swap(chain: CompiledChain, before: OrigamiChainEngine | undefined, standIn: boolean) {
     compiled = chain;
     blank = standIn;
     ready = !standIn;
@@ -446,25 +470,39 @@ export function controlOrigami<Options extends PlaybackOptions>(
     update(change) {
       if (gone) return;
       const before = options;
+      const kept = { compileKey, styleKey, scene, steps, draw, viewAt };
+      const spring = { damping: engine.damping, response: engine.response };
+      const lookBack = look.mark();
       options = { ...options, ...change };
       const differs = (...keys: readonly (keyof Options)[]) =>
         keys.some((key) => !Object.is(options[key], before[key]));
 
-      const restyled = differs("preset", "scene", "themed", "steps", ...(source.styled ?? [])) && readStyle();
+      let restyled = false;
       let rebuilt = false;
-      if (differs(...source.compiled)) {
-        const key = keyOf();
-        rebuilt = key !== compileKey;
-        compileKey = key;
-      }
-      const placed = look.place(options.view, Boolean(options.onBaseViewChange));
-      if (rebuilt) {
-        build();
-        awaitFonts();
-      } else {
-        if (restyled) restyle();
-        if (differs("progress") && Number.isFinite(options.progress)) engine.seek(options.progress!);
-        else if (restyled || placed || differs("mark")) redraw();
+      try {
+        restyled = differs("preset", "scene", "themed", "steps", ...(source.styled ?? [])) && readStyle();
+        if (differs(...source.compiled)) {
+          const key = keyOf();
+          rebuilt = key !== compileKey;
+          compileKey = key;
+        }
+        const placed = look.place(options.view, Boolean(options.onBaseViewChange));
+        if (rebuilt) {
+          build();
+          awaitFonts();
+        } else {
+          if (restyled) restyle();
+          if (differs("progress") && Number.isFinite(options.progress)) engine.seek(options.progress!);
+          else if (restyled || placed || differs("mark")) redraw();
+        }
+      } catch (error) {
+        // As if the call had not been made.
+        options = before;
+        ({ compileKey, styleKey, scene, steps, draw, viewAt } = kept);
+        Object.assign(engine, spring);
+        lookBack();
+        paint();
+        throw error;
       }
       if ((rebuilt && held()) || differs("orbit", "label", "scroll") || (before.progress === undefined) !== (options.progress === undefined)) {
         bind();
