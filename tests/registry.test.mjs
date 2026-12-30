@@ -367,7 +367,9 @@ test("items exclude unused shared-primitive rules, unused tokens and unreachable
   // No non-origami item ships unreachable files (like fold-tooltip shipping fold-foundation.css)
   for (const item of items) {
     if (["fold-foundation", "fold-ui", "fold-primitives", "origami-sdk", "origami-svg", "origami-chain"].includes(item.name)) continue;
-    const entry = item.files[0].path;
+    const entries = [item.files[0].path];
+    // The save command finds its library by path when it runs, so it imports nothing to walk from.
+    if (item.name === "save-folds") entries.push("registry/fold-ui/lib/fold-ui/origami/save.ts");
     const reached = new Set();
     const visit = (file) => {
       if (reached.has(file)) return;
@@ -377,7 +379,7 @@ test("items exclude unused shared-primitive rules, unused tokens and unreachable
         if (next) visit(next);
       }
     };
-    visit(entry);
+    entries.forEach(visit);
     const extra = item.files.map(({ path }) => path).filter((p) => !reached.has(p));
     assert.deepEqual(extra, [], `${item.name} has unreachable files`);
   }

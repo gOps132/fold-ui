@@ -402,7 +402,7 @@ npx shadcn@latest add https://fold-ui.cedrake.dev/r/saved-origami.json https://f
 
 List the drawings in a JSON file. `svg` is SVG markup, or a `.svg` file beside the list. `options` is optional and takes the solve options `startShape`, `fidelity` and `preserveColors`.
 
-```json
+```jsonc
 [
   { "name": "star", "svg": "star.svg" },
   { "name": "logo", "svg": "logo.svg", "options": { "preserveColors": true } }
