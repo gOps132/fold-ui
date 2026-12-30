@@ -81,7 +81,7 @@ test("an empty list is refused: there is nothing to play", () => {
 test("a single drawing keeps its label, as the full engine resolves it", () => {
   assert.deepEqual(saveFold([{ ...svgTarget(STAR), label: "MyStar" }]).labels, ["MyStar"]);
   assert.deepEqual(saveFold([svgTarget(STAR)]).labels, ["SVG"]);
-  assert.deepEqual(saveFold([{ type: "standard", shape: "square" }]).labels, ["Square"]);
+  assert.deepEqual(saveFold([{ type: "standard", shape: "square" }]).labels, ["Square sheet"]);
 });
 
 const made = (options = {}) => {
