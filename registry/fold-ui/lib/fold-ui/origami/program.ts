@@ -1,4 +1,4 @@
-import type { PolygonRegion } from "./mesh";
+import type { PolygonRegion } from "./regions";
 import { BandSheet } from "./band-sheet";
 import {
   flat,

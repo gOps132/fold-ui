@@ -24,21 +24,10 @@ import {
 } from "clipper2-ts";
 import type { Joint, Point } from "./geometry";
 import type { Strip } from "./strip";
+import type { PaintLayer, PolygonRegion } from "./regions";
 import { ringSignedArea } from "./geometry";
 export { ringSignedArea } from "./geometry";
-
-export type PaintLayer = {
-  /** Closed rings in user space (for filled layers). */
-  rings: Point[][];
-  evenodd: boolean;
-  color?: string;
-};
-
-export type PolygonRegion = {
-  outer: Point[];
-  holes: Point[][];
-  color?: string;
-};
+export type { PaintLayer, PolygonRegion } from "./regions";
 
 export type MeshOptions = {
   /** Maximum panel budget before simplifying contours (default 180). */

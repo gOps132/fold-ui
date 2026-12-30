@@ -281,6 +281,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/regions.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/units.ts",
           "type": "registry:lib"
         },
@@ -472,6 +476,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/program.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/regions.ts",
           "type": "registry:lib"
         },
         {
@@ -675,6 +683,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/program.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/regions.ts",
           "type": "registry:lib"
         },
         {
@@ -883,6 +895,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/program.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/regions.ts",
           "type": "registry:lib"
         },
         {
@@ -18056,6 +18072,10 @@
           "type": "registry:lib"
         },
         {
+          "path": "registry/fold-ui/lib/fold-ui/origami/regions.ts",
+          "type": "registry:lib"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/units.ts",
           "type": "registry:lib"
         },
@@ -18093,8 +18113,6 @@
       "title": "Saved Origami",
       "description": "<SavedOrigami> and createSavedOrigami: plays a fold that the save command worked out ahead of time, without the folding solver.",
       "dependencies": [
-        "clipper2-ts",
-        "earcut",
         "clsx",
         "tailwind-merge"
       ],
@@ -18160,11 +18178,7 @@
           "type": "registry:lib"
         },
         {
-          "path": "registry/fold-ui/lib/fold-ui/origami/mesh.ts",
-          "type": "registry:lib"
-        },
-        {
-          "path": "registry/fold-ui/lib/fold-ui/origami/strip.ts",
+          "path": "registry/fold-ui/lib/fold-ui/origami/regions.ts",
           "type": "registry:lib"
         },
         {
@@ -18292,6 +18306,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/program.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/regions.ts",
           "type": "registry:lib"
         },
         {
@@ -26528,6 +26546,10 @@
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/program.ts",
+          "type": "registry:lib"
+        },
+        {
+          "path": "registry/fold-ui/lib/fold-ui/origami/regions.ts",
           "type": "registry:lib"
         },
         {

@@ -3,7 +3,7 @@
  * modules that draw, trace and solve them.
  */
 import type { FoldTiming } from "./fold-timing";
-import type { PaintLayer } from "./mesh";
+import type { PaintLayer } from "./regions";
 import type { StandardShapeId } from "./program";
 
 /** An SVG to fold in place of text. */
