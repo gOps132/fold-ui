@@ -1,6 +1,6 @@
 import { FADE_MS, project, rubberband, stepSpring, unband } from "../paper";
 import { presets, type Clock, type MorphMode, type Scene, type Spring } from "./engine";
-import type { OrigamiTarget, ResolveOptions } from "./morph";
+import type { OrigamiTarget, ResolveOptions } from "./targets";
 import { PLEAT_SHARE } from "./band-sheet";
 import { EM } from "./units";
 import {

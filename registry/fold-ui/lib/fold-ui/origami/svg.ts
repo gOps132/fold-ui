@@ -23,6 +23,9 @@ import { EM, STRIP } from "./units";
 import { buildMesh, strokeToRings, type PaintLayer } from "./mesh";
 import { stripFromRoute, type StripGlyph } from "./strip";
 import { parseColor, rgbToHex } from "./color";
+import type { SvgOptions } from "./targets";
+
+export type { SvgOptions };
 export { parseColor } from "./color";
 
 export type Matrix = [number, number, number, number, number, number];
@@ -45,15 +48,6 @@ export type SvgShape = {
   linecap?: LineCap;
   linejoin?: LineJoin;
   miterlimit?: number;
-};
-
-export type SvgOptions = {
-  /** Curve flattening tolerance as a fraction of shape size (default 0.0025 = 0.25%). */
-  tolerance?: number;
-  /** Maximum panel budget before simplifying contours (default 180). */
-  maxPanels?: number;
-  /** Keep the SVG's own fill/stroke colours instead of mapping to the active palette. */
-  preserveColors?: boolean;
 };
 
 export type SvgReport = {

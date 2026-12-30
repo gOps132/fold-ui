@@ -37,7 +37,6 @@ import {
 } from "./geometry";
 import { EM, GAP, STRIP } from "./units";
 import type { Print } from "./prints";
-import { FoldableSheet, type SheetFace } from "./foldable-sheet";
 import earcut from "earcut";
 import {
   ClipType,
@@ -53,8 +52,7 @@ import {
   type PathsD,
 } from "clipper2-ts";
 import type { MorphMode } from "./engine";
-import type { FoldTiming } from "./fold-timing";
-import { drawText, type DrawText, type FontSpec } from "./glyph";
+import { drawText, type FontSpec } from "./glyph";
 import { designed, type Strip } from "./strip";
 import { DEFAULT_FIDELITY, paintLayers, parseSvg, type SvgOptions, type SvgReport } from "./svg";
 import {
@@ -67,7 +65,6 @@ import {
   centroidOf,
   pointInRing,
   evaluateSheet,
-  withBacking,
   type CreasePanel,
   type CreaseSheet,
   describeSheet,
@@ -75,6 +72,9 @@ import {
   type FoldProgram,
   type StandardShapeId,
 } from "./program";
+import type { OrigamiTarget, ResolveOptions } from "./targets";
+
+export type { OrigamiTarget, ResolveOptions };
 export {
   buildStripToFrontUpSquare80,
   STANDARD_STRIP_LENGTH,
@@ -224,26 +224,6 @@ export function listStandardShapes(): StandardShapeDef[] {
 export function adoptStandardShapes(shapes: readonly StandardShapeDef[]) {
   for (const shape of shapes) STANDARD_SHAPES.set(shape.id, shape);
 }
-
-/** Unified target for both letters, SVGs, and standard shapes. */
-export type OrigamiTarget = (
-  | { type: "standard"; shape: StandardShapeId; label?: string }
-  | {
-      type: "text";
-      text: string;
-      /** Draw the text with this font. Without one, the built-in letters are used. */
-      font?: FontSpec;
-      /** Keep the colours of emoji and colour fonts (default true). */
-      preserveColors?: boolean;
-      /** Fold every letter and emoji from a sheet of its own, instead of the whole text from one. */
-      perLetter?: boolean;
-      label?: string;
-    }
-  | { type: "svg"; svg: string; options?: SvgOptions; label?: string }
-) & {
-  /** When single folds happen, by the ids `folds()` gives. Every other fold keeps its own time. */
-  folds?: Record<string, FoldTiming>;
-};
 
 export const standardTarget = (shape: StandardShapeId, label?: string): OrigamiTarget => ({
   type: "standard",
@@ -505,13 +485,6 @@ function simplifyTargetRegions(
 }
 
 // ---- Target resolution (Letters, SVGs, and Standard Shapes are identical) ---
-
-export type ResolveOptions = {
-  fidelity?: SvgOptions;
-  preserveColors?: boolean;
-  /** Draws text the built-in letters do not cover. The browser's canvas unless given. */
-  drawText?: DrawText;
-};
 
 /** Thin out very dense outlines so resolving and folding them stays quick. */
 function capLayers(layers: PaintLayer[], maxPanels: number): { layers: PaintLayer[]; from?: number } {

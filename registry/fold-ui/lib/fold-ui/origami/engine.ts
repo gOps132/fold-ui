@@ -33,8 +33,7 @@ import {
   stepSpring,
   unband,
 } from "../paper";
-import type { DrawingSpec } from "./drawing";
-import type { FontSpec } from "./glyph";
+import type { DrawingSpec, FontSpec } from "./targets";
 
 const num = (minimum: number, maximum: number, description: string) =>
   ({ type: "number", minimum, maximum, description }) as const;

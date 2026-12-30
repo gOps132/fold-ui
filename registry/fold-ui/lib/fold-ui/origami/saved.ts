@@ -5,7 +5,7 @@
 import { BandSheet, type BandPlan, type Rect } from "./band-sheet";
 import { foldChain, type ChainStepReport, type CompiledChain, type CompiledFoldStep } from "./chain-play";
 import type { FoldTiming } from "./fold-timing";
-import type { OrigamiTarget } from "./morph";
+import type { OrigamiTarget } from "./targets";
 import type { Point } from "./geometry";
 import { FoldableSheet } from "./foldable-sheet";
 import {
