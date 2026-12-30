@@ -1138,7 +1138,7 @@ export const FEATURES = [
       const progress = () => paper.evaluate((el) => el.progress);
       const folded = () => h.waitFor(async () => (await progress()) > 0.999, { timeout: 15000 });
       // The canvas is in the element's shadow root, out of canvasHash's reach.
-      const picture = (at = paper) => at.evaluate((el) => el.shadowRoot.querySelector("canvas").toDataURL());
+      const picture = (at = paper) => at.evaluate((el) => (el.shadowRoot ?? el).querySelector("canvas").toDataURL());
       const changes = (from, at = paper) =>
         h.waitFor(async () => (await picture(at)) !== from, { timeout: 5000 }).then(Boolean);
 
@@ -1230,16 +1230,16 @@ export const FEATURES = [
       await markup.fill("<p>nothing</p>");
       h.check("markup without the element says so", Boolean(await h.waitFor(async () => /There is no <fold-origami>/.test(await problems.textContent()), { timeout: 5000 })));
 
-      const dressed = page.getByRole("region", { name: "Style it from CSS" }).locator("fold-origami");
+      const dressed = page.getByRole("region", { name: "Style it from CSS" }).locator('[data-fold-primitive="saved-origami"]');
       await page.getByRole("region", { name: "Style it from CSS" }).locator(".s-screen").evaluate((el) => el.scrollIntoView({ block: "center" }));
       await h.waitFor(async () => (await dressed.count()) === 3, { timeout: 10000 });
       await dressed.last().scrollIntoViewIfNeeded();
-      h.check("the CSS examples fold when they come into view", Boolean(await h.waitFor(() => dressed.evaluateAll((all) => all.length === 3 && all.every((el) => el.progress > 0.999)), { timeout: 20000 })));
+      h.check("the CSS examples fold when they come into view", Boolean(await h.waitFor(() => dressed.evaluateAll((all) => all.length === 3 && all.every((el) => Number(el.parentElement.dataset.progress) > 0.999)), { timeout: 20000 })));
       const looks = await Promise.all([0, 1, 2].map((i) => picture(dressed.nth(i))));
       h.check("the CSS examples look different", new Set(looks).size === 3);
       await h.shot(page, "css");
 
-      const turned = page.locator("[data-scroll-track] fold-origami");
+      const turned = page.locator('[data-scroll-track] [data-fold-primitive="saved-origami"]');
       await page.locator("[data-scroll-track]").scrollIntoViewIfNeeded();
       await turned.waitFor();
       /** Scrolls to a share of the tall section's way past, and reads the paper there. */
@@ -1248,7 +1248,7 @@ export const FEATURES = [
           const track = el.closest("[data-scroll-track]").getBoundingClientRect();
           scrollTo({ top: scrollY + track.top + share * (track.height - innerHeight), behavior: "instant" });
           await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-          return { progress: el.progress, top: Math.round(el.getBoundingClientRect().top) };
+          return { progress: Number(el.parentElement.dataset.progress), top: Math.round(el.getBoundingClientRect().top) };
         }, share);
       const [open, half, done, back] = [await passed(0), await passed(0.5), await passed(1), await passed(0.25)];
       h.check(
@@ -1259,7 +1259,7 @@ export const FEATURES = [
       h.check("the paper stays still while it folds", open.top === half.top && half.top === done.top, `${open.top} ${half.top} ${done.top}`);
       await turned.click();
       await page.waitForTimeout(400);
-      h.check("tapping leaves the scrolled paper alone", Math.abs((await turned.evaluate((el) => el.progress)) - 0.25) < 0.01);
+      h.check("tapping leaves the scrolled paper alone", Math.abs((await turned.evaluate((el) => Number(el.parentElement.dataset.progress))) - 0.25) < 0.01);
       await passed(0.5);
       await h.shot(page, "scrolled");
 

@@ -1,25 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { React, cleanup, render, window } from "./helpers/dom.mjs";
-
-const drawn = [];
-window.HTMLCanvasElement.prototype.getContext = function () {
-  return new Proxy({}, {
-    get: (_, name) => (...args) => {
-      drawn.push(name);
-      if (name === "createImageData") return { data: new Uint8ClampedArray(args[0] * args[1] * 4) };
-      return String(name).startsWith("create") ? { addColorStop() {}, setTransform() {} } : undefined;
-    },
-    set: () => true,
-  });
-};
-globalThis.devicePixelRatio ??= 1;
-// jsdom has no DOMMatrix, which the paper grain is turned with.
-globalThis.DOMMatrix ??= class {
-  translate() { return this; }
-  rotate() { return this; }
-  scale() { return this; }
-};
+import { React, cleanup, render } from "./helpers/dom.mjs";
+import "./helpers/canvas.mjs";
 
 const { SavedOrigami } = await import("../registry/fold-ui/saved-origami/saved-origami.tsx");
 const { saveFold } = await import("../registry/fold-ui/lib/fold-ui/origami/save.ts");
