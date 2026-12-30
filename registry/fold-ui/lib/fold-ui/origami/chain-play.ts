@@ -107,6 +107,8 @@ export type CompiledChain = {
   folds: (target: number, scene?: Partial<Scene>) => Fold[];
   /** The timing nearest to `wanted` that this fold can have without paper running into paper. */
   limit: (target: number, fold: string, wanted: FoldTiming) => FoldTiming;
+  /** On the table, the path the sheet leans along through each target's fold. A saved fold keeps it. */
+  leans?: (readonly number[])[];
 };
 
 /** The sheet has been turned face up by here, while the pleats are still open enough to tell their order. */
@@ -172,6 +174,8 @@ export type SolvedFolds = {
   warnings: string[];
   bounds: [number, number, number, number];
   surface?: Surface;
+  /** Paths already searched for on the table, one for each program. */
+  leans?: readonly (readonly number[])[];
 };
 
 /**
@@ -189,6 +193,7 @@ export function foldChain({
   warnings,
   bounds,
   surface,
+  leans,
 }: SolvedFolds): CompiledChain {
   const maxProgress = Math.max(0, targets.length - 1);
   const retimed = targets.map((target) => target.folds);
@@ -211,35 +216,34 @@ export function foldChain({
   const onTable = surface === "table";
   // Every fold on the table finds its own way to turn the sheet over.
   const first = axis ? faceDown(axis.across) : undefined;
-  const holds = new Map(
-    onTable
-      ? programs.map((program) => [
-          program,
-          holdOnTable((t) => evaluateProgram(program, t, undefined, true), first, program.fold),
-        ])
-      : [],
-  );
-  /** Folds that no longer turn together put the paper down in new ways. */
-  const ownHolds = programs.map((program, k) => {
+  /** How each target's fold is held on the table. `t` is as asked for, `at` as the paper is timed. */
+  const holds = programs.map((program, k) => {
+    if (!onTable) return undefined;
     const own = timed[k];
+    // Folds that no longer turn together put the paper down in new ways.
     const apart = own && Array.from({ length: 65 }, (_, i) => own.at(i / 64)).some((now) => now.turns);
-    if (!onTable || !apart) return undefined;
+    if (!apart) {
+      const hold = holdOnTable((t) => evaluateProgram(program, t, undefined, true), first, program.fold, leans?.[k]);
+      return { leans: hold.leans, on: (paper: EvaluatedFrame, _t: number, at: number) => hold(paper, at) };
+    }
     const key = program.fold === undefined ? undefined : [program.fold, own.times];
-    return holdOnTable(
+    const hold = holdOnTable(
       (t) => {
         const now = own.at(t);
         return evaluateProgram(program, now.t, undefined, true, now.turns);
       },
       first,
       key,
+      leans?.[k],
     );
+    return { leans: hold.leans, on: (paper: EvaluatedFrame, t: number) => hold(paper, t) };
   });
   /** Target `k` when `t` of its fold is done. */
   const foldedTo = (k: number, t: number, scene?: ChainScene, shownOnly = false): EvaluatedFrame => {
     const program = programs[k];
     const now = paperAt(k, t);
     const paper = evaluateProgram(program, now.t, scene, shownOnly, now.turns);
-    const frame = ownHolds[k]?.(paper, t) ?? holds.get(program)?.(paper, now.t) ?? turnOver(paper, now.t, axis);
+    const frame = holds[k]?.on(paper, t, now.t) ?? turnOver(paper, now.t, axis);
     const mark = scene?.mark;
     const fold = mark?.target === k ? scheduleAt(k)?.folds[Number(mark.fold)] : undefined;
     if (!fold) return frame;
@@ -319,6 +323,7 @@ export function foldChain({
     targets,
     folds,
     limit,
+    leans: onTable ? holds.map((hold) => hold!.leans) : undefined,
     startShape,
     morphMode: "fold",
     surface: onTable ? "table" : "none",

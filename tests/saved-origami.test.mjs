@@ -56,6 +56,18 @@ test("a saved fold says how many paper faces it has", () => {
   assert.ok(fold.faces > 1 && fold.faces <= panels.length, `${fold.faces} of ${panels.length}`);
 });
 
+test("a saved fold carries how the paper lies on the table, so the player does not search for it", () => {
+  const fold = stored(saveFold(STAR));
+  assert.equal(fold.leans.length, fold.programs.length);
+  // Where the paper leans at each of 65 moments, as numbers of the directions the solver chooses from.
+  assert.ok(fold.leans.every((path) => path.length === 65 && path.every(Number.isInteger)));
+
+  // Told to hold the paper flat throughout, the player does so: it takes the file's word.
+  const flat = { ...fold, leans: fold.leans.map((path) => path.map(() => 0)) };
+  const at = (saved) => stored(chainOfSaved(saved, { surface: "table" }).evaluate(0.5));
+  assert.notDeepEqual(at(flat), at(fold));
+});
+
 test("text, emoji and cut mode are refused", () => {
   assert.throws(() => saveFold("Hello"), /text and emoji/i);
   assert.throws(() => saveFold([STAR, "🦊"]), /text and emoji/i);

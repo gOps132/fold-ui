@@ -4,6 +4,7 @@
  */
 import { BandSheet } from "./band-sheet";
 import { solveFolds } from "./chain";
+import { foldChain } from "./chain-play";
 import type { CreaseSheet } from "./program";
 import { SAVED_FOLD_FORMAT, type SavedFold, type SavedProgram, type SavedSheet } from "./saved";
 import { targetsOf, type OrigamiOptions } from "./sdk";
@@ -62,5 +63,7 @@ export function saveFold(targets: OrigamiOptions["targets"], options: SaveOption
     timing: solved.targets.map((target) => target.folds ?? null),
     steps: solved.stepReports,
     programs,
+    // Searched for here, as the full engine does in its solver thread.
+    leans: foldChain({ ...solved, surface: "table" }).leans!,
   };
 }

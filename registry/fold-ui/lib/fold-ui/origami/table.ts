@@ -55,9 +55,9 @@ const between = (a: Vector, b: Vector): Quaternion =>
 const UP: Vector = [0, 0, 1];
 const DOWN: Vector = [0, 0, -1];
 
-let sphere: { leans: Vector[]; near: { to: number; cost: number }[][] } | undefined;
-/** The leans to choose from, both flat ones included, and the cost of going from each to its neighbours. */
-function choices() {
+let sphere: Vector[] | undefined;
+/** The leans to choose from, both flat ones included. A path through them is kept as their numbers. */
+function directions() {
   if (sphere) return sphere;
   const golden = Math.PI * (3 - Math.sqrt(5));
   const leans: Vector[] = [UP, DOWN];
@@ -66,14 +66,18 @@ function choices() {
     const r = Math.sqrt(1 - z * z);
     leans.push([r * Math.cos(golden * i), r * Math.sin(golden * i), z]);
   }
-  const near = leans.map((a) =>
-    leans.flatMap((b, to) => {
+  return (sphere = leans);
+}
+
+let neighbours: { to: number; cost: number }[][] | undefined;
+/** The cost of going from each lean to the ones next to it. Only the search needs it. */
+const near = () =>
+  (neighbours ??= directions().map((a) =>
+    directions().flatMap((b, to) => {
       const c = dot(a, b);
       return c < REACH ? [] : [{ to, cost: HASTE * Math.acos(Math.min(1, c)) ** 2 }];
     }),
-  );
-  return (sphere = { leans, near });
-}
+  ));
 
 const cornersOf = (frame: EvaluatedFrame): Vector[] =>
   frame.panels.flatMap((panel) => panel.poly.map((p) => map(panel.pose, p)));
@@ -93,8 +97,8 @@ function heights(corners: Vector[], leans: Vector[]): Float64Array {
 }
 
 /** The way through the leans, from `first` to flat, that keeps the paper low without hurrying. */
-function lowestPath(moments: Vector[][], first: Vector): Vector[] {
-  const { leans, near } = choices();
+function lowestPath(moments: Vector[][], first: Vector): number[] {
+  const leans = directions();
   let cost = new Float64Array(leans.length).fill(Infinity);
   cost[leans.indexOf(first)] = 0;
   const from: Int32Array[] = [];
@@ -102,7 +106,7 @@ function lowestPath(moments: Vector[][], first: Vector): Vector[] {
     const high = heights(corners, leans);
     const next = new Float64Array(leans.length).fill(Infinity);
     const came = new Int32Array(leans.length).fill(-1);
-    near.forEach((links, i) => {
+    near().forEach((links, i) => {
       if (cost[i] === Infinity) return;
       for (const link of links) {
         const total = cost[i] + link.cost;
@@ -116,10 +120,10 @@ function lowestPath(moments: Vector[][], first: Vector): Vector[] {
     cost = next;
     from.push(came);
   }
-  const path: Vector[] = [];
+  const path: number[] = [];
   let at = leans.indexOf(UP);
   for (let k = from.length; k >= 0; k--) {
-    path[k] = leans[at];
+    path[k] = at;
     if (k) at = from[k - 1][at];
   }
   return path;
@@ -147,11 +151,16 @@ function smoothed(path: Vector[]): Vector[] {
   });
 }
 
-/** How the sheet is held at every stored moment of a fold. */
-function holdsFor(frameAt: (t: number) => EvaluatedFrame, first: Quaternion): Quaternion[] {
+/** The path of least height through one fold, as the sheet first lies. This is the slow part. */
+function searched(frameAt: (t: number) => EvaluatedFrame, first: Quaternion) {
   const start = matrix(first)[2];
   const moments = Array.from({ length: MOMENTS + 1 }, (_, k) => cornersOf(frameAt(k / MOMENTS)));
-  const path = smoothed(lowestPath(moments, start[2] < 0 ? DOWN : UP));
+  return lowestPath(moments, start[2] < 0 ? DOWN : UP);
+}
+
+/** How the sheet is held at every stored moment of a fold. */
+function holdsFor(leans: readonly number[], first: Quaternion): Quaternion[] {
+  const path = smoothed(leans.map((i) => directions()[i]));
 
   // Lean without spinning, back from the finished figure, which lies as folded.
   const holds: Quaternion[] = [];
@@ -172,15 +181,18 @@ function holdsFor(frameAt: (t: number) => EvaluatedFrame, first: Quaternion): Qu
 /**
  * How to hold a sheet on the table through one fold. `frameAt` gives the paper as folded in the
  * air, front side up at 0. `first` is how it lies at the start: as given, or turned face down.
- * `fold` is plain data that no other fold shares.
+ * `fold` is plain data that no other fold shares. `leans` is a path already searched for, as a
+ * saved fold keeps it; what comes back says which path it used.
  */
 export function holdOnTable(
   frameAt: (t: number) => EvaluatedFrame,
   first: Quaternion = [1, 0, 0, 0],
   fold?: unknown,
+  leans?: readonly number[],
 ) {
-  const work = () => holdsFor(frameAt, first);
-  const holds = fold === undefined ? work() : answer(["table", fold, first], work);
+  const search = () => searched(frameAt, first);
+  const path = leans ?? (fold === undefined ? search() : answer(["table", fold, first], search));
+  const holds = holdsFor(path, first);
 
   const holdAt = (t: number): Turn => {
     const at = Math.min(1, Math.max(0, t)) * STORED;
@@ -191,7 +203,7 @@ export function holdOnTable(
   };
 
   /** The same paper, leaned and set down on the table, over the place it was folded at. */
-  return (frame: EvaluatedFrame, t: number): EvaluatedFrame => {
+  const held = (frame: EvaluatedFrame, t: number): EvaluatedFrame => {
     const hold = holdAt(t);
     const box = (corners: Vector[]) => [0, 1, 2].map((c) => {
       let [low, high] = [Infinity, -Infinity];
@@ -220,6 +232,7 @@ export function holdOnTable(
       }),
     };
   };
+  return Object.assign(held, { leans: path });
 }
 
 /** The half turn that lays a sheet face down onto its own outline. */

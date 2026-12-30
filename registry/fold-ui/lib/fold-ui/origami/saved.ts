@@ -38,6 +38,8 @@ export type SavedFold = {
   timing: unknown[];
   steps: ChainStepReport[];
   programs: unknown[];
+  /** The path the sheet leans along on the table through each program's fold. */
+  leans: (readonly number[])[];
 };
 
 type Alignment = { alignRot: number; alignTx: number; alignTy: number };
@@ -118,5 +120,6 @@ export function chainOfSaved(fold: SavedFold, { surface }: { surface?: Surface }
     warnings: [...new Set(programs.flatMap((program) => program.warnings))],
     bounds: fold.bounds as [number, number, number, number],
     surface,
+    leans: fold.leans,
   });
 }
