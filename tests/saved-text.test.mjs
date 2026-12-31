@@ -32,6 +32,8 @@ for (const name of ["hi-geist", "hi-zen"]) {
       assert.equal(saved.maxProgress, live.maxProgress);
       assert.deepEqual(stored(saved.report), stored(live.report));
       assert.deepEqual(stored(saved.bounds), stored(live.bounds));
+      assert.deepEqual(stored(saved.moments), stored(live.moments));
+      assert.deepEqual(stored(saved.folds(saved.maxProgress)), stored(live.folds(live.maxProgress)));
       for (let i = 0; i < 7; i++) {
         const at = (i / 6) * live.maxProgress;
         for (const shownOnly of [false, true])
@@ -65,3 +67,10 @@ test("text that folds letter by letter cannot be saved", () => {
   const { target, key, drawing } = recorded("hi-geist");
   assert.throws(() => saveFold({ ...target, perLetter: true }, { drawings: [[key, drawing]] }), /letter by letter/);
 });
+
+for (const [what, layers] of [["no layers", []], ["a layer with no rings", [{ rings: [] }]]]) {
+  test(`a drawing with ${what} is no drawing, not a reason to fold other letters`, () => {
+    const { target, key, drawing } = recorded("hi-geist");
+    assert.throws(() => saveFold(target, { drawings: [[key, { ...drawing, layers }]] }), /"Hi" has none/);
+  });
+}

@@ -19,14 +19,21 @@ export type SaveOptions = Pick<ChainOptions, "startShape" | "morphMode" | "fidel
 };
 
 const NO_EMOJI = "Emoji cannot be saved: use the full engine for them.";
+const NO_CUT = "Cut mode cannot be saved. Leave morphMode as \"fold\".";
+
+/** What can be refused in a word before it is drawn. The save command asks before it starts a browser. */
+export function checkWord(text: string, { morphMode, perLetter }: { morphMode?: string; perLetter?: boolean } = {}) {
+  if (morphMode === "cut") throw new Error(NO_CUT);
+  if (/\p{Emoji_Presentation}|\uFE0F/u.test(text)) throw new Error(NO_EMOJI);
+  if (perLetter) throw new Error(`"${text}" cannot be saved letter by letter. Leave perLetter out.`);
+}
 
 function checkText(target: OrigamiTarget, draw: DrawText) {
   if (target.type !== "text") return;
   const { text, font, perLetter } = target;
-  if (/\p{Emoji_Presentation}|\uFE0F/u.test(text)) throw new Error(NO_EMOJI);
-  if (perLetter) throw new Error(`"${text}" cannot be saved letter by letter. Leave perLetter out.`);
+  checkWord(text, { perLetter });
   const drawing = font && draw(text, font);
-  if (!drawing?.layers.length) {
+  if (!drawing?.layers.some((layer) => layer.rings.length)) {
     throw new Error(
       `Text cannot be saved without its drawing: "${text}" has none. Draw it in a browser with drawText ` +
         "from glyph and pass drawings: [[drawingKey(text, font), drawing]], or give the save command a " +
@@ -57,7 +64,7 @@ function saveSheet(sheet: CreaseSheet): SavedSheet {
 }
 
 export function saveFold(targets: FoldInput | readonly FoldInput[], options: SaveOptions = {}): SavedFold {
-  if (options.morphMode === "cut") throw new Error("Cut mode cannot be saved. Leave morphMode as \"fold\".");
+  if (options.morphMode === "cut") throw new Error(NO_CUT);
   const list = targetsOf({ targets, startShape: options.startShape });
   if (!list.length) throw new Error("There is nothing to save: give at least one drawing.");
   const drawText = drawFrom(options.drawings ?? []);
