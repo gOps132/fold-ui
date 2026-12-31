@@ -68,9 +68,9 @@ test("a saved fold carries how the paper lies on the table, so the player does n
   assert.notDeepEqual(at(flat), at(fold));
 });
 
-test("text, emoji and cut mode are refused", () => {
-  assert.throws(() => saveFold("Hello"), /text and emoji/i);
-  assert.throws(() => saveFold([STAR, "🦊"]), /text and emoji/i);
+test("text without its drawing, emoji and cut mode are refused", () => {
+  assert.throws(() => saveFold("Hello"), /without its drawing.*drawings.*font file/s);
+  assert.throws(() => saveFold([STAR, "🦊"]), /emoji cannot be saved/i);
   assert.throws(() => saveFold(STAR, { morphMode: "cut" }), /cut/i);
 });
 

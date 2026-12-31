@@ -8,14 +8,14 @@ import { Slow, helpedKey, hurried, sweepOf, type Tried } from "./band";
 import { compileChain } from "./chain";
 import type { ChainOptions } from "./chain-play";
 import type { Point } from "./geometry";
-import { drawingKey, type Drawing, type FontSpec } from "./glyph";
+import { drawFrom, type Drawings } from "./glyph";
 import { adoptStandardShapes, type OrigamiTarget, type StandardShapeDef } from "./morph";
 
 export type SolveRequest = {
   targets: readonly OrigamiTarget[];
   options: Omit<ChainOptions, "drawText">;
   /** Text already drawn, as only a page can do that. */
-  drawings: readonly (readonly [text: string, drawing: Drawing | undefined])[];
+  drawings: Drawings;
   /** Every start sheet, with those the page added. */
   sheets: readonly StandardShapeDef[];
   /** Whether the page can give helpers. */
@@ -31,8 +31,7 @@ type Done = { sweep: number; index: number; tried: Tried };
 
 export function solve({ targets, options, drawings, sheets }: SolveRequest): Answer[] {
   adoptStandardShapes(sheets);
-  const drawn = new Map(drawings);
-  const drawText = (text: string, font?: FontSpec) => drawn.get(drawingKey(text, font));
+  const drawText = drawFrom(drawings);
   return answersOf(() => compileChain(targets, { ...options, drawText }));
 }
 

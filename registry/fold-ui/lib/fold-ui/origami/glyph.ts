@@ -515,3 +515,12 @@ export async function loadFont(font: FontSpec, text: string): Promise<void> {
 
 /** Tells one text in one font from another. */
 export const drawingKey = (text: string, font?: FontSpec) => JSON.stringify([text, font]);
+
+/** Drawings made earlier, each under its `drawingKey`. */
+export type Drawings = readonly (readonly [key: string, drawing: Drawing | undefined])[];
+
+/** Draws from drawings made earlier, where there is no browser to draw with. */
+export function drawFrom(drawings: Drawings): DrawText {
+  const drawn = new Map(drawings);
+  return (text, font) => drawn.get(drawingKey(text, font));
+}
