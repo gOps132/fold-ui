@@ -6,7 +6,7 @@ import { BandSheet } from "./band-sheet";
 import { labelOf, solveFolds, targetsOf, type FoldInput } from "./chain";
 import { foldChain, type ChainOptions } from "./chain-play";
 import type { DrawText, OrigamiTarget } from "./targets";
-import { drawFrom, drawingKey, type Drawings } from "./glyph";
+import { drawFrom, type Drawings } from "./glyph";
 import type { CreaseSheet } from "./program";
 import { SAVED_FOLD_FORMAT, type SavedFold, type SavedProgram, type SavedSheet } from "./saved";
 

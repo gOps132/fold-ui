@@ -68,7 +68,7 @@ function sourceOf(entry, dir) {
   if (typeof entry !== "object" || !entry) {
     throw new Error(`Every entry must be an object like { "name", "svg" }, not ${JSON.stringify(entry)}.`);
   }
-  const { name, svg, text, font } = entry;
+  const { name, svg, text } = entry;
   if (typeof name !== "string" || !/^[\w-][\w.-]*$/.test(name)) {
     throw new Error(`Every entry needs a "name" that can be a file name, not ${JSON.stringify(name)}.`);
   }
@@ -115,6 +115,17 @@ function matching(path, made) {
 }
 
 const kilobytes = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
+
+/** What a heavy entry means for the visitor. */
+function slowness({ made }) {
+  const limit = `Above ${SLOW.toLocaleString("en-US")}`;
+  if (!made) return `${limit} a drawing animates slowly.`;
+  const letters = [...made.text.trim()].length > 1;
+  return (
+    `${limit} a word animates slowly on phones. What helps: ` +
+    (letters ? "fewer letters, a plainer font, or one entry for each letter." : "a plainer font.")
+  );
+}
 
 /** Saves, or checks, every entry of a list. Returns the number of entries that do not match. */
 export async function saveFolds({ list, check = false, saveFold, log = console.log, warn = console.warn }) {
@@ -170,7 +181,7 @@ export async function saveFolds({ list, check = false, saveFold, log = console.l
       const faces = fold.faces.toLocaleString("en-US");
       log(`${name}: ${faces} paper faces, ${kilobytes(Buffer.byteLength(text))}, ${kilobytes(gzipSync(text).length)} gzip`);
       if (fold.faces > SLOW) {
-        warn(`Warning: ${name} has ${faces} paper faces. Above ${SLOW.toLocaleString("en-US")} a drawing animates slowly.`);
+        warn(`Warning: ${name} has ${faces} paper faces. ${slowness(source)}`);
       }
       if (!check) writeFileSync(file, text);
       else if (!existsSync(file) || readFileSync(file, "utf8") !== text) {

@@ -178,6 +178,15 @@ for (const [what, entry, reason] of [
   });
 }
 
+test("warns that a heavy word animates slowly on phones, and says what helps", async (t) => {
+  const { saveFolds } = await import("../scripts/save-folds.mjs");
+  const { dir } = drawnProject(t);
+  const said = [];
+  const big = () => ({ format: 1, faces: 10001 });
+  await saveFolds({ list: join(dir, "folds.json"), saveFold: big, log: () => {}, warn: (m) => said.push(m) });
+  assert.match(said.join("\n"), /hi has 10,001 paper faces.*slowly on phones.*fewer letters.*plainer font.*each letter/s);
+});
+
 test("says how to install Chromium when Playwright has none", (t) => {
   const { run } = drawnProject(t, WORD, {});
   const out = run();
