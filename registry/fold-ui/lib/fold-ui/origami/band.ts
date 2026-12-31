@@ -13,7 +13,9 @@
  *    parts end up almost on one level. Any earlier, parts still turning would have no room.
  *
  * Every piece folds below the one before it, so the final state is a valid layer order by
- * construction. Holes are the ground the band walks around: nothing is ever cut.
+ * construction. Where the back of the paper would show, one run of pieces may fold in front instead,
+ * only if the paper can make it (`hideBack`). Holes are the ground the band walks around: nothing is
+ * ever cut.
  */
 import { answer } from "./answers";
 import { type Point } from "./geometry";
@@ -28,6 +30,7 @@ import {
   unit,
   sub,
   BandSheet,
+  PLEAT_SHARE,
   dist,
   bandPieces,
   along,
@@ -1009,17 +1012,22 @@ const largest = <C extends { plan: BandPlan }>(all: C[], match: (c: C) => number
 
 /** Points across the figure where the pile is looked at from above. */
 const LOOKS = 200;
-/** Moments of the fold looked at for paper running into paper. */
+/** Moments of the turns looked at for paper running into paper. The pleating before them cannot run into any. */
 const MOMENTS = 50;
+/** Every moment once, far apart first: a run that collides is found out early. Shares no factor with MOMENTS. */
+const STRIDE = 19;
+/** Most runs tried against the paper. A count, not a time, so a saved fold is the same on every computer. */
+export const FRONT_TRIALS = 16;
 
 /**
  * Where an odd piece is uppermost the back of the paper shows. Pieces lie behind one another unless a
  * run of them is folded in front, so this picks the run that shows the least back, the shortest one
  * among equals. A run is one the paper can make: no piece lies between two that share a crease where
  * it covers that crease, and `moves` must find the paper folding that way as cleanly as the plain
- * way. Walls set heights that no order changes, so those routes stay as they are.
+ * way. Walls set heights that no order changes, so those routes stay as they are. Runs are tried best
+ * first, FRONT_TRIALS of them at most: when none of those folds, the plain way stays.
  */
-function hideBack(plan: BandPlan, moves: (plan: BandPlan) => (moment: number) => boolean): BandPlan["front"] {
+export function hideBack(plan: BandPlan, moves: (plan: BandPlan) => (moment: number) => boolean): BandPlan["front"] {
   if (plan.wall.some(Boolean)) return undefined;
   const pieces = bandPieces(plan);
   const xs = pieces.flat().map((p) => p[0]);
@@ -1083,14 +1091,26 @@ function hideBack(plan: BandPlan, moves: (plan: BandPlan) => (moment: number) =>
       ),
     );
   };
+  // Many runs share a crease or a moment, so each is looked at once.
+  const covered: boolean[] = [];
+  const isCovered = (k: number) => (covered[k] ??= buried(k));
   const plain = moves(plan);
-  const run = found.find(({ first, last }) => {
-    if (buried(first - 1) || buried(last)) return false;
+  const rests: boolean[] = [];
+  const restsAt = (i: number, t: number) => (rests[i] ??= plain(t));
+  let trials = 0;
+  for (const { first, last } of found) {
+    if (isCovered(first - 1) || isCovered(last)) continue;
+    if (trials++ === FRONT_TRIALS) break;
     const clear = moves({ ...plan, front: [first, last] });
-    for (let i = 1; i < MOMENTS; i++) if (!clear(i / MOMENTS) && plain(i / MOMENTS)) return false;
-    return true;
-  });
-  return run && [run.first, run.last];
+    let ran = false;
+    for (let j = 1; j < MOMENTS && !ran; j++) {
+      const i = (j * STRIDE) % MOMENTS;
+      const t = PLEAT_SHARE + ((1 - PLEAT_SHARE) * i) / MOMENTS;
+      ran = !clear(t) && restsAt(i, t);
+    }
+    if (!ran) return [first, last];
+  }
+  return undefined;
 }
 
 /** The band that covers the figure best, and how well; null when no band fits. */

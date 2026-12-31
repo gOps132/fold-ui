@@ -9,7 +9,7 @@
 3. Pointed corners fold as a fan around the tip, so points stay sharp.
 4. Loose parts are joined by a stretch of strip that stands on edge. It has no width from the front.
 5. Try a range of strip widths. Keep the shortest strip whose match is within 0.01 of the best, because a shorter strip gives a larger figure.
-6. Pleat the sheet into the strip, then fold every turn. Each piece lies below the previous one, so the layer order never cycles.
+6. Pleat the sheet into the strip, then fold every turn. Each piece lies below the previous one, so the layer order never cycles. Where the back of the paper would show, one run of pieces may fold in front instead. The solver tries the best runs first, a fixed number at most, and keeps one only when the paper can make it; routes with walls have none.
 7. Keep an older direct fold (`uncut.ts`) or a designed letter fold instead when it matches within 0.01 and is larger.
 
 Motion: the first 40 % pleats the sheet, the rest folds all turns together. Every step is a rotation about a hinge. The start sheet may be any rectangle at any angle.
@@ -17,7 +17,7 @@ Motion: the first 40 % pleats the sheet, the rest folds all turns together. Ever
 ## Paper
 
 - The sheet has two sides: `paper.face` and `paper.back`. A chain shows the sheet back side up, turns it over while the pleats still stand apart (`turnOver` in `chain.ts`), and ends face up.
-- The strip has an odd number of plies, so the face ends on top and the back shows where a turn exposes it.
+- The strip has an odd number of plies, so the face ends on top and the back shows where a turn exposes it, unless a run folded in front covers that spot.
 - `material.ts` holds the shading: one light from above left, a shadow under each raised ply, relief on pressed faces, lit and shaded rims, crease lines and washi fibre. Shadows and rims shrink on narrow pleats.
 - `paint-order.ts` paints back to front. Where two faces overlap on screen it compares their heights at that spot; faces pressed together go by layer. Pressed plies whose outer side faces away are skipped (`outward`).
 - Pleats closer than 3 px on screen share one average tone, and each has its own from 9 px (`pleatDetail` in `chain.ts`). Finer detail would shimmer as the sheet moves. Rims, seams and crease lines fade as a face turns edge-on.

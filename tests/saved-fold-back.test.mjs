@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { FRONT_TRIALS, PLEAT_SHARE, hideBack, solveBand } from "../registry/fold-ui/lib/fold-ui/origami/band.ts";
+import { normalizeRegionsToBox, resolveTarget, svgTarget } from "../registry/fold-ui/lib/fold-ui/origami/morph.ts";
 import { saveFold } from "../registry/fold-ui/lib/fold-ui/origami/save.ts";
 import { createSavedOrigami } from "../registry/fold-ui/lib/fold-ui/origami/saved-origami.ts";
 import { createOrigami } from "../registry/fold-ui/lib/fold-ui/origami/sdk.ts";
@@ -75,3 +77,29 @@ for (const name of ["mountain", "storm"])
       origami.destroy();
       assert.ok(page.fills.length > 0 && share <= TOLERANCE, `${(share * 100).toFixed(2)}% shows the back`);
     });
+
+function mountainBand() {
+  const { regions } = resolveTarget(svgTarget(DRAWINGS.mountain, {}, "mountain"), {});
+  const square = [[0, 0], [100, 0], [100, 100], [0, 100]];
+  return solveBand(square, normalizeRegionsToBox(regions, [8, 8, 92, 92], 72).regions).sheet.builtFrom.route;
+}
+
+test("a run is kept only after it is looked at all through the turns", () => {
+  const plan = { ...mountainBand(), front: undefined };
+  const moments = new Set();
+  assert.ok(hideBack(plan, (tried) => (t) => (tried.front && moments.add(t), true)));
+  assert.equal(moments.size, 49);
+  assert.ok([...moments].every((t) => t > PLEAT_SHARE && t < 1), "a sample outside the turns");
+});
+
+test("the search for a run to fold in front stops at its trial limit", () => {
+  const plan = { ...mountainBand(), front: undefined };
+  let trials = 0;
+  // Every run collides and the plain fold never does, so no trial succeeds.
+  const found = hideBack(plan, (tried) => {
+    if (tried.front) trials++;
+    return () => !tried.front;
+  });
+  assert.equal(found, undefined);
+  assert.equal(trials, FRONT_TRIALS);
+});

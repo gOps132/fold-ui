@@ -68,7 +68,7 @@ function pressWalls(plan: BandPlan): BandPlan {
   }));
   // Sharing the legs out by the root of the fall gives the least height for their number.
   const each = Math.min(roots / (PRESSED_HEIGHT * size), MOST_LEGS / roots);
-  const pressed: BandPlan = { ...plan, creases: [], isos: [], drop: [], wall: [] };
+  const pressed: BandPlan = { ...plan, creases: [], isos: [], drop: [], wall: [], front: undefined };
   let level = 0;
   plan.isos.forEach((iso, k) => {
     const legs = plan.wall[k] ? 2 * Math.ceil((Math.sqrt(falls[k]) * each - 1) / 2) + 1 : 1;
@@ -580,7 +580,7 @@ export class BandSheet extends FoldableSheet {
       }
     }
 
-    // Turns: each piece folds down behind the one before it.
+    // Turns: each piece folds down behind the one before it, or in front of it where `front` has it.
     // Chained outward from the root so rounding never builds up along the whole band.
     const angles = this.bends.map((bend, k) => bend * (turns ? turns[k] : q) * angleScale);
     // Pressing turns every second leg of a wall half over. The legs between lean the other way just
