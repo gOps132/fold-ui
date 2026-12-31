@@ -83,6 +83,7 @@ export function SampleNotice() {
 - **[Components](docs/components.md)**: buttons, forms, overlays, navigation, chat and scroll folds as real HTML that stays selectable and keyboard friendly. They follow your shadcn theme, light and dark, and cross-fade instead of folding when reduced motion is on.
 - **[Origami](docs/origami-svg.md)**: text, emoji and SVG folded on a canvas from one sheet of paper, as a single shape or a sequence that changes as you scroll or drag.
 - **[Origami SDK](docs/origami-sdk.md)**: the same engine as a function or a `<fold-origami>` element, without React.
+- **[Saved folds](docs/origami-sdk.md#saved-folds)**: work out the fold of a fixed drawing at build time, then play it without the solver.
 - **[Playground](docs/components.md#playground)**: arrange and tune folded pieces on one canvas, then copy the React code or JSON, or save a picture or video.
 
 ![The playground canvas with a folded word, a star and a letter](docs/assets/playground-canvas.jpg)

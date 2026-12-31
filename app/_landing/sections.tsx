@@ -23,38 +23,54 @@ function loadFoldOrigami(): Promise<boolean> {
   return origamiElementReady;
 }
 
+let savedDrawingsReady: Promise<typeof import("./saved-drawings") | false> | null = null;
+/** Loads the player and the saved folds, without the solver. False when it could not; the next call tries again. */
+function loadSavedDrawings() {
+  savedDrawingsReady ??= import("./saved-drawings").catch(() => {
+    savedDrawingsReady = null;
+    return false as const;
+  });
+  return savedDrawingsReady;
+}
+
 declare module "react" {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace JSX {
     interface IntrinsicElements {
       "fold-origami": React.DetailedHTMLProps<React.HTMLAttributes<FoldOrigamiElement>, FoldOrigamiElement> & {
-        label?: string; autoplay?: ""; scroll?: string; surface?: string; text?: string; font?: string; "font-weight"?: string;
+        label?: string; autoplay?: ""; text?: string; font?: string; "font-weight"?: string;
       };
-      "fold-step": { at: string; tilt?: string; turn?: string };
     }
   }
 }
 
 const SITE = "https://fold-ui.cedrake.dev";
+const HEART_PATH = "M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13Z";
 const STAR_PATH = "M50 5 61 38 96 38 68 59 79 93 50 72 21 93 32 59 4 38 39 38Z";
 
 /**
- * Loads `<fold-origami>` when the element comes within `margin` of the screen, and again on each
- * later visit until that works. Returns how many visits it took: zero until the first.
+ * Calls `load` when the element comes within `margin` of the screen, and again on each later visit
+ * until it gives something other than false. Returns how many visits it took, zero until the first,
+ * and what was loaded. `load` must be the same function on every render.
  */
-function useOrigami(margin: string) {
+function useOrigami<T>(margin: string, load: () => Promise<T | false>) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [visits, setVisits] = React.useState(0);
+  const [loaded, setLoaded] = React.useState<T | null>(null);
   React.useEffect(() => {
     const seen = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       setVisits((n) => n + 1);
-      void loadFoldOrigami().then((loaded) => { if (loaded) seen.disconnect(); });
+      void load().then((got) => {
+        if (got === false) return;
+        setLoaded(() => got);
+        seen.disconnect();
+      });
     }, { rootMargin: margin });
     seen.observe(ref.current!);
     return () => seen.disconnect();
-  }, [margin]);
-  return [ref, visits] as const;
+  }, [margin, load]);
+  return [ref, visits, loaded] as const;
 }
 
 /* 1. The element, written live. */
@@ -87,7 +103,7 @@ export function Editor() {
   const [markup, setMarkup] = React.useState(SAMPLES[0].markup);
   const [problems, setProblems] = React.useState<string[] | null>(null);
   const [revision, setRevision] = React.useState(0);
-  const [box, visits] = useOrigami("300px");
+  const [box, visits] = useOrigami("300px", loadFoldOrigami);
   const stage = React.useRef<HTMLDivElement>(null);
   const field = React.useId();
 
@@ -165,6 +181,7 @@ export function StyleScreen() {
   const box = React.useRef<HTMLDivElement>(null);
   const panels = React.useRef<(HTMLElement | null)[]>([]);
   const [mountedHearts, setMountedHearts] = React.useState(0);
+  const [drawings, setDrawings] = React.useState<typeof import("./saved-drawings") | null>(null);
 
   // Stagger mounting the three heart canvases across animation frames so they don't pile up in one long task.
   React.useEffect(() => {
@@ -231,7 +248,7 @@ export function StyleScreen() {
     const io = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          void loadFoldOrigami();
+          void loadSavedDrawings().then((got) => { if (got) setDrawings(got); });
           setScrollListening(true);
           ask();
         } else {
@@ -268,11 +285,11 @@ export function StyleScreen() {
         {DRESSES.map(({ name, css, style }, i) => (
           <div key={name} ref={(el) => { panels.current[i] = el; }} className="s-panel k-panel" data-i={i}>
             <div className="s-heart">
-              {i < mountedHearts && (
-                <fold-origami label={`Heart, ${name.toLowerCase()}`} autoplay="" style={style as React.CSSProperties} className="block h-full">
-                  <svg viewBox="0 0 24 24" className="h-full w-full" fill="var(--fold-face)"><path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13Z" /></svg>
-                </fold-origami>
-              )}
+              {i < mountedHearts && (drawings ? (
+                <drawings.Heart label={`Heart, ${name.toLowerCase()}`} style={style as React.CSSProperties} />
+              ) : (
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-full w-full" fill="var(--fold-face)" style={style as React.CSSProperties}><path d={HEART_PATH} /></svg>
+              ))}
             </div>
             <h3 className="d-m">{name}</h3>
             <pre>{css}</pre>
@@ -284,15 +301,15 @@ export function StyleScreen() {
 }
 
 /* 3. The scrollbar folds the paper. */
-const SCROLL = `<section class="track">
-  <fold-origami scroll=".track" label="Star">
-    <svg>…</svg>
-  </fold-origami>
+const SCROLL = `import star from "./star.fold.json";
+
+<section className="track">
+  <SavedOrigami fold={star}
+    label="Star" scroll=".track" />
 </section>`;
 
-
 export function ScrollFold() {
-  const [track, visits] = useOrigami("600px");
+  const [track, visits, drawings] = useOrigami("600px", loadSavedDrawings);
   return (
     <section aria-labelledby="s-scroll" className="s-scroll">
       <div ref={track} className="s-track" data-scroll-track="">
@@ -300,16 +317,14 @@ export function ScrollFold() {
           <div className="s-words">
             <h2 id="s-scroll" className="s-h2 d-m">Fold it by scrolling</h2>
             <p className="d-lead">Add <code>scroll</code> and the page turns the fold, forwards and back.</p>
-            <Code code={SCROLL} file="index.html" />
+            <Code code={SCROLL} file="star.tsx" />
           </div>
           <div className="s-star">
-            {visits > 0 && (
-              <fold-origami scroll="[data-scroll-track]" label="Star" surface="table" className="block h-full">
-                <svg viewBox="0 0 100 100" className="h-full w-full" fill="var(--fold-face)"><path d={STAR_PATH} /></svg>
-                <fold-step at="sheet" tilt="50" turn="-30" />
-                <fold-step at="figure" tilt="0" turn="0" />
-              </fold-origami>
-            )}
+            {visits > 0 && (drawings ? (
+              <drawings.ScrollStar />
+            ) : (
+              <svg aria-hidden="true" viewBox="0 0 100 100" className="h-full w-full" fill="var(--fold-face)"><path d={STAR_PATH} /></svg>
+            ))}
           </div>
         </div>
       </div>
@@ -358,7 +373,7 @@ export function Install({ settings }: { settings: { css: string; step: string; v
 
 /* The two ways in are a choice, and the word between them is folded from one sheet as it comes into view. */
 export function Or() {
-  const [box, visits] = useOrigami("0px 0px -22% 0px");
+  const [box, visits] = useOrigami("0px 0px -22% 0px", loadFoldOrigami);
   const seen = visits > 0;
   const [font, setFont] = React.useState("");
   React.useEffect(() => {

@@ -58,6 +58,11 @@ export async function render(element) {
   mounted.push({ root, container });
   return container;
 }
+/** Render again into a container that `render` gave. */
+export async function rerender(container, element) {
+  const { root } = mounted.find((entry) => entry.container === container);
+  await act(async () => root.render(element));
+}
 export async function cleanup() {
   for (const { root, container } of mounted.splice(0)) {
     await act(async () => root.unmount());

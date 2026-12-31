@@ -388,6 +388,55 @@ checkOrigami({ targets: "Hi", scene: { shadng: 1 } });
 - `optionsSchema` in the same file is a JSON Schema of the options, also at <https://fold-ui.cedrake.dev/origami.schema.json>.
 - `report.warnings` lists what could not be folded or had to be simplified.
 
+## Saved folds
+
+A drawing that never changes can have its fold worked out once, when you build the site. The page then plays the saved fold with a much smaller player: no solver, no solver thread and no solving on the visitor's device.
+
+Use a saved fold for SVG drawings that are fixed when you publish. Use the full engine for anything that changes on the visitor's device: typed text, emoji, an editor, a drawing that is chosen or fetched at run time.
+
+Install the player and the save command:
+
+```sh
+npx shadcn@latest add https://fold-ui.cedrake.dev/r/saved-origami.json https://fold-ui.cedrake.dev/r/save-folds.json
+```
+
+List the drawings in a JSON file. `svg` is SVG markup, or a `.svg` file beside the list. `options` is optional and takes the solve options `startShape`, `fidelity` and `preserveColors`.
+
+```jsonc
+[
+  { "name": "star", "svg": "star.svg" },
+  { "name": "logo", "svg": "logo.svg", "options": { "preserveColors": true } }
+]
+```
+
+Run the save command and commit the `<name>.fold.json` files it writes beside the list. It needs Node 22.15 or later, and prints the paper faces, size and gzip size of each fold.
+
+```sh
+node scripts/save-folds.mjs folds/folds.json
+node scripts/save-folds.mjs folds/folds.json --check   # exits 1 if a saved file is out of date
+```
+
+In React:
+
+```tsx
+import { SavedOrigami } from "@/components/ui/saved-origami";
+import star from "./folds/star.fold.json";
+
+<SavedOrigami fold={star} label="Star" autoplay />;
+```
+
+It takes the props of `OrigamiFigure`, without `targets` and `startShape`, including `fallbackSvg`. With `themed`, the CSS `--fold-*` properties set the look, as they do for `<fold-origami>`.
+
+Without React, `createSavedOrigami(canvas, { fold: star })` from `lib/fold-ui/origami/saved-origami` returns the same controller as `createOrigami`, and takes the options that affect playback: `surface`, `preset`, `scene`, `steps`, `view`, `orbit`, `scroll`, `progress`, `start`, `mark`, `themed`, `autoplay`, `label` and the callbacks.
+
+Limits:
+
+- SVG drawings only. Text and emoji are refused.
+- Fold mode only. Cut mode is refused.
+- There is no `<fold-origami>` attribute for a saved fold.
+- A player reads one format version. After an update that changes it, run the save command again. Until you do, the player says so in the console and the component keeps showing `fallbackSvg`.
+- A drawing with more than 10,000 paper faces animates slowly; the command warns you.
+
 ## Limits
 
 - Paper does not pass through itself while letters, emoji and shapes fold: creases close one after another, in an order worked out once per shape, and a crease with no free path stays flat. This holds at the default `angle` of `180`, though in a very busy shape two pieces can still graze for a frame. At smaller angles paper can still cross, since it never lies flat between folds. The parts of an emoji are separate sheets and may overlap each other.

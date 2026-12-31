@@ -26,6 +26,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 import type { Joint, Point } from "./geometry";
+import { CAP, UNIT } from "./units";
 
 /**
  * A strip folded flat into a glyph, in glyph space (y down).
@@ -58,9 +59,7 @@ export type StripGlyph = {
   preserveColors?: boolean;
 };
 
-// One strip is 2 units wide; capitals are 5 strips tall.
-export const UNIT = 2;
-export const CAP = 10;
+export { CAP, UNIT };
 
 // Demaine's encoding, one character per 2 units of strip: `_` straight, `/`
 // and `\` diagonal creases (90° turns), `|` a perpendicular crease (U-turn),

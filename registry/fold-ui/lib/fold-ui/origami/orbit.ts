@@ -49,6 +49,13 @@ export function lookAround(view?: Partial<View>) {
     /** What dragging has added to it. */
     dragged: () => dragged,
     set,
+    /** Returns a way back to the view as it is now. */
+    mark() {
+      const kept = [home, dragged, last, lastBase] as const;
+      return () => {
+        [home, dragged, last, lastBase] = kept;
+      };
+    },
     /**
      * Takes a view from a prop: the one just reported is already on screen and changes nothing.
      * Pass `base = true` when the prop holds the base view rather than the stepped on-screen view.

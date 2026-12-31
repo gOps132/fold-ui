@@ -3,20 +3,15 @@
  * a single sheet has to cover. Pure geometry, no DOM.
  */
 import type { Point } from "./geometry";
-import { EM } from "./layout";
+import { EM } from "./units";
 import { buildMesh, resolveLayers, type PolygonRegion } from "./mesh";
 import { rowStrips } from "./rows";
 import { analyze } from "./skeleton";
 import { stripFromRoute, type Strip, type StripGlyph } from "./strip";
 import { DEFAULT_FIDELITY, LIMITS, paintLayers, parseSvg, rasterize } from "./svg";
+import type { DrawingSpec } from "./targets";
 
-/** An SVG to fold in place of text. */
-export type DrawingSpec = {
-  /** SVG markup. */
-  svg: string;
-  /** Print the drawing's own colours on the paper. */
-  preserveColors?: boolean;
-};
+export type { DrawingSpec };
 
 /** Below this overlap a strip along the middle of the lines no longer looks like the drawing. */
 const TRACED_ENOUGH = 0.8;

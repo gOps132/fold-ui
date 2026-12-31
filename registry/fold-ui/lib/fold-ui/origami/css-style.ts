@@ -3,7 +3,7 @@
  * is drawn, so a stylesheet, a theme or a media query can restyle it.
  */
 import { STYLE, usable, type StepStyle, type StyleKey } from "./steps";
-import { parseColor } from "./svg";
+import { parseColor } from "./color";
 
 /** The custom property of a setting: `--fold-face` for the paper, `--fold-line-width` for lineWidth. */
 export const cssProperty = (key: StyleKey) =>

@@ -8,27 +8,11 @@
  */
 import { FillRule, areaD, intersectD, type PathD, type PathsD } from "clipper2-ts";
 import type { Point } from "./geometry";
-import { EM } from "./layout";
+import { EM } from "./units";
 import type { PaintLayer } from "./mesh";
+import type { Drawing, DrawText, FontSpec } from "./targets";
 
-/** A font to draw with, as in CSS. `family` takes a list or a `var(--name)`. */
-export type FontSpec = {
-  family: string;
-  weight?: number | string;
-  style?: "normal" | "italic" | "oblique";
-};
-
-/** A drawn string in layout units: capitals are EM tall and stand on y = EM. */
-export type Drawing = {
-  /** Bottom to top. A layer without a colour takes the colour of the paper. */
-  layers: PaintLayer[];
-  /** How far the next letter starts from this one. */
-  width: number;
-  /** Whether the font brought its own colours. */
-  coloured: boolean;
-};
-
-export type DrawText = (text: string, font?: FontSpec) => Drawing | undefined;
+export type { Drawing, DrawText, FontSpec };
 
 /** RGBA pixels, as `getImageData` returns them. */
 export type Pixels = { width: number; height: number; data: ArrayLike<number> };

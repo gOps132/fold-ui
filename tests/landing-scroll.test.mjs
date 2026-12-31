@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test, { afterEach } from "node:test";
 import { cleanup, React, render, window } from "./helpers/dom.mjs";
+import "./helpers/canvas.mjs";
 
 globalThis.addEventListener ??= window.addEventListener.bind(window);
 globalThis.removeEventListener ??= window.removeEventListener.bind(window);
 globalThis.innerHeight ??= 800;
 
-// Spy on customElements.define so we verify lazy registration without running
-// FoldOrigami's full Canvas2D renderer inside jsdom.
+// The hearts and the scroll star play saved folds: the element, and its solver, stay unloaded.
 const definedElements = new Map();
 const fakeCustomElements = {
   get: (name) => definedElements.get(name),
@@ -17,6 +17,12 @@ const fakeCustomElements = {
 };
 Object.defineProperty(globalThis, "customElements", { value: fakeCustomElements, configurable: true });
 Object.defineProperty(window, "customElements", { value: fakeCustomElements, configurable: true });
+
+const paper = (box) => box.querySelectorAll('[data-fold-primitive="saved-origami"]');
+/** The player is imported on demand, which takes a few turns of the event loop. */
+const until = async (made) => {
+  for (let i = 0; i < 200 && !made(); i++) await React.act(() => new Promise((done) => setTimeout(done, 10)));
+};
 
 const { StyleScreen, ScrollFold } = await import("@/app/_landing/sections");
 
@@ -114,28 +120,18 @@ function installIoHarness() {
   };
 }
 
-test("ScrollFold does not register <fold-origami> until entering the near-screen band", async () => {
+test("ScrollFold plays the saved star only once the section is near the screen", async () => {
   const io = installIoHarness();
   try {
     const box = await render(h(ScrollFold));
-    assert.equal(box.querySelector("fold-origami"), null, "ScrollFold does not mount fold-origami before near");
-    assert.equal(
-      window.customElements.get("fold-origami"),
-      undefined,
-      "fold-origami custom element stays unregistered before scrolling near an origami section",
-    );
+    assert.equal(box.querySelector(".s-star").children.length, 0, "nothing is mounted before near");
     const nearIo = io.instances.find((i) => i.options.rootMargin === "600px");
     assert.ok(nearIo, "ScrollFold registers a 600px IntersectionObserver");
     await nearIo.emit(true);
-    assert.ok(box.querySelector("fold-origami"), "ScrollFold mounts fold-origami when entering near band");
-    // Flush the dynamic import microtask chain so defineFoldOrigami runs.
-    for (let i = 0; i < 20 && !window.customElements.get("fold-origami"); i++) {
-      await new Promise((r) => setImmediate(r));
-    }
-    assert.ok(
-      window.customElements.get("fold-origami"),
-      "fold-origami custom element registers on demand once near the viewport",
-    );
+    await until(() => paper(box).length === 1);
+    assert.equal(box.querySelector('[aria-label="Star"]')?.tagName, "CANVAS");
+    assert.equal(box.querySelector("fold-origami"), null);
+    assert.equal(window.customElements.get("fold-origami"), undefined, "the full element is never loaded");
   } finally {
     io.restore();
   }
@@ -159,7 +155,7 @@ test("StyleScreen ignores scroll when off-screen and staggers hearts when flat",
 
     const bandIo = io.instances.find((i) => i.options.rootMargin === "300px 0px");
     assert.ok(bandIo, "StyleScreen should register a scroll-band observer");
-    assert.equal(box.querySelectorAll("fold-origami").length, 0, "no hearts mounted while off-screen");
+    assert.equal(box.querySelectorAll(".s-heart > *").length, 0, "no hearts mounted while off-screen");
 
     // While off-screen, scrolling must not schedule rAF or read layout.
     const readsBefore = rectReads;
@@ -173,11 +169,18 @@ test("StyleScreen ignores scroll when off-screen and staggers hearts when flat",
     rectTop = 100;
     await bandIo.emit(true);
     await raf.flushOne();
-    assert.equal(box.querySelectorAll("fold-origami").length, 1, "first frame mounts 1 heart");
+    assert.equal(box.querySelectorAll(".s-heart > *").length, 1, "first frame mounts 1 heart");
     await raf.flushOne();
-    assert.equal(box.querySelectorAll("fold-origami").length, 2, "second frame mounts 2 hearts");
+    assert.equal(box.querySelectorAll(".s-heart > *").length, 2, "second frame mounts 2 hearts");
     await raf.flushOne();
-    assert.equal(box.querySelectorAll("fold-origami").length, 3, "third frame mounts all 3 hearts");
+    assert.equal(box.querySelectorAll(".s-heart > *").length, 3, "third frame mounts all 3 hearts");
+    raf.restore();
+    await until(() => paper(box).length === 3);
+    assert.deepEqual(
+      [...box.querySelectorAll(".s-heart canvas")].map((c) => c.getAttribute("aria-label")),
+      ["Heart, your theme", "Heart, flat print", "Heart, rough paper"],
+    );
+    assert.equal(window.customElements.get("fold-origami"), undefined, "the full element is never loaded");
   } finally {
     window.HTMLElement.prototype.getBoundingClientRect = origGetRect;
     io.restore();

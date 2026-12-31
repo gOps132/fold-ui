@@ -4,14 +4,21 @@
  * Each letter is compiled as a chain by itself, a lane. The lanes are then laid side by side: equal
  * sheets in a row while flat, and the letters of the word where the font puts them once folded.
  */
-import { magnify, type ChainFrame, type ChainOptions, type ChainScene, type CompiledChain } from "./chain";
+import {
+  magnify,
+  type ChainFrame,
+  type ChainOptions,
+  type ChainScene,
+  type CompiledChain,
+} from "./chain-play";
 import { delays, type Scene } from "./engine";
 import type { Fold, FoldMark, FoldTiming } from "./fold-timing";
 import type { Joint, Point, Pose } from "./geometry";
 import { map } from "./geometry";
 import { drawText, simplifyClosed, type Drawing } from "./glyph";
-import { EM, GAP } from "./layout";
-import { getStandardShape, standardTarget, type OrigamiTarget, type SheetLook, type StandardShapeId } from "./morph";
+import { getStandardShape, standardTarget, type OrigamiTarget } from "./morph";
+import { EM, GAP } from "./units";
+import type { SheetLook, StandardShapeId } from "./program";
 import { designed } from "./strip";
 
 type Box = [number, number, number, number];
