@@ -6,9 +6,17 @@
  *
  * The list is JSON: [{ "name": "star", "svg": "star.svg", "options": {} }]. `svg` is markup, or a
  * file beside the list, and `options` are the solve options of createOrigami (startShape, fidelity,
- * preserveColors). Each entry is written to `<name>.fold.json` beside the list. `--check` writes
- * nothing and exits 1 when a saved file does not match its source.
+ * preserveColors). Each entry is written to `<name>.fold.json` beside the list.
+ *
+ * A word is { "name": "hello", "text": "Hello", "font": { "file": "fonts/A.ttf", "weight": 400,
+ * "style": "normal" } }, with `file` relative to the list. It is first drawn in Playwright's headless
+ * Chromium and written to `<name>.drawing.json`, then folded from that file. A drawing that still
+ * matches its entry is used again without a browser.
+ *
+ * `--check` writes nothing, starts no browser and exits 1 when a saved file does not match its
+ * source.
  */
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import * as nodeModule from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -46,50 +54,131 @@ function loadTypeScript() {
   });
 }
 
-async function solver() {
+function library() {
   const entry = LIBRARIES.find((file) => existsSync(file));
   if (!entry) throw new Error(`The fold-ui library was not found. Looked for:\n  ${LIBRARIES.join("\n  ")}`);
   loadTypeScript();
-  return (await import(pathToFileURL(entry).href)).saveFold;
+  return dirname(entry);
 }
 
+const load = (file) => import(pathToFileURL(join(library(), file)).href);
+
+/** The SVG markup of an entry, or its word and font. */
 function sourceOf(entry, dir) {
   if (typeof entry !== "object" || !entry) {
     throw new Error(`Every entry must be an object like { "name", "svg" }, not ${JSON.stringify(entry)}.`);
   }
-  const { name, svg, text } = entry;
+  const { name, svg, text, font } = entry;
   if (typeof name !== "string" || !/^[\w-][\w.-]*$/.test(name)) {
     throw new Error(`Every entry needs a "name" that can be a file name, not ${JSON.stringify(name)}.`);
   }
-  const markup = typeof svg === "string" && svg.trim();
-  if (text === undefined && markup && markup.startsWith("<")) return markup;
-  if (text === undefined && markup && markup.endsWith(".svg")) return readFileSync(resolve(dir, markup), "utf8").trim();
-  throw new Error(`${name}: Text and emoji cannot be saved. Give "svg" as SVG markup or a .svg file.`);
+  if ((svg === undefined) === (text === undefined)) {
+    throw new Error(`${name}: Give either "svg" or "text".`);
+  }
+  if (svg !== undefined) {
+    const markup = typeof svg === "string" ? svg.trim() : "";
+    if (markup.startsWith("<")) return { svg: markup };
+    if (markup.endsWith(".svg")) return { svg: readFileSync(resolve(dir, markup), "utf8").trim() };
+    throw new Error(`${name}: Give "svg" as SVG markup or a .svg file, or "text" with a "font".`);
+  }
+  return wordOf(entry, dir);
+}
+
+function wordOf({ name, text, font }, dir) {
+  if (typeof text !== "string" || !text.trim()) throw new Error(`${name}: "text" must be the word to fold.`);
+  if (/\p{Emoji_Presentation}|\uFE0F/u.test(text)) {
+    throw new Error(`${name}: Emoji cannot be saved: use the full engine for them.`);
+  }
+  if (typeof font === "string" || (font && !font.file)) {
+    throw new Error(
+      `${name}: A font name alone depends on the computer. Give "font" a font file: { "file": "fonts/A.ttf" }.`,
+    );
+  }
+  if (!font) throw new Error(`${name}: "text" needs a font file: "font": { "file": "fonts/A.ttf" }.`);
+  const path = resolve(dir, font.file);
+  if (!existsSync(path)) throw new Error(`${name}: The font file ${font.file} does not exist.`);
+  const bytes = readFileSync(path);
+  const { file, weight = 400, style = "normal" } = font;
+  const hash = `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
+  return { file, bytes, made: { text, weight, style, font: hash } };
+}
+
+/** The drawing in a drawing file, if it was made from what the entry says now. */
+function matching(path, made) {
+  try {
+    const { drawing, ...from } = JSON.parse(readFileSync(path, "utf8"));
+    const same = Object.entries(made).every(([key, value]) => from[key] === value);
+    return same && Array.isArray(drawing?.layers) ? drawing : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const kilobytes = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
 
-/** Saves, or checks, every entry of a list. Returns the number of saved files that do not match. */
+/** Saves, or checks, every entry of a list. Returns the number of entries that do not match. */
 export async function saveFolds({ list, check = false, saveFold, log = console.log, warn = console.warn }) {
   const dir = dirname(resolve(list));
   const entries = JSON.parse(readFileSync(list, "utf8"));
   if (!Array.isArray(entries)) throw new Error(`${list} must hold a list of { "name", "svg" } entries.`);
-  saveFold ??= await solver();
+  saveFold ??= (await load("save.ts")).saveFold;
   let stale = 0;
-  for (const entry of entries) {
-    const fold = saveFold(sourceOf(entry, dir), entry.options);
-    const text = `${JSON.stringify(fold)}\n`;
-    const file = join(dir, `${entry.name}.fold.json`);
-    const faces = fold.faces.toLocaleString("en-US");
-    log(`${entry.name}: ${faces} paper faces, ${kilobytes(Buffer.byteLength(text))}, ${kilobytes(gzipSync(text).length)} gzip`);
-    if (fold.faces > SLOW) {
-      warn(`Warning: ${entry.name} has ${faces} paper faces. Above ${SLOW.toLocaleString("en-US")} a drawing animates slowly.`);
+  let drawer;
+  const out = (name, reason) => {
+    stale++;
+    warn(`${name} ${reason} Run the save command again, without --check.`);
+  };
+
+  /** What to fold for a word: its target and its drawing, drawn now if there is none yet. */
+  async function word(name, { file, bytes, made }) {
+    const path = join(dir, `${name}.drawing.json`);
+    let drawing = matching(path, made);
+    if (!drawing) {
+      if (check) return out(`${name}.drawing.json`, existsSync(path) ? "does not match its entry." : "is missing.");
+      try {
+        drawer ??= await (await import("./draw-text.mjs")).openDrawer({ root: ROOT, library: library() });
+        drawing = await drawer.draw({ ...made, bytes, file });
+      } catch (error) {
+        throw new Error(`${name}: ${error.message}`);
+      }
+      writeFileSync(path, `${JSON.stringify({ ...made, drawing })}\n`);
+      // Fold what the file holds, so that --check folds the same.
+      drawing = matching(path, made);
     }
-    if (!check) writeFileSync(file, text);
-    else if (!existsSync(file) || readFileSync(file, "utf8") !== text) {
-      stale++;
-      warn(`${entry.name}.fold.json does not match its source. Run the save command again, without --check.`);
+    const { drawingKey } = await load("glyph.ts");
+    // The name only tells drawings apart: nothing is drawn with it here.
+    const font = { family: "saved", weight: made.weight, style: made.style };
+    return {
+      target: { type: "text", text: made.text, font, label: made.text.trim() },
+      drawings: [[drawingKey(made.text, font), drawing]],
+    };
+  }
+
+  try {
+    for (const entry of entries) {
+      const source = sourceOf(entry, dir);
+      const { name } = entry;
+      let fold;
+      if (source.svg !== undefined) fold = saveFold(source.svg, entry.options);
+      else {
+        const found = await word(name, source);
+        if (!found) continue;
+        fold = saveFold(found.target, { ...entry.options, drawings: found.drawings });
+      }
+      const text = `${JSON.stringify(fold)}\n`;
+      const file = join(dir, `${name}.fold.json`);
+      const faces = fold.faces.toLocaleString("en-US");
+      log(`${name}: ${faces} paper faces, ${kilobytes(Buffer.byteLength(text))}, ${kilobytes(gzipSync(text).length)} gzip`);
+      if (fold.faces > SLOW) {
+        warn(`Warning: ${name} has ${faces} paper faces. Above ${SLOW.toLocaleString("en-US")} a drawing animates slowly.`);
+      }
+      if (!check) writeFileSync(file, text);
+      else if (!existsSync(file) || readFileSync(file, "utf8") !== text) {
+        out(`${name}.fold.json`, "does not match its source.");
+      }
     }
+  } finally {
+    await drawer?.close();
   }
   return stale;
 }
