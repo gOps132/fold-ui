@@ -1,10 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { STAR } from "./fixtures/saved-drawings.mjs";
+import { declaring } from "./fixtures/fonts.mjs";
 
 const SCRIPT = join(process.cwd(), "scripts/save-folds.mjs");
 
@@ -129,8 +142,7 @@ test("uses a drawing that already matches its entry, without a browser", (t) => 
 
 for (const [what, change, reason] of [
   ["the text", ({ list }) => list({ ...WORD, text: "Ho" }), /hi\.drawing\.json does not match its entry/],
-  ["the weight", ({ list }) => list({ ...WORD, font: { ...WORD.font, weight: 700 } }), /hi\.drawing\.json does not match/],
-  ["the style", ({ list }) => list({ ...WORD, font: { ...WORD.font, style: "italic" } }), /hi\.drawing\.json does not match/],
+  ["the weight", ({ list }) => list({ ...WORD, font: { ...WORD.font, weight: 500 } }), /hi\.drawing\.json does not match/],
   ["the font file", ({ file }) => file("geist.ttf", (bytes) => Buffer.concat([bytes, Buffer.from([0])])), /hi\.drawing\.json does not match/],
   [
     "the drawing",
@@ -166,17 +178,121 @@ for (const [what, change, reason] of [
 for (const [what, entry, reason] of [
   ["a character the font lacks, which another font on the computer has", { ...WORD, text: "H折" }, /hi: geist\.ttf has no "折"/],
   ["a character no font has", { ...WORD, text: "H\u{E000}" }, /hi: geist\.ttf has no "\\u\{E000\}"/],
-  ["a font file that is not a font", { ...WORD, font: { file: "folds.json" } }, /folds\.json could not be loaded as a font/],
+  ["a mark the font lacks, on a letter it has", { ...WORD, text: "a\u035C" }, /has no "\\u\{35C\}"/],
+  ["a combining letter the font lacks", { ...WORD, text: "e\u0363" }, /has no "\\u\{363\}"/],
+  ["a keycap the font lacks", { ...WORD, text: "1\u20E3" }, /has no "\\u\{20E3\}"/],
+  ["a mark the font lacks, after a space", { ...WORD, text: "a \u035C" }, /has no "\\u\{35C\}"/],
+  ["a font file that is not a font", { ...WORD, font: { file: "folds.json" } }, /folds\.json is not a TTF, OTF, WOFF or WOFF2/],
+  ["bold from a regular file", { ...WORD, font: { ...WORD.font, weight: 700 } }, /geist\.ttf has weight 400 and 700 was asked.*bold file/],
+  ["italic from an upright file", { ...WORD, font: { ...WORD.font, style: "italic" } }, /geist\.ttf is not italic.*italic file/],
 ]) {
-  test(`refuses ${what}`, real, (t) => {
-    const { dir, run } = project(t, [entry]);
-    writeFileSync(join(dir, "geist.ttf"), readFileSync(GEIST));
+  test(`refuses ${what}, before any browser`, (t) => {
+    const { dir, run } = drawnProject(t, entry, {});
     const out = run();
     assert.equal(out.status, 1);
     assert.match(out.stderr, reason);
     assert.equal(existsSync(join(dir, "hi.drawing.json")), false);
   });
 }
+
+test("--check fails after a change to the style, and writes nothing", (t) => {
+  // An italic file, so that both styles are its own.
+  const { dir, run } = drawnProject(t);
+  const italic = declaring(readFileSync(GEIST), { fsSelection: 1 });
+  writeFileSync(join(dir, "geist.ttf"), italic);
+  const drawn = { ...JSON.parse(DRAWN), font: `sha256:${createHash("sha256").update(italic).digest("hex")}` };
+  writeFileSync(join(dir, "hi.drawing.json"), JSON.stringify(drawn));
+  assert.equal(run().status, 0);
+  writeFileSync(join(dir, "folds.json"), JSON.stringify([{ ...WORD, font: { ...WORD.font, style: "italic" } }]));
+  const out = run("--check");
+  assert.equal(out.status, 1);
+  assert.match(out.stderr, /hi\.drawing\.json does not match its entry/);
+});
+
+test("accepts a sign the font has, though other fonts would draw it as an emoji", real, (t) => {
+  const { dir, run } = project(t, [{ ...WORD, text: "©" }]);
+  writeFileSync(join(dir, "geist.ttf"), readFileSync(GEIST));
+  const out = run();
+  assert.equal(out.status, 0, out.stderr);
+  assert.ok(existsSync(join(dir, "hi.fold.json")));
+});
+
+test("a drawer whose library cannot be read fails with the cause, and can still be closed", real, async () => {
+  const { openDrawer } = await import("../scripts/draw-text.mjs");
+  const drawer = await openDrawer({ root: process.cwd(), library: "/no/such/library" });
+  try {
+    await assert.rejects(
+      drawer.draw({ bytes: readFileSync(GEIST), file: "geist.ttf", text: "Hi", weight: 400, style: "normal" }),
+      /ENOENT.*no\/such\/library/,
+    );
+  } finally {
+    await drawer.close();
+  }
+});
+
+test("a drawer refuses a word the browser would draw partly with another font", real, async () => {
+  const { openDrawer } = await import("../scripts/draw-text.mjs");
+  const drawer = await openDrawer({ root: process.cwd(), library: join(process.cwd(), "registry/fold-ui/lib/fold-ui/origami") });
+  try {
+    await assert.rejects(
+      drawer.draw({ bytes: readFileSync(GEIST), file: "geist.ttf", text: "H折", weight: 400, style: "normal" }),
+      /another font than geist\.ttf for "H折"/,
+    );
+  } finally {
+    await drawer.close();
+  }
+});
+
+test("finds clipper2-ts whatever its entry file is called", real, async (t) => {
+  const { openDrawer } = await import("../scripts/draw-text.mjs");
+  const { dir } = project(t, []);
+  const installed = join(dir, "node_modules/clipper2-ts");
+  cpSync("node_modules/clipper2-ts", installed, { recursive: true, dereference: true });
+  renameSync(join(installed, "dist/index.js"), join(installed, "dist/entry.js"));
+  writeFileSync(join(installed, "package.json"), '{ "name": "clipper2-ts", "type": "module", "main": "dist/entry.js" }');
+  symlinkSync(join(process.cwd(), "node_modules/playwright"), join(dir, "node_modules/playwright"));
+  const drawer = await openDrawer({ root: dir, library: join(process.cwd(), "registry/fold-ui/lib/fold-ui/origami") });
+  try {
+    const drawing = await drawer.draw({ bytes: readFileSync(GEIST), file: "geist.ttf", text: "Hi", weight: 400, style: "normal" });
+    assert.equal(drawing.layers[0].rings.length, 3);
+  } finally {
+    await drawer.close();
+  }
+});
+
+/** The names and contents of everything in a folder. */
+const held = (dir) => Object.fromEntries(readdirSync(dir).map((name) => [name, readFileSync(join(dir, name), "utf8")]));
+
+for (const [what, entry, drawing, reason, saveFold] of [
+  ["cut mode", { ...WORD, options: { morphMode: "cut" } }, undefined, /hi: Cut mode cannot be saved/],
+  ["perLetter in its options", { ...WORD, options: { perLetter: true } }, undefined, /hi: "Hi" cannot be saved letter by letter/],
+  ["perLetter on the entry", { ...WORD, perLetter: true }, undefined, /cannot be saved letter by letter/],
+  ["a coloured drawing", WORD, { layers: [{ rings: [[[0, 0], [1, 0], [1, 1]]] }], width: 1, coloured: true }, /hi: Emoji cannot be saved/],
+  ["a drawing with no rings", WORD, { layers: [{ rings: [] }], width: 1, coloured: false }, /without its drawing/],
+  ["a drawing with no layers", WORD, { layers: [], width: 1, coloured: false }, /without its drawing/],
+  ["a fold that cannot be worked out", WORD, JSON.parse(DRAWN).drawing, /hi: no fold/, () => { throw new Error("no fold"); }],
+]) {
+  test(`writes and changes no file for a word with ${what}`, async (t) => {
+    const { saveFolds } = await import("../scripts/save-folds.mjs");
+    // An old drawing of another word, which must be left as it is.
+    const { dir } = drawnProject(t, entry, { "hi.drawing.json": '{ "text": "Ho" }' });
+    const before = held(dir);
+    let opened = 0;
+    const openDrawer = async () => (opened++, { draw: async () => drawing, close: async () => {} });
+    await assert.rejects(saveFolds({ list: join(dir, "folds.json"), openDrawer, saveFold, log: () => {}, warn: () => {} }), reason);
+    assert.deepEqual(held(dir), before);
+    // What the entry alone shows to be refused starts no browser.
+    assert.equal(opened, drawing ? 1 : 0);
+  });
+}
+
+test("a drawing file with no rings does not count as the word drawn", (t) => {
+  const empty = { ...JSON.parse(DRAWN), drawing: { layers: [{ rings: [] }], width: 1, coloured: false } };
+  const { run } = drawnProject(t, WORD, { "hi.drawing.json": JSON.stringify(empty) });
+  const out = run("--check");
+  assert.equal(out.status, 1);
+  assert.match(out.stderr, /hi\.drawing\.json does not match its entry/);
+});
 
 test("warns that a heavy word animates slowly on phones, and says what helps", async (t) => {
   const { saveFolds } = await import("../scripts/save-folds.mjs");

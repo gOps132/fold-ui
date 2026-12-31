@@ -18282,6 +18282,11 @@
           "target": "~/scripts/draw-text.mjs"
         },
         {
+          "path": "scripts/font-file.mjs",
+          "type": "registry:file",
+          "target": "~/scripts/font-file.mjs"
+        },
+        {
           "path": "registry/fold-ui/lib/fold-ui/origami/save.ts",
           "type": "registry:lib"
         },
