@@ -419,7 +419,16 @@ A word takes `text` and a `font` file in place of `svg`:
 ]
 ```
 
-`file` is relative to the list; `weight` and `style` default to `400` and `"normal"`. A font name alone is refused, because it depends on the computer. The command also stops when the file does not load or lacks a character of the text, so no letter is folded from another font.
+`file` is relative to the list; `weight` and `style` default to `400` and `"normal"`. A font name alone is refused, because it depends on the computer. The file must be a TTF, OTF, WOFF or WOFF2 with one font in it; a font collection is refused.
+
+The command also stops when the file does not have what the entry asks for, so that nothing is folded from another font or from a face the browser makes up:
+
+- A character of the text is missing. The command reads the file's character table. A character counts when the font has it, or has it composed or in its parts (`é`, or `e` and the accent). Spaces and invisible characters need nothing.
+- `weight` is 600 or more and the file is a lighter face. A browser would thicken it, so give the bold file.
+- `weight` is outside the range of a variable font.
+- `style` is `"italic"` or `"oblique"` and the file is neither, with no `ital` or `slnt` axis. Give the italic file.
+
+It stops too when the browser draws part of the word with another font, or when the file does not load. A refused word writes no file.
 
 The command draws each word in headless Chromium and writes `<name>.drawing.json`, then works out `<name>.fold.json` from that file. Commit both. The drawing records the text, weight, style and a hash of the font file; while these match the entry it is used again, and no browser starts. Only the build reads it: your page imports the fold alone, so the visitor needs neither the font file nor the solver. The drawing file does not notice a new version of fold-ui or Chromium. Delete it to draw the word again.
 
@@ -459,14 +468,14 @@ Without React, `createSavedOrigami(canvas, { fold: star })` from `lib/fold-ui/or
 
 Limits:
 
-- SVG drawings and words. Emoji are refused.
+- SVG drawings and words. Emoji are refused. A sign such as `©` or `™` is kept when the font file has it.
 - A word is folded as one drawing in one colour. It cannot be saved letter by letter; for separate letters, give each an entry of its own.
 - Fold mode only. Cut mode is refused.
 - There is no `<fold-origami>` attribute for a saved fold.
 - A player reads one format version. After an update that changes it, run the save command again. Until you do, the player says so in the console and the component keeps showing `fallbackSvg`.
 - A drawing with more than 10,000 paper faces animates slowly; the command warns you.
 - Saving does not make the animation faster. Long or ornate words animate slowly on phones. On a desktop slowed six times, "Hi" in Geist Regular (about 12,000 paper faces) ran at about 40 frames a second, "Hello" (about 209,000) at about 18, and "Hi" in Shippori Mincho 600 (about 1.4 million) at about 8. A real phone is likely slower, and very ornate words slower again.
-- What helps: fewer letters, or a plainer font. For the serif word above, `"startShape": "strip"` raised 8 frames a second to 13; it changed nothing for "Hello" in Geist. `fidelity` does not change a word. Five saved letters playing at once are no faster than the whole word.
+- What helps: fewer letters, or a plainer font. For the serif word above, `"startShape": "strip"` raised 8 frames a second to 13; it changed nothing for "Hello" in Geist. In `fidelity`, `tolerance` applies to SVG only, and `maxPanels` changes a word only when its outlines have more points than four times `maxPanels` (at least 400): they are then thinned. Five saved letters playing at once are no faster than the whole word.
 
 ## Limits
 
