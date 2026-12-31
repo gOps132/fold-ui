@@ -369,7 +369,7 @@ test("items exclude unused shared-primitive rules, unused tokens and unreachable
     if (["fold-foundation", "fold-ui", "fold-primitives", "origami-sdk", "origami-svg", "origami-chain"].includes(item.name)) continue;
     const entries = [item.files[0].path];
     // The save command finds its library by path when it runs, so it imports nothing to walk from.
-    if (item.name === "save-folds") entries.push("registry/fold-ui/lib/fold-ui/origami/save.ts");
+    if (item.name === "save-folds") entries.push("scripts/draw-text.mjs", "scripts/font-file.mjs", "registry/fold-ui/lib/fold-ui/origami/save.ts");
     const reached = new Set();
     const visit = (file) => {
       if (reached.has(file)) return;
@@ -383,6 +383,12 @@ test("items exclude unused shared-primitive rules, unused tokens and unreachable
     const extra = item.files.map(({ path }) => path).filter((p) => !reached.has(p));
     assert.deepEqual(extra, [], `${item.name} has unreachable files`);
   }
+});
+
+test("save-folds installs the scripts that read fonts and draw words, beside the command", () => {
+  const { files } = items.find((item) => item.name === "save-folds");
+  const installed = files.filter((file) => file.type === "registry:file").map((file) => file.target);
+  assert.deepEqual(installed, ["~/scripts/save-folds.mjs", "~/scripts/draw-text.mjs", "~/scripts/font-file.mjs"]);
 });
 
 test("shared export CSS matches literal expectations across shared library modules", () => {

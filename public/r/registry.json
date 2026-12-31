@@ -18265,7 +18265,7 @@
       "name": "save-folds",
       "type": "registry:lib",
       "title": "Save Folds",
-      "description": "The save command: node scripts/save-folds.mjs folds.json works out the folds of SVG drawings at build time, for saved-origami to play. Needs Node 22.15 or later.",
+      "description": "The save command: node scripts/save-folds.mjs folds.json works out the folds of SVG drawings and words at build time, for saved-origami to play. Needs Node 22.15 or later; words also need Playwright and its Chromium.",
       "dependencies": [
         "clipper2-ts",
         "earcut"
@@ -18275,6 +18275,16 @@
           "path": "scripts/save-folds.mjs",
           "type": "registry:file",
           "target": "~/scripts/save-folds.mjs"
+        },
+        {
+          "path": "scripts/draw-text.mjs",
+          "type": "registry:file",
+          "target": "~/scripts/draw-text.mjs"
+        },
+        {
+          "path": "scripts/font-file.mjs",
+          "type": "registry:file",
+          "target": "~/scripts/font-file.mjs"
         },
         {
           "path": "registry/fold-ui/lib/fold-ui/origami/save.ts",
