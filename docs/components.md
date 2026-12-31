@@ -152,7 +152,7 @@ The canvas engine and the `<fold-origami>` element work without React: see the [
 | `origami-text` | Canvas text folded from two-sided paper strips with drag, flick, and spring physics. | [Docs](fold-foundation.md#text-origami-text) |
 | `origami-figure` | Uncut-sheet canvas figure wired to `<Sheet>` colours, scroll progress, and SVG fallback. | [Docs](fold-foundation.md#figure-origami-figure) |
 | `saved-origami` | Plays a fold worked out at build time, without the folding solver. | [Docs](origami-sdk.md#saved-folds) |
-| `save-folds` | The command that works those folds out from SVG drawings. | [Docs](origami-sdk.md#saved-folds) |
+| `save-folds` | The command that works those folds out from SVG drawings and words. | [Docs](origami-sdk.md#saved-folds) |
 | `origami-svg` | Folds any SVG out of a standard sheet (`square`, `strip`, or `diamond`) with `fold` and `cut` modes. | [Docs](origami-svg.md) |
 | `origami-chain` | Morphs one sheet through an ordered sequence of letters, SVGs, and standard shapes. | [Docs](origami-svg.md#chains-a--b--c--d--e) |
 

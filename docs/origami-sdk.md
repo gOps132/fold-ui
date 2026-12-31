@@ -390,9 +390,9 @@ checkOrigami({ targets: "Hi", scene: { shadng: 1 } });
 
 ## Saved folds
 
-A drawing that never changes can have its fold worked out once, when you build the site. The page then plays the saved fold with a much smaller player: no solver, no solver thread and no solving on the visitor's device.
+A drawing or a word that never changes can have its fold worked out once, when you build the site. The page then plays the saved fold with a much smaller player: no solver, no solver thread and no solving on the visitor's device.
 
-Use a saved fold for SVG drawings that are fixed when you publish. Use the full engine for anything that changes on the visitor's device: typed text, emoji, an editor, a drawing that is chosen or fetched at run time.
+Use a saved fold for SVG drawings and words that are fixed when you publish. Use the full engine for anything that changes on the visitor's device: typed text, an editor, a drawing that is chosen or fetched at run time. Emoji also need the full engine.
 
 Install the player and the save command:
 
@@ -408,6 +408,32 @@ List the drawings in a JSON file. `svg` is SVG markup, or a `.svg` file beside t
   { "name": "logo", "svg": "logo.svg", "options": { "preserveColors": true } }
 ]
 ```
+
+### Words
+
+A word takes `text` and a `font` file in place of `svg`:
+
+```jsonc
+[
+  { "name": "hello", "text": "Hello", "font": { "file": "fonts/GreatVibes.ttf", "weight": 400, "style": "normal" } }
+]
+```
+
+`file` is relative to the list; `weight` and `style` default to `400` and `"normal"`. A font name alone is refused, because it depends on the computer. The command also stops when the file does not load or lacks a character of the text, so no letter is folded from another font.
+
+The command draws each word in headless Chromium and writes `<name>.drawing.json`, then works out `<name>.fold.json` from that file. Commit both. The drawing records the text, weight, style and a hash of the font file; while these match the entry it is used again, and no browser starts. Only the build reads it: your page imports the fold alone, so the visitor needs neither the font file nor the solver. The drawing file does not notice a new version of fold-ui or Chromium. Delete it to draw the word again.
+
+Drawing a word needs Playwright and its Chromium in your project:
+
+```sh
+npm install -D playwright && npx playwright install chromium
+```
+
+`--check`, a list of SVG drawings, and words whose drawings are already committed need neither. `--check` compares each drawing file with its entry and font file, then works the fold out again from the committed drawing, so it gives the same answer on every computer.
+
+Both files hold the outlines of your letters, so the font's licence must allow that.
+
+### Saving and playing
 
 Run the save command and commit the `<name>.fold.json` files it writes beside the list. It needs Node 22.15 or later, and prints the paper faces, size and gzip size of each fold.
 
@@ -427,15 +453,20 @@ import star from "./folds/star.fold.json";
 
 It takes the props of `OrigamiFigure`, without `targets` and `startShape`, including `fallbackSvg`. With `themed`, the CSS `--fold-*` properties set the look, as they do for `<fold-origami>`.
 
+A word is not labelled for you: pass it as `label`, as above.
+
 Without React, `createSavedOrigami(canvas, { fold: star })` from `lib/fold-ui/origami/saved-origami` returns the same controller as `createOrigami`, and takes the options that affect playback: `surface`, `preset`, `scene`, `steps`, `view`, `orbit`, `scroll`, `progress`, `start`, `mark`, `themed`, `autoplay`, `label` and the callbacks.
 
 Limits:
 
-- SVG drawings only. Text and emoji are refused.
+- SVG drawings and words. Emoji are refused.
+- A word is folded as one drawing in one colour. It cannot be saved letter by letter; for separate letters, give each an entry of its own.
 - Fold mode only. Cut mode is refused.
 - There is no `<fold-origami>` attribute for a saved fold.
 - A player reads one format version. After an update that changes it, run the save command again. Until you do, the player says so in the console and the component keeps showing `fallbackSvg`.
 - A drawing with more than 10,000 paper faces animates slowly; the command warns you.
+- Saving does not make the animation faster. Long or ornate words animate slowly on phones. On a desktop slowed six times, "Hi" in Geist Regular (about 12,000 paper faces) ran at about 40 frames a second, "Hello" (about 209,000) at about 18, and "Hi" in Shippori Mincho 600 (about 1.4 million) at about 8. A real phone is likely slower, and very ornate words slower again.
+- What helps: fewer letters, or a plainer font. For the serif word above, `"startShape": "strip"` raised 8 frames a second to 13; it changed nothing for "Hello" in Geist. `fidelity` does not change a word. Five saved letters playing at once are no faster than the whole word.
 
 ## Limits
 

@@ -116,14 +116,14 @@ function matching(path, made) {
 
 const kilobytes = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
 
-/** What a heavy entry means for the visitor. */
-function slowness({ made }) {
+/** What a heavy entry means for the visitor. It suggests only what has been measured to help. */
+function slowness({ made }, startShape) {
   const limit = `Above ${SLOW.toLocaleString("en-US")}`;
   if (!made) return `${limit} a drawing animates slowly.`;
-  const letters = [...made.text.trim()].length > 1;
+  const strip = startShape !== "strip" && [...made.text.trim()].length > 1;
   return (
-    `${limit} a word animates slowly on phones. What helps: ` +
-    (letters ? "fewer letters, a plainer font, or one entry for each letter." : "a plainer font.")
+    `${limit} a word animates slowly on phones. What helps: fewer letters or a plainer font` +
+    (strip ? '; for a serif font, also "startShape": "strip" in "options".' : ".")
   );
 }
 
@@ -181,7 +181,7 @@ export async function saveFolds({ list, check = false, saveFold, log = console.l
       const faces = fold.faces.toLocaleString("en-US");
       log(`${name}: ${faces} paper faces, ${kilobytes(Buffer.byteLength(text))}, ${kilobytes(gzipSync(text).length)} gzip`);
       if (fold.faces > SLOW) {
-        warn(`Warning: ${name} has ${faces} paper faces. ${slowness(source)}`);
+        warn(`Warning: ${name} has ${faces} paper faces. ${slowness(source, entry.options?.startShape)}`);
       }
       if (!check) writeFileSync(file, text);
       else if (!existsSync(file) || readFileSync(file, "utf8") !== text) {
