@@ -39,6 +39,11 @@ export type BandPlan = {
   /** How far each piece lies below the first one; walls hold the height they start at. */
   drop: number[];
   wall: boolean[];
+  /**
+   * The first and last piece of a run that folds in front of what came before instead of behind it,
+   * where that keeps the back of the paper out of sight. Only routes without walls have one.
+   */
+  front?: [number, number];
 };
 
 /** The height of all walls together once they are pressed, as a share of the figure's longer side. */
@@ -155,6 +160,8 @@ export class BandSheet extends FoldableSheet {
   private readonly cuts: { x0: number; x1: number }[];
   private readonly settled: Pose[];
   private readonly turned: number[];
+  /** How far down the pile each piece lies; 0 is uppermost. */
+  private readonly depth: number[];
   private readonly plan: BandPlan;
   /** What the band was built from. A saved fold builds it from this again. */
   readonly builtFrom: { rect: Rect; route: BandPlan };
@@ -219,8 +226,12 @@ export class BandSheet extends FoldableSheet {
     const [tx, ty] = [centre[0] - mid(0) * scale, centre[1] - mid(1) * scale];
     // Pieces after an odd number of turns show their other side. Walls keep the side they came with.
     const turned = [0];
+    // Pieces lie behind one another, except a run in front: its last piece is uppermost of all.
+    const [first, last] = plan.front ?? [0, 0];
+    this.depth = plan.isos.map((_, k) => (k > last ? k : k >= first ? last - k : k + last - first + 1));
     plan.creases.forEach((c, k) => {
-      const down = turned[k] ? -1 : 1;
+      // The next piece swings behind this one, or in front of it where the run has it.
+      const down = (turned[k] ? -1 : 1) * (this.depth[k + 1] < this.depth[k] ? -1 : 1);
       this.bends.push(c.wall ? (down * c.wall * Math.PI) / 2 : down * Math.PI);
       turned.push(c.wall ? turned[k] : 1 - turned[k]);
     });
@@ -359,7 +370,7 @@ export class BandSheet extends FoldableSheet {
 
   /** The paper of ply `j` in piece `k`; null when the last, partial ply misses the piece. */
   private faceAt(k: number, j: number): BandFace | null {
-    const { plies, turned, plan } = this;
+    const { plies, turned, depth, plan } = this;
     const poly = this.panel(k, k + 1, j);
     if (poly.length < 3) return null;
     const pose = mulPose(this.settled[k], isoToFlatPose(this.plyIso(j)));
@@ -376,7 +387,7 @@ export class BandSheet extends FoldableSheet {
       pose,
       edgeOn: plan.wall[k],
       covered: j > 0 && j < plies - 1,
-      layer: -(k * plies + (turned[k] ? plies - 1 - j : j)),
+      layer: -(depth[k] * plies + (turned[k] ? plies - 1 - j : j)),
       flipped: (j + turned[k]) % 2 === 1,
       history: [...(j ? [0] : []), ...(k ? [1] : [])],
     };
