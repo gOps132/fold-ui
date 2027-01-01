@@ -13,12 +13,14 @@
  *    parts end up almost on one level. Any earlier, parts still turning would have no room.
  *
  * Every piece folds below the one before it, so the final state is a valid layer order by
- * construction. Holes are the ground the band walks around: nothing is ever cut.
+ * construction. Where the back of the paper would show, one run of pieces may fold in front instead,
+ * only if the paper can make it (`hideBack`). Holes are the ground the band walks around: nothing is
+ * ever cut.
  */
 import { answer } from "./answers";
 import { type Point } from "./geometry";
 import type { PolygonRegion } from "./mesh";
-import { fanPairs, fanSectors, fillWalk, silhouette } from "./fill";
+import { fanPairs, fanSectors, fillWalk, insideRings, silhouette } from "./fill";
 import { label, median, simplify, strokeGraph, thin, type Edge } from "./skeleton";
 import type { Strip } from "./strip";
 import { assignFaceColors, compileUncutTarget, type UncutCompileResult } from "./uncut";
@@ -28,6 +30,7 @@ import {
   unit,
   sub,
   BandSheet,
+  PLEAT_SHARE,
   dist,
   bandPieces,
   along,
@@ -1007,6 +1010,109 @@ const largest = <C extends { plan: BandPlan }>(all: C[], match: (c: C) => number
   return all.filter((c) => match(c) >= floor).reduce((a, b) => (b.plan.length < a.plan.length ? b : a));
 };
 
+/** Points across the figure where the pile is looked at from above. */
+const LOOKS = 200;
+/** Moments of the turns looked at for paper running into paper. The pleating before them cannot run into any. */
+const MOMENTS = 50;
+/** Every moment once, far apart first: a run that collides is found out early. Shares no factor with MOMENTS. */
+const STRIDE = 19;
+/** Most runs tried against the paper. A count, not a time, so a saved fold is the same on every computer. */
+export const FRONT_TRIALS = 16;
+
+/**
+ * Where an odd piece is uppermost the back of the paper shows. Pieces lie behind one another unless a
+ * run of them is folded in front, so this picks the run that shows the least back, the shortest one
+ * among equals. A run is one the paper can make: no piece lies between two that share a crease where
+ * it covers that crease, and `moves` must find the paper folding that way as cleanly as the plain
+ * way. Walls set heights that no order changes, so those routes stay as they are. Runs are tried best
+ * first, FRONT_TRIALS of them at most: when none of those folds, the plain way stays.
+ */
+export function hideBack(plan: BandPlan, moves: (plan: BandPlan) => (moment: number) => boolean): BandPlan["front"] {
+  if (plan.wall.some(Boolean)) return undefined;
+  const pieces = bandPieces(plan);
+  const xs = pieces.flat().map((p) => p[0]);
+  const ys = pieces.flat().map((p) => p[1]);
+  const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+  const size = Math.max(Math.max(...xs) - x0, Math.max(...ys) - y0);
+  const cell = size / LOOKS;
+  // Each piece as its own set of rings, made once: the inside test sorts a set only the first time.
+  const alone = pieces.map((piece) => [piece]);
+
+  // The pieces over every looked at point, in the order of the strip.
+  const over: number[][] = Array.from({ length: LOOKS * LOOKS }, () => []);
+  const under: number[][] = pieces.map((piece, k) => {
+    const span = (axis: 0 | 1, lo: number) => {
+      const at = piece.map((p) => (p[axis] - lo) / cell - 0.5);
+      return [Math.max(0, Math.ceil(Math.min(...at))), Math.min(LOOKS - 1, Math.floor(Math.max(...at)))];
+    };
+    const [[left, right], [top, bottom]] = [span(0, x0), span(1, y0)];
+    const hit: number[] = [];
+    for (let i = left; i <= right; i++)
+      for (let j = top; j <= bottom; j++)
+        if (insideRings([x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell], alone[k])) {
+          over[i * LOOKS + j].push(k);
+          hit.push(i * LOOKS + j);
+        }
+    return hit;
+  });
+  // Without a run the first piece over a point is the one seen.
+  const shown = over.reduce((sum, list) => sum + (list.length ? list[0] % 2 : 0), 0);
+  if (!shown) return undefined;
+
+  // With the run [first, last], the largest piece up to `last` is seen if it is `first` or later.
+  // So a point's change counts for every `first` up to that piece.
+  const change = new Array<number>(pieces.length).fill(0);
+  const found: { first: number; last: number; back: number }[] = [];
+  for (let last = 0; last < pieces.length; last++) {
+    for (const at of under[last]) {
+      const list = over[at];
+      const i = list.indexOf(last);
+      if (i > 0) change[list[i - 1]] -= (list[i - 1] % 2) - (list[0] % 2);
+      change[last] += (last % 2) - (list[0] % 2);
+    }
+    let sum = 0;
+    for (let first = last; first >= 0; first--) {
+      sum += change[first];
+      if (sum < 0) found.push({ first, last, back: shown + sum });
+    }
+  }
+  found.sort((a, b) => a.back - b.back || a.last - a.first - (b.last - b.first) || a.first - b.first);
+
+  // Whether a piece before `k` covers the crease at the end of piece `k`.
+  const cuts = [{ x0: 0, x1: 0 }, ...plan.creases, { x0: plan.length, x1: plan.length }];
+  const inset = size * 2e-3;
+  const buried = (k: number) => {
+    if (k < 0 || k >= plan.creases.length) return false;
+    const { x0: from, x1: to } = cuts[k + 1];
+    const [a, b] = [applyIso(plan.isos[k], [from, 0]), applyIso(plan.isos[k], [to, plan.width])];
+    return Array.from({ length: 39 }, (_, t) => along(a, sub(b, a), (t + 1) / 40)).some(([x, y]) =>
+      alone.slice(0, k).some((ring) =>
+        [[inset, 0], [-inset, 0], [0, inset], [0, -inset]].every(([dx, dy]) => insideRings([x + dx, y + dy], ring)),
+      ),
+    );
+  };
+  // Many runs share a crease or a moment, so each is looked at once.
+  const covered: boolean[] = [];
+  const isCovered = (k: number) => (covered[k] ??= buried(k));
+  const plain = moves(plan);
+  const rests: boolean[] = [];
+  const restsAt = (i: number, t: number) => (rests[i] ??= plain(t));
+  let trials = 0;
+  for (const { first, last } of found) {
+    if (isCovered(first - 1) || isCovered(last)) continue;
+    if (trials++ === FRONT_TRIALS) break;
+    const clear = moves({ ...plan, front: [first, last] });
+    let ran = false;
+    for (let j = 1; j < MOMENTS && !ran; j++) {
+      const i = (j * STRIDE) % MOMENTS;
+      const t = PLEAT_SHARE + ((1 - PLEAT_SHARE) * i) / MOMENTS;
+      ran = !clear(t) && restsAt(i, t);
+    }
+    if (!ran) return [first, last];
+  }
+  return undefined;
+}
+
 /** The band that covers the figure best, and how well; null when no band fits. */
 function bestBand(regions: PolygonRegion[], rings: Point[][]): { plan: BandPlan; iou: number } | null {
   // First, as it may have to stop and start again.
@@ -1029,7 +1135,14 @@ export function solveBand(sheetPoly: Point[], regions: PolygonRegion[]): BandSol
   const best = answer(["band", regions], () => bestBand(regions, rings));
   if (!best) return null;
 
-  const { plan, iou } = best;
+  const { iou } = best;
+  const front = answer(["front", sheetPoly, regions], () =>
+    hideBack(best.plan, (plan) => {
+      const sheet = new BandSheet(sheetPoly, rect, plan);
+      return (t) => sheet.isClear({ t });
+    }),
+  );
+  const plan: BandPlan = front ? { ...best.plan, front } : best.plan;
   const { side, centre } = rect;
   const sheet = new BandSheet(sheetPoly, rect, plan);
   const middle = [0, 1].map((k) => {

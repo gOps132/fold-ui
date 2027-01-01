@@ -10,6 +10,8 @@ This guide is complete on its own. If you are an agent: pick a way to use it, ta
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/origami-sdk.json
 ```
 
+In a project without `components.json`, run `npx shadcn@latest init` first. `add` stops to ask about that file, even with `-y`. `add` can then ask whether to overwrite `lib/utils.ts`, again despite `-y`: answer `n` to keep yours, and the other files are still installed.
+
 This copies the TypeScript source into the project, by default under `lib/fold-ui/origami/`. It needs a bundler and has no React in it. There is no npm package and no ready-made script file. For the React components, add `origami-svg.json` or `origami-chain.json` instead.
 
 ## Three ways to use it
@@ -185,7 +187,7 @@ These belong to the whole fold. Set them in `scene` only; CSS and steps cannot c
 | `plain` | `#171b24`, `#8290aa` | Two flat colours, no light or texture |
 | `crease-map` | `#213ec3`, `#9baef7` | Like crisp, with the crease map on top |
 
-While `themed` is on, the colours come from the page or fold-ui's own default paper, not from the preset.
+While `themed` is on, the colours come from the page or fold-ui's own default paper, not from the preset. With `themed: false` they come from the preset, so the paper is blue unless you set both sides: `scene.paper` for the front and `scene.back` for the back.
 
 ### Styling from CSS
 
@@ -400,6 +402,10 @@ Install the player and the save command:
 npx shadcn@latest add https://fold-ui.cedrake.dev/r/saved-origami.json https://fold-ui.cedrake.dev/r/save-folds.json
 ```
 
+In a new project, run `npx shadcn@latest init` first, and see [the questions `add` asks](#install).
+
+`saved-origami` holds the React component too. `createSavedOrigami` alone needs `lib/fold-ui/origami/` and `lib/fold-ui/paper.ts`, and no package. Without React you can delete `components/ui/saved-origami.tsx` and, in `lib/fold-ui/`, `origami-stage.tsx`, `fold-primitives.tsx` and `fold-motion.ts`, and you do not need `clsx` or `tailwind-merge` for them. Leave `lib/utils.ts`, which shadcn's own components use. The `--fold-*` entries added to `globals.css` set the paper's colours; with `themed: false` and your own `scene` colours you can remove them.
+
 List the drawings in a JSON file. `svg` is SVG markup, or a `.svg` file beside the list. `options` is optional and takes the solve options `startShape`, `fidelity` and `preserveColors`.
 
 ```jsonc
@@ -464,7 +470,27 @@ It takes the props of `OrigamiFigure`, without `targets` and `startShape`, inclu
 
 A word is not labelled for you: pass it as `label`, as above.
 
-Without React, `createSavedOrigami(canvas, { fold: star })` from `lib/fold-ui/origami/saved-origami` returns the same controller as `createOrigami`, and takes the options that affect playback: `surface`, `preset`, `scene`, `steps`, `view`, `orbit`, `scroll`, `progress`, `start`, `mark`, `themed`, `autoplay`, `label` and the callbacks.
+Without React, `createSavedOrigami(canvas, { fold: star })` from `lib/fold-ui/origami/saved-origami` returns the same controller as `createOrigami`, and takes the options that affect playback: `surface`, `preset`, `scene`, `steps`, `view`, `orbit`, `scroll`, `progress`, `start`, `mark`, `themed`, `autoplay`, `label` and the callbacks. [`themed` and the colours](#presets) work as they do there.
+
+### From one saved shape to the next
+
+A saved fold goes from the flat sheet to one shape. It cannot fold one saved shape straight into another. On a page that scrolls, open the first shape to flat, swap the fold, then fold the next. The flat sheet shows the back, so keep `scene.back` and `startShape` the same and the swap is not seen.
+
+```ts
+const origami = createSavedOrigami(canvas, {
+  fold: star,
+  progress: 1,
+  themed: false,
+  scene: { paper: "#56687a", back: "#efe4cc" },
+});
+
+// `section` is tall, and the canvas inside it is `position: sticky`.
+addEventListener("scroll", () => {
+  const box = section.getBoundingClientRect();
+  const t = Math.min(1, Math.max(0, -box.top / (box.height - innerHeight)));
+  origami.update({ fold: t < 0.5 ? star : heart, progress: Math.abs(2 * t - 1) });
+});
+```
 
 Limits:
 
@@ -473,9 +499,23 @@ Limits:
 - Fold mode only. Cut mode is refused.
 - There is no `<fold-origami>` attribute for a saved fold.
 - A player reads one format version. After an update that changes it, run the save command again. Until you do, the player says so in the console and the component keeps showing `fallbackSvg`.
-- A drawing with more than 10,000 paper faces animates slowly; the command warns you.
+- A drawing with more than 10,000 paper faces animates slowly; the command warns you. [Lower the count](#too-many-paper-faces).
 - Saving does not make the animation faster. Long or ornate words animate slowly on phones. On a desktop slowed six times, "Hi" in Geist Regular (about 12,000 paper faces) ran at about 40 frames a second, "Hello" (about 209,000) at about 18, and "Hi" in Shippori Mincho 600 (about 1.4 million) at about 8. A real phone is likely slower, and very ornate words slower again.
 - What helps: fewer letters, or a plainer font. For the serif word above, `"startShape": "strip"` raised 8 frames a second to 13; it changed nothing for "Hello" in Geist. In `fidelity`, `tolerance` applies to SVG only, and `maxPanels` changes a word only when its outlines have more points than four times `maxPanels` (at least 400): they are then thinned. Five saved letters playing at once are no faster than the whole word.
+
+### Too many paper faces
+
+For an SVG drawing the outline decides the count. Use fewer points and straight edges. Measured on one-colour drawings with the default options:
+
+| Outline | Paper faces | Change | Paper faces after |
+| :-- | --: | :-- | --: |
+| Cloud drawn with curves | 8,113 | redrawn with 11 points and straight edges | 759 |
+| Cloud drawn with curves | 8,113 | `"fidelity": { "tolerance": 0.02 }` | 2,135 |
+| Leaf drawn with curves | 22,523 | redrawn with 9 points and straight edges | 7,623 |
+| Leaf drawn with curves | 22,523 | `"fidelity": { "tolerance": 0.02 }` | 7,221 |
+| Star with 20 tips | 4,711,279 | 5 tips | 627 |
+
+A higher `tolerance` (up to `0.05`) makes curves coarser, so look at the result. It does nothing for straight edges. `maxPanels` did not lower the count for any of these. The count can jump with a small change, so save again and read the number the command prints.
 
 ## Limits
 
